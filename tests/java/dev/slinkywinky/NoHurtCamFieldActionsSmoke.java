@@ -154,6 +154,55 @@ public final class NoHurtCamFieldActionsSmoke {
         need(failed.isClosed() && !failed.hasPendingRestore() &&
              writes.field==14,"clean shutdown failed");
         System.out.println("R374_OWNER_THREAD_FIELD_LEASE_AND_UNLOAD_PASS");
+
+        // R375: recovered Java NoHurtCamModule restores the old entity on
+        // change before attempting the new player's field write.
+        NoHurtCamFieldActions transfer=new NoHurtCamFieldActions();
+        FakePort oldEntity=port(12);
+        FakePort nextEntity=port(5);
+        transfer.preRender(oldEntity,100,true,true,true);
+        got=transfer.handoffPreRender(oldEntity,100,nextEntity,101,
+            true,true,true);
+        need(got.admitted && got.wroteSentinel && oldEntity.field==12 &&
+             nextEntity.field==Integer.MAX_VALUE &&
+             transfer.hasPendingRestore(),
+             "source-ordered old restore/new write failed");
+        // Same identity/generation must not replace the first saved value
+        // with the sentinel or force a synthetic disable/enable cycle.
+        int oldWrites=nextEntity.writes;
+        transfer.handoffPreRender(nextEntity,101,nextEntity,101,
+            true,true,true);
+        need(nextEntity.writes==oldWrites+1 &&
+             nextEntity.field==Integer.MAX_VALUE,
+             "same-entity frame did not preserve sentinel contract");
+        FakePort thirdEntity=port(8);
+        got=transfer.handoffPreRender(nextEntity,101,thirdEntity,102,
+            true,false,true);
+        need(got.blocked && nextEntity.field==Integer.MAX_VALUE &&
+             thirdEntity.writes==0 && transfer.hasPendingRestore(),
+             "unverified transfer modified a player");
+        expectRefused(()->transfer.handoffPreRender(
+            oldEntity,100,thirdEntity,102,true,true,true),
+            "wrong previous identity was allowed to restore target");
+        need(thirdEntity.writes==0 && nextEntity.field==Integer.MAX_VALUE,
+             "wrong old identity touched current or next player");
+        nextEntity.failNextWrite=1;
+        expectRefused(()->transfer.handoffPreRender(
+            nextEntity,101,thirdEntity,102,true,true,true),
+            "failed old restoration wrote to new player");
+        need(nextEntity.field==Integer.MAX_VALUE &&
+             thirdEntity.writes==0 && transfer.hasPendingRestore(),
+             "failed old restore lost lease or wrote new player");
+        got=transfer.handoffPreRender(nextEntity,101,thirdEntity,102,
+            true,true,true);
+        need(got.admitted && nextEntity.field==5 &&
+             thirdEntity.field==Integer.MAX_VALUE,
+             "retry did not restore old before applying new");
+        transfer.close(thirdEntity,102,true);
+        need(thirdEntity.field==8 && transfer.isClosed(),
+             "new player final cleanup failed");
+        System.out.println("R375_SOURCE_ORDERED_PLAYER_HANDOFF_AND_RESTORE_PASS");
+        System.out.println("R375_WRONG_OWNER_FAILED_RESTORE_AND_PHASE_REFUSAL_PASS");
     }
     private NoHurtCamFieldActionsSmoke(){}
 }
