@@ -590,6 +590,15 @@ if(SLINKYWINKY_BUILD_JNI)
     ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include ${JNI_INCLUDE_DIRS})
   if(BUILD_TESTING)
     find_package(Java COMPONENTS Runtime Development REQUIRED)
+    # R374: actual Java8 field-port writes and original-value restoration,
+    # with explicit pre-render owner permissions and no Minecraft process.
+    add_test(NAME r374_java8_no_hurt_cam_owned_field_restoration COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r374_no_hurt_cam_fields.cmake)
+    set_tests_properties(r374_java8_no_hurt_cam_owned_field_restoration PROPERTIES TIMEOUT 30)
     # R370: verify exact JNI e3 kind-specific release/position receipt invariants.
     add_test(NAME r370_java8_original_native_e3_receipt_contract COMMAND ${CMAKE_COMMAND}
       -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
