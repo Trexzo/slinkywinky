@@ -70,10 +70,14 @@ public final class NoHurtCamRenderLease {
             generation=worldGeneration;
             actions.preRender(livePort,worldGeneration,true,true,true);
         } else if (newIdentity) {
-            actions.handoffPreRender(previous,previousGeneration,livePort,
-                worldGeneration,true,true,true);
+            // Split source-ordered restore/apply so the cleanup identity
+            // remains correct if either individual field write throws.
+            // A failed OLD restore leaves the previous lease untouched;
+            // a failed NEW write leaves the new cleanup Port installed.
+            actions.release(previous,previousGeneration,true);
             cleanup=restorationPort;
             generation=worldGeneration;
+            actions.preRender(livePort,worldGeneration,true,true,true);
         } else {
             // Repeated frame on the same player must retain its old baseline.
             actions.preRender(livePort,worldGeneration,true,true,true);
