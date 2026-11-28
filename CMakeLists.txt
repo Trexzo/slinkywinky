@@ -590,6 +590,15 @@ if(SLINKYWINKY_BUILD_JNI)
     ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include ${JNI_INCLUDE_DIRS})
   if(BUILD_TESTING)
     find_package(Java COMPONENTS Runtime Development REQUIRED)
+    # R378: source-shaped pre-camera render START/END lifecycle, bounded
+    # TEMP-only field action and wrong-owner/unpaired-render recovery.
+    add_test(NAME r378_java8_no_hurt_cam_render_phase_source_lease COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r378_no_hurt_cam_render_phase.cmake)
+    set_tests_properties(r378_java8_no_hurt_cam_render_phase_source_lease PROPERTIES TIMEOUT 30)
     # R374: actual Java8 field-port writes and original-value restoration,
     # with explicit pre-render owner permissions and no Minecraft process.
     add_test(NAME r374_java8_no_hurt_cam_owned_field_restoration COMMAND ${CMAKE_COMMAND}
