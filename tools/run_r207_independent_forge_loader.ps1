@@ -28,10 +28,33 @@ param(
  [switch]$R306PlayerScreenTest,
  [string]$R306ExpectedJarSha256,
  [switch]$R307SourceScreenTest,
- [string]$R307ExpectedJarSha256
+ [string]$R307ExpectedJarSha256,
+ [switch]$R379NoHurtCamTrial,
+ [string]$R379ExpectedJarSha256
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
+# R379 is a separate SHA-pinned, source-authenticated local-world mode.
+if($R379NoHurtCamTrial) {
+  if($R379ExpectedJarSha256 -notmatch '^[0-9a-fA-F]{64}$') {
+    throw 'R379 requires exact 64-character artifact SHA256'
+  }
+  if($R307SourceScreenTest -or $R306PlayerScreenTest -or
+     $R305SourcePhaseTest -or $R304EntityRenderTest -or
+     $R303ChestRenderTest -or $R302EspWorldTest -or
+     $R289RosterWorldTest -or $R224LocalStrafeReadOnlyTest -or
+     $R208LocalWorldTest -or $R209PlayerTickTest -or
+     $R213LocalActionAcceptance -or $R214LocalNoSlowAcceptance -or
+     $R215VanillaInputTest -or $R216DisplacementTest -or
+     $R217ItemCategoriesTest -or $R302ExpectedJarSha256 -or
+     $R303ExpectedJarSha256 -or $R304ExpectedJarSha256 -or
+     $R305ExpectedJarSha256 -or $R306ExpectedJarSha256 -or
+     $R307ExpectedJarSha256) {
+    throw 'R379 must be the only source-recovery acceptance mode'
+  }
+} elseif($R379ExpectedJarSha256) {
+  throw 'R379 JAR SHA256 may only be supplied with its test switch'
+}
 if($R307SourceScreenTest){
   if($R307ExpectedJarSha256 -notmatch '^[0-9a-fA-F]{64}$' -or
      $R307ExpectedJarSha256.ToLowerInvariant() -ne 'f9a2e95fe689b2f59bd964935abaf1275cf1258773e16cd2cb472aa8625bf0c7')
@@ -123,7 +146,9 @@ if($R289RosterWorldTest -and
     $R217ItemCategoriesTest -or $R224LocalStrafeReadOnlyTest)) {
   throw 'R289 real roster test must be the ONLY selected mode'
 }
-$expectedJar=if($R307SourceScreenTest){
+$expectedJar=if($R379NoHurtCamTrial){
+  $R379ExpectedJarSha256.ToLowerInvariant()
+}elseif($R307SourceScreenTest){
   'f9a2e95fe689b2f59bd964935abaf1275cf1258773e16cd2cb472aa8625bf0c7'
 }elseif($R306PlayerScreenTest){
   '0e61015ff788f21280d87213b6cf743489de2f4b9ee35f422922c1913b676c34'
@@ -156,7 +181,7 @@ $expectedJar=if($R307SourceScreenTest){
 }else{
   'f331bb3367236b15846288b3afb3c4d054d0e1b5bab941290e78dff121769e87'
 }
-$offlineUsername=if($R307SourceScreenTest){'R307Offline'}elseif($R306PlayerScreenTest){'R306Offline'}elseif($R305SourcePhaseTest){'R305Offline'}elseif($R304EntityRenderTest){'R304Offline'}elseif($R303ChestRenderTest){'R303Offline'}elseif($R302EspWorldTest){'R302Offline'}elseif($R289RosterWorldTest){'R278Offline'}elseif($R224LocalStrafeReadOnlyTest){'R224Offline'}elseif($R217ItemCategoriesTest){'R217Offline'}elseif($R216DisplacementTest){'R216Offline'}elseif($R215VanillaInputTest){'R215Offline'}elseif($R214LocalNoSlowAcceptance){'R214Offline'}elseif($R213LocalActionAcceptance){'R213Offline'}elseif($R209PlayerTickTest){'R209Offline'}elseif($R208LocalWorldTest){'R208Offline'}else{'R207Offline'}
+$offlineUsername=if($R379NoHurtCamTrial){'R379Offline'}elseif($R307SourceScreenTest){'R307Offline'}elseif($R306PlayerScreenTest){'R306Offline'}elseif($R305SourcePhaseTest){'R305Offline'}elseif($R304EntityRenderTest){'R304Offline'}elseif($R303ChestRenderTest){'R303Offline'}elseif($R302EspWorldTest){'R302Offline'}elseif($R289RosterWorldTest){'R278Offline'}elseif($R224LocalStrafeReadOnlyTest){'R224Offline'}elseif($R217ItemCategoriesTest){'R217Offline'}elseif($R216DisplacementTest){'R216Offline'}elseif($R215VanillaInputTest){'R215Offline'}elseif($R214LocalNoSlowAcceptance){'R214Offline'}elseif($R213LocalActionAcceptance){'R213Offline'}elseif($R209PlayerTickTest){'R209Offline'}elseif($R208LocalWorldTest){'R208Offline'}else{'R207Offline'}
 $expectedVanilla='14f0d96d1a56fb4f5c3b2233d00699525893fe5ce3dcf181e7de59120595d298'
 $forgeId='1.8.9-forge1.8.9-11.15.1.2318-1.8.9'
 $root=(Resolve-Path -LiteralPath $MinecraftRoot).Path
@@ -168,10 +193,12 @@ if ([IO.Path]::GetFullPath($InstanceRoot).TrimEnd('\') -eq $root.TrimEnd('\') -o
       [StringComparison]::OrdinalIgnoreCase)) {
     throw 'R207 refuses to write to original Minecraft root'
 }
-if($R307SourceScreenTest -or $R306PlayerScreenTest -or $R305SourcePhaseTest -or $R304EntityRenderTest -or $R303ChestRenderTest -or $R302EspWorldTest -or $R289RosterWorldTest -or $R208LocalWorldTest -or $R209PlayerTickTest -or $R213LocalActionAcceptance -or $R214LocalNoSlowAcceptance -or $R215VanillaInputTest -or $R216DisplacementTest -or $R217ItemCategoriesTest -or $R224LocalStrafeReadOnlyTest){
+if($R379NoHurtCamTrial -or $R307SourceScreenTest -or $R306PlayerScreenTest -or $R305SourcePhaseTest -or $R304EntityRenderTest -or $R303ChestRenderTest -or $R302EspWorldTest -or $R289RosterWorldTest -or $R208LocalWorldTest -or $R209PlayerTickTest -or $R213LocalActionAcceptance -or $R214LocalNoSlowAcceptance -or $R215VanillaInputTest -or $R216DisplacementTest -or $R217ItemCategoriesTest -or $R224LocalStrafeReadOnlyTest){
   $target=[IO.Path]::GetFullPath($InstanceRoot).Replace('\','/')
   $tmp=[IO.Path]::GetFullPath([IO.Path]::GetTempPath()).Replace('\','/')
-  $prefix=if($R307SourceScreenTest){
+  $prefix=if($R379NoHurtCamTrial){
+    '/slinkywinky-r379-independent-forge-[A-Za-z0-9._-]+$'
+  }elseif($R307SourceScreenTest){
     '/slinkywinky-r307-independent-forge-[^/]+$'
   }elseif($R306PlayerScreenTest){
     '/slinkywinky-r306-independent-forge-[^/]+$'
@@ -324,7 +351,10 @@ $argsList=@(
  '--tweakClass','net.minecraftforge.fml.common.launcher.FMLTweaker',
  '--width','960','--height','540'
 )
-if($R307SourceScreenTest){
+if($R379NoHurtCamTrial){
+  # Only the local Forge field trial can write, for six render frames.
+  $argsList=@('-Dslinkywinky.r379NoHurtCamForgeTrial=true')+$argsList
+}elseif($R307SourceScreenTest){
   $argsList=@(
     '-Dslinkywinky.r300EspReadOnlyProbe=true',
     '-Dslinkywinky.r301NativeEspReadOnlyProbe=true',
@@ -413,6 +443,7 @@ $evidence=Join-Path $isolation 'R207_INDEPENDENT_FORGE_PREFLIGHT.txt'
  'R207_INDEPENDENT_FORGE_PREFLIGHT_PASS'
  "REOBF_SHA256=$expectedJar"
  "ISOLATED_WORLD_TEST=$([bool]($R305SourcePhaseTest -or $R304EntityRenderTest -or $R303ChestRenderTest -or $R302EspWorldTest -or $R289RosterWorldTest -or $R208LocalWorldTest -or $R209PlayerTickTest -or $R224LocalStrafeReadOnlyTest))"
+ "R379_NO_HURT_CAM_RENDER_TRIAL=$([bool]$R379NoHurtCamTrial)"
  "R307_SOURCE_SCREEN_TEST=$([bool]$R307SourceScreenTest)"
  "R307_ORIGINAL_GEOMETRY_AND_HEALTH_TEST=$([bool]$R307SourceScreenTest)"
  "R306_PLAYER_SCREEN_TEST=$([bool]$R306PlayerScreenTest)"
