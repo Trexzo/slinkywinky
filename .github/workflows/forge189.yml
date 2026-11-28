@@ -184,6 +184,7 @@ jobs:
             dev/slinkywinky/NoHurtCamFieldActions\$Port.class \
             dev/slinkywinky/NoHurtCamFieldActions\$Result.class \
             dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.class \
+            dev/slinkywinky/forge/ForgeNoHurtCamFieldPort\$RestorationOnlyPort.class \
             dev/slinkywinky/SourceCandidatePosition189.class \
             dev/slinkywinky/SourceCandidatePosition189\$Point.class \
              dev/slinkywinky/SourceBacktrackReachEvidence.class \
@@ -242,6 +243,8 @@ jobs:
           # attestation, but normal ForgePreview never instantiates it.
           nohurt=experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.java
           grep -Fq 'player.maxHurtTime=value;' "$nohurt"
+          grep -Fq 'oldPlayer.maxHurtTime=value;' "$nohurt"
+          grep -Fq 'value==NoHurtCamFieldActions.SENTINEL' "$nohurt"
           if grep -Eq 'new NoHurtCamFieldActions|new ForgeNoHurtCamFieldPort' "$forge"; then
             echo 'R376 No Hurt Cam cannot auto-activate in the Forge preview' >&2
             exit 1
