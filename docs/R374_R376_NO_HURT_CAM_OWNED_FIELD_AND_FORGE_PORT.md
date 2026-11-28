@@ -77,12 +77,36 @@ It does not register events or instantiate a No Hurt Cam owner by default.
 when their sources change and refuses unexpected default activation from
 `ForgePreview`.
 
+## R377 — restoration-only old-player lease
+
+A real Forge world/player switch makes the original active
+`ForgeNoHurtCamFieldPort` stale. Restoring through that active Port would
+rightly be denied, even though the older Java reference restores its former
+`changedEntity`.
+
+`ForgeNoHurtCamFieldPort.restorationOnly()` now captures a distinct
+`NoHurtCamFieldActions.Port` while the old player is still current.
+After a world switch, this lease retains **only** the old player/world
+identity on the original owning thread. It can restore a nonnegative,
+nonsentinel saved value **only while the old field is still MAX**; it
+cannot apply MAX to a stale player or overwrite a competing nonsentinel
+value. Its only intended caller is the R375 verified old-player cleanup
+handoff before a new player's pre-render action.
+
+The Java8 regression exercises this order on disposable identity-bound
+targets and refuses a synthetic sentinel write from a cleanup-only port.
+Forge CI verifies the nested restoration port is packaged, the restricted
+write checks exist and no default ForgePreview activation is registered.
+This is a **capability** for lifecycle cleanup, not proof that the original
+injected client currently invokes it.
+
 ## Automated acceptance and limitations
 
 CMake registers `r374_java8_no_hurt_cam_owned_field_restoration` when
 JNI/Java tests are enabled, also requiring R375's source-ordered handoff
 receipts. ForgeGradle 2.1 / Java 8 compiles the typed 1.8.9 field adapter.
-On the final commit, inspect these workflows before claiming PASS.
+On the final commit, inspect these workflows before claiming PASS;
+R377 also requires `R377_STALE_PLAYER_RESTORATION_ONLY_PORT_PASS`.
 
 **Not implemented**: an attested original Minecraft 1.8.9 native pre-render
 hook, original binary event ordering, selection through the injected
