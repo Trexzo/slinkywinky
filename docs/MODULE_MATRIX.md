@@ -66,7 +66,7 @@ Reference: user-supplied native C++ archive (not an authenticated commercial rel
 | visual | `item_esp` | Offline source event-18 collection + item count-merging model (no rendering) | Verify Forge item snapshots, Java count text and draw integration |
 | visual | `mod_overlay` | Offline C++ controller (entry visibility and fade lifecycle) | Verify remaining original settings, host callbacks and runtime integration |
 | visual | `name_tags` | Offline C++ controller (structured label components and roster filters) | Verify original rendering, remaining settings and host callbacks |
-| visual | `no_hurt_cam` | Offline C++ field-lifecycle model (no live writes) | Find original pre-render hook; test old-player restore in isolated world |
+| visual | `no_hurt_cam` | Offline C++ lifecycle + Java 8 reversible field actions + typed Forge 1.8.9 Port (R374–R376; no active hook) | Authenticate original pre-render callback and test enable/disable, source ordering, unload and real-player restore |
 | visual | `notifications` | Offline C++ controller (bounded message queue and toggle batching) | Verify authenticated callback dispatch, settings and original drawing |
 | visual | `player_esp` | Offline source event-18 row/health/sort model (no projection or rendering) | Authenticate Forge player snapshots, 2D/3D renderer and live source colors |
 | visual | `pointers` | Offline C++ controller (source scalar style arithmetic only) | Verify original rendering, remaining settings and host callbacks |
