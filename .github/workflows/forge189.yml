@@ -17,6 +17,8 @@ on:
       - 'java/dev/slinkywinky/SourceCandidateField189.java'
       - 'java/dev/slinkywinky/NoHurtCamFieldActions.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamRenderTrial.java'
+      - 'java/dev/slinkywinky/NoHurtCamRenderLease.java'
       - 'java/dev/slinkywinky/SourceCandidatePosition189.java'
       - 'java/dev/slinkywinky/SourcePacketReadOnlyQueue.java'
       - 'java/dev/slinkywinky/SourceRemotePositionHistory.java'
@@ -31,6 +33,8 @@ on:
       - 'java/dev/slinkywinky/SourceCandidateField189.java'
       - 'java/dev/slinkywinky/NoHurtCamFieldActions.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamRenderTrial.java'
+      - 'java/dev/slinkywinky/NoHurtCamRenderLease.java'
       - 'java/dev/slinkywinky/SourceCandidatePosition189.java'
       - 'experimental/forge189/src/test/java/dev/slinkywinky/forge/ForgeSourcePacketTapEmbeddedTest.java'
       - 'experimental/forge189/src/test/java/dev/slinkywinky/forge/ForgePacketHoldOwner.java'
@@ -66,6 +70,8 @@ on:
       - 'java/dev/slinkywinky/SourceCandidateField189.java'
       - 'java/dev/slinkywinky/NoHurtCamFieldActions.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamRenderTrial.java'
+      - 'java/dev/slinkywinky/NoHurtCamRenderLease.java'
       - 'java/dev/slinkywinky/SourceCandidatePosition189.java'
       - 'java/dev/slinkywinky/SourcePacketReadOnlyQueue.java'
       - 'java/dev/slinkywinky/SourceRemotePositionHistory.java'
@@ -80,6 +86,8 @@ on:
       - 'java/dev/slinkywinky/SourceCandidateField189.java'
       - 'java/dev/slinkywinky/NoHurtCamFieldActions.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamRenderTrial.java'
+      - 'java/dev/slinkywinky/NoHurtCamRenderLease.java'
       - 'java/dev/slinkywinky/SourceCandidatePosition189.java'
       - 'experimental/forge189/src/test/java/dev/slinkywinky/forge/ForgeSourcePacketTapEmbeddedTest.java'
       - 'experimental/forge189/src/test/java/dev/slinkywinky/forge/ForgePacketHoldOwner.java'
@@ -184,6 +192,8 @@ jobs:
             dev/slinkywinky/NoHurtCamFieldActions\$Port.class \
             dev/slinkywinky/NoHurtCamFieldActions\$Result.class \
             dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.class \
+            dev/slinkywinky/NoHurtCamRenderLease.class \
+            dev/slinkywinky/forge/ForgeNoHurtCamRenderTrial.class \
             dev/slinkywinky/forge/ForgeNoHurtCamFieldPort\$RestorationOnlyPort.class \
             dev/slinkywinky/SourceCandidatePosition189.class \
             dev/slinkywinky/SourceCandidatePosition189\$Point.class \
@@ -245,6 +255,18 @@ jobs:
           grep -Fq 'player.maxHurtTime=value;' "$nohurt"
           grep -Fq 'oldPlayer.maxHurtTime=value;' "$nohurt"
           grep -Fq 'value==NoHurtCamFieldActions.SENTINEL' "$nohurt"
+          trial=experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamRenderTrial.java
+          core=java/dev/slinkywinky/NoHurtCamRenderLease.java
+          grep -Fq 'new ForgeNoHurtCamRenderTrial(Minecraft.getMinecraft())' "$forge"
+          grep -Fq 'slinkywinky.r379NoHurtCamForgeTrial' "$forge"
+          grep -Fq 'NoHurtCamRenderLease(6)' "$trial"
+          grep -Fq 'R379_REAL_FORGE_RENDER_START_FIELD_APPLIED' "$trial"
+          grep -Fq 'R379_REAL_FORGE_RENDER_FIELD_RESTORE_PASS' "$trial"
+          grep -Fq 'source-ordered restore/apply' "$core"
+          if grep -Fq 'new ForgeNoHurtCamFieldPort(' "$forge"; then
+            echo 'R379 source field Port must not be built by regular preview' >&2
+            exit 1
+          fi
           if grep -Eq 'new NoHurtCamFieldActions|new ForgeNoHurtCamFieldPort' "$forge"; then
             echo 'R376 No Hurt Cam cannot auto-activate in the Forge preview' >&2
             exit 1
