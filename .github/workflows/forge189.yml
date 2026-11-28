@@ -15,6 +15,8 @@ on:
       - 'java/dev/slinkywinky/SourceWorldReadOnlyHost.java'
       - 'java/dev/slinkywinky/SourceAttackEventFence.java'
       - 'java/dev/slinkywinky/SourceCandidateField189.java'
+      - 'java/dev/slinkywinky/NoHurtCamFieldActions.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.java'
       - 'java/dev/slinkywinky/SourceCandidatePosition189.java'
       - 'java/dev/slinkywinky/SourcePacketReadOnlyQueue.java'
       - 'java/dev/slinkywinky/SourceRemotePositionHistory.java'
@@ -27,6 +29,8 @@ on:
       - 'java/dev/slinkywinky/SourceWorldReadOnlyHost.java'
       - 'java/dev/slinkywinky/SourceAttackEventFence.java'
       - 'java/dev/slinkywinky/SourceCandidateField189.java'
+      - 'java/dev/slinkywinky/NoHurtCamFieldActions.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.java'
       - 'java/dev/slinkywinky/SourceCandidatePosition189.java'
       - 'experimental/forge189/src/test/java/dev/slinkywinky/forge/ForgeSourcePacketTapEmbeddedTest.java'
       - 'experimental/forge189/src/test/java/dev/slinkywinky/forge/ForgePacketHoldOwner.java'
@@ -60,6 +64,8 @@ on:
       - 'java/dev/slinkywinky/SourceWorldReadOnlyHost.java'
       - 'java/dev/slinkywinky/SourceAttackEventFence.java'
       - 'java/dev/slinkywinky/SourceCandidateField189.java'
+      - 'java/dev/slinkywinky/NoHurtCamFieldActions.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.java'
       - 'java/dev/slinkywinky/SourceCandidatePosition189.java'
       - 'java/dev/slinkywinky/SourcePacketReadOnlyQueue.java'
       - 'java/dev/slinkywinky/SourceRemotePositionHistory.java'
@@ -72,6 +78,8 @@ on:
       - 'java/dev/slinkywinky/SourceWorldReadOnlyHost.java'
       - 'java/dev/slinkywinky/SourceAttackEventFence.java'
       - 'java/dev/slinkywinky/SourceCandidateField189.java'
+      - 'java/dev/slinkywinky/NoHurtCamFieldActions.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.java'
       - 'java/dev/slinkywinky/SourceCandidatePosition189.java'
       - 'experimental/forge189/src/test/java/dev/slinkywinky/forge/ForgeSourcePacketTapEmbeddedTest.java'
       - 'experimental/forge189/src/test/java/dev/slinkywinky/forge/ForgePacketHoldOwner.java'
@@ -172,6 +180,10 @@ jobs:
             dev/slinkywinky/SourceWorldReadOnlyHost\$AttackPort.class \
             dev/slinkywinky/SourceAttackEventFence.class \
             dev/slinkywinky/SourceCandidateField189.class \
+            dev/slinkywinky/NoHurtCamFieldActions.class \
+            dev/slinkywinky/NoHurtCamFieldActions\$Port.class \
+            dev/slinkywinky/NoHurtCamFieldActions\$Result.class \
+            dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.class \
             dev/slinkywinky/SourceCandidatePosition189.class \
             dev/slinkywinky/SourceCandidatePosition189\$Point.class \
              dev/slinkywinky/SourceBacktrackReachEvidence.class \
@@ -226,6 +238,14 @@ jobs:
           forge=experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java
           source=experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeSourceWorldPort.java
           host=java/dev/slinkywinky/SourceWorldReadOnlyHost.java
+          # R376: typed field Port is packaged for future isolated source
+          # attestation, but normal ForgePreview never instantiates it.
+          nohurt=experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.java
+          grep -Fq 'player.maxHurtTime=value;' "$nohurt"
+          if grep -Eq 'new NoHurtCamFieldActions|new ForgeNoHurtCamFieldPort' "$forge"; then
+            echo 'R376 No Hurt Cam cannot auto-activate in the Forge preview' >&2
+            exit 1
+          fi
           grep -Fq 'r337NativeSourceTickReadOnly' "$forge"
           grep -Fq 'R337_REAL_FORGE_SOURCE_TICK_OBSERVED' "$forge"
           grep -Fq 'R338_REAL_FORGE_TIMER_SOURCE_FRAME_OBSERVED' "$forge"
