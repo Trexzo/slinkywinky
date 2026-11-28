@@ -84,6 +84,44 @@ public final class NoHurtCamFieldActions {
     }
 
     /**
+     * R375: explicit old-entity -> new-entity pre-render handoff, matching
+     * the ordering in archived OpenSlinky NoHurtCamModule.applyPreRender.
+     * Both Ports must be independently authenticated by their caller.
+     * Refuse a stale/unverified old target; never invent successful cleanup.
+     */
+    public Result handoffPreRender(Port previous,long previousGeneration,
+            Port incoming,long nextGeneration,
+            boolean allowActions,boolean preRenderPhaseVerified,
+            boolean selected) {
+        assertOwner();
+        ensureOpen();
+        if (!allowActions || !preRenderPhaseVerified || !selected)
+            return receipt(false,false,false,true);
+        requirePort(incoming,nextGeneration);
+        if (incoming.readMaxHurtTime() < 0)
+            throw new IllegalArgumentException("Invalid incoming maxHurtTime");
+        if (held) {
+            requirePort(previous,previousGeneration);
+            if (previous.worldIdentity() != world ||
+                previous.playerIdentity() != player ||
+                previousGeneration != generation)
+                throw new IllegalStateException(
+                    "Old No Hurt Cam owner identity is unverified");
+            // If the identity is unchanged, retain the original baseline
+            // rather than performing a synthetic disable/enable cycle.
+            if (incoming.worldIdentity() == world &&
+                incoming.playerIdentity() == player &&
+                nextGeneration == generation)
+                return preRender(incoming,nextGeneration,true,true,true);
+            // Recover the OLD field before any attempt to modify the new
+            // entity. If restoration fails, the new entity stays untouched
+            // and the old restoration lease remains outstanding.
+            release(previous,previousGeneration,true);
+        }
+        return preRender(incoming,nextGeneration,true,true,true);
+    }
+
+    /**
      * Releasing a sentinel requires the same source owner and old entity.
      * A failed/mismatched release never destroys the cleanup obligation.
      */
@@ -155,6 +193,5 @@ public final class NoHurtCamFieldActions {
         if (Thread.currentThread()!=owner)
             throw new IllegalStateException("Foreign No Hurt Cam owner thread");
     }
-    private NoHurtCamFieldActions(boolean unused) {}
     public NoHurtCamFieldActions() {}
 }
