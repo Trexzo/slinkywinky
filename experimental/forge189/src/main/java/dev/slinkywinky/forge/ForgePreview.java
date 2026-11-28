@@ -262,6 +262,12 @@ public final class ForgePreview {
         ClientRegistry.registerKeyBinding(toggle);
         FMLCommonHandler.instance().bus().register(this);
         MinecraftForge.EVENT_BUS.register(this);
+        // R379: no default No Hurt Cam activation. Only a separate,
+        // six-frame local TEMP/dummy-session trial is admitted.
+        if (Boolean.getBoolean("slinkywinky.r379NoHurtCamForgeTrial")) {
+            FMLCommonHandler.instance().bus().register(
+                new ForgeNoHurtCamRenderTrial(Minecraft.getMinecraft()));
+        }
         System.out.println("[SlinkyWinkyPreview] initialized - " +
             (R212_ACTION_TEST ? "isolated R212 action-trial mode" : "read-only"));
         if (R212_ACTION_TEST) {
