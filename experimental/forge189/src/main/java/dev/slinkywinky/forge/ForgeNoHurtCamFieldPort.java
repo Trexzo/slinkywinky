@@ -43,6 +43,60 @@ public final class ForgeNoHurtCamFieldPort implements NoHurtCamFieldActions.Port
         return new ForgeNoHurtCamFieldPort(current);
     }
 
+    /**
+     * R377: capture an old-player cleanup lease WHILE the player is still
+     * current. Once the world swaps, this separate Port can only restore
+     * an outstanding MAX sentinel on that exact old EntityPlayerSP.
+     * It cannot write MAX or touch an unrelated newer player.
+     */
+    public NoHurtCamFieldActions.Port restorationOnly() {
+        assertCurrent();
+        return new RestorationOnlyPort(world,player,owner);
+    }
+
+    private static final class RestorationOnlyPort
+            implements NoHurtCamFieldActions.Port {
+        private final WorldClient oldWorld;
+        private final EntityPlayerSP oldPlayer;
+        private final Thread owner;
+
+        private RestorationOnlyPort(WorldClient world,
+                EntityPlayerSP player,Thread ownerThread) {
+            oldWorld=world;
+            oldPlayer=player;
+            owner=ownerThread;
+        }
+
+        private void assertOwner() {
+            if (Thread.currentThread()!=owner)
+                throw new IllegalStateException(
+                    "R377 stale-player cleanup on a foreign thread");
+        }
+
+        @Override public Object worldIdentity() {
+            assertOwner();
+            return oldWorld;
+        }
+        @Override public Object playerIdentity() {
+            assertOwner();
+            return oldPlayer;
+        }
+        @Override public int readMaxHurtTime() {
+            assertOwner();
+            return oldPlayer.maxHurtTime;
+        }
+        @Override public void writeMaxHurtTime(int value) {
+            assertOwner();
+            // Cannot be repurposed as an old-world active pre-render Port.
+            // If another component changed the field, its value wins.
+            if (value<0 || value==NoHurtCamFieldActions.SENTINEL ||
+                oldPlayer.maxHurtTime!=NoHurtCamFieldActions.SENTINEL)
+                throw new IllegalStateException(
+                    "R377 cleanup-only Port cannot apply a stale sentinel");
+            oldPlayer.maxHurtTime=value;
+        }
+    }
+
     private void assertCurrent() {
         if (Thread.currentThread() != owner ||
             !minecraft.isCallingFromMinecraftThread() ||
