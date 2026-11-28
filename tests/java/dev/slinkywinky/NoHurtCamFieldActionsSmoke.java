@@ -28,6 +28,29 @@ public final class NoHurtCamFieldActionsSmoke {
             field=value;
         }
     }
+    // Test double for R377's Forge cleanup-only Port: it can restore a
+    // previously held MAX, but it cannot write a new sentinel.
+    private static final class OldCleanupPort
+            implements NoHurtCamFieldActions.Port {
+        private final FakePort old;
+        private final Thread owner=Thread.currentThread();
+        OldCleanupPort(FakePort source){old=source;}
+        private void ownerOnly() {
+            if(Thread.currentThread()!=owner)
+                throw new IllegalStateException("Foreign stale-player cleanup");
+        }
+        @Override public Object worldIdentity(){ownerOnly();return old.world;}
+        @Override public Object playerIdentity(){ownerOnly();return old.player;}
+        @Override public int readMaxHurtTime(){ownerOnly();return old.field;}
+        @Override public void writeMaxHurtTime(int value) {
+            ownerOnly();
+            if(value<0 || value==Integer.MAX_VALUE ||
+               old.field!=Integer.MAX_VALUE)
+                throw new IllegalStateException("Cleanup cannot apply MAX");
+            old.writeMaxHurtTime(value);
+        }
+    }
+
     private static FakePort port(int initial) {
         return new FakePort(new Object(),new Object(),initial);
     }
@@ -203,6 +226,28 @@ public final class NoHurtCamFieldActionsSmoke {
              "new player final cleanup failed");
         System.out.println("R375_SOURCE_ORDERED_PLAYER_HANDOFF_AND_RESTORE_PASS");
         System.out.println("R375_WRONG_OWNER_FAILED_RESTORE_AND_PHASE_REFUSAL_PASS");
+
+        // R377: after an actual world swap, the ordinary active-game Port
+        // is stale. A pre-captured cleanup-only old-player lease restores
+        // exactly the prior entity, and may not synthesize a fresh MAX.
+        NoHurtCamFieldActions oldWorldOwner=new NoHurtCamFieldActions();
+        FakePort previousPlayer=port(13);
+        oldWorldOwner.preRender(previousPlayer,200,true,true,true);
+        OldCleanupPort cleanup=new OldCleanupPort(previousPlayer);
+        FakePort replacementPlayer=port(6);
+        expectRefused(()->cleanup.writeMaxHurtTime(Integer.MAX_VALUE),
+            "restoration lease reapplied sentinel to old world");
+        got=oldWorldOwner.handoffPreRender(cleanup,200,
+            replacementPlayer,201,true,true,true);
+        need(got.admitted && got.wroteSentinel &&
+             previousPlayer.field==13 &&
+             replacementPlayer.field==Integer.MAX_VALUE,
+             "old-world cleanup/new-world apply ordering failed");
+        oldWorldOwner.close(replacementPlayer,201,true);
+        need(replacementPlayer.field==6 &&
+             !oldWorldOwner.hasPendingRestore(),
+             "replacement cleanup failed");
+        System.out.println("R377_STALE_PLAYER_RESTORATION_ONLY_PORT_PASS");
     }
     private NoHurtCamFieldActionsSmoke(){}
 }
