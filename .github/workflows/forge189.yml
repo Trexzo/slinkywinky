@@ -260,8 +260,10 @@ jobs:
           grep -Fq 'new ForgeNoHurtCamRenderTrial(Minecraft.getMinecraft())' "$forge"
           grep -Fq 'slinkywinky.r379NoHurtCamForgeTrial' "$forge"
           grep -Fq 'NoHurtCamRenderLease(6)' "$trial"
-          grep -Fq 'R379_REAL_FORGE_RENDER_START_FIELD_APPLIED' "$trial"
-          grep -Fq 'R379_REAL_FORGE_RENDER_FIELD_RESTORE_PASS' "$trial"
+          grep -Fq 'R380_REAL_FORGE_RENDER_START_FIELD_APPLIED' "$trial"
+          grep -Fq 'R380_REAL_FORGE_RENDER_FIELD_RESTORE_PASS' "$trial"
+          grep -Fq 'verifiedEnds!=6' "$trial"
+          grep -Fq 'activeFrame.readMaxHurtTime()!=expectedRestored' "$trial"
           grep -Fq 'source-ordered restore/apply' "$core"
           if grep -Fq 'new ForgeNoHurtCamFieldPort(' "$forge"; then
             echo 'R379 source field Port must not be built by regular preview' >&2
