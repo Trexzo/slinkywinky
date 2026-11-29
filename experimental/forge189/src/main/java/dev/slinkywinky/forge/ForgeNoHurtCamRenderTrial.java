@@ -34,8 +34,9 @@ public final class ForgeNoHurtCamRenderTrial {
     private final NoHurtCamRenderLease lease=new NoHurtCamRenderLease(6);
     private Object lastWorld,lastPlayer;
     private long generation;
-    private int menuTicks, admittedStarts;
+    private int menuTicks, admittedStarts, verifiedEnds, expectedRestored;
     private boolean worldRequested,frameOpen,finished,loggedStart;
+    private ForgeNoHurtCamFieldPort activeFrame;
 
     public ForgeNoHurtCamRenderTrial(Minecraft minecraft) {
         if (!Boolean.getBoolean(PROPERTY) || minecraft==null ||
@@ -88,18 +89,31 @@ public final class ForgeNoHurtCamRenderTrial {
         try {
             if (event.phase==TickEvent.Phase.END) {
                 if (!frameOpen)return;
+                // R380: the real vanilla renderer has just returned.
+                // A mere START write is not evidence that the sentinel
+                // survived the camera render. Verify the SAME player.
+                if (activeFrame==null ||
+                    activeFrame.readMaxHurtTime()!=Integer.MAX_VALUE)
+                    throw new IllegalStateException(
+                        "R380 sentinel missing after vanilla camera render");
+                ++verifiedEnds;
                 frameOpen=false;
                 if (!lease.end(true))
-                    throw new IllegalStateException("R379 render END unacknowledged");
+                    throw new IllegalStateException("R380 render END unacknowledged");
                 if (lease.closed()) {
                     finished=true;
                     if (admittedStarts!=6 || lease.ends()!=6 ||
-                        lease.hasPendingRestore())
-                        throw new IllegalStateException("R379 trial incomplete");
+                        verifiedEnds!=6 || lease.hasPendingRestore() ||
+                        activeFrame.readMaxHurtTime()!=expectedRestored)
+                        throw new IllegalStateException(
+                            "R380 original field not restored after renderer");
                     System.out.println("[SlinkyWinkyPreview] "+
-                        "R379_REAL_FORGE_RENDER_FIELD_RESTORE_PASS "+
-                        "frames="+admittedStarts+" gamePackets=0");
+                        "R380_REAL_FORGE_RENDER_FIELD_RESTORE_PASS "+
+                        "starts="+admittedStarts+" verifiedEnds="+verifiedEnds+
+                        " restoredValue="+expectedRestored+
+                        " modulePacketWrites=0");
                 }
+                activeFrame=null;
                 return;
             }
             if (event.phase!=TickEvent.Phase.START)return;
@@ -109,9 +123,12 @@ public final class ForgeNoHurtCamRenderTrial {
                 // world/player reference is needed to restore the old one.
                 if (admittedStarts>0) {
                     lease.close();
+                    if (lease.hasPendingRestore())
+                        throw new IllegalStateException(
+                            "R380 world-loss cleanup unconfirmed");
                     finished=true;
                     System.out.println("[SlinkyWinkyPreview] "+
-                        "R379_WORLD_LOSS_OLD_FIELD_RESTORE_PASS");
+                        "R380_WORLD_LOSS_OLD_FIELD_RESTORE_PASS");
                 }
                 return;
             }
@@ -125,17 +142,27 @@ public final class ForgeNoHurtCamRenderTrial {
                 lastPlayer=mc.thePlayer;
                 ++generation;
             }
+            final int before=current.readMaxHurtTime();
+            // The first trial frame must have a real non-sentinel value
+            // to restore. Never misattribute another module's MAX lease.
+            if (!loggedStart && before==Integer.MAX_VALUE)
+                throw new IllegalStateException(
+                    "R380 cannot attribute pre-existing MAX sentinel");
+            if (before!=Integer.MAX_VALUE)
+                expectedRestored=before;
             final NoHurtCamFieldActions.Port cleanup=current.restorationOnly();
             if (!lease.start(current,cleanup,generation,true,true))
-                throw new IllegalStateException("R379 source START refused");
+                throw new IllegalStateException("R380 source START refused");
+            if (current.readMaxHurtTime()!=Integer.MAX_VALUE)
+                throw new IllegalStateException(
+                    "R380 MAX write not observed before renderer");
+            activeFrame=current;
             frameOpen=true;
             ++admittedStarts;
             if (!loggedStart) {
                 loggedStart=true;
-                if (current.readMaxHurtTime()!=Integer.MAX_VALUE)
-                    throw new IllegalStateException("R379 sentinel not applied");
                 System.out.println("[SlinkyWinkyPreview] "+
-                    "R379_REAL_FORGE_RENDER_START_FIELD_APPLIED");
+                    "R380_REAL_FORGE_RENDER_START_FIELD_APPLIED");
             }
         } catch (RuntimeException | LinkageError error) {
             finished=true;
@@ -144,7 +171,7 @@ public final class ForgeNoHurtCamRenderTrial {
                 error.addSuppressed(cleanup);
             }
             System.err.println("[SlinkyWinkyPreview] "+
-                "R379_NO_HURT_CAM_SOURCE_TRIAL_FAIL "+error);
+                "R380_NO_HURT_CAM_SOURCE_TRIAL_FAIL "+error);
             throw error;
         }
     }
