@@ -1,0 +1,30 @@
+name: R380 isolated Forge render receipt validator
+
+on:
+  push:
+    branches:
+      - integration/openslinky-fd9c592-reference
+    paths:
+      - 'tools/verify_r380_no_hurt_cam_receipts.ps1'
+      - 'tests/test_r380_receipt_validator.ps1'
+      - '.github/workflows/r380-no-hurt-cam-receipt.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-receipt-negative-controls:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout reconstructed source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate R380 receipt parser and tamper rejection
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          & "$env:GITHUB_WORKSPACE\tests\test_r380_receipt_validator.ps1"
