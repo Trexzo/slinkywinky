@@ -78,8 +78,8 @@ The runtime's expected receipts are:
 
 - `R379_NO_HURT_CAM_TEMP_GATE_PASS`
 - `R379_LOCAL_WORLD_REQUESTED`
-- `R379_REAL_FORGE_RENDER_START_FIELD_APPLIED`
-- `R379_REAL_FORGE_RENDER_FIELD_RESTORE_PASS frames=6 gamePackets=0`
+- `R380_REAL_FORGE_RENDER_START_FIELD_APPLIED`
+- `R380_REAL_FORGE_RENDER_FIELD_RESTORE_PASS starts=6 verifiedEnds=6 restoredValue=<original> modulePacketWrites=0`
 
 These receipts are *runtime expectations*, **not proof** of an executed
 real in-world game trial unless observed from a standalone Forge process.
@@ -101,6 +101,45 @@ R207–R307 modes and their known hashes remain unchanged.
 **Do not launch without a reviewed current reobfuscated Forge JAR and
 independently verified SHA256.** The expected hash is deliberately
 required at invocation, not invented or prefilled in source.
+
+## R380: after-render readback and independent receipt validation
+
+The original R379 trial checked the MAX sentinel at render START and the
+owner lease's closed status after six END events. That was **insufficient
+evidence** that the actual vanilla camera renderer observed MAX or that
+the player's field was restored to its prior value.
+
+`ForgeNoHurtCamRenderTrial` now:
+
+- Reads the **same Minecraft player field immediately after vanilla
+  rendering** on *each* of the six RenderTickEvent.END callbacks; all six
+  must still be `Integer.MAX_VALUE`.
+- Captures the most recent nonsentinel pre-render field value as the
+  expected restoration baseline (including a competing real field update).
+- After the sixth END closes the bounded owner lease, checks the real
+  player's `maxHurtTime` equals that baseline, that the owner has no
+  pending restore, and that START and verified END counts both equal six.
+- Refuses a pre-owned MAX sentinel during the initial trial, so another
+  component's field lease is not misattributed to No Hurt Cam. A failed
+  post-render readback goes through fail-closed restoration.
+
+New verified source receipt (only after the actual game callback runs):
+
+`R380_REAL_FORGE_RENDER_FIELD_RESTORE_PASS starts=6 verifiedEnds=6 restoredValue=N modulePacketWrites=0`
+
+`tools/verify_r380_no_hurt_cam_receipts.ps1` is read-only and requires
+the exact 64-hex reviewed JAR digest, staged JAR fingerprint, a direct
+TEMP-only R379 instance, the R379 preflight opt-in and four unique,
+correctly ordered actual log receipts. Missing/duplicate/reordered
+markers, failed field restoration and wrong staged JAR are rejected.
+`tests/test_r380_receipt_validator.ps1` and the separate Windows
+PowerShell 5.1 workflow exercise **synthetic parser fixtures only**,
+including negative controls; these are not presented as a live game run.
+
+**The actual R379/R380 isolated Minecraft process has not been run
+by GitHub CI**. A Forge JAR build and Java8 unit tests cannot substitute
+for the isolated runtime receipts. Camera *visual* fidelity also remains
+unproven without an actual hurt animation/camera comparison.
 
 ## Acceptance and remaining fidelity gaps
 
