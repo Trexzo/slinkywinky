@@ -275,6 +275,12 @@ public final class ForgePreview {
             FMLCommonHandler.instance().bus().register(
                 new ForgeAntiDebuffWorldTrial(Minecraft.getMinecraft()));
         }
+        // R391: exclusive, explicitly gated native JNI -> actual field
+        // acceptance. This is separate from R386 and never ordinary gameplay.
+        if (Boolean.getBoolean("slinkywinky.r391NativeAntiDebuffForgeTrial")) {
+            FMLCommonHandler.instance().bus().register(
+                new ForgeR391NativeAntiDebuffWorldTrial(Minecraft.getMinecraft()));
+        }
         System.out.println("[SlinkyWinkyPreview] initialized - " +
             (R212_ACTION_TEST ? "isolated R212 action-trial mode" : "read-only"));
         if (R212_ACTION_TEST) {
