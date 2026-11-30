@@ -34,6 +34,14 @@ public final class SprintObservationProbe implements AutoCloseable {
         long handle, long[] clocks, int[] flags,
         double[] coordinates, float[] rotation, float[] movement,
         int[] moduleContext, float[] passiveNoSlowSettings);
+    // R389: extended, opt-in typed event-18 policy proposals; legacy ABI stays.
+    private static native float[] nativeObserveFourModules(
+        long handle, long[] clocks, int[] flags,
+        double[] coordinates, float[] rotation, float[] movement,
+        int[] moduleContext, float[] passiveNoSlowSettings,
+        int[] antiDebuffContext);
+    private static native void nativeSetAntiDebuffSettings(
+        long handle, boolean blindness, boolean nausea);
 
     public static final class Decision {
         public final boolean admitted, worldReady, sessionTransition;
@@ -67,12 +75,18 @@ public final class SprintObservationProbe implements AutoCloseable {
     public static final String MODULE_NAME = "Sprint";
     public static final String NO_JUMP_DELAY = "No Jump Delay";
     public static final String NO_SLOW = "No Slow";
+    public static final String ANTI_DEBUFF = "Anti Debuff";
     private static final String[] CONTROLLED_MODULES = {
         NO_JUMP_DELAY, NO_SLOW, MODULE_NAME
     };
 
     public static String[] controlledModuleNames() {
         return CONTROLLED_MODULES.clone();
+    }
+
+    /** R389 four-owner catalogue; older three-module JNI snapshots retained. */
+    public static String[] expandedControlledModuleNames() {
+        return new String[]{ NO_JUMP_DELAY, NO_SLOW, MODULE_NAME, ANTI_DEBUFF };
     }
 
     public static final class StrafeDecision {
@@ -229,6 +243,25 @@ public final class SprintObservationProbe implements AutoCloseable {
         return result;
     }
 
+    // R389: copy-only native acknowledgement, not preview UI state.
+    public synchronized ControlState[] expandedModuleStates() {
+        assertOwner();
+        assertOpen();
+        String[] names = expandedControlledModuleNames();
+        ControlState[] states = new ControlState[names.length];
+        for (int i = 0; i < names.length; ++i)
+            states[i] = new ControlState(
+                nativeModuleControlState(handle, names[i]), names[i]);
+        return states;
+    }
+
+    public synchronized void setAntiDebuffSettings(
+            boolean blindness, boolean nausea) {
+        assertOwner();
+        assertOpen();
+        nativeSetAntiDebuffSettings(handle, blindness, nausea);
+    }
+
     public synchronized void setNoSlowSettings(
             float bow, float sword, float consumable) {
         assertOwner();
@@ -267,6 +300,51 @@ public final class SprintObservationProbe implements AutoCloseable {
             moduleContext, passiveNoSlowSettings));
     }
 
+    /**
+     * R389 experimental native event-18 read-only proposals.
+     * antiDebuffContext: [sourceEvent, independentlyAuthenticated,
+     * blindnessSetting, nauseaSetting, blindnessEffectActive].
+     * [0,0,0,0,0] means no event on an absent-world frame.
+     * [18,1,...] is a caller assertion, NOT original-source attestation.
+     */
+    public synchronized FourModuleDecision observeFourModules(
+            long[] clocks, int[] flags, double[] coordinates,
+            float[] rotation, float[] movement,
+            int[] moduleContext, float[] passiveNoSlowSettings,
+            int[] antiDebuffContext) {
+        assertOwner();
+        assertOpen();
+        if (clocks == null || clocks.length != 2 ||
+            flags == null || flags.length != 8 ||
+            coordinates == null || coordinates.length != 6 ||
+            rotation == null || rotation.length != 2 ||
+            movement == null || movement.length != 3 ||
+            moduleContext == null || moduleContext.length != 5 ||
+            passiveNoSlowSettings == null || passiveNoSlowSettings.length != 3 ||
+            antiDebuffContext == null || antiDebuffContext.length != 5)
+            throw new IllegalArgumentException("Invalid R389 typed module frame");
+        return new FourModuleDecision(nativeObserveFourModules(
+            handle, clocks, flags, coordinates, rotation, movement,
+            moduleContext, passiveNoSlowSettings, antiDebuffContext));
+    }
+
+    public static final class FourModuleDecision {
+        public final ModuleDecision existing;
+        public final boolean clearBlindnessDuration, clearPortalFields;
+        private FourModuleDecision(float[] values) {
+            if (values == null || values.length != 17 ||
+                (values[15] != 0 && values[15] != 1) ||
+                (values[16] != 0 && values[16] != 1))
+                throw new IllegalStateException("R389 invalid native decision ABI");
+            existing = new ModuleDecision(Arrays.copyOf(values,15));
+            clearBlindnessDuration = values[15] == 1;
+            clearPortalFields = values[16] == 1;
+            if (!existing.sprint.admitted &&
+                (clearBlindnessDuration || clearPortalFields))
+                throw new IllegalStateException("Unadmitted Anti Debuff proposal");
+        }
+    }
+
     public static final class ModuleDecision {
         public final Decision sprint;
         public final boolean hasJumpTicks, noSlowEvaluated, replaceInput;
@@ -299,7 +377,7 @@ public final class SprintObservationProbe implements AutoCloseable {
 
     private static void requireKnownModule(String name) {
         if (!MODULE_NAME.equals(name) && !NO_JUMP_DELAY.equals(name) &&
-            !NO_SLOW.equals(name))
+            !NO_SLOW.equals(name) && !ANTI_DEBUFF.equals(name))
             throw new IllegalArgumentException("Unknown canonical module name");
     }
 
