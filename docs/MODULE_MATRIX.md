@@ -56,7 +56,7 @@ Reference: user-supplied native C++ archive (not an authenticated commercial rel
 | utility | `refill` | Offline C++ controller (27-slot classification and capacity subset) | Recover remaining original policy and lifecycle; no host actions |
 | utility | `teams` | Offline C++ Teams color policy + event-0 bridge (no relationship writes) | Validate owner-safe player-list snapshots and original callback priority |
 | utility | `timer` | Offline C++ controller (no verified live integration) | Validate host event timing, settings and world-owner lifecycle |
-| visual | `anti_debuff` | Offline C++ event-18 proposal + source-backed Java 8 blindness/portal field action and typed inactive Forge 1.8.9 Port (R382/R383; source CI pending) | Authenticate native event-18 phase/priority and original settings, validate isolated in-world field behavior, wire native owner/ClickGUI |
+| visual | `anti_debuff` | Offline C++ event-18 proposal + real Forge 1.8.9 singleplayer blindness/portal field actions PASS (R386; 4 phases; original event-18 dispatch simulated, standalone injector not tested) | Authenticate native event-18 phase/priority and original settings, validate isolated in-world field behavior, wire native owner/ClickGUI |
 | visual | `block_esp` | Offline C++ controller (synthetic resource lifecycle only) | Recover original settings and rendering; no world scanning |
 | visual | `chams` | Offline C++ original relationship mask + Graphics begin/end policy | Recover actual RenderConstants offsets and verify vanilla render-entity invocation/restore |
 | visual | `chest_esp` | Offline source event-0 collector + event-6 draw-plan (no GL or game hookup) | Validate Forge loaded-tile snapshots, GUI settings and renderer integration |
