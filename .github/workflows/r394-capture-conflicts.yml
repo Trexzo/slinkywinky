@@ -77,3 +77,4 @@ jobs:
           name: r394-every-merge-conflict-and-both-sources
           path: ${{ runner.temp }}/r394-merge-conflict-bundle
           retention-days: 14
+          include-hidden-files: true
