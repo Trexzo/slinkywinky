@@ -13,7 +13,12 @@ set(smoke "${PROJECT_ROOT}/tests/java/dev/slinkywinky/SprintObservationProbeSmok
 # regression to the same reproducible Java/native smoke environment.
 set(action_owner "${PROJECT_ROOT}/java/dev/slinkywinky/OwnedModuleActions.java")
 set(action_smoke "${PROJECT_ROOT}/tests/java/dev/slinkywinky/OwnedModuleActionsSmoke.java")
-foreach(source "${wrapper}" "${smoke}" "${action_owner}" "${action_smoke}")
+# R390: exact native acknowledgement through the existing first-party field
+# owner, exercised only with a disposable mock Port (no Minecraft process).
+set(debuff_actions "${PROJECT_ROOT}/java/dev/slinkywinky/AntiDebuffFieldActions.java")
+set(debuff_handoff "${PROJECT_ROOT}/java/dev/slinkywinky/NativeAntiDebuffFieldBridge.java")
+foreach(source "${wrapper}" "${smoke}" "${action_owner}" "${action_smoke}"
+       "${debuff_actions}" "${debuff_handoff}")
   if(NOT EXISTS "${source}")
     message(FATAL_ERROR "R204 missing Java source: ${source}")
   endif()
@@ -21,6 +26,7 @@ endforeach()
 execute_process(
   COMMAND "${JAVA_COMPILER}" -source 8 -target 8 -d "${stage}"
           "${wrapper}" "${smoke}" "${action_owner}" "${action_smoke}"
+          "${debuff_actions}" "${debuff_handoff}"
   RESULT_VARIABLE javac_result
   OUTPUT_VARIABLE javac_stdout
   ERROR_VARIABLE javac_stderr
@@ -36,7 +42,9 @@ execute_process(
   ERROR_VARIABLE java_stderr
 )
 if(NOT java_result EQUAL 0 OR
-   NOT java_stdout MATCHES "R204_JAVA8_NATIVE_SPRINT_OBSERVATION_ROUNDTRIP_PASS")
+   NOT java_stdout MATCHES "R204_JAVA8_NATIVE_SPRINT_OBSERVATION_ROUNDTRIP_PASS" OR
+   NOT java_stdout MATCHES "R389_JAVA8_FOUR_MODULE_NATIVE_OWNER_PASS" OR
+   NOT java_stdout MATCHES "R390_JAVA8_NATIVE_ACK_TO_FIELD_PORT_PASS")
   message(FATAL_ERROR "R204 read-only JNI test failed (${java_result}): ${java_stdout}\n${java_stderr}")
 endif()
 message(STATUS "${java_stdout}")
