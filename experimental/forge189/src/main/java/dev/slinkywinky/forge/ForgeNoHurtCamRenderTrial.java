@@ -112,6 +112,15 @@ public final class ForgeNoHurtCamRenderTrial {
                         "starts="+admittedStarts+" verifiedEnds="+verifiedEnds+
                         " restoredValue="+expectedRestored+
                         " modulePacketWrites=0");
+                    // R381: exit the *isolated ForgeGradle client* only
+                    // after six real renderer END readbacks and restoration.
+                    // Ordinary preview and the independent R379 launcher
+                    // never request automatic application shutdown.
+                    if (Boolean.getBoolean("slinkywinky.r381ExitAfterProof")) {
+                        System.out.println("[SlinkyWinkyPreview] "+
+                            "R381_DEV_CLIENT_CLEAN_EXIT_AFTER_FIELD_RESTORE_PASS");
+                        mc.shutdown();
+                    }
                 }
                 activeFrame=null;
                 return;
