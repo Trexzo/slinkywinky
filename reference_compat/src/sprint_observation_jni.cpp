@@ -64,8 +64,10 @@ namespace {
 jfloatArray observe_modules(
     JNIEnv* env, jlong id, jlongArray clocks, jintArray flags,
     jdoubleArray coords, jfloatArray angles, jfloatArray movement,
-    jintArray module_context, jfloatArray passive_no_slow_settings) {
+    jintArray module_context, jfloatArray passive_no_slow_settings,
+    jintArray anti_debuff_flags) {
     const bool extended = module_context || passive_no_slow_settings;
+    const bool four_module = anti_debuff_flags != nullptr;
     if (!clocks || !flags || !coords || !angles || !movement ||
         env->GetArrayLength(clocks) != 2 ||
         env->GetArrayLength(flags) != 8 ||
@@ -74,13 +76,15 @@ jfloatArray observe_modules(
         env->GetArrayLength(movement) != 3 ||
         (extended && (!module_context || !passive_no_slow_settings ||
           env->GetArrayLength(module_context) != 5 ||
-          env->GetArrayLength(passive_no_slow_settings) != 3))) {
+          env->GetArrayLength(passive_no_slow_settings) != 3)) ||
+        (four_module && (!extended ||
+          env->GetArrayLength(anti_debuff_flags) != 5))) {
         throw_java(env, "java/lang/IllegalArgumentException",
                    "Invalid module observation array dimensions");
         return nullptr;
     }
     jlong clock[2] = {};
-    jint flag[8] = {}, extra[5] = {};
+    jint flag[8] = {}, extra[5] = {}, anti[5] = {};
     jdouble xyz[6] = {};
     jfloat rot[2] = {}, move[3] = {}, passive[3] = {};
     env->GetLongArrayRegion(clocks, 0, 2, clock);
@@ -92,6 +96,8 @@ jfloatArray observe_modules(
         env->GetIntArrayRegion(module_context, 0, 5, extra);
         env->GetFloatArrayRegion(passive_no_slow_settings, 0, 3, passive);
     }
+    if (four_module)
+        env->GetIntArrayRegion(anti_debuff_flags, 0, 5, anti);
     if (env->ExceptionCheck()) return nullptr;
     if (clock[0] < 0 || clock[1] <= 0 ||
         flag[0] < 0 || flag[0] > 7) {
@@ -121,6 +127,19 @@ jfloatArray observe_modules(
                        "Inconsistent No Jump Delay / No Slow player inputs");
             return nullptr;
         }
+    }
+
+    // R389: caller must explicitly supply the source event slot. The
+    // flag is a typed admission assertion, not a recovered original hook.
+    if (four_module &&
+        (!boolean_flag(anti[1]) || !boolean_flag(anti[2]) ||
+         !boolean_flag(anti[3]) || !boolean_flag(anti[4]) ||
+         !((anti[0] == 0 && anti[1] == 0) ||
+           (anti[0] == 18 && anti[1] == 1)) ||
+         (anti[1] == 1 && !player))) {
+        throw_java(env, "java/lang/IllegalArgumentException",
+                   "Unauthenticated or contradictory Anti Debuff event-18 flags");
+        return nullptr;
     }
 
     try {
@@ -162,11 +181,16 @@ jfloatArray observe_modules(
             no_slow.settings = {passive[0],passive[1],passive[2]};
             tick.no_slow = no_slow;
         }
+        if (four_module && anti[1] == 1) {
+            tick.anti_debuff = slinkywinky::reference_compat::AntiDebuffInput{
+                anti[2] == 1, anti[3] == 1, anti[4] == 1};
+            tick.anti_debuff_event_authenticated = true;
+        }
         const auto result = it->second->observe(tick);
         // R211 appends six fields after the exact original nine:
         // jumpProposalPresent, jumpTicks, noSlowPolicyEvaluated,
         // noSlowReplaceInput, noSlowStrafe, noSlowForward.
-        const jfloat values[15] = {
+        const jfloat values[17] = {
             result.admitted ? 1.0f : 0.0f,
             result.world_ready ? 1.0f : 0.0f,
             result.session_transition ? 1.0f : 0.0f,
@@ -181,9 +205,16 @@ jfloatArray observe_modules(
             result.no_slow.has_value() ? 1.0f : 0.0f,
             result.no_slow && result.no_slow->replace_input ? 1.0f : 0.0f,
             result.no_slow ? result.no_slow->strafe : 0.0f,
-            result.no_slow ? result.no_slow->forward : 0.0f
+            result.no_slow ? result.no_slow->forward : 0.0f,
+            result.anti_debuff &&
+                result.anti_debuff->proposed_blindness_duration.has_value()
+                ? 1.0f : 0.0f,
+            result.anti_debuff &&
+                result.anti_debuff->proposed_time_in_portal.has_value() &&
+                result.anti_debuff->proposed_prev_time_in_portal.has_value()
+                ? 1.0f : 0.0f
         };
-        const jsize count = extended ? 15 : 9;
+        const jsize count = four_module ? 17 : (extended ? 15 : 9);
         jfloatArray output = env->NewFloatArray(count);
         if (output) env->SetFloatArrayRegion(output, 0, count, values);
         return output;
@@ -201,7 +232,7 @@ Java_dev_slinkywinky_SprintObservationProbe_nativeObserve(
     jlongArray clocks, jintArray flags,
     jdoubleArray coords, jfloatArray angles, jfloatArray movement) {
     return observe_modules(env, id, clocks, flags, coords, angles, movement,
-                           nullptr, nullptr);
+                           nullptr, nullptr, nullptr);
 }
 
 extern "C" JNIEXPORT jfloatArray JNICALL
@@ -211,7 +242,20 @@ Java_dev_slinkywinky_SprintObservationProbe_nativeObserveModules(
     jfloatArray angles, jfloatArray movement,
     jintArray module_context, jfloatArray passive_no_slow_settings) {
     return observe_modules(env, id, clocks, flags, coords, angles, movement,
-                           module_context, passive_no_slow_settings);
+                           module_context, passive_no_slow_settings,
+                           nullptr);
+}
+
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_dev_slinkywinky_SprintObservationProbe_nativeObserveFourModules(
+    JNIEnv* env, jclass, jlong id,
+    jlongArray clocks, jintArray flags, jdoubleArray coords,
+    jfloatArray angles, jfloatArray movement,
+    jintArray module_context, jfloatArray passive_no_slow_settings,
+    jintArray anti_debuff_flags) {
+    return observe_modules(env, id, clocks, flags, coords, angles, movement,
+                           module_context, passive_no_slow_settings,
+                           anti_debuff_flags);
 }
 
 // R210: stable first-party module-control JNI ABI; no Minecraft actions.
@@ -288,7 +332,8 @@ bool extract_module_name(JNIEnv* env, jstring name, std::string& out) {
     if (!utf8) return false;
     out.assign(utf8);
     env->ReleaseStringUTFChars(name, utf8);
-    if (out != "Sprint" && out != "No Jump Delay" && out != "No Slow") {
+    if (out != "Sprint" && out != "No Jump Delay" &&
+        out != "No Slow" && out != "Anti Debuff") {
         throw_java(env, "java/lang/IllegalArgumentException",
                    "Unknown canonical module name");
         return false;
@@ -328,6 +373,20 @@ Java_dev_slinkywinky_SprintObservationProbe_nativeSetNoSlowSettings(
         !it->second->configure_no_slow({bow,sword,consumable})) {
         throw_java(env, "java/lang/IllegalStateException",
                    "No Slow settings refused or foreign owner thread");
+    }
+}
+
+// R389: owner-bound settings; no Minecraft write or game event synthesis.
+extern "C" JNIEXPORT void JNICALL
+Java_dev_slinkywinky_SprintObservationProbe_nativeSetAntiDebuffSettings(
+    JNIEnv* env, jclass, jlong id, jboolean blindness, jboolean nausea) {
+    std::lock_guard<std::mutex> lock(g_sessions_mutex);
+    const auto it = g_sessions.find(id);
+    if (it == g_sessions.end() ||
+        !it->second->configure_anti_debuff(
+            blindness == JNI_TRUE, nausea == JNI_TRUE)) {
+        throw_java(env, "java/lang/IllegalStateException",
+                   "Anti Debuff settings refused or foreign native owner");
     }
 }
 
