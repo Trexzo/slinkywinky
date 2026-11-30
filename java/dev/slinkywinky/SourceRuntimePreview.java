@@ -125,6 +125,12 @@ public final class SourceRuntimePreview implements AutoCloseable {
         public final long world,player,generation,tick;
         public final int opcode,sourceEvent;
         private final double[] values;
+        // R393: a native receipt is bound to the Java owner thread that
+        // performed its authenticated first-party JNI dispatch.
+        private final Thread issuingOwner=Thread.currentThread();
+        public boolean ownedByCurrentThread(){
+            return Thread.currentThread()==issuingOwner;
+        }
         private Receipt(long[] identity,int op,double[] nativeResult){
             world=identity[0];player=identity[1];
             generation=identity[2];tick=identity[3];
