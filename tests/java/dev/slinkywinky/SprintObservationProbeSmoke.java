@@ -266,6 +266,91 @@ public final class SprintObservationProbeSmoke {
             "toggles=3 native_callbacks=4 typed_events=17,21 " +
             "settings=1 world_reentry=1 wrong_thread=1 actions=0");
 
+        // R389: actually cross Java 8 -> JNI -> C++ original native module
+        // manager for fourth independently selectable Anti Debuff event-18
+        // policy. These are value-only proposals, not actual game field writes.
+        try (SprintObservationProbe session = new SprintObservationProbe()) {
+            check(session.moduleStates().length == 3 &&
+                  session.expandedModuleStates().length == 4 &&
+                  SprintObservationProbe.ANTI_DEBUFF.equals(
+                      session.expandedModuleStates()[3].moduleName),
+                  "R389 legacy ABI or four-module owner catalogue drift");
+            session.setModuleEnabled(SprintObservationProbe.ANTI_DEBUFF,true);
+            session.setAntiDebuffSettings(true,false);
+            final int[] inWorld = {3,0,0,0,0,0,0,0};
+            final int[] extra = {1,0,0,0,-1};
+            final float[] slow = {1.0f,1.0f,1.0f};
+            SprintObservationProbe.FourModuleDecision decision =
+                session.observeFourModules(new long[]{9000,60},inWorld,
+                    new double[6],new float[2],new float[3],extra,slow,
+                    new int[]{18,1,0,0,1});
+            check(decision.existing.sprint.admitted &&
+                  decision.clearBlindnessDuration && !decision.clearPortalFields &&
+                  session.moduleState(SprintObservationProbe.ANTI_DEBUFF).activeInWorld &&
+                  session.moduleState(SprintObservationProbe.ANTI_DEBUFF).settingsOverride,
+                  "native Anti Debuff field proposal/owner acknowledgement missing");
+
+            boolean wrongSourceRefused=false;
+            try {
+                session.observeFourModules(new long[]{9001,60},inWorld,
+                    new double[6],new float[2],new float[3],extra,slow,
+                    new int[]{17,1,1,1,1});
+            } catch(IllegalArgumentException expected) {wrongSourceRefused=true;}
+            check(wrongSourceRefused,"invented source event was admitted");
+            decision=session.observeFourModules(new long[]{9001,60},inWorld,
+                new double[6],new float[2],new float[3],extra,slow,
+                new int[]{18,1,1,1,1});
+            check(decision.existing.sprint.admitted &&
+                  decision.clearBlindnessDuration && !decision.clearPortalFields,
+                  "invalid event poisoned owner clock or settings");
+
+            session.setAntiDebuffSettings(false,true);
+            decision=session.observeFourModules(new long[]{9002,60},inWorld,
+                new double[6],new float[2],new float[3],extra,slow,
+                new int[]{18,1,1,1,0});
+            check(decision.existing.sprint.admitted &&
+                  !decision.clearBlindnessDuration && decision.clearPortalFields,
+                  "independent native nausea setting not applied");
+            session.setModuleEnabled(SprintObservationProbe.ANTI_DEBUFF,false);
+            decision=session.observeFourModules(new long[]{9003,60},inWorld,
+                new double[6],new float[2],new float[3],extra,slow,
+                new int[]{18,1,1,1,1});
+            check(decision.existing.sprint.admitted &&
+                  !decision.clearBlindnessDuration && !decision.clearPortalFields &&
+                  !session.moduleState(SprintObservationProbe.ANTI_DEBUFF).activeInWorld,
+                  "disabled module still emitted native callback proposal");
+
+            session.setModuleEnabled(SprintObservationProbe.ANTI_DEBUFF,true);
+            decision=session.observeFourModules(new long[]{9004,61},new int[8],
+                new double[6],new float[2],new float[3],
+                new int[]{0,0,0,0,-1},slow,new int[5]);
+            check(decision.existing.sprint.admitted &&
+                  !decision.existing.sprint.worldReady &&
+                  !session.moduleState(SprintObservationProbe.ANTI_DEBUFF).activeInWorld &&
+                  session.moduleState(SprintObservationProbe.ANTI_DEBUFF).requestedEnabled,
+                  "world retirement lost selection or retained active callback");
+            decision=session.observeFourModules(new long[]{9005,62},inWorld,
+                new double[6],new float[2],new float[3],extra,slow,
+                new int[]{18,1,1,1,1});
+            check(decision.existing.sprint.admitted &&
+                  decision.clearPortalFields &&
+                  !decision.clearBlindnessDuration &&
+                  session.moduleState(SprintObservationProbe.ANTI_DEBUFF).worldGeneration==62,
+                  "world re-entry did not restore native module selection");
+
+            final boolean[] foreignDenied={false};
+            Thread outsider=new Thread(() -> {
+                try {session.setAntiDebuffSettings(true,true);}
+                catch(IllegalStateException expected){foreignDenied[0]=true;}
+            });
+            outsider.start(); outsider.join();
+            check(foreignDenied[0],
+                  "foreign thread changed canonical Anti Debuff settings");
+        }
+        System.out.println("R389_JAVA8_FOUR_MODULE_NATIVE_OWNER_PASS " +
+            "native_event18=POLICY_ONLY original_hook=UNVERIFIED " +
+            "toggle=1 settings=1 world_reentry=1 foreign_owner_refused=1");
+
         // R224: same owner, same native session and admitted world
         // generation. This is a pure Strafe decision, never a game action.
         try (SprintObservationProbe source = new SprintObservationProbe()) {
