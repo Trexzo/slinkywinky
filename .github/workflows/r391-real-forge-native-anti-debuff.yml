@@ -12,6 +12,7 @@ on:
       - 'java/dev/slinkywinky/AntiDebuffFieldActions.java'
       - 'java/dev/slinkywinky/NativeAntiDebuffFieldBridge.java'
       - 'java/dev/slinkywinky/SprintObservationProbe.java'
+      - 'java/dev/slinkywinky/SourceRuntimePreview.java'
       - 'tests/java/dev/slinkywinky/SprintObservationProbeSmoke.java'
       - 'tests/run_r204_sprint_observation_jni.cmake'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR391NativeAntiDebuffWorldTrial.java'
@@ -96,7 +97,7 @@ jobs:
               "R391_REAL_NATIVE_BOTH_WRITES_PASS",
               "R391_REAL_NATIVE_BLINDNESS_ONLY_PASS",
               "R391_REAL_NATIVE_NAUSEA_ONLY_PASS",
-              "R391_REAL_NATIVE_REFUSALS_PASS event18=SIMULATED nativeJNI=REAL originalInjector=NOT_TESTED",
+              "R391_REAL_NATIVE_REFUSALS_PASS event18=SIMULATED nativeJNI=REAL sourceJNIE18=REAL originalInjector=NOT_TESTED",
               "R391_NATIVE_CLEAN_EXIT_PASS",
           ]
           last=-1
@@ -110,7 +111,7 @@ jobs:
           if "BUILD SUCCESSFUL" not in data:
               raise SystemExit("R391 ForgeGradle client failed or never exited")
           print("R391_REAL_FORGE_189_NATIVE_OWNER_FIELD_ACCEPTANCE_PASS")
-          print("R391_PROOF=NATIVE_JNI_CPLUSPLUS_TO_ACTUAL_MINECRAFT_FIELDS")
+          print("R391_PROOF=SOURCE_EVENT18_JNI_TO_NATIVE_ACK_TO_REAL_FIELDS")
           print("R391_ORIGINAL_EVENT18=SIMULATED_NOT_AUTHENTICATED")
           print("R391_STANDALONE_INJECTOR=NOT_TESTED")
           PY
@@ -124,6 +125,7 @@ jobs:
             echo "SOURCE_COMMIT=${GITHUB_SHA}"
             echo "GAME=MINECRAFT_1_8_9_FORGEGRADLE_TEMP_LOCAL"
             echo "JNI_LIBRARY=COMPILED_FROM_SAME_CHECKED_OUT_SOURCE"
+            echo "SOURCE_EVENT18_RECEIPT=NATIVE_JNI_FIRSTPARTY"
             echo "ORIGINAL_EVENT18=SIMULATED_NOT_VERIFIED"
             echo "PRODUCTION_STANDALONE_INJECTOR=NOT_TESTED"
           } > r391-native-acceptance-receipt.txt
