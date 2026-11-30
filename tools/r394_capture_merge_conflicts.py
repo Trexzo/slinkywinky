@@ -65,7 +65,9 @@ def run(source_root, target, outdir, gui_ref, gameplay_ref):
     git(source_root, "worktree", "add", "--detach", str(target), gameplay_sha)
     try:
         # --no-commit is intentional, and this worktree never becomes a branch.
-        merge = git(target, "merge", "--no-commit", "--no-ff",
+        merge = git(target, "-c", "user.name=R394 CI disposable merge",
+                    "-c", "user.email=r394-disposable@localhost.invalid",
+                    "merge", "--no-commit", "--no-ff",
                     gui_sha, allowed=(0, 1))
         unresolved = git(target, "diff", "--name-only", "--diff-filter=U", "-z")
         conflicts = {
