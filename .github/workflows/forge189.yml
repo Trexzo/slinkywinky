@@ -16,6 +16,8 @@ on:
       - 'java/dev/slinkywinky/SourceAttackEventFence.java'
       - 'java/dev/slinkywinky/SourceCandidateField189.java'
       - 'java/dev/slinkywinky/NoHurtCamFieldActions.java'
+      - 'java/dev/slinkywinky/AntiDebuffFieldActions.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeAntiDebuffFieldPort.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamRenderTrial.java'
       - 'java/dev/slinkywinky/NoHurtCamRenderLease.java'
@@ -32,6 +34,8 @@ on:
       - 'java/dev/slinkywinky/SourceAttackEventFence.java'
       - 'java/dev/slinkywinky/SourceCandidateField189.java'
       - 'java/dev/slinkywinky/NoHurtCamFieldActions.java'
+      - 'java/dev/slinkywinky/AntiDebuffFieldActions.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeAntiDebuffFieldPort.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamRenderTrial.java'
       - 'java/dev/slinkywinky/NoHurtCamRenderLease.java'
@@ -69,6 +73,8 @@ on:
       - 'java/dev/slinkywinky/SourceAttackEventFence.java'
       - 'java/dev/slinkywinky/SourceCandidateField189.java'
       - 'java/dev/slinkywinky/NoHurtCamFieldActions.java'
+      - 'java/dev/slinkywinky/AntiDebuffFieldActions.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeAntiDebuffFieldPort.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamRenderTrial.java'
       - 'java/dev/slinkywinky/NoHurtCamRenderLease.java'
@@ -85,6 +91,8 @@ on:
       - 'java/dev/slinkywinky/SourceAttackEventFence.java'
       - 'java/dev/slinkywinky/SourceCandidateField189.java'
       - 'java/dev/slinkywinky/NoHurtCamFieldActions.java'
+      - 'java/dev/slinkywinky/AntiDebuffFieldActions.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeAntiDebuffFieldPort.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamRenderTrial.java'
       - 'java/dev/slinkywinky/NoHurtCamRenderLease.java'
@@ -189,6 +197,10 @@ jobs:
             dev/slinkywinky/SourceAttackEventFence.class \
             dev/slinkywinky/SourceCandidateField189.class \
             dev/slinkywinky/NoHurtCamFieldActions.class \
+            dev/slinkywinky/AntiDebuffFieldActions.class \
+            dev/slinkywinky/AntiDebuffFieldActions\$Port.class \
+            dev/slinkywinky/AntiDebuffFieldActions\$Result.class \
+            dev/slinkywinky/forge/ForgeAntiDebuffFieldPort.class \
             dev/slinkywinky/NoHurtCamFieldActions\$Port.class \
             dev/slinkywinky/NoHurtCamFieldActions\$Result.class \
             dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.class \
@@ -251,6 +263,17 @@ jobs:
           host=java/dev/slinkywinky/SourceWorldReadOnlyHost.java
           # R376: typed field Port is packaged for future isolated source
           # attestation, but normal ForgePreview never instantiates it.
+          # R383: the original event-18 Anti Debuff field capability is
+          # compiled, but the normal Forge preview cannot enable it.
+          debuff=experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeAntiDebuffFieldPort.java
+          grep -Fq 'field_76460_b' "$debuff"
+          grep -Fq 'Potion.blindness' "$debuff"
+          grep -Fq 'player.timeInPortal=0.0F' "$debuff"
+          grep -Fq 'player.prevTimeInPortal=0.0F' "$debuff"
+          if grep -Fq 'new ForgeAntiDebuffFieldPort(' "$forge"; then
+            echo 'R383 Anti Debuff requires an independently authenticated source event18' >&2
+            exit 1
+          fi
           nohurt=experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.java
           grep -Fq 'player.maxHurtTime=value;' "$nohurt"
           grep -Fq 'oldPlayer.maxHurtTime=value;' "$nohurt"
