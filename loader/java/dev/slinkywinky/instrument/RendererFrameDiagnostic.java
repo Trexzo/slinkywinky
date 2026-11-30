@@ -287,6 +287,25 @@ public final class RendererFrameDiagnostic {
             // registering a bytecode-changing transformer. Never draw.
             evidence=contextDllPath==null?null:
                 RendererWglEvidence.open(contextDllPath,renderOverlay,multiFrame,scriptedVisibility,manualVisibility,retainedPreview,operatorMenu,windowAudit);
+            if(windowAudit || retainedPreview) {
+                // R173/R238: resolve the unique ALREADY LOADED original ave
+                // class after R73 has pinned the full ave/bfk bytecode.
+                // No class is redefined, no screen is opened or closed.
+                Class<?> game=null;
+                for(Class<?> loaded:instrumentation.getAllLoadedClasses()) {
+                    if("ave".equals(loaded.getName())) {
+                        if(game!=null)
+                            throw new IllegalStateException(
+                                "R173 multiple original GUI game owners");
+                        game=loaded;
+                    }
+                }
+                if(game==null || game.getClassLoader()!=loader ||
+                   !evidence.bindOriginalGuiObserver(
+                       OriginalGuiScreenProbe.bind(game,loader)))
+                    throw new IllegalStateException(
+                        "R238 original GUI screen read-only binding refused");
+            }
         } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
             // The read-only class inspector may still be installed. Do not
             // allow another attach while its removal is unproven.
@@ -428,8 +447,21 @@ public final class RendererFrameDiagnostic {
                                        "R78_READ_ONLY_WGL_CONTEXT_UNVERIFIED ")))))))+
                         evidence.result());
                     if(windowAudit) {
-                        if(stable)
+                        if(stable) {
                             System.out.println("R101_ORIGINAL_GAME_WINDOW_IDENTIFIED_PASS");
+                            if(evidence.originalGuiReadOnlyVerified())
+                                System.out.println(
+                                    "R173_ORIGINAL_GUI_SCREEN_STATE_READ_ONLY_PASS open="+
+                                    evidence.observedOriginalGuiPresent()+
+                                    " closed="+evidence.observedOriginalGuiAbsent()+
+                                    " refused="+evidence.refusedOriginalGuiObservations());
+                            if(evidence.inputRiskAuditVerified())
+                                System.out.println(
+                                    "R174_ORIGINAL_INPUT_OVERLAP_RISK_AUDIT_PASS candidates="+
+                                    evidence.possibleVanillaDoubleDispatchPresses()+
+                                    " cancelled="+evidence.cancelledInputRiskCandidates()+
+                                    " native_click_delivery=disabled");
+                        }
                         else
                             System.err.println("R101_GAME_WINDOW_IDENTITY_UNVERIFIED");
                     }
@@ -440,6 +472,61 @@ public final class RendererFrameDiagnostic {
                         System.out.println("R95_INPUT_SOURCE_AUDIT keys="+
                                            evidence.keyToggles()+" events="+
                                            evidence.eventToggles());
+                    }
+                    if(retainedPreview && stable &&
+                       evidence.passiveHoverVerified()) {
+                        final int[] hover=evidence.passiveHoverCounters();
+                        if(hover!=null && hover.length==5)
+                            System.out.println(
+                                "R176_ORIGINAL_WINDOW_PASSIVE_HOVER_RECEIPT_PASS "+
+                                "frames="+hover[0]+" samples="+hover[1]+
+                                " foreground="+hover[2]+
+                                " numeric="+hover[3]+" bind="+hover[4]+
+                                " native_click_delivery=disabled");
+                        // R178 is a source-validated opportunity, not an
+                        // assertion that a physical cursor actually hovered.
+                        // Exact R176 counters retain that separate meaning.
+                        if(hover!=null && hover.length==5)
+                            System.out.println(
+                                "R178_ORIGINAL_SOURCE_SLIDER_HOVER_WINDOW_PASS "+
+                                "eligible_draws=60 frames=64 actions=4 "+
+                                "foreground="+hover[2]+
+                                " native_click_delivery=disabled");
+                    }
+                    if(retainedPreview && stable &&
+                       evidence.passiveHoverVerified()) {
+                        final int[] target=evidence.originalSourceTargetCounters();
+                        if(target!=null && target.length==3)
+                            System.out.println(
+                                "R179_ORIGINAL_NATIVE_SOURCE_TARGET_PASS "+
+                                "frames="+target[0]+" source_draws="+target[1]+
+                                " exact_hits="+target[2]+
+                                " native_click_delivery=disabled");
+                    }
+                    if(retainedPreview && stable &&
+                       evidence.passiveHoverVerified()) {
+                        final int[] cycle=evidence.retainedFocusCycleCounters();
+                        if(cycle!=null && cycle.length==3)
+                            System.out.println(
+                                "R182_ORIGINAL_NATIVE_FOCUS_CYCLE_PASS "+
+                                "frames=64 losses="+cycle[0]+
+                                " regains="+cycle[1]+
+                                " post_hits="+cycle[2]+
+                                " native_click_delivery=disabled");
+                    }
+                    if(retainedPreview && stable &&
+                       evidence.passiveHoverVerified()) {
+                        final int[] os=evidence.exactWindowFocusCounters();
+                        if(os!=null && os.length==6)
+                            System.out.println(
+                                "R183_ORIGINAL_EXACT_WINDOW_OS_FOCUS_PASS "+
+                                "frames=64 foreground="+os[0]+
+                                " background="+os[1]+
+                                " refused="+os[2]+
+                                " losses="+os[3]+
+                                " regains="+os[4]+
+                                " post_hits="+os[5]+
+                                " native_click_delivery=disabled");
                     }
                     if(evidence.overlayRequested()) {
                         if(stable && evidence.overlayDrawn())

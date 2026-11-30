@@ -1,5 +1,6 @@
 #include "slinkywinky/menu_keyboard_router.hpp"
 #include "slinkywinky/menu_profile.hpp"
+#include "slinkywinky/recovered_settings.hpp"
 #include <atomic>
 #include <stdexcept>
 #include <thread>
@@ -165,6 +166,121 @@ int main() {
             MenuKeyDelivery::Quarantined);
     REQUIRE(game_events==3 && gui_events>=9 && quarantined>=6);
     REQUIRE(!routing.active() && !routing.revoked());
+    // R230: with Unload or profile confirmation open, paired synthetic
+    // keys never request GUI close, switch tabs or change settings.
+    REQUIRE(menu.open_unload_confirmation_preview());
+    REQUIRE(navigation.color_modal_open()); // ABI-preserved modal predicate
+    REQUIRE(routing.begin(113,true,true));
+    for(const unsigned code:{15u,209u,28u,1u}) {
+        const auto press=deliver(code,true,true,true,true);
+        REQUIRE(press.delivery==MenuKeyDelivery::MenuExclusive &&
+                !press.action_applied && !press.request_close);
+        const auto up=deliver(code,false,true,true,true);
+        REQUIRE(up.delivery==MenuKeyDelivery::MenuExclusive);
+    }
+    REQUIRE(menu.tab()==MenuTab::Combat &&
+            menu.unload_confirmation_preview());
+    REQUIRE(routing.end());
+    REQUIRE(menu.close_unload_confirmation_preview());
+    REQUIRE(navigation.select_tab(MenuTab::Profiles));
+    REQUIRE(menu.begin_profile_action_preview(
+        0u,MenuProfileAction::Load));
+    REQUIRE(navigation.color_modal_open());
+    REQUIRE(routing.begin(114,true,true));
+    for(const unsigned code:{15u,209u,28u,1u}) {
+        const auto press=deliver(code,true,true,true,true);
+        REQUIRE(press.delivery==MenuKeyDelivery::MenuExclusive &&
+                !press.action_applied && !press.request_close);
+        REQUIRE(deliver(code,false,true,true,true).delivery==
+                MenuKeyDelivery::MenuExclusive);
+    }
+    REQUIRE(menu.tab()==MenuTab::Profiles &&
+            menu.profile_action_preview());
+    REQUIRE(routing.end());
+    REQUIRE(menu.cancel_profile_action_preview());
+    REQUIRE(navigation.apply(MenuNavAction::NextTab));
+    REQUIRE(menu.tab()==MenuTab::Combat && game_events==3);
+    // R231: profile name and bind capture are exclusive input modes,
+    // even without a dropdown or confirmation popup.
+    REQUIRE(navigation.select_tab(MenuTab::Profiles));
+    REQUIRE(menu.focus_profile_name_preview());
+    REQUIRE(menu.modal_input_owned() && navigation.color_modal_open());
+    REQUIRE(routing.begin(115,true,true));
+    for(const unsigned code:{15u,28u,1u}) {
+        const auto press=deliver(code,true,true,true,true);
+        REQUIRE(press.delivery==MenuKeyDelivery::MenuExclusive &&
+                !press.action_applied && !press.request_close);
+        REQUIRE(deliver(code,false,true,true,true).delivery==
+                MenuKeyDelivery::MenuExclusive);
+    }
+    REQUIRE(menu.profile_name_focused() &&
+            menu.tab()==MenuTab::Profiles);
+    REQUIRE(routing.end());
+    REQUIRE(menu.blur_profile_name_preview());
+    REQUIRE(menu.begin_profile_bind_capture(0u));
+    REQUIRE(menu.modal_input_owned() && navigation.color_modal_open());
+    REQUIRE(routing.begin(116,true,true));
+    for(const unsigned code:{15u,28u,1u}) {
+        const auto press=deliver(code,true,true,true,true);
+        REQUIRE(press.delivery==MenuKeyDelivery::MenuExclusive &&
+                !press.action_applied && !press.request_close);
+        REQUIRE(deliver(code,false,true,true,true).delivery==
+                MenuKeyDelivery::MenuExclusive);
+    }
+    REQUIRE(menu.profile_bind_capture_index()==0u &&
+            menu.tab()==MenuTab::Profiles && game_events==3);
+    REQUIRE(routing.end());
+    REQUIRE(menu.cancel_profile_bind_capture());
+    REQUIRE(navigation.apply(MenuNavAction::NextTab));
+    REQUIRE(menu.tab()==MenuTab::Combat);
+    // R234: module binding and recovered text editing are exclusive
+    // keyboard modes, just like the Profiles card and color popup.
+    REQUIRE(menu.begin_bind_capture(0u));
+    REQUIRE(navigation.color_modal_open());
+    REQUIRE(routing.begin(117,true,true));
+    for(const unsigned code:{15u,28u,1u}) {
+        const auto down=deliver(code,true,true,true,true);
+        REQUIRE(down.delivery==MenuKeyDelivery::MenuExclusive &&
+                !down.action_applied && !down.request_close);
+        REQUIRE(deliver(code,false,true,true,true).delivery==
+                MenuKeyDelivery::MenuExclusive);
+    }
+    REQUIRE(menu.tab()==MenuTab::Combat &&
+            menu.bind_capture_index()==0u);
+    REQUIRE(routing.end());
+    REQUIRE(menu.cancel_bind_capture());
+    REQUIRE(navigation.select_tab(MenuTab::Block));
+    REQUIRE(navigation.focus_visible_row(42u));
+    REQUIRE(menu.toggle_expanded(42u));
+    const auto& widgets=recovered_widget_catalog();
+    std::size_t sourceText=widgets.size();
+    for(std::size_t i=0u;i<widgets.size();++i) {
+        if(widgets[i].kind==RecoveredWidgetKind::Text &&
+           std::string_view(widgets[i].module)=="Auto Tool" &&
+           std::string_view(widgets[i].auxiliary)=="Search item") {
+            sourceText=i;
+            break;
+        }
+    }
+    REQUIRE(sourceText<widgets.size());
+    REQUIRE(menu.focus_recovered_text_preview(42u,sourceText));
+    REQUIRE(navigation.color_modal_open());
+    REQUIRE(routing.begin(118,true,true));
+    for(const unsigned code:{15u,28u,1u}) {
+        const auto down=deliver(code,true,true,true,true);
+        REQUIRE(down.delivery==MenuKeyDelivery::MenuExclusive &&
+                !down.action_applied && !down.request_close);
+        REQUIRE(deliver(code,false,true,true,true).delivery==
+                MenuKeyDelivery::MenuExclusive);
+    }
+    REQUIRE(menu.tab()==MenuTab::Block &&
+            menu.focused_text_widget()==sourceText);
+    REQUIRE(routing.end());
+    REQUIRE(menu.blur_recovered_text_preview());
+    REQUIRE(navigation.select_tab(MenuTab::Combat));
+    std::cout << "R234_MODULE_BIND_AND_RECOVERED_TEXT_KEYBOARD_ISOLATION_PASS\\n";
+    std::cout << "R231_PROFILE_EDIT_BIND_KEYBOARD_ISOLATION_PASS\\n";
+    std::cout << "R230_UNLOAD_AND_PROFILE_KEYBOARD_MODAL_QUARANTINE_PASS\\n";
     std::cout << "R108_EXCLUSIVE_MODAL_KEYBOARD_ROUTER_SYNTHETIC_GAME_NONDELIVERY_PASS\\n"
               << "R108_OWNER_EPOCH_RELEASE_FOCUS_LOSS_AND_CLOSE_DRAIN_PASS\\n"
               << "R108_NO_GAME_JVM_HOOK_OR_PHYSICAL_INPUT_CERTIFICATION\\n";

@@ -13,6 +13,8 @@
 #include "slinkywinky/windows_retained_menu_preview.hpp"
 #include "slinkywinky/windows_menu_operator_events.hpp"
 #include "slinkywinky/windows_game_window_gate.hpp"
+#include "slinkywinky/windows_original_pointer_audit.hpp"
+#include "slinkywinky/windows_original_pointer_edge_trace.hpp"
 #include "slinkywinky/menu_profile.hpp"
 #include <windows.h>
 #include <GL/gl.h>
@@ -29,6 +31,9 @@
 #include <unordered_map>
 #include <memory>
 #include <thread>
+#include <vector>
+#include <string>
+#include <utility>
 #include <cstdio>
 
 namespace {
@@ -600,7 +605,8 @@ Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeCloseManualVisibility(
 static jboolean drawValidatedMenuOverlay(
     jlong expectedContext,jlong expectedDc,jint width,jint height,
     slinkywinky::MenuGL11Mode mode,
-    slinkywinky::WglRetainedMenuPreview* retained=nullptr) {
+    slinkywinky::WglRetainedMenuPreview* retained=nullptr,
+    const slinkywinky::ModuleArrayListFeed* module_feed=nullptr) {
     if(expectedContext==0 || expectedDc==0 ||
        width<320 || width>8192 || height<240 || height>8192)
         return JNI_FALSE;
@@ -628,6 +634,16 @@ static jboolean drawValidatedMenuOverlay(
             return JNI_FALSE;
         drawn=retained->draw(context,dc,static_cast<unsigned>(width),
                              static_cast<unsigned>(height));
+        // R209: only admitted authoritative runtime-state publications can
+        // create ArrayList rows. No published snapshot -> no synthetic HUD.
+        if(drawn && module_feed && module_feed->latest()) {
+            slinkywinky::WglMenuOverlayHost hud_host;
+            if(!hud_host.open(context,dc,static_cast<unsigned>(width),
+                              static_cast<unsigned>(height)))return JNI_FALSE;
+            const bool painted=hud_host.draw_active_modules(*module_feed);
+            const bool released=hud_host.close();
+            drawn=painted && released;
+        }
         // The retained model is long-lived, but each frame's WGL host is
         // opened and closed on the original render owner inside draw().
     } else {
@@ -669,6 +685,28 @@ Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeAuditRenderWindow(
         static_cast<unsigned>(width),static_cast<unsigned>(height));
     return static_cast<jint>(result);
 }
+// R172: exact original renderer's HWND + WGL + foreground read-only
+// pointer sample. This is NOT a click delivery or a gameplay input owner.
+// Do not log position, intercept buttons, or invoke retained->pointer().
+extern "C" JNIEXPORT jintArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeObservePhysicalPointer(
+    JNIEnv* env,jclass,jlong context,jlong dc,jint width,jint height) {
+    if(!env || context==0 || dc==0 || width<320 || height<240 ||
+       width>8192 || height>8192)return nullptr;
+    const auto sample=slinkywinky::audit_original_render_pointer(
+        reinterpret_cast<HGLRC>(static_cast<std::uintptr_t>(context)),
+        reinterpret_cast<HDC>(static_cast<std::uintptr_t>(dc)),
+        static_cast<unsigned>(width),static_cast<unsigned>(height));
+    if(!sample)return nullptr;
+    const jint receipt[4]={
+        static_cast<jint>(sample->client_x),
+        static_cast<jint>(sample->client_y),
+        sample->inside_client?1:0,
+        static_cast<jint>(sample->button_down_mask)};
+    jintArray result=env->NewIntArray(4);
+    if(result)env->SetIntArrayRegion(result,0,4,receipt);
+    return result;
+}
 extern "C" JNIEXPORT jboolean JNICALL
 Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeDrawReadOnlyOverlay(
     JNIEnv*,jclass,jlong context,jlong dc,jint width,jint height) {
@@ -680,7 +718,9 @@ namespace {
 std::mutex retained_preview_mutex;
 bool retained_preview_armed=false;
 std::unique_ptr<slinkywinky::WglRetainedMenuPreview> retained_preview;
-std::array<HANDLE,11> operator_events{}; // 0..8 commands, 9..10 acknowledgments
+std::unique_ptr<slinkywinky::OriginalPointerEdgeTrace> original_pointer_edges;
+std::unique_ptr<slinkywinky::ModuleArrayListFeed> retained_module_feed;
+std::array<HANDLE,13> operator_events{}; // 0..8 commands, 9..10 ACK, 11 mutex, 12 poison
 bool operator_armed=false;
 unsigned operator_commands_processed=0;
 void close_operator_events() noexcept {
@@ -701,9 +741,11 @@ Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeArmRetainedPreview(
 }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeDrawRetainedPreview(
-    JNIEnv*,jclass,jlong context,jlong dc,jint width,jint height) {
+    JNIEnv*,jclass,jlong context,jlong dc,jint width,jint height,
+    jint originalScreenState) {
     std::lock_guard<std::mutex> lock(retained_preview_mutex);
     if(!retained_preview_armed || !context || !dc ||
+       originalScreenState<-1 || originalScreenState>1 ||
        width<320 || width>8192 || height<240 || height>8192 ||
        wglGetCurrentContext()!=reinterpret_cast<HGLRC>(
            static_cast<std::uintptr_t>(context)) ||
@@ -714,13 +756,304 @@ Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeDrawRetainedPreview(
     // original Minecraft WGL render thread. This model MUST be constructed
     // only on the first admitted original-owner draw callback.
     try {
-        if(!retained_preview)
+        if(!retained_preview) {
             retained_preview=std::make_unique<slinkywinky::WglRetainedMenuPreview>();
+            original_pointer_edges=std::make_unique<
+                slinkywinky::OriginalPointerEdgeTrace>();
+            retained_module_feed=std::make_unique<slinkywinky::ModuleArrayListFeed>();
+        }
+        // R175: only the exact admitted original Minecraft foreground
+        // HWND/WGL owner can supply an untrusted physical hover hint.
+        // Click delivery remains entirely disabled. The *first* frame
+        // builds the original menu before any hover can be observed.
+        if(retained_preview->active()) {
+            const auto gl=reinterpret_cast<HGLRC>(
+                static_cast<std::uintptr_t>(context));
+            const auto hdc=reinterpret_cast<HDC>(
+                static_cast<std::uintptr_t>(dc));
+            // Keep the R175/R179 original/passive compatibility mode.
+            // A failed foreground pointer admission is NOT itself proof
+            // of a Win32 background/focus-loss transition. R182 counts
+            // loss/recovery of this admitted foreground state only.
+            // R188: bracket the passive physical pointer read with TWO
+            // independent, exact original-HWND/WGL focus audits. A mid-read
+            // foreground switch or missing cursor is REFUSED; it cannot
+            // fabricate a foreground hit or a background/loss transition.
+            const auto before=slinkywinky::audit_game_render_window(
+                gl,hdc,static_cast<unsigned>(width),
+                static_cast<unsigned>(height));
+            const auto point=slinkywinky::audit_original_render_pointer(
+                gl,hdc,static_cast<unsigned>(width),
+                static_cast<unsigned>(height));
+            const auto after=slinkywinky::audit_game_render_window(
+                gl,hdc,static_cast<unsigned>(width),
+                static_cast<unsigned>(height));
+            const auto status=slinkywinky::reconcile_original_pointer_focus(
+                before,point.has_value(),after);
+            const bool foreground=
+                status==slinkywinky::GameWindowFocus::ValidForeground;
+            if(!retained_preview->observe_hover(
+                gl,hdc,static_cast<unsigned>(width),
+                static_cast<unsigned>(height),
+                point?point->client_x:0,point?point->client_y:0,
+                foreground,point &&
+                slinkywinky::original_pointer_released_for_hover(*point)))
+                return JNI_FALSE;
+            // R183/R188: preserve separate HWND/OS tri-state evidence.
+            // An invalid identity or audit race is not true background.
+            if(!retained_preview->observe_original_window_focus(
+                gl,hdc,static_cast<unsigned>(width),
+                static_cast<unsigned>(height),
+                static_cast<slinkywinky::OriginalWindowFocusState>(
+                    static_cast<int>(status)),foreground))
+                return JNI_FALSE;
+            // R237: this is a real source-admitted original renderer
+            // sample, NOT an injected click. Track only the previously
+            // GL11-painted Auto Block Range control under the same two
+            // independent exact-HWND foreground observations.
+            const auto target=retained_preview->source_hover_target(
+                gl,hdc,static_cast<unsigned>(width),
+                static_cast<unsigned>(height));
+            if(!original_pointer_edges ||
+               !original_pointer_edges->observe(
+                   status,target.has_value(),
+                   foreground && point && target &&
+                   target->contains(point->client_x,point->client_y),
+                   foreground && point?point->button_down_mask:0u,
+                   originalScreenState==0))
+                return JNI_FALSE;
+        }
         return drawValidatedMenuOverlay(context,dc,width,height,
-            slinkywinky::MenuGL11Mode::CompactOverlay,retained_preview.get());
+            slinkywinky::MenuGL11Mode::CompactOverlay,retained_preview.get(),
+            retained_module_feed.get());
     } catch(...) {
         return JNI_FALSE;
     }
+}
+// R209: only the admitted original render owner can publish a complete
+// copy-only module-manager snapshot. This entry cannot activate modules,
+// intercept input, or infer active state from the ClickGUI preview flags.
+// Chat 2 owns the authoritative module manager and publication cadence.
+extern "C" JNIEXPORT jboolean JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativePublishRetainedModuleArrayList(
+    JNIEnv* env,jclass,jlong context,jlong dc,jint width,jint height,
+    jlong sourceSequence,jlong worldGeneration,jboolean worldReady,
+    jobjectArray canonicalNames,jbooleanArray requested,jbooleanArray active) {
+    if(!env || !context || !dc || width<320 || width>8192 ||
+       height<240 || height>8192)return JNI_FALSE;
+    std::lock_guard<std::mutex> lock(retained_preview_mutex);
+    if(!retained_preview_armed || !retained_preview ||
+       !retained_preview->active() || !retained_preview->owner_thread() ||
+       !retained_module_feed || retained_module_feed->retired())
+        return JNI_FALSE;
+    const HGLRC gl=reinterpret_cast<HGLRC>(static_cast<std::uintptr_t>(context));
+    const HDC hdc=reinterpret_cast<HDC>(static_cast<std::uintptr_t>(dc));
+    // Bind the publisher to the same original-game WGL context as the
+    // retained menu: foreign workers/frames must not submit state.
+    if(!retained_preview->source_hover_evidence(
+            gl,hdc,static_cast<unsigned>(width),static_cast<unsigned>(height)))
+        return JNI_FALSE;
+    GLint viewport[4]{};
+    glGetIntegerv(GL_VIEWPORT,viewport);
+    if(viewport[0]!=0 || viewport[1]!=0 ||
+       viewport[2]!=width || viewport[3]!=height)return JNI_FALSE;
+    const auto refuse=[&]() noexcept {
+        retained_module_feed->retire(); // Never leave stale active rows.
+        return JNI_FALSE;
+    };
+    if(sourceSequence<=0 || worldGeneration<0 || !canonicalNames ||
+       !requested || !active ||
+       (worldReady!=JNI_TRUE && worldReady!=JNI_FALSE))
+        return refuse();
+    const jsize count=env->GetArrayLength(canonicalNames);
+    if(env->ExceptionCheck() || count<0 || count>66 ||
+       env->GetArrayLength(requested)!=count ||
+       env->GetArrayLength(active)!=count || env->ExceptionCheck())
+        return refuse();
+    try {
+        std::vector<jboolean> req(static_cast<std::size_t>(count));
+        std::vector<jboolean> act(static_cast<std::size_t>(count));
+        if(count) {
+            env->GetBooleanArrayRegion(requested,0,count,req.data());
+            env->GetBooleanArrayRegion(active,0,count,act.data());
+            if(env->ExceptionCheck())return refuse();
+        }
+        slinkywinky::ModuleArrayListSnapshot snapshot;
+        snapshot.contract_version=1u;
+        snapshot.source_sequence=static_cast<std::uint64_t>(sourceSequence);
+        snapshot.world_generation=static_cast<std::uint64_t>(worldGeneration);
+        snapshot.world_ready=worldReady==JNI_TRUE;
+        snapshot.modules.reserve(static_cast<std::size_t>(count));
+        for(jsize i=0;i<count;++i) {
+            jstring item=static_cast<jstring>(
+                env->GetObjectArrayElement(canonicalNames,i));
+            if(env->ExceptionCheck() || !item)return refuse();
+            const jsize len=env->GetStringUTFLength(item);
+            if(env->ExceptionCheck() || len<1 || len>48) {
+                env->DeleteLocalRef(item);
+                return refuse();
+            }
+            const char* chars=env->GetStringUTFChars(item,nullptr);
+            if(!chars || env->ExceptionCheck()) {
+                env->DeleteLocalRef(item);
+                return refuse();
+            }
+            slinkywinky::ModuleArrayListState row;
+            row.canonical_name.assign(chars,static_cast<std::size_t>(len));
+            env->ReleaseStringUTFChars(item,chars);
+            env->DeleteLocalRef(item);
+            row.requested_enabled=req[static_cast<std::size_t>(i)]==JNI_TRUE;
+            row.active_in_world=act[static_cast<std::size_t>(i)]==JNI_TRUE;
+            row.world_generation=snapshot.world_generation;
+            if(req[static_cast<std::size_t>(i)]>1u ||
+               act[static_cast<std::size_t>(i)]>1u)return refuse();
+            snapshot.modules.push_back(std::move(row));
+        }
+        return retained_module_feed->publish(snapshot)?JNI_TRUE:JNI_FALSE;
+    }catch(...) {return refuse();}
+}
+
+// R176: exact original WGL owner counter-only hover evidence. The return
+// value cannot be used as a click input token and is never a profile write.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeReadRetainedHoverEvidence(
+        JNIEnv* env,jclass,jlong context,jlong dc,jint width,jint height) {
+    if(!env || !context || !dc || width<320 || height<240 ||
+       width>8192 || height>8192)return nullptr;
+    std::lock_guard<std::mutex> lock(retained_preview_mutex);
+    if(!retained_preview_armed || !retained_preview ||
+       !retained_preview->active())return nullptr;
+    try {
+        const auto evidence=retained_preview->hover_evidence(
+            reinterpret_cast<HGLRC>(static_cast<std::uintptr_t>(context)),
+            reinterpret_cast<HDC>(static_cast<std::uintptr_t>(dc)),
+            static_cast<unsigned>(width),static_cast<unsigned>(height));
+        if(!evidence)return nullptr;
+        jint counts[5]={};
+        for(std::size_t i=0;i<5u;i++) {
+            if((*evidence)[i]>static_cast<std::uint64_t>(
+                    std::numeric_limits<jint>::max()))return nullptr;
+            counts[i]=static_cast<jint>((*evidence)[i]);
+        }
+        jintArray result=env->NewIntArray(5);
+        if(result)env->SetIntArrayRegion(result,0,5,counts);
+        return result;
+    }catch(...) {return nullptr;}
+}
+// R179: exact first-party source slider visibility + hit counters on the
+// admitted original WGL render owner. No physical cursor coordinates cross
+// JNI; samples never authorize Minecraft click interception or routing.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeReadOriginalSourceTargetEvidence(
+        JNIEnv* env,jclass,jlong context,jlong dc,jint width,jint height) {
+    if(!env || !context || !dc || width<320 || height<240 ||
+       width>8192 || height>8192)return nullptr;
+    std::lock_guard<std::mutex> lock(retained_preview_mutex);
+    if(!retained_preview_armed || !retained_preview ||
+       !retained_preview->active())return nullptr;
+    try {
+        const auto evidence=retained_preview->source_hover_evidence(
+            reinterpret_cast<HGLRC>(static_cast<std::uintptr_t>(context)),
+            reinterpret_cast<HDC>(static_cast<std::uintptr_t>(dc)),
+            static_cast<unsigned>(width),static_cast<unsigned>(height));
+        if(!evidence)return nullptr;
+        jint counts[3]={};
+        for(std::size_t i=0;i<3u;i++) {
+            if((*evidence)[i]>static_cast<std::uint64_t>(
+                    std::numeric_limits<jint>::max()))return nullptr;
+            counts[i]=static_cast<jint>((*evidence)[i]);
+        }
+        jintArray result=env->NewIntArray(3);
+        if(result)env->SetIntArrayRegion(result,0,3,counts);
+        return result;
+    }catch(...) {return nullptr;}
+}
+// R182: focus-loss/reacquisition order on the same original WGL owner.
+// Three counters only. No OS cursor position, mouse/keyboard state, hook,
+// gameplay action, or claim of exclusive input ownership passes this boundary.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeReadRetainedFocusCycleEvidence(
+        JNIEnv* env,jclass,jlong context,jlong dc,jint width,jint height) {
+    if(!env || !context || !dc || width<320 || height<240 ||
+       width>8192 || height>8192)return nullptr;
+    std::lock_guard<std::mutex> lock(retained_preview_mutex);
+    if(!retained_preview_armed || !retained_preview ||
+       !retained_preview->active())return nullptr;
+    try {
+        const auto evidence=retained_preview->focus_cycle_evidence(
+            reinterpret_cast<HGLRC>(static_cast<std::uintptr_t>(context)),
+            reinterpret_cast<HDC>(static_cast<std::uintptr_t>(dc)),
+            static_cast<unsigned>(width),static_cast<unsigned>(height));
+        if(!evidence)return nullptr;
+        jint counts[3]={};
+        for(std::size_t i=0;i<3u;i++) {
+            if((*evidence)[i]>static_cast<std::uint64_t>(
+                    std::numeric_limits<jint>::max()))return nullptr;
+            counts[i]=static_cast<jint>((*evidence)[i]);
+        }
+        jintArray result=env->NewIntArray(3);
+        if(result)env->SetIntArrayRegion(result,0,3,counts);
+        return result;
+    }catch(...) {return nullptr;}
+}
+// R183: source-pinned original WGL exact Win32 focus trace. Unlike the
+// nullable R172 pointer hint, -1 is a REFUSAL, not a background sample.
+// Counts are aggregate and strictly inert for original Minecraft input.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeReadExactWindowFocusEvidence(
+        JNIEnv* env,jclass,jlong context,jlong dc,jint width,jint height) {
+    if(!env || !context || !dc || width<320 || height<240 ||
+       width>8192 || height>8192)return nullptr;
+    std::lock_guard<std::mutex> lock(retained_preview_mutex);
+    if(!retained_preview_armed || !retained_preview ||
+       !retained_preview->active())return nullptr;
+    try {
+        const auto evidence=retained_preview->original_window_focus_evidence(
+            reinterpret_cast<HGLRC>(static_cast<std::uintptr_t>(context)),
+            reinterpret_cast<HDC>(static_cast<std::uintptr_t>(dc)),
+            static_cast<unsigned>(width),static_cast<unsigned>(height));
+        if(!evidence)return nullptr;
+        jint counts[6]={};
+        for(std::size_t i=0;i<6u;i++) {
+            if((*evidence)[i]>static_cast<std::uint64_t>(
+                    std::numeric_limits<jint>::max()))return nullptr;
+            counts[i]=static_cast<jint>((*evidence)[i]);
+        }
+        jintArray result=env->NewIntArray(6);
+        if(result)env->SetIntArrayRegion(result,0,6,counts);
+        return result;
+    }catch(...) {return nullptr;}
+}
+// R237: read-only sampled button transitions over the exact already-painted
+// original-client Auto Block Range source target. Never event dispatch.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeReadOriginalPointerEdgeEvidence(
+        JNIEnv* env,jclass,jlong context,jlong dc,jint width,jint height) {
+    if(!env || !context || !dc || width<320 || height<240 ||
+       width>8192 || height>8192)return nullptr;
+    std::lock_guard<std::mutex> lock(retained_preview_mutex);
+    if(!retained_preview_armed || !retained_preview ||
+       !original_pointer_edges || !retained_preview->active())
+        return nullptr;
+    try {
+        const auto hover=retained_preview->hover_evidence(
+            reinterpret_cast<HGLRC>(static_cast<std::uintptr_t>(context)),
+            reinterpret_cast<HDC>(static_cast<std::uintptr_t>(dc)),
+            static_cast<unsigned>(width),static_cast<unsigned>(height));
+        if(!hover)return nullptr;
+        const auto counts=original_pointer_edges->counts();
+        if(counts[0]!=(*hover)[1] || counts[1]>(*hover)[2] ||
+           counts[3]+counts[4]>counts[2])return nullptr;
+        jint data[5]{};
+        for(std::size_t i=0u;i<5u;++i) {
+            if(counts[i]>static_cast<std::uint64_t>(
+                    std::numeric_limits<jint>::max()))return nullptr;
+            data[i]=static_cast<jint>(counts[i]);
+        }
+        jintArray result=env->NewIntArray(5);
+        if(result)env->SetIntArrayRegion(result,0,5,data);
+        return result;
+    }catch(...) {return nullptr;}
 }
 // R158: read-only JNI transfer of the exact profile held by the original
 // render-owned retained menu. No movement/attack permission or settings
@@ -769,10 +1102,15 @@ Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeOpenOperatorMenu(
     const auto pid=static_cast<std::uint32_t>(GetCurrentProcessId());
     if(!slinkywinky::menu_operator_process_birth(pid,&birth))return JNI_FALSE;
     try {
-        for(int slot=0;slot<11;slot++) {
+        for(int slot=0;slot<=12;slot++) {
             const auto name=slinkywinky::menu_operator_event_name(pid,birth,slot);
             if(name.empty()) {close_operator_events();return JNI_FALSE;}
-            HANDLE event=CreateEventW(nullptr,slot>=9,FALSE,name.c_str());
+            // R223: the receiver keeps a non-owned mutex handle alive
+            // through cleanup. If a sender dies while holding it, the
+            // next sender can reliably receive WAIT_ABANDONED.
+            HANDLE event=slot==11?
+                CreateMutexW(nullptr,FALSE,name.c_str()):
+                CreateEventW(nullptr,slot>=9,FALSE,name.c_str());
             const DWORD status=GetLastError();
             if(!event || status==ERROR_ALREADY_EXISTS) {
                 if(event)CloseHandle(event);
@@ -801,6 +1139,11 @@ Java_dev_slinkywinky_instrument_RendererWglEvidence_nativePollOperatorMenu(
        wglGetCurrentDC()!=reinterpret_cast<HDC>(
            static_cast<std::uintptr_t>(expectedDc)))
         return -1;
+    // R222: a timed-out sender may receive a late response. Abort this
+    // original-render session before any later command can be admitted.
+    if(!operator_events[12] ||
+       WaitForSingleObject(operator_events[12],0)!=WAIT_TIMEOUT)
+        return -1;
     if(operator_commands_processed>=16)return -1;
     const DWORD stop=WaitForSingleObject(operator_events[8],0);
     if(stop==WAIT_FAILED)return -1;
@@ -812,6 +1155,8 @@ Java_dev_slinkywinky_instrument_RendererWglEvidence_nativePollOperatorMenu(
         const DWORD status=WaitForSingleObject(operator_events[slot],0);
         if(status==WAIT_FAILED)return -1;
         if(status!=WAIT_OBJECT_0)continue;
+        if(WaitForSingleObject(operator_events[12],0)!=WAIT_TIMEOUT)
+            return -1;
         operator_commands_processed++;
         bool accepted=false;
         try {
@@ -833,6 +1178,9 @@ Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeCloseOperatorMenu(
     // R81 must already have drained all source-pinned WGL callbacks. The
     // persistent model retains no GL host between frames.
     close_operator_events();
+    if(retained_module_feed)retained_module_feed->retire();
+    retained_module_feed.reset();
+    original_pointer_edges.reset();
     retained_preview.reset();
     retained_preview_armed=false;
     operator_armed=false;
@@ -869,6 +1217,9 @@ Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeEndRetainedPreview(
            !retained_preview->close())return JNI_FALSE;
         retained_preview.reset();
     }
+    if(retained_module_feed)retained_module_feed->retire();
+    retained_module_feed.reset();
+    original_pointer_edges.reset();
     retained_preview_armed=false;
     return JNI_TRUE;
 }
@@ -879,6 +1230,9 @@ Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeDiscardRetainedPreview
     JNIEnv*,jclass) {
     std::lock_guard<std::mutex> lock(retained_preview_mutex);
     if(!retained_preview_armed || operator_armed)return JNI_FALSE;
+    if(retained_module_feed)retained_module_feed->retire();
+    retained_module_feed.reset();
+    original_pointer_edges.reset();
     retained_preview.reset();
     retained_preview_armed=false;
     return JNI_TRUE;

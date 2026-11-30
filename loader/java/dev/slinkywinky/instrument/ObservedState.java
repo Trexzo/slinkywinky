@@ -20,13 +20,32 @@ public final class ObservedState {
         /** Immutable original 1.8.9 source candidate, when explicitly enabled. */
         public final Vanilla189SourceEvidence.Sample source;
         public final Vanilla189CombatClock.Sample combatClock;
+        public final boolean sprintKnown,sprinting,lastAttackerTimeKnown;
+        public final int lastAttackerTime;
 
         Frame(long t,long g,long worldId,long playerId,int f,double[] p,float[] a,
               Vanilla189SourceEvidence.Sample source,
               Vanilla189CombatClock.Sample clock){
+            this(t,g,worldId,playerId,f,p,a,source,clock,false,false,false,0);
+        }
+        Frame(long t,long g,int f,double[] p,float[] a) {
+            this(t,g,0,0,f,p,a,null,null,false,false,false,0);
+        }
+        Frame(long t,long g,int f,double[] p,float[] a,
+              boolean sprintAvailable,boolean sprint,
+              boolean timeAvailable,int lastTime) {
+            this(t,g,0,0,f,p,a,null,null,sprintAvailable,sprint,timeAvailable,lastTime);
+        }
+        Frame(long t,long g,long worldId,long playerId,int f,double[] p,float[] a,
+              Vanilla189SourceEvidence.Sample source,
+              Vanilla189CombatClock.Sample clock,
+              boolean sprintAvailable,boolean sprint,
+              boolean timeAvailable,int lastTime){
             timeMs=t;generation=g;worldToken=worldId;playerToken=playerId;
             flags=f;xyz=p;angles=a;
             this.source=source;this.combatClock=clock;
+            sprintKnown=sprintAvailable;sprinting=sprint;
+            lastAttackerTimeKnown=timeAvailable;lastAttackerTime=lastTime;
         }
     }
 
@@ -97,13 +116,19 @@ public final class ObservedState {
         final Class<?> type;
         final PositionFields position;
         final Field yaw, pitch;
-        final Method eyeHeight;
+        final Method eyeHeight,sprintMethod,lastAttackerTimeMethod;
         PlayerFields(Class<?> cls) throws NoSuchFieldException, NoSuchMethodException {
             type=cls;
             position=new PositionFields(cls);
             yaw=choose(cls,"y","rotationYaw","field_70177_z");
             pitch=choose(cls,"z","rotationPitch","field_70125_A");
             eyeHeight=eyeHeightMethod(cls);
+            // Official 1.8.9: pk.aw()Z / Entity.isSprinting,
+            // pr.bg()I / EntityLivingBase.getLastAttackerTime.
+            sprintMethod=optionalCombatMethod(cls,"pk","aw",
+                "isSprinting","func_70051_ag",Boolean.TYPE);
+            lastAttackerTimeMethod=optionalCombatMethod(cls,"pr","bg",
+                "getLastAttackerTime","func_142013_aG",Integer.TYPE);
         }
     }
     private static final class TargetFields {
@@ -199,6 +224,27 @@ public final class ObservedState {
         return n;
     }
 
+    private static Method optionalCombatMethod(Class<?> type,
+            String obfOwner,String obfMethod,String named,String srg,
+            Class<?> resultType) {
+        for(Class<?> c=type;c!=null;c=c.getSuperclass()){
+            if(vanillaObfuscated && !obfOwner.equals(c.getName()))
+                continue;
+            for(String candidate:(vanillaObfuscated?
+                    new String[]{obfMethod}:new String[]{named,srg})){
+                try {
+                    Method method=c.getDeclaredMethod(candidate);
+                    if(Modifier.isStatic(method.getModifiers()) ||
+                       method.getReturnType()!=resultType ||
+                       method.getParameterTypes().length!=0)continue;
+                    method.setAccessible(true);
+                    return method;
+                }catch(NoSuchMethodException ignored){}
+            }
+        }
+        return null; // absence stays unknown, not false/zero
+    }
+
     private static float eyeHeight(PlayerFields fields,Object player)
             throws ReflectiveOperationException {
         Object value=fields.eyeHeight.invoke(player);
@@ -249,6 +295,8 @@ public final class ObservedState {
             throw new IllegalStateException("Player exists without world");
 
         int flags=(world==null?0:1)|(player==null?0:2);
+        boolean sprintAvailable=false,sprint=false,attackerTimeAvailable=false;
+        int attackerTime=0;
         double[] xyz=new double[6];
         float[] camera=new float[2];
         Vanilla189SourceEvidence.Sample originalSource=null;
@@ -258,6 +306,21 @@ public final class ObservedState {
             if(sourceReadOnly)
                 originalClock=Vanilla189CombatClock.read(player);
             PlayerFields bound=playerBinding(player);
+            if(bound.sprintMethod!=null){
+                Object value=bound.sprintMethod.invoke(player);
+                if(!(value instanceof Boolean))
+                    throw new IllegalStateException("R259 sprint type mismatch");
+                sprintAvailable=true;sprint=((Boolean)value).booleanValue();
+            }
+            if(bound.lastAttackerTimeMethod!=null){
+                Object value=bound.lastAttackerTimeMethod.invoke(player);
+                if(!(value instanceof Integer))
+                    throw new IllegalStateException("R259 attack time type mismatch");
+                attackerTime=((Integer)value).intValue();
+                if(attackerTime<0)
+                    throw new IllegalStateException("R259 negative attacker time");
+                attackerTimeAvailable=true;
+            }
             xyz[0]=numeric(bound.position.x,player);
             xyz[1]=numeric(bound.position.y,player)+eyeHeight(bound,player);
             xyz[2]=numeric(bound.position.z,player);
@@ -301,7 +364,8 @@ public final class ObservedState {
         }
         return new Frame(System.nanoTime()/1000000L,generation,
                          originalWorldToken,originalPlayerToken,
-                         flags,xyz,camera,originalSource,originalClock);
+                         flags,xyz,camera,originalSource,originalClock,
+                         sprintAvailable,sprint,attackerTimeAvailable,attackerTime);
     }
 
     /** Read original combat clock at a normal vanilla clickMouse RETURN.

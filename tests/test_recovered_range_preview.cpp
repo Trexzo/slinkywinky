@@ -124,15 +124,18 @@ int main() {
         CHECK(menu.set_recovered_range_preview(
             0u,rangeIndex,released->sub_index,*requested));
         const auto first=menu.recovered_range_override(rangeIndex);
-        CHECK(first && std::fabs(first->lower-source.example_other)<0.0001f &&
-              std::fabs(first->upper-source.example_other)<0.0001f);
-        // Reopen the range for a separate high-handle test; direct model
-        // edits are still scoped to this exact page/widget and source step.
+        // R220 source behavior: the dragged lower knob PUSHES the upper
+        // endpoint to its new value, never clamps at the old upper.
+        CHECK(first && first->lower>source.example_other &&
+              std::fabs(first->upper-first->lower)<0.0001f);
+        // Reopen the range for a separate high-handle test by moving
+        // the lower knob back, preserving the upper at its pushed value.
         CHECK(menu.set_recovered_range_preview(
-            0u,rangeIndex,1u,source.max_value));
+            0u,rangeIndex,0u,source.example_value));
         const auto widened=menu.recovered_range_override(rangeIndex);
-        CHECK(widened && widened->upper==source.max_value &&
-              widened->lower<=widened->upper);
+        CHECK(widened &&
+              std::fabs(widened->lower-source.example_value)<0.0001f &&
+              widened->upper>source.example_other);
         const auto secondFrame=frames.next(menu,&profile,&nav);
         CHECK(secondFrame && secondFrame->recovered_range_overrides[rangeIndex]);
         const auto newestUpper=xy(track->x+track->width-2.0f,
@@ -153,7 +156,86 @@ int main() {
             0u,rangeIndex,upperDrag->sub_index,*lowRequested));
         const auto second=menu.recovered_range_override(rangeIndex);
         CHECK(second && second->upper==second->lower &&
-              second->lower>=source.min_value);
+              second->lower>=source.min_value &&
+              second->upper<source.example_value);
+        // Re-cross from both directions without switching the selected
+        // source handle: lower crossing pushes upper; upper crossing
+        // pushes lower. Unrelated profile/module flags stay inert.
+        CHECK(menu.set_recovered_range_preview(
+            0u,rangeIndex,0u,source.max_value));
+        const auto crossedRight=menu.recovered_range_override(rangeIndex);
+        CHECK(crossedRight && crossedRight->lower==crossedRight->upper &&
+              crossedRight->lower==source.max_value);
+        CHECK(menu.set_recovered_range_preview(
+            0u,rangeIndex,1u,source.min_value));
+        const auto crossedLeft=menu.recovered_range_override(rangeIndex);
+        CHECK(crossedLeft && crossedLeft->upper==crossedLeft->lower &&
+              crossedLeft->lower==source.min_value);
+        // R221: a range collapsed to one interior value must be
+        // reopenable through either real source-pinned gesture.
+        // Earlier nearest-knob hit-testing always picked handle 0.
+        CHECK(menu.set_recovered_range_preview(
+            0u,rangeIndex,0u,4.0f));
+        const auto collapsed=frames.next(menu,&profile,&nav);
+        CHECK(collapsed);
+        const float centerX=track->x+track->width*
+            ((4.0f-source.min_value)/span);
+        const auto collapseLeft=xy(centerX-8.0f,
+            track->y+track->height*0.5f);
+        const auto collapseRight=xy(centerX+8.0f,
+            track->y+track->height*0.5f);
+        const auto lowSide=hit_test_menu(
+            *collapsed,mode,collapseLeft.first,collapseLeft.second);
+        const auto highSide=hit_test_menu(
+            *collapsed,mode,collapseRight.first,collapseRight.second);
+        CHECK(lowSide && highSide &&
+              lowSide->kind==MenuHitKind::RecoveredRangePreview &&
+              highSide->kind==MenuHitKind::RecoveredRangePreview &&
+              lowSide->control_index==rangeIndex &&
+              highSide->control_index==rangeIndex &&
+              lowSide->sub_index==0u && highSide->sub_index==1u);
+        const auto stretchRight=xy(track->x+track->width*
+            ((5.5f-source.min_value)/span),
+            track->y+track->height*0.5f);
+        CHECK(gesture.press(*collapsed,mode,collapseRight.first,
+              collapseRight.second,5100,true));
+        CHECK(gesture.move(*collapsed,mode,stretchRight.first,
+              stretchRight.second,true));
+        const auto highRelease=gesture.release(*collapsed,mode,
+            stretchRight.first,stretchRight.second,5250,true);
+        CHECK(highRelease && highRelease->sub_index==1u);
+        const auto highValue=menu_numeric_value_at_x(
+            source,*track,static_cast<float>(
+                stretchRight.first-static_cast<int>(panel->left))
+                /panel->scale);
+        CHECK(highValue && menu.set_recovered_range_preview(
+            0u,rangeIndex,highRelease->sub_index,*highValue));
+        const auto reopenedRight=menu.recovered_range_override(rangeIndex);
+        CHECK(reopenedRight && reopenedRight->lower==4.0f &&
+              reopenedRight->upper>4.0f);
+        CHECK(menu.set_recovered_range_preview(
+            0u,rangeIndex,1u,4.0f));
+        const auto collapsedAgain=frames.next(menu,&profile,&nav);
+        CHECK(collapsedAgain);
+        CHECK(gesture.press(*collapsedAgain,mode,collapseLeft.first,
+              collapseLeft.second,6100,true));
+        const auto stretchLeft=xy(track->x+track->width*
+            ((3.0f-source.min_value)/span),
+            track->y+track->height*0.5f);
+        CHECK(gesture.move(*collapsedAgain,mode,stretchLeft.first,
+              stretchLeft.second,true));
+        const auto lowRelease=gesture.release(*collapsedAgain,mode,
+            stretchLeft.first,stretchLeft.second,6250,true);
+        CHECK(lowRelease && lowRelease->sub_index==0u);
+        const auto lowValue=menu_numeric_value_at_x(
+            source,*track,static_cast<float>(
+                stretchLeft.first-static_cast<int>(panel->left))
+                /panel->scale);
+        CHECK(lowValue && menu.set_recovered_range_preview(
+            0u,rangeIndex,lowRelease->sub_index,*lowValue));
+        const auto reopenedLeft=menu.recovered_range_override(rangeIndex);
+        CHECK(reopenedLeft && reopenedLeft->lower<4.0f &&
+              reopenedLeft->upper==4.0f);
         CHECK(!menu.preview_enabled(0u) && !profile.enabled(0u));
         // Model writes invalidate an in-flight range drag; no stale commit.
         const auto thirdFrame=frames.next(menu,&profile,&nav);

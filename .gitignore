@@ -1,5 +1,6 @@
 build/
 build-*/
+.gradle/
 out/
 *.obj
 *.o
@@ -16,3 +17,5 @@ out/
 *.bak
 .idea/
 .vscode/
+__pycache__/
+vanilla189-isolated/

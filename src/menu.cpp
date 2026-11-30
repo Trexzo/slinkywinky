@@ -1,12 +1,15 @@
 #include "slinkywinky/menu.hpp"
 #include "slinkywinky/recovered_settings.hpp"
 #include "slinkywinky/menu_color_geometry.hpp"
+#include "slinkywinky/menu_dropdown_geometry.hpp"
 #include "slinkywinky/menu_text_geometry.hpp"
 #include "slinkywinky/menu_bind_preview.hpp"
 #include "slinkywinky/menu_slider_aliases.hpp"
 #include "slinkywinky/menu_numeric_formats.hpp"
 #include <algorithm>
 #include <cmath>
+#include <mutex>
+#include <unordered_map>
 #include <set>
 #include <string_view>
 
@@ -40,8 +43,21 @@ unsigned recovered_choice_count(std::string_view options) noexcept {
 unsigned recovered_multi_count(std::string_view options) noexcept {
     return recovered_option_count(options,16u);
 }
+// R200 ABI-preserving owner storage. MenuState and WglRetainedMenuPreview
+// retain their exact compiled layout for the Java/native JNI agent.
+// Every model destruction erases its popup; map accesses are synchronized.
+std::mutex color_sidecar_mutex;
+std::unordered_map<const MenuState*,MenuColorPopupPreview>
+    color_sidecars;
+// Source-search field sidecar does not change original MenuState JNI layout.
+std::unordered_map<const MenuState*,std::string> popup_search_sidecars;
 } // namespace
 
+MenuState::~MenuState() noexcept {
+    std::lock_guard<std::mutex> lock(color_sidecar_mutex);
+    color_sidecars.erase(this);
+    popup_search_sidecars.erase(this);
+}
 const std::array<MenuModule,67>& official_module_catalog() noexcept {return catalog;}
 
 const char* menu_tab_name(MenuTab tab) noexcept {
@@ -62,7 +78,10 @@ std::size_t MenuState::tab_count(MenuTab tab) const noexcept {
         [tab](const MenuModule& item){return item.tab==tab;}));
 }
 bool MenuState::select(MenuTab tab) noexcept {
-    if(static_cast<unsigned>(tab)>static_cast<unsigned>(MenuTab::Profiles))return false;
+    // R395: retain preview state and exclusive GUI modal ownership.
+    if(static_cast<unsigned>(tab)>static_cast<unsigned>(MenuTab::Profiles) ||
+       tab==MenuTab::Count || tab==MenuTab::Unload ||
+       modal_input_owned())return false;
     dropdown_preview_.reset();
     focused_text_widget_.reset();
     numeric_hover_.reset();
@@ -81,6 +100,7 @@ bool MenuState::select(MenuTab tab) noexcept {
     return true;
 }
 bool MenuState::scroll_by(int delta) noexcept {
+    if(modal_input_owned())return false;
     const auto total=tab_count(selected_);
     if(total==0)return false;
     // Renderer has eight visible rows. Keep scrolling independent of module
@@ -102,6 +122,7 @@ bool MenuState::scroll_by(int delta) noexcept {
 }
 bool MenuState::scroll_by_visible(
         int delta,std::size_t visible_limit) noexcept {
+    if(modal_input_owned())return false;
     const auto total=tab_count(selected_);
     if(total==0u || visible_limit==0u || visible_limit>8u)
         return false;
@@ -127,8 +148,7 @@ bool MenuState::begin_numeric_drag_preview(
         unsigned handle) noexcept {
     const auto& catalog=official_module_catalog();
     const auto& all=recovered_widget_catalog();
-    if(numeric_drag_preview_ || dropdown_preview_ ||
-       unload_confirmation_preview_ || profile_action_preview_ ||
+    if(numeric_drag_preview_ || modal_input_owned() ||
        selected_==MenuTab::Profiles ||
        module>=catalog.size() || widget_index>=all.size() ||
        catalog[module].tab!=selected_ || !expanded_[module] ||
@@ -206,14 +226,17 @@ bool MenuState::move_numeric_drag_preview(float requested) noexcept {
     }
     if(source.kind!=RecoveredWidgetKind::Range ||
        drag.handle>1u)return false;
+    // R224: original Slinky moves the opposite handle whenever the
+    // dragged one crosses it. The former temporary visual clamping
+    // disagreed with the R220 committed value and visibly snapped on Up.
     if(drag.handle==0u) {
-        const float next=std::min(result,drag.upper);
-        if(drag.lower==next)return false;
-        drag.lower=next;
+        if(drag.lower==result && drag.upper>=result)return false;
+        drag.lower=result;
+        if(drag.lower>drag.upper)drag.upper=drag.lower;
     } else {
-        const float next=std::max(result,drag.lower);
-        if(drag.upper==next)return false;
-        drag.upper=next;
+        if(drag.upper==result && drag.lower<=result)return false;
+        drag.upper=result;
+        if(drag.upper<drag.lower)drag.lower=drag.upper;
     }
     return true;
 }
@@ -377,7 +400,9 @@ bool MenuState::commit_profile_bind_capture(std::uint16_t code) {
     const auto index=*profile_bind_capture_index_;
     if(index>=local_profiles_.size())return false;
     const auto display=menu_bind_code_label(code);
-    if(code && display.size()>8u)return false;
+    // The source accepts valid keys regardless of how many glyphs
+    // their name requires. Layout is responsible for fitting labels:
+    // BACKSPACE and BACKSLASH are legitimate nine-character keys.
     local_profiles_[index].bind=code==0u?std::string{}:display;
     profile_bind_capture_index_.reset();
     return true;
@@ -495,12 +520,14 @@ bool MenuState::toggle_bind_hold(
 }
 
 bool MenuState::toggle_preview(std::size_t index) noexcept {
-    if(index>=catalog.size() || catalog[index].tab!=selected_)return false;
+    if(modal_input_owned() || index>=catalog.size() ||
+       catalog[index].tab!=selected_)return false;
     enabled_[index]=!enabled_[index];
     return true;
 }
 bool MenuState::toggle_expanded(std::size_t index) noexcept {
-    if(index>=catalog.size() || catalog[index].tab!=selected_)return false;
+    if(modal_input_owned() || index>=catalog.size() ||
+       catalog[index].tab!=selected_)return false;
     dropdown_preview_.reset();
     focused_text_widget_.reset();
     numeric_hover_.reset();
@@ -514,7 +541,8 @@ std::size_t MenuState::settings_offset(std::size_t index) const noexcept {
     return index<settings_offsets_.size()?settings_offsets_[index]:0;
 }
 bool MenuState::set_aim_preview_mode(unsigned mode) noexcept {
-    if(selected_!=MenuTab::Combat || mode>3 || mode==aim_preview_mode_)
+    if(modal_input_owned() || selected_!=MenuTab::Combat ||
+       mode>3 || mode==aim_preview_mode_)
         return false;
     dropdown_preview_.reset();
     focused_text_widget_.reset();
@@ -525,7 +553,8 @@ bool MenuState::set_aim_preview_mode(unsigned mode) noexcept {
     return true;
 }
 bool MenuState::set_target_preview_mode(unsigned mode) noexcept {
-    if(selected_!=MenuTab::Combat || mode>1 || mode==target_preview_mode_)
+    if(modal_input_owned() || selected_!=MenuTab::Combat ||
+       mode>1 || mode==target_preview_mode_)
         return false;
     dropdown_preview_.reset();
     focused_text_widget_.reset();
@@ -536,7 +565,8 @@ bool MenuState::set_target_preview_mode(unsigned mode) noexcept {
     return true;
 }
 bool MenuState::change_settings_page(std::size_t index,int direction) noexcept {
-    if((direction!=1&&direction!=-1) || index>=catalog.size() ||
+    if(modal_input_owned() || (direction!=1&&direction!=-1) ||
+       index>=catalog.size() ||
        catalog[index].tab!=selected_ || !expanded_[index])return false;
     const std::size_t count=recovered_widget_visible_count(
         catalog[index].name,static_cast<int>(aim_preview_mode_),
@@ -559,7 +589,7 @@ bool MenuState::change_settings_page(std::size_t index,int direction) noexcept {
     return true;
 }
 bool MenuState::move_piercing_selection(int direction) noexcept {
-    if((direction!=1 && direction!=-1) ||
+    if(modal_input_owned() || (direction!=1 && direction!=-1) ||
        selected_!=MenuTab::Combat || !expanded_[11])return false;
     const auto rows=page();
     const auto it=std::find_if(rows.begin(),rows.end(),
@@ -574,7 +604,7 @@ bool MenuState::move_piercing_selection(int direction) noexcept {
     return true;
 }
 bool MenuState::select_piercing_control(std::size_t control) noexcept {
-    if(control>7u || selected_!=MenuTab::Combat ||
+    if(modal_input_owned() || control>7u || selected_!=MenuTab::Combat ||
        !expanded_[11] || control/5u!=settings_offsets_[11]/5u)
         return false;
     const auto rows=page();
@@ -585,7 +615,8 @@ bool MenuState::select_piercing_control(std::size_t control) noexcept {
     return true;
 }
 bool MenuState::activate_piercing_selection() noexcept {
-    if(selected_!=MenuTab::Combat || !expanded_[11])return false;
+    if(modal_input_owned() || selected_!=MenuTab::Combat ||
+       !expanded_[11])return false;
     const auto rows=page();
     if(std::none_of(rows.begin(),rows.end(),
         [](const MenuItem& row){return row.catalog_index==11;}))
@@ -604,7 +635,7 @@ bool MenuState::activate_piercing_selection() noexcept {
 // dropdowns. Source-conditioned Aim widget indices must still be visible.
 bool MenuState::open_preview_dropdown(
         MenuDropdownKind kind,std::size_t control_index) noexcept {
-    if(unload_confirmation_preview_ || dropdown_preview_ ||
+    if(modal_input_owned() || numeric_drag_preview_ ||
        selected_!=MenuTab::Combat ||
        (kind!=MenuDropdownKind::AimMode &&
         kind!=MenuDropdownKind::TargetMode &&
@@ -652,7 +683,7 @@ bool MenuState::open_recovered_choice_preview(
         std::size_t catalog_index,std::size_t widget_index) noexcept {
     const auto& catalog=official_module_catalog();
     const auto& all=recovered_widget_catalog();
-    if(dropdown_preview_ || unload_confirmation_preview_ ||
+    if(modal_input_owned() || numeric_drag_preview_ ||
        catalog_index>=catalog.size() || widget_index>=all.size() ||
        catalog[catalog_index].tab!=selected_ ||
        !expanded_[catalog_index] ||
@@ -688,10 +719,15 @@ bool MenuState::open_recovered_choice_preview(
     numeric_hover_.reset();
     numeric_drag_preview_.reset();
     bind_capture_index_.reset();
+    if(menu_source_large_optional_choice(widget_index)) {
+        std::lock_guard<std::mutex> lock(color_sidecar_mutex);
+        popup_search_sidecars[this].clear();
+    }
     dropdown_preview_=MenuDropdownPreview{
             MenuDropdownKind::RecoveredChoice,catalog_index,
             settings_offsets_[catalog_index]+i,
-            settings_offsets_[catalog_index],widget_index
+            settings_offsets_[catalog_index],widget_index,
+            menu_source_large_optional_choice(widget_index)?1u:0u
         };
         return true;
     }
@@ -701,7 +737,7 @@ bool MenuState::open_recovered_multi_preview(
         std::size_t catalog_index,std::size_t widget_index) noexcept {
     const auto& catalog=official_module_catalog();
     const auto& all=recovered_widget_catalog();
-    if(dropdown_preview_ || unload_confirmation_preview_ ||
+    if(modal_input_owned() || numeric_drag_preview_ ||
        catalog_index>=catalog.size() || widget_index>=all.size() ||
        catalog[catalog_index].tab!=selected_ ||
        !expanded_[catalog_index] ||
@@ -736,12 +772,125 @@ bool MenuState::open_recovered_multi_preview(
     }
     return false;
 }
+bool MenuState::clear_recovered_choice_preview(
+        std::size_t catalog_index,std::size_t widget_index) noexcept {
+    // Do not alias ordinary dropdowns or multiselects: only the exact
+    // source-visible optional Slot 1 owns the native 20px clear X.
+    const auto& catalog=official_module_catalog();
+    const auto& all=recovered_widget_catalog();
+    if(modal_input_owned() || selected_==MenuTab::Profiles ||
+       !menu_source_large_optional_choice(widget_index) ||
+       catalog_index>=catalog.size() ||
+       catalog[catalog_index].tab!=selected_ ||
+       !expanded_[catalog_index] ||
+       std::string_view(all[widget_index].module)!=
+           catalog[catalog_index].name)return false;
+    const auto rows=page();
+    if(std::none_of(rows.begin(),rows.end(),[catalog_index](
+           const MenuItem& row){return row.catalog_index==catalog_index;}))
+        return false;
+    std::array<const RecoveredWidget*,5> visible{};
+    if(!recovered_widget_visible_page(catalog[catalog_index].name,
+           settings_offsets_[catalog_index],
+           static_cast<int>(aim_preview_mode_),
+           static_cast<int>(target_preview_mode_),visible))
+        return false;
+    if(std::find(visible.begin(),visible.end(),&all[widget_index])==
+       visible.end())return false;
+    const auto& source=all[widget_index];
+    const auto total=recovered_choice_count(source.options);
+    if(!std::isfinite(source.example_value) ||
+       source.example_value<0.0f ||
+       source.example_value>=static_cast<float>(total))
+        return false;
+    const unsigned selected=recovered_choice_overrides_[widget_index]
+        .value_or(static_cast<unsigned>(source.example_value));
+    if(selected==0u || selected>=total)return false;
+    recovered_choice_overrides_[widget_index]=0u;
+    return true;
+}
+// R227: search is deliberately local to the one source-identified
+// large optional choice; the original Minecraft key queue is untouched.
+std::string MenuState::search_preview_popup_query() const {
+    if(!dropdown_preview_ ||
+       dropdown_preview_->kind!=MenuDropdownKind::RecoveredChoice ||
+       !menu_source_large_optional_choice(dropdown_preview_->widget_index))
+        return {};
+    std::lock_guard<std::mutex> lock(color_sidecar_mutex);
+    const auto it=popup_search_sidecars.find(this);
+    return it==popup_search_sidecars.end()?std::string{}:it->second;
+}
+bool MenuState::append_search_preview_popup_text(
+        std::string_view typed_chars) {
+    if(!dropdown_preview_ ||
+       dropdown_preview_->kind!=MenuDropdownKind::RecoveredChoice ||
+       !menu_source_large_optional_choice(dropdown_preview_->widget_index) ||
+       typed_chars.empty() || typed_chars.size()>4u)return false;
+    std::lock_guard<std::mutex> lock(color_sidecar_mutex);
+    const auto it=popup_search_sidecars.find(this);
+    if(it==popup_search_sidecars.end())return false;
+    bool appended=false;
+    // The source accepts individual alphanumeric/space characters,
+    // skipping invalid bytes; edit_text[100] is the bounded capacity.
+    for(const char c:typed_chars) {
+        if(it->second.size()>=100u)break;
+        const std::string_view one(&c,1u);
+        if(!menu_search_ascii_valid(one))continue;
+        it->second.push_back(c);
+        appended=true;
+    }
+    return appended;
+}
+bool MenuState::search_preview_popup_key(unsigned key) {
+    if(!dropdown_preview_ ||
+       dropdown_preview_->kind!=MenuDropdownKind::RecoveredChoice ||
+       !menu_source_large_optional_choice(dropdown_preview_->widget_index))
+        return false;
+    if(key==1u)return close_preview_dropdown(); // Escape: cancel modal
+    char typed='\0';
+    // Unshifted LWJGL2 ASCII; original filter is alphanumeric text.
+    switch(key) {
+        case 2:typed='1';break;case 3:typed='2';break;
+        case 4:typed='3';break;case 5:typed='4';break;
+        case 6:typed='5';break;case 7:typed='6';break;
+        case 8:typed='7';break;case 9:typed='8';break;
+        case 10:typed='9';break;case 11:typed='0';break;
+        case 16:typed='q';break;case 17:typed='w';break;
+        case 18:typed='e';break;case 19:typed='r';break;
+        case 20:typed='t';break;case 21:typed='y';break;
+        case 22:typed='u';break;case 23:typed='i';break;
+        case 24:typed='o';break;case 25:typed='p';break;
+        case 30:typed='a';break;case 31:typed='s';break;
+        case 32:typed='d';break;case 33:typed='f';break;
+        case 34:typed='g';break;case 35:typed='h';break;
+        case 36:typed='j';break;case 37:typed='k';break;
+        case 38:typed='l';break;case 44:typed='z';break;
+        case 45:typed='x';break;case 46:typed='c';break;
+        case 47:typed='v';break;case 48:typed='b';break;
+        case 49:typed='n';break;case 50:typed='m';break;
+        case 57:typed=' ';break;default:break;
+    }
+    if(key==14u) {
+        std::lock_guard<std::mutex> lock(color_sidecar_mutex);
+        const auto it=popup_search_sidecars.find(this);
+        if(it==popup_search_sidecars.end() || it->second.empty())
+            return false;
+        it->second.pop_back();
+        return true;
+    }
+    if(!typed)return false;
+    return append_search_preview_popup_text(
+        std::string_view(&typed,1u));
+}
 bool MenuState::scroll_preview_popup(int direction) noexcept {
     if((direction!=1 && direction!=-1) || !dropdown_preview_ ||
        unload_confirmation_preview_)return false;
     auto& popup=*dropdown_preview_;
     if(popup.kind!=MenuDropdownKind::RecoveredChoice &&
        popup.kind!=MenuDropdownKind::RecoveredMulti)return false;
+    if(popup.kind==MenuDropdownKind::RecoveredChoice &&
+       menu_source_large_optional_choice(popup.widget_index))
+        return false; // R227: real search modal, no inline scrolling.
     const auto& all=recovered_widget_catalog();
     if(popup.widget_index>=all.size())return false;
     const auto& widget=all[popup.widget_index];
@@ -749,10 +898,13 @@ bool MenuState::scroll_preview_popup(int direction) noexcept {
         recovered_multi_count(widget.options):
         recovered_choice_count(widget.options);
     constexpr unsigned pageSize=6u;
-    if(count<=pageSize || popup.option_offset>count-pageSize)
+    const unsigned first=popup.kind==MenuDropdownKind::RecoveredChoice &&
+        menu_source_large_optional_choice(popup.widget_index)?1u:0u;
+    if(count<=pageSize+first || popup.option_offset<first ||
+       popup.option_offset>count-pageSize)
         return false;
     if(direction<0) {
-        if(popup.option_offset==0u)return false;
+        if(popup.option_offset==first)return false;
         --popup.option_offset;
     } else {
         if(popup.option_offset>=count-pageSize)return false;
@@ -771,7 +923,7 @@ bool MenuState::set_recovered_boolean_preview(
     // This setter is local GUI state only. Piercing has its own editor.
     const auto& catalog=official_module_catalog();
     const auto& widgets=recovered_widget_catalog();
-    if(unload_confirmation_preview_ || dropdown_preview_ ||
+    if(modal_input_owned() ||
        catalog_index>=catalog.size() || catalog_index==11u ||
        widget_index>=widgets.size() ||
        catalog[catalog_index].tab!=selected_ ||
@@ -813,7 +965,12 @@ bool MenuState::focus_recovered_text_preview(
         std::size_t catalog_index,std::size_t widget_index) noexcept {
     const auto& catalog=official_module_catalog();
     const auto& all=recovered_widget_catalog();
-    if(dropdown_preview_ || unload_confirmation_preview_ ||
+    // R236: an active bind/dialog or a different text owner must never
+    // be silently discarded by another source hit. Repeated focus on
+    // this exact text widget remains valid for R235 atomic appends.
+    if((modal_input_owned() &&
+        (!focused_text_widget_ || *focused_text_widget_!=widget_index)) ||
+       numeric_drag_preview_ ||
        catalog_index>=catalog.size() || widget_index>=all.size() ||
        catalog[catalog_index].tab!=selected_ ||
        !expanded_[catalog_index] ||
@@ -847,23 +1004,50 @@ bool MenuState::blur_recovered_text_preview() noexcept {
 }
 bool MenuState::append_recovered_text_preview(
         std::string_view unicode_scalar) {
-    if(!focused_text_widget_ ||
-       !menu_one_printable_utf8(unicode_scalar))return false;
+    // Preserve the original one-scalar API, but share the same atomic
+    // capacity and owner checks as the source keyboard event.
+    return menu_one_printable_utf8(unicode_scalar) &&
+           append_recovered_text_event_preview(unicode_scalar);
+}
+bool MenuState::append_recovered_text_event_preview(
+        std::string_view source_bytes) {
+    if(!focused_text_widget_ || source_bytes.empty() ||
+       source_bytes.size()>4u)return false;
+    const auto chars=source_bytes.substr(0u,source_bytes.find('\0'));
+    if(chars.empty())return false;
+    // Validate every UTF-8 scalar first. A valid prefix followed by an
+    // invalid/truncated sequence must not be written to the preview.
+    for(std::size_t pos=0u;pos<chars.size();) {
+        const auto lead=static_cast<unsigned char>(chars[pos]);
+        const std::size_t width=lead<0x80u?1u:
+            ((lead&0xe0u)==0xc0u?2u:
+             ((lead&0xf0u)==0xe0u?3u:
+              ((lead&0xf8u)==0xf0u?4u:0u)));
+        if(width==0u || width>chars.size()-pos ||
+           !menu_one_printable_utf8(chars.substr(pos,width)))
+            return false;
+        pos+=width;
+    }
     const auto widgetIndex=*focused_text_widget_;
-    const auto& widget=recovered_widget_catalog()[widgetIndex];
+    const auto& all=recovered_widget_catalog();
+    if(widgetIndex>=all.size() ||
+       widgetIndex>=recovered_text_overrides_.size())return false;
+    const auto& existing=recovered_text_overrides_[widgetIndex];
+    const std::size_t used=existing?existing->size():0u;
+    // Check total event size before changing anything. Without this,
+    // "XY" at 127/128 bytes would append X and silently drop Y.
+    if(used>128u || chars.size()>128u-used)return false;
     const auto& catalog=official_module_catalog();
     std::size_t moduleIndex=catalog.size();
     for(std::size_t i=0;i<catalog.size();++i)
-        if(std::string_view(widget.module)==catalog[i].name)
+        if(std::string_view(all[widgetIndex].module)==catalog[i].name)
             {moduleIndex=i;break;}
     if(moduleIndex>=catalog.size() ||
        !focus_recovered_text_preview(moduleIndex,widgetIndex))
         return false;
     auto& value=recovered_text_overrides_[widgetIndex];
-    const std::size_t used=value?value->size():0u;
-    if(used+unicode_scalar.size()>128u)return false;
     if(!value)value.emplace();
-    value->append(unicode_scalar.data(),unicode_scalar.size());
+    value->append(chars.data(),chars.size());
     return true;
 }
 bool MenuState::erase_recovered_text_preview() noexcept {
@@ -888,6 +1072,152 @@ bool MenuState::erase_recovered_text_preview() noexcept {
     return true;
 }
 
+namespace {
+// Standalone read-only admission for the same source-visible color swatch
+// that the existing R136 setter already validates. Never mutates a setting.
+bool color_popup_target_visible(const MenuState& menu,
+                                std::size_t module,std::size_t widget) noexcept {
+    const auto& modules=official_module_catalog();
+    const auto& all=recovered_widget_catalog();
+    if(module>=modules.size() || widget>=all.size() ||
+       modules[module].tab!=menu.tab() || !menu.expanded(module) ||
+       all[widget].kind!=RecoveredWidgetKind::Color ||
+       std::string_view(all[widget].module)!=modules[module].name ||
+       !menu_source_widget_color(widget))return false;
+    const auto rows=menu.page();
+    if(std::none_of(rows.begin(),rows.end(),[module](const MenuItem& row){
+           return row.catalog_index==module;}))return false;
+    std::array<const RecoveredWidget*,5> current{};
+    if(!recovered_widget_visible_page(
+        modules[module].name,menu.settings_offset(module),
+        static_cast<int>(menu.aim_preview_mode()),
+        static_cast<int>(menu.target_preview_mode()),current))
+        return false;
+    return std::find(current.begin(),current.end(),&all[widget])!=
+        current.end();
+}
+}
+std::optional<MenuColorPopupOwner> MenuState::color_popup_owner()
+        const noexcept {
+    if(!dropdown_preview_ ||
+       dropdown_preview_->kind!=MenuDropdownKind::ColorPicker)
+        return std::nullopt;
+    return MenuColorPopupOwner{dropdown_preview_->catalog_index,
+                               dropdown_preview_->widget_index};
+}
+std::optional<MenuColorPopupPreview> MenuState::color_popup_model() const {
+    if(!color_popup_owner())return std::nullopt;
+    std::lock_guard<std::mutex> lock(color_sidecar_mutex);
+    const auto it=color_sidecars.find(this);
+    if(it==color_sidecars.end() || !it->second.active())
+        return std::nullopt;
+    return it->second;
+}
+bool MenuState::open_recovered_color_popup(
+        std::size_t module,std::size_t widget) noexcept {
+    if(modal_input_owned() || numeric_drag_preview_ ||
+       !color_popup_target_visible(*this,module,widget))
+        return false;
+    const auto value=recovered_color_overrides_[widget].value_or(
+        *menu_source_widget_color(widget));
+    {
+        std::lock_guard<std::mutex> lock(color_sidecar_mutex);
+        auto& picker=color_sidecars[this];
+        if(!picker.open(value))return false;
+    }
+    focused_text_widget_.reset();
+    numeric_hover_.reset();
+    bind_hover_row_.reset();
+    // Reuse existing modal descriptor; no MenuState, MenuRenderFrame or
+    // WglRetainedMenuPreview member/ABI changes are permitted.
+    dropdown_preview_=MenuDropdownPreview{
+        MenuDropdownKind::ColorPicker,module,0u,
+        settings_offsets_[module],widget,0u};
+    return true;
+}
+bool MenuState::set_color_popup_hsl_channel(
+        unsigned channel,float ratio) noexcept {
+    if(!color_popup_owner() || channel>=3u ||
+       !std::isfinite(ratio) || ratio<0.0f || ratio>1.0f)
+        return false;
+    std::lock_guard<std::mutex> lock(color_sidecar_mutex);
+    const auto it=color_sidecars.find(this);
+    if(it==color_sidecars.end() || !it->second.active())return false;
+    auto values=it->second.hsl();
+    if(!values)return false;
+    if(channel==0u)values->hue=ratio;
+    else if(channel==1u)values->saturation=ratio;
+    else values->lightness=ratio;
+    return it->second.set_hsl(*values);
+}
+bool MenuState::select_color_popup_recent(unsigned index) noexcept {
+    if(!color_popup_owner())return false;
+    std::lock_guard<std::mutex> lock(color_sidecar_mutex);
+    const auto it=color_sidecars.find(this);
+    return it!=color_sidecars.end() &&
+           it->second.select_recent(index);
+}
+// R201: edits are held in the same ABI-neutral, source-locked color
+// sidecar used by R200. This is a simulated LWJGL key stream: no
+// original game's key queue, input ownership or OS text hook.
+bool MenuState::begin_color_popup_hex_edit() noexcept {
+    if(!color_popup_owner())return false;
+    std::lock_guard<std::mutex> lock(color_sidecar_mutex);
+    const auto it=color_sidecars.find(this);
+    return it!=color_sidecars.end() && it->second.begin_hex_edit();
+}
+bool MenuState::color_popup_key(unsigned key) noexcept {
+    if(!color_popup_owner())return false;
+    // Esc without a focused field cancels only the popup; never the menu.
+    // Enter outside the field applies only its local source RGB preview.
+    if(key==1u || key==28u) {
+        bool editing=false;
+        {
+            std::lock_guard<std::mutex> lock(color_sidecar_mutex);
+            const auto it=color_sidecars.find(this);
+            if(it==color_sidecars.end() || !it->second.active())
+                return false;
+            editing=it->second.hex_editing();
+            if(editing)return it->second.end_hex_edit();
+        }
+        return close_color_popup(key==28u);
+    }
+    char c='\0';
+    switch(key) {
+        case 2u:c='1';break;case 3u:c='2';break;
+        case 4u:c='3';break;case 5u:c='4';break;
+        case 6u:c='5';break;case 7u:c='6';break;
+        case 8u:c='7';break;case 9u:c='8';break;
+        case 10u:c='9';break;case 11u:c='0';break;
+        case 30u:c='a';break;case 48u:c='b';break;
+        case 46u:c='c';break;case 32u:c='d';break;
+        case 18u:c='e';break;case 33u:c='f';break;
+        default:break;
+    }
+    std::lock_guard<std::mutex> lock(color_sidecar_mutex);
+    const auto it=color_sidecars.find(this);
+    if(it==color_sidecars.end() || !it->second.hex_editing())
+        return false;
+    if(key==14u)return it->second.erase_hex_digit();
+    return c!='\0' && it->second.append_hex_digit(c);
+}
+bool MenuState::close_color_popup(bool apply) noexcept {
+    const auto owner=color_popup_owner();
+    if(!owner)return false;
+    std::optional<std::uint32_t> result;
+    {
+        std::lock_guard<std::mutex> lock(color_sidecar_mutex);
+        const auto it=color_sidecars.find(this);
+        if(it==color_sidecars.end() || !it->second.active())return false;
+        result=it->second.close(apply);
+    }
+    dropdown_preview_.reset();
+    // Cancelling remembers the color but never commits a module setting.
+    if(!apply)return true;
+    return result && set_recovered_color_preview(
+        owner->catalog_index,owner->widget_index,*result);
+}
+
 std::optional<std::uint32_t> MenuState::recovered_color_override(
         std::size_t widget_index) const noexcept {
     if(widget_index>=recovered_color_overrides_.size())return std::nullopt;
@@ -898,8 +1228,7 @@ bool MenuState::set_recovered_color_preview(
         std::uint32_t rgb) noexcept {
     const auto& catalog=official_module_catalog();
     const auto& widgets=recovered_widget_catalog();
-    if(rgb>0xFFFFFFu || dropdown_preview_ ||
-       unload_confirmation_preview_ ||
+    if(rgb>0xFFFFFFu || modal_input_owned() ||
        catalog_index>=catalog.size() ||
        widget_index>=widgets.size() ||
        catalog[catalog_index].tab!=selected_ ||
@@ -943,8 +1272,7 @@ bool MenuState::set_recovered_slider_preview(
     // gameplay defaults; this function never writes ClientSettings.
     const auto& catalog=official_module_catalog();
     const auto& all=recovered_widget_catalog();
-    if(!std::isfinite(requested_value) || dropdown_preview_ ||
-       unload_confirmation_preview_ ||
+    if(!std::isfinite(requested_value) || modal_input_owned() ||
        catalog_index>=catalog.size() || widget_index>=all.size() ||
        catalog[catalog_index].tab!=selected_ ||
        !expanded_[catalog_index] ||
@@ -1006,7 +1334,7 @@ bool MenuState::set_recovered_range_preview(
     const auto& catalog=official_module_catalog();
     const auto& all=recovered_widget_catalog();
     if(handle>1u || !std::isfinite(requested_value) ||
-       dropdown_preview_ || unload_confirmation_preview_ ||
+       modal_input_owned() ||
        catalog_index>=catalog.size() || widget_index>=all.size() ||
        catalog[catalog_index].tab!=selected_ ||
        !expanded_[catalog_index] ||
@@ -1052,18 +1380,26 @@ bool MenuState::set_recovered_range_preview(
     if(!std::isfinite(next.lower) || !std::isfinite(next.upper) ||
        next.lower<min || next.upper>max ||
        next.lower>next.upper)return false;
-    // The handle chosen at press remains the only editable handle
-    // throughout the verified gesture. It cannot cross the other handle.
-    if(handle==0u)next.lower=static_cast<float>(
-        std::min(snapped,static_cast<double>(next.upper)));
-    else next.upper=static_cast<float>(
-        std::max(snapped,static_cast<double>(next.lower)));
+    // R220 native ClickGUI fidelity: pinned OpenSlinky gui_controls.cpp
+    // draw_range_slider_row pushes the opposite endpoint if the dragged
+    // knob crosses it. Our old R133 implementation clamped the moving
+    // handle, which produced the wrong result. Keep the DOWN-selected
+    // handle and the source step/snapping admission unchanged.
+    if(handle==0u) {
+        next.lower=static_cast<float>(snapped);
+        if(next.lower>next.upper)next.upper=next.lower;
+    } else {
+        next.upper=static_cast<float>(snapped);
+        if(next.upper<next.lower)next.lower=next.upper;
+    }
     recovered_range_overrides_[widget_index]=next;
     return true;
 }
 
 bool MenuState::open_unload_confirmation_preview() noexcept {
-    if(unload_confirmation_preview_)return false;
+    // Confirmation actions cannot be replaced by an unrelated Unload
+    // dialog. Only the current modal's own close/confirm can clear it.
+    if(modal_input_owned())return false;
     dropdown_preview_.reset();
     focused_text_widget_.reset();
     numeric_hover_.reset();
@@ -1084,6 +1420,13 @@ bool MenuState::close_unload_confirmation_preview() noexcept {
 }
 bool MenuState::close_preview_dropdown() noexcept {
     if(!dropdown_preview_)return false;
+    if(dropdown_preview_->kind==MenuDropdownKind::ColorPicker)
+        return close_color_popup(false);
+    if(dropdown_preview_->kind==MenuDropdownKind::RecoveredChoice &&
+       menu_source_large_optional_choice(dropdown_preview_->widget_index)) {
+        std::lock_guard<std::mutex> lock(color_sidecar_mutex);
+        popup_search_sidecars.erase(this);
+    }
     dropdown_preview_.reset();
     return true;
 }
@@ -1125,9 +1468,16 @@ bool MenuState::select_preview_dropdown_option(unsigned option) noexcept {
         (popup.kind==MenuDropdownKind::RecoveredChoice?
          recovered_choice_count(widget->options):
          (popup.kind==MenuDropdownKind::AimMode?4u:2u));
-    if(!total || option>=total ||
-       option<popup.option_offset ||
-       option>=popup.option_offset+std::min(6u,total))
+    if(!total || option>=total)return false;
+    if(popup.kind==MenuDropdownKind::RecoveredChoice &&
+       menu_source_large_optional_choice(popup.widget_index)) {
+        const auto matches=menu_source_search_matches(
+            popup.widget_index,search_preview_popup_query());
+        if(std::find(matches.indices.begin(),
+                     matches.indices.begin()+matches.count,option)==
+                     matches.indices.begin()+matches.count)return false;
+    } else if(option<popup.option_offset ||
+              option>=popup.option_offset+std::min(6u,total))
         return false;
     switch(popup.kind) {
         case MenuDropdownKind::AimMode:
@@ -1179,13 +1529,18 @@ bool MenuState::select_preview_dropdown_option(unsigned option) noexcept {
         }
         default:return false;
     }
+    if(popup.kind==MenuDropdownKind::RecoveredChoice &&
+       menu_source_large_optional_choice(popup.widget_index)) {
+        std::lock_guard<std::mutex> lock(color_sidecar_mutex);
+        popup_search_sidecars.erase(this);
+    }
     dropdown_preview_.reset();
     return true;
 }
 
 bool MenuState::adopt_piercing_preview(
         const PiercingPreview& prefs) noexcept {
-    if(prefs.sort>1u)return false;
+    if(modal_input_owned() || prefs.sort>1u)return false;
     dropdown_preview_.reset();
     piercing_preview_=prefs;
     piercing_selected_=0;
@@ -1199,12 +1554,13 @@ bool MenuState::expanded(std::size_t index) const noexcept {
     return index<expanded_.size() && expanded_[index];
 }
 bool MenuState::set_scale(float value) noexcept {
-    if(!std::isfinite(value)||value<0.65f||value>1.8f)return false;
+    if(modal_input_owned() || !std::isfinite(value) ||
+       value<0.65f || value>1.8f)return false;
     appearance_.scale=value;
     return true;
 }
 bool MenuState::set_accent(std::uint32_t rgb) noexcept {
-    if(rgb>0xffffffu)return false;
+    if(modal_input_owned() || rgb>0xffffffu)return false;
     appearance_.accent_rgb=rgb;
     return true;
 }

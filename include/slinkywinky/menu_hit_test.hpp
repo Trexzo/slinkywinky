@@ -38,13 +38,18 @@ enum class MenuHitKind : std::uint8_t {
     RecoveredChoiceControl, // R131: source-global dropdown widget
     RecoveredMultiControl, // R134: source-global multiselect widget
     RecoveredColorSwatch, // R136: independent 24-bit RGB preview
+    ColorPopupHsl, ColorPopupRecent, ColorPopupClose,
+    ColorPopupHexField,
+    // R200: modal-only HSL bar, recent swatch and commit/cancel
     RecoveredTextField, // R137: local source-indexed UTF-8 edit field
     BindChip, BindHold, // R140: preview-only module key and HOLD widgets
     ProfileNameField, ProfileCreate, ProfileAction, // R142-R143
     ProfileBindChip, // R144: local profile key capture
     ProfileModalClose, ProfileModalContinue, // local confirmation only
     RecoveredSliderPreview, // R132: source-indexed inert drag-on-release
-    RecoveredRangePreview // R133: dual-handle guarded preview
+    RecoveredRangePreview, // R133: dual-handle guarded preview
+    RecoveredChoiceClear, // R226: source-only optional-dropdown X
+    SearchPopupField, SearchPopupClose, SearchPopupOption // R227 modal
 };
 
 // Catalog index is meaningful only for non-Tab hits. No raw input pointers,

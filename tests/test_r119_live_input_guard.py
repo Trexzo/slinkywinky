@@ -21,6 +21,14 @@ FORBIDDEN = (
     re.compile(r"\bR167RecoveredSliderJniSmoke\b"),
     re.compile(r"\bR168RecoveredBooleanJniSmoke\b"),
     re.compile(r"\bR169DropdownJniSmoke\b"),
+    re.compile(r"\bR175RetainedHoverJniSmoke\b"),
+    re.compile(r"\bR177RetainedTooltipPixelsSmoke\b"),
+    re.compile(r"\bR179ExactSourceTargetJniSmoke\b"),
+    # R182 synthetic focus transitions must remain confined to the
+    # disposable JNI test library, never the real original-game agent.
+    re.compile(r"\bR182FocusCycleJniSmoke\b"),
+    # R183 synthetic OS-focus status JNI must remain in disposable tests.
+    re.compile(r"\bR183ExactWindowFocusJniSmoke\b"),
 )
 
 
@@ -49,6 +57,64 @@ class TestDormantOriginalKeyboardInput(unittest.TestCase):
             violations, [],
             "R119 unverified live gameplay-keyboard input interception introduced",
         )
+
+    def test_r191_offline_keyboard_fixture_never_enters_original_agent(self):
+        # R191 may call the real first-party WGL keyboard router only from
+        # native fixture tests. No JNI/agent bridge or Java Minecraft
+        # instrumenter may invoke the synthetic handoff methods.
+        forbidden = (
+            "fixture_begin_keyboard(",
+            "fixture_keyboard_event(",
+            "fixture_end_keyboard(",
+            "fixture_pointer_event(",
+            "fixture_painted_frame(",
+            "fixture_color_popup_rgb(",
+            "fixture_drain_release(",
+            "fixture_finish_restore(",
+            "MenuInputHandoffLedger",
+        )
+        real_jni = (ROOT / "src" / "jni_bridge.cpp").read_text(
+            encoding="utf-8"
+        )
+        self.assertTrue(all(name not in real_jni for name in forbidden))
+        agent_dir = ROOT / "loader" / "java"
+        for path in agent_dir.rglob("*.java"):
+            source = path.read_text(encoding="utf-8")
+            self.assertTrue(
+                all(name not in source for name in forbidden),
+                f"R191 fixture-only handoff entered original agent: {path}",
+            )
+        retained = (ROOT / "src" / "windows_retained_menu_preview.cpp")
+        model = retained.read_text(encoding="utf-8")
+        self.assertIn("ledger.simulate(", model)
+        self.assertIn("router.fixture_routes(navigation_)", model)
+        self.assertIn("router.event(", model)
+        self.assertIn("invalidate_painted_input();", model)
+
+    def test_r197_recovered_text_and_bind_actions_remain_local_preview(self):
+        # The source hit kinds already existed, but R196's retained WGL
+        # dispatch default-rejected these controls. R197 must use the
+        # existing MenuState preview-only admissions, not gameplay APIs.
+        retained = (ROOT / "src" / "windows_retained_menu_preview.cpp").read_text(
+            encoding="utf-8"
+        )
+        for fragment in (
+            "case MenuHitKind::BindChip:",
+            "menu_.begin_bind_capture(hit->catalog_index)",
+            "case MenuHitKind::BindHold:",
+            "menu_.toggle_bind_hold(hit->catalog_index)",
+            "case MenuHitKind::RecoveredTextField:",
+            "menu_.focus_recovered_text_preview(",
+            "navigation_.focus_visible_row(hit->catalog_index)",
+        ):
+            self.assertIn(fragment, retained)
+        fixture = (ROOT / "tests" / "test_windows_retained_pointer.cpp").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("verify_r197_native_focus_receipts(context,before)", fixture)
+        self.assertIn("focused->focused_text_widget==textIndex", fixture)
+        self.assertIn("waiting->bind_capture_index==0u", fixture)
+        self.assertIn("fixture_pointer_event(", fixture)
 
     def test_source_pin_is_only_in_test_audit_and_existing_dormant_weaver(self):
         agent_file = ROOT / "loader" / "java" / "dev" / "slinkywinky" / "instrument" / "OriginalKeyboardBridgeWeaver.java"

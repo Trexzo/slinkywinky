@@ -10,10 +10,12 @@
 #include "slinkywinky/menu_profile.hpp"
 #include "slinkywinky/windows_menu_overlay_host.hpp"
 #include "slinkywinky/windows_retained_menu_preview.hpp"
+#include "slinkywinky/gui_module_control_handoff.hpp"
 #include "slinkywinky/windows_stop_gate.hpp"
 #include "slinkywinky/windows_insert_edge.hpp"
 #include "slinkywinky/windows_menu_operator_events.hpp"
 #include "slinkywinky/windows_game_window_gate.hpp"
+#include "slinkywinky/windows_original_pointer_audit.hpp"
 #include "slinkywinky/windows_menu_focus_fence.hpp"
 #include "slinkywinky/menu_navigation.hpp"
 #include "slinkywinky/menu_hit_test.hpp"
@@ -30,6 +32,7 @@
 #include <cstring>
 #include <stdexcept>
 #include <thread>
+#include <memory>
 #ifdef SW_R91_TEST_JNI_OVERLAY
 #include <jni.h>
 extern "C" JNIEXPORT jboolean JNICALL
@@ -68,6 +71,9 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeCloseOperatorMenu(JNIEnv*,jclass);
 extern "C" JNIEXPORT jint JNICALL
 Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeAuditRenderWindow(
+    JNIEnv*,jclass,jlong,jlong,jint,jint);
+extern "C" JNIEXPORT jintArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeObservePhysicalPointer(
     JNIEnv*,jclass,jlong,jlong,jint,jint);
 #endif
 #define REQUIRE(x) do {if(!(x))throw std::runtime_error("R67 check failed: " #x);}while(false)
@@ -267,6 +273,46 @@ int main() {
         const auto frame=admitted.next(menu);
         REQUIRE(frame.has_value());
         const State before=snapshot();
+        // R207: the real GL11 HUD painter receives a copied runtime
+        // ACTIVE snapshot, never the ClickGUI's preview_enabled flags.
+        ModuleArrayListSnapshot arraylist;
+        arraylist.contract_version=1u;
+        arraylist.source_sequence=77u;
+        arraylist.world_generation=9u;
+        arraylist.world_ready=true;
+        arraylist.modules={
+            {"Sprint",true,true,9u},
+            {"Timer",true,false,9u},
+            {"Keep Sprint",true,true,9u}
+        };
+        REQUIRE(!draw_module_arraylist_gl11(
+            arraylist,nullptr,context.dc,676u,630u));
+        const auto rows=make_module_arraylist_display(arraylist);
+        REQUIRE(rows && rows->active_names.size()==2u);
+        REQUIRE(std::find(rows->active_names.begin(),rows->active_names.end(),
+                          "Timer")==rows->active_names.end());
+        REQUIRE(draw_module_arraylist_gl11(
+            arraylist,context.gl,context.dc,676u,630u));
+        same(before,snapshot());
+        if(const char* output=std::getenv("SLINKYWINKY_R207_ARRAYLIST_PPM"))
+            REQUIRE(save_gl_framebuffer_ppm(output));
+        const auto paintedArraylistAccent=readback(666,612);
+        REQUIRE(paintedArraylistAccent[0]==0xF3u &&
+                paintedArraylistAccent[1]==0x5Du &&
+                paintedArraylistAccent[2]==0x12u);
+        // R219: the second ACTIVE row must paint the same opaque source
+        // accent. CI's blended Windows software GL path previously returned
+        // F05B10 for both rows, despite requested RGB F35D12.
+        const auto secondArraylistAccent=readback(666,590);
+        REQUIRE(secondArraylistAccent[0]==0xF3u &&
+                secondArraylistAccent[1]==0x5Du &&
+                secondArraylistAccent[2]==0x12u);
+        auto invalidArraylist=arraylist;
+        invalidArraylist.modules[0].canonical_name="Unknown";
+        REQUIRE(!draw_module_arraylist_gl11(
+            invalidArraylist,context.gl,context.dc,676u,630u));
+        same(before,snapshot());
+        std::cout<<"R207_ACTUAL_WGL_RUNTIME_ARRAYLIST_ROWS_AND_GL_RESTORE_PASS\n";
         REQUIRE(!draw_menu_gl11(*frame,nullptr,context.dc));
         REQUIRE(!draw_menu_gl11(*frame,context.gl,nullptr));
         REQUIRE(!draw_menu_gl11(*frame,context.gl,
@@ -543,7 +589,7 @@ int main() {
         const auto selfPid=static_cast<std::uint32_t>(GetCurrentProcessId());
         std::uint64_t selfBirth=0;
         REQUIRE(menu_operator_process_birth(selfPid,&selfBirth) && selfBirth!=0);
-        REQUIRE(menu_operator_event_name(selfPid,selfBirth,12).empty());
+        REQUIRE(menu_operator_event_name(selfPid,selfBirth,13).empty());
         REQUIRE(Java_dev_slinkywinky_instrument_RendererWglEvidence_nativePollOperatorMenu(
             nullptr,nullptr,admittedContext,admittedDc)==-1);
         REQUIRE(Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeOpenOperatorMenu(
@@ -594,6 +640,49 @@ int main() {
         commandNative(0,1,true); // NextTab (Move, focus index 17)
         commandNative(5,15,false); // Unsupported row denied + refused ACK
         commandNative(8,9,true); // Cooperative operator stop
+        // R222: a poisoned session must not dequeue or acknowledge
+        // another command, even if a sender posted it before cleanup.
+        const auto uncertainName=menu_operator_event_name(
+            selfPid,selfBirth,12);
+        HANDLE uncertain=OpenEventW(EVENT_MODIFY_STATE|SYNCHRONIZE,
+                                    FALSE,uncertainName.c_str());
+        REQUIRE(uncertain);
+        REQUIRE(WaitForSingleObject(uncertain,0)==WAIT_TIMEOUT);
+        // R223: the original JNI receiver, not a short-lived sender,
+        // retains the mutex object. Reproduce a sender thread terminating
+        // while it owns the real named Win32 mutex.
+        const auto producerName=menu_operator_event_name(
+            selfPid,selfBirth,11);
+        HANDLE producer=OpenMutexW(SYNCHRONIZE|MUTEX_MODIFY_STATE,
+                                   FALSE,producerName.c_str());
+        REQUIRE(producer!=nullptr);
+        REQUIRE(menu_operator_claim_mutex(producer,uncertain)==
+            MenuOperatorClaim::Acquired);
+        REQUIRE(ReleaseMutex(producer));
+        bool abandonedThreadOwned=false;
+        std::thread abandonedSender([&] {
+            abandonedThreadOwned=
+                WaitForSingleObject(producer,0)==WAIT_OBJECT_0;
+            // Deliberately return without ReleaseMutex: simulate an
+            // abrupt sender thread termination, not a process kill.
+        });
+        abandonedSender.join();
+        REQUIRE(abandonedThreadOwned);
+        REQUIRE(menu_operator_claim_mutex(producer,uncertain)==
+            MenuOperatorClaim::Abandoned);
+        REQUIRE(WaitForSingleObject(uncertain,0)==WAIT_OBJECT_0);
+        REQUIRE(menu_operator_claim_mutex(producer,uncertain)==
+            MenuOperatorClaim::Uncertain);
+        CloseHandle(producer);
+        REQUIRE(ResetEvent(operatorTestEvents[9]));
+        REQUIRE(ResetEvent(operatorTestEvents[10]));
+        REQUIRE(SetEvent(operatorTestEvents[2]));
+        REQUIRE(Java_dev_slinkywinky_instrument_RendererWglEvidence_nativePollOperatorMenu(
+            nullptr,nullptr,admittedContext,admittedDc)==-1);
+        REQUIRE(WaitForSingleObject(operatorTestEvents[9],0)==WAIT_TIMEOUT);
+        REQUIRE(WaitForSingleObject(operatorTestEvents[10],0)==WAIT_TIMEOUT);
+        REQUIRE(WaitForSingleObject(operatorTestEvents[2],0)==WAIT_OBJECT_0);
+        CloseHandle(uncertain);
         REQUIRE(Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeCloseOperatorMenu(
             nullptr,nullptr)==JNI_TRUE);
         REQUIRE(Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeCloseOperatorMenu(
@@ -910,6 +999,45 @@ int main() {
         same(r99Before,snapshot());
         std::cout<<"R99_RETAINED_WGL_MENU_STATE_THREE_FRAMES_AND_OWNER_RESTORE_PASS\\n";
 
+        // R210: source-focused and actually painted WGL menu is the only
+        // sender of a Sprint request. No hardware click or game toggle here.
+        // Keep the second retained model off the already large WGL test stack.
+        auto requestMenu=std::make_unique<WglRetainedMenuPreview>();
+        GuiModuleControlHandoff requestHandoff;
+        ModuleArrayListFeed requestFeed;
+        ModuleArrayListSnapshot ownedSnapshot;
+        ownedSnapshot.source_sequence=50u;
+        ownedSnapshot.world_generation=13u;
+        ownedSnapshot.world_ready=true;
+        ownedSnapshot.modules={{"Sprint",false,false,13u}};
+        REQUIRE(requestFeed.publish(ownedSnapshot));
+        REQUIRE(!requestMenu->queue_focused_runtime_toggle(
+            requestHandoff,requestFeed,context.gl,context.dc,676,630));
+        REQUIRE(requestMenu->draw(context.gl,context.dc,676,630));
+        REQUIRE(requestMenu->apply(MenuNavAction::NextTab)); // Move
+        for(int i=0;i<8;i++)
+            REQUIRE(requestMenu->apply(MenuNavAction::NextRow));
+        REQUIRE(requestMenu->focused_row() &&
+                *requestMenu->focused_row()==25u);
+        REQUIRE(requestMenu->draw(context.gl,context.dc,676,630));
+        REQUIRE(!requestMenu->queue_focused_runtime_toggle(
+            requestHandoff,requestFeed,nullptr,context.dc,676,630));
+        REQUIRE(!requestMenu->queue_focused_runtime_toggle(
+            requestHandoff,requestFeed,context.gl,context.dc,676,630,49u));
+        REQUIRE(requestMenu->queue_focused_runtime_toggle(
+            requestHandoff,requestFeed,context.gl,context.dc,676,630,50u));
+        REQUIRE(requestHandoff.view().phase==
+                GuiModuleControlPhase::Pending);
+        REQUIRE(requestHandoff.view().request &&
+                requestHandoff.view().request->enable);
+        REQUIRE(!requestMenu->preview_enabled(25u));
+        REQUIRE(!requestMenu->queue_focused_runtime_toggle(
+            requestHandoff,requestFeed,context.gl,context.dc,676,630));
+        REQUIRE(requestMenu->close());
+        requestHandoff.retire();
+        requestFeed.retire();
+        std::cout<<"R210_WGL_RETAINED_SOURCE_FOCUS_REQUEST_PENDING_ONLY_PASS\\n";
+
         // No current WGL context: invocation MUST be refused before any GL call.
         REQUIRE(wglMakeCurrent(nullptr,nullptr));
         REQUIRE(!draw_menu_gl11(*changed,context.gl,context.dc));
@@ -935,6 +1063,13 @@ int main() {
         REQUIRE(host.open(context.gl,context.dc,676,630));
         REQUIRE(!host.open(context.gl,context.dc,676,630));
         REQUIRE(host.active() && host.last_sequence()==0);
+        // R208 host owns GL context; publisher supplies state by value only.
+        ModuleArrayListFeed wglFeed;
+        REQUIRE(wglFeed.publish(arraylist));
+        REQUIRE(host.draw_active_modules(wglFeed));
+        same(before,snapshot());
+        wglFeed.retire();
+        REQUIRE(!host.draw_active_modules(wglFeed));
         REQUIRE(host.draw(menu));
         REQUIRE(host.last_sequence()==1);
         REQUIRE(glGetError()==GL_NO_ERROR);
@@ -992,6 +1127,48 @@ int main() {
         REQUIRE(!host.draw(menu));
         REQUIRE(glGetError()==GL_NO_ERROR);
         same(before,snapshot());
+        // R172: strict physical-client bounds and a default-denied
+        // original-window pointer observer. No cursor is moved here.
+        REQUIRE(point_inside_original_client(0,0,676,630));
+        REQUIRE(point_inside_original_client(675,629,676,630));
+        REQUIRE(!point_inside_original_client(676,629,676,630));
+        REQUIRE(!point_inside_original_client(675,630,676,630));
+        REQUIRE(!point_inside_original_client(-1,0,676,630));
+        REQUIRE(!point_inside_original_client(0,-1,676,630));
+        // R188: all 18 orderings of two exact HWND/OS audits and the
+        // nullable physical cursor sample. Only stable matched states
+        // survive; foreground loss/recovery between reads is REFUSED.
+        constexpr std::array<GameWindowFocus,3> focusStatuses{{
+            GameWindowFocus::Refused,
+            GameWindowFocus::ValidBackground,
+            GameWindowFocus::ValidForeground}};
+        for(const auto firstStatus:focusStatuses)
+            for(const auto lastStatus:focusStatuses)
+                for(const bool cursorAdmitted:{false,true}) {
+                    const auto observed=reconcile_original_pointer_focus(
+                        firstStatus,cursorAdmitted,lastStatus);
+                    const bool foregroundPass=
+                        firstStatus==GameWindowFocus::ValidForeground &&
+                        lastStatus==GameWindowFocus::ValidForeground &&
+                        cursorAdmitted;
+                    const bool backgroundPass=
+                        firstStatus==GameWindowFocus::ValidBackground &&
+                        lastStatus==GameWindowFocus::ValidBackground &&
+                        !cursorAdmitted;
+                    REQUIRE(observed==(foregroundPass?
+                        GameWindowFocus::ValidForeground:(backgroundPass?
+                        GameWindowFocus::ValidBackground:GameWindowFocus::Refused)));
+                }
+        // R189: all 31 nonzero combinations of five sampled Win32
+        // mouse buttons (including chords) are ineligible for passive
+        // source-slider hover; focus observation is a separate concept.
+        OriginalPointerObservation buttonSample{};
+        for(std::uint32_t mask=0;mask<32u;++mask) {
+            buttonSample.button_down_mask=mask;
+            REQUIRE(original_pointer_released_for_hover(buttonSample)==
+                    (mask==0u));
+        }
+        REQUIRE(!audit_original_render_pointer(context.gl,context.dc,676,630));
         // R101: spoofing a title alone must not grant input admission.
         // The HDC must be the actual current WGL renderer window, owned by
         // the exact current thread and source-pinned original process.
@@ -1011,6 +1188,39 @@ int main() {
 #endif
         REQUIRE(localWindow==GameWindowFocus::ValidBackground ||
                 localWindow==GameWindowFocus::ValidForeground);
+        const auto physical=audit_original_render_pointer(
+            context.gl,context.dc,676,630);
+        // R188: actual read-only audit brackets on the disposable WGL
+        // context. The foreground can change externally at any instant,
+        // so REFUSED remains a valid result and no focus is changed here.
+        const auto afterWindow=audit_game_render_window(
+            context.gl,context.dc,676,630);
+        const auto paired=reconcile_original_pointer_focus(
+            localWindow,physical.has_value(),afterWindow);
+        if(paired==GameWindowFocus::ValidForeground)
+            REQUIRE(localWindow==GameWindowFocus::ValidForeground &&
+                    afterWindow==GameWindowFocus::ValidForeground && physical);
+        if(paired==GameWindowFocus::ValidBackground)
+            REQUIRE(localWindow==GameWindowFocus::ValidBackground &&
+                    afterWindow==GameWindowFocus::ValidBackground && !physical);
+        if(physical) {
+            // An admitted physical sample was foreground at its own audit
+            // but may race with the independent before/after observations.
+            REQUIRE(physical->button_down_mask<=31u);
+            REQUIRE(physical->inside_client==
+                point_inside_original_client(
+                    physical->client_x,physical->client_y,676,630));
+        }
+#ifdef SW_R91_TEST_JNI_OVERLAY
+        // Invalid JNI environment cannot expose cursor data.
+        REQUIRE(Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeObservePhysicalPointer(
+            nullptr,nullptr,static_cast<jlong>(
+                reinterpret_cast<std::uintptr_t>(context.gl)),
+            static_cast<jlong>(reinterpret_cast<std::uintptr_t>(context.dc)),
+            676,630)==nullptr);
+#endif
+        REQUIRE(!audit_original_render_pointer(context.gl,context.dc,677,630));
+        REQUIRE(!audit_original_render_pointer(nullptr,context.dc,676,630));
         // R104 connects its read-only focus lifetime contract to the actual
         // WGL owner/window evidence, without synthesizing a single key.
         MenuFocusFence focusFence;
@@ -1039,6 +1249,8 @@ int main() {
         ShowWindow(duplicate,SW_SHOWNOACTIVATE);
         REQUIRE(audit_game_render_window(context.gl,context.dc,676,630)==
                 GameWindowFocus::Refused);
+        REQUIRE(!audit_original_render_pointer(
+            context.gl,context.dc,676,630));
         REQUIRE(focusFence.observe(audit_game_render_window(
             context.gl,context.dc,676,630))==FocusFenceState::Refused);
         REQUIRE(!focusFence.foreground_candidate());
@@ -1056,7 +1268,8 @@ int main() {
         bool otherWindowRefused=false;
         std::thread otherWindow([&] {
             otherWindowRefused=audit_game_render_window(
-                context.gl,context.dc,676,630)==GameWindowFocus::Refused;
+                context.gl,context.dc,676,630)==GameWindowFocus::Refused &&
+                !audit_original_render_pointer(context.gl,context.dc,676,630);
         });
         otherWindow.join();
         REQUIRE(otherWindowRefused);
@@ -1406,6 +1619,9 @@ int main() {
         std::cout<<"R115_NATIVE_SOURCE_SLIDERS_AND_PROFILE_GRID_PREVIEW_PASS\\n";
         std::cout<<"R104_REAL_WGL_WINDOW_FOCUS_FENCE_NEVER_CAPTURES_GAME_INPUT_PASS\\n";
         std::cout<<"R101_READ_ONLY_WGL_BOUND_GAME_WINDOW_IDENTITY_NEGATIVE_CONTROLS_PASS\\n";
+        std::cout<<"R172_ORIGINAL_WINDOW_PASSIVE_POINTER_ONLY_PASS"<<std::endl;
+        std::cout<<"R188_BRACKETED_FOCUS_CURSOR_READS_FAIL_CLOSED_PASS"<<std::endl;
+        std::cout<<"R189_ALL_WIN32_MOUSE_BUTTON_MASKS_PASS"<<std::endl;
         std::cout<<"R70_WGL_OWNER_CONTEXT_SWITCH_AND_REATTACH_PASS\n";
         std::cout<<"R70_WGL_CONTEXT_LOSS_FAIL_CLOSED_PASS\n";
         std::cout<<"R67_ISOLATED_WGL_CONTEXT_PASS\n";

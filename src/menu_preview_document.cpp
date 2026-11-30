@@ -325,7 +325,16 @@ bool MenuState::restore_local_preview(const MenuPreviewDocument& doc) noexcept {
             }
         }
         // Cancel transient captures/modal state and reset stale pagination.
-        if(!staged.select(staged.selected_))return false;
+        // Clear only TRANSIENT modal claims in the disposable staged copy.
+// Normal user-driven select() still refuses modal background input.
+staged.dropdown_preview_.reset();
+staged.unload_confirmation_preview_=false;
+staged.profile_action_preview_.reset();
+staged.profile_name_focused_=false;
+staged.profile_bind_capture_index_.reset();
+staged.bind_capture_index_.reset();
+staged.focused_text_widget_.reset();
+if(!staged.select(staged.selected_))return false;
         staged.settings_offsets_.fill(0);
         static_assert(std::is_nothrow_move_assignable<MenuState>::value,
                       "preview publication must be nonthrowing");

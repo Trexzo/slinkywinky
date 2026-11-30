@@ -121,6 +121,25 @@ def main():
         # source-world Forge reflection is ever treated as candidate parity.
         from original_189_source_fields_audit import audit_official_source_fields
         audit_official_source_fields(destination)
+        # R259: inspect actual SHA-1 and size-pinned Mojang 1.8.9
+        # classfile descriptors and inheritance without class loading.
+        import re
+        javap = java.with_name("javap.exe" if os.name == "nt" else "javap")
+        if not javap.is_file():
+            raise RuntimeError("R259 full JDK javap required")
+        proof = subprocess.run(
+            [str(javap), "-classpath", str(destination),
+             "-p", "-s", "pk", "pr"], check=False,
+            capture_output=True, text=True, timeout=45)
+        if (proof.returncode != 0 or
+                not re.search(r"\bclass pr extends pk\b", proof.stdout) or
+                not re.search(r"\bboolean aw\(\);\s+descriptor: \(\)Z",
+                              proof.stdout) or
+                not re.search(r"\bint bg\(\);\s+descriptor: \(\)I",
+                              proof.stdout)):
+            raise RuntimeError("R259 original pk.aw/pr.bg ABI mismatch: " +
+                               proof.stdout[-1800:] + proof.stderr[-600:])
+        print("R259_ORIGINAL_189_PK_AW_AND_PR_BG_EXACT_ABI_PASS", flush=True)
         cp = str(audit) + os.pathsep + str(instrument)
         network_audit = subprocess.run(
             [str(java), "-cp", cp,
@@ -158,6 +177,23 @@ def main():
             raise RuntimeError("Original 1.8.9 renderer fingerprint changed")
         print(result.stdout.rstrip(), flush=True)
         print("R71_OFFLINE_ORIGINAL_JAR_RENDER_PREFLIGHT_PASS", flush=True)
+        # R260: source-pin actual outgoing attack-ATTEMPT call graph,
+        # without setting Reach cooldown or executing any Minecraft code.
+        outbound = subprocess.run(
+            [str(java), "-cp", cp,
+             "dev.slinkywinky.attach.R260OutgoingAttackCallsiteAudit",
+             str(destination.resolve())],
+            check=False, capture_output=True, text=True, timeout=40)
+        if (outbound.returncode != 0 or
+                outbound.stdout.count(
+                    "R260_ORIGINAL_189_OUTGOING_ATTACK_CALLSITE_PASS ") != 1 or
+                "R260_ATTACK_ATTEMPT_ONLY_NO_CONFIRMED_HIT_OR_SERVER_ACK"
+                not in outbound.stdout or
+                "R260_ORIGINAL_JAR_READONLY_NO_GAME_ATTACH"
+                not in outbound.stdout):
+            raise RuntimeError("R260 original attack attempt callsite mismatch: " +
+                               outbound.stdout[-1600:] + outbound.stderr[-1400:])
+        print(outbound.stdout.rstrip(), flush=True)
         # R107: source-pin the NORMAL Minecraft keyboard dispatch owner.
         # This is an offline audit only, NOT a modal/no-pass-through test.
         keyboard = subprocess.run(
@@ -264,6 +300,108 @@ def main():
             raise RuntimeError("R164 original Minecraft input-cut probe failed: " +
                                cut.stdout[-1700:] + cut.stderr[-1700:])
         print(cut.stdout.rstrip(), flush=True)
+        # R240: exact Mojang source, same production passive entry weaver.
+        # Requires a single added method-entry observer, with every one of
+        # 58 pre-existing original input consumer sites still unchanged.
+        passive_input = subprocess.run(
+            [str(java), "-cp", cp,
+             "dev.slinkywinky.attach.R240OriginalInputEntryWeaveAudit",
+             str(destination.resolve())],
+            check=False, capture_output=True, text=True, timeout=45)
+        if (passive_input.returncode != 0 or
+                "R240_EXACT_MOJANG_189_INPUT_METHOD_ENTRY_ONE_CALL_ONLY_PASS"
+                not in passive_input.stdout or
+                "R240_ALL_58_ORIGINAL_INPUT_CONSUMER_SITES_UNCHANGED_PASS"
+                not in passive_input.stdout or
+                "R240_MOJANG_SOURCE_UNCHANGED_NO_LIVE_INPUT_INTERCEPTION"
+                not in passive_input.stdout):
+            raise RuntimeError("R240 Mojang original input entry audit failed: " +
+                               passive_input.stdout[-1600:] +
+                               passive_input.stderr[-1600:])
+        print(passive_input.stdout.rstrip(), flush=True)
+        # R171: independently scan *every* exact original class for LWJGL2
+        # and keybind consumers OUTSIDE ave.s()V. Source-only; no Attach.
+        global_input = subprocess.run(
+            [str(java), "-cp", cp,
+             "dev.slinkywinky.attach.R171VanillaJarInputSurfaceSmoke",
+             str(destination.resolve())],
+            check=False, capture_output=True, text=True, timeout=70)
+        if (global_input.returncode != 0 or
+                "R171_PINNED_VANILLA_189_GLOBAL_2507_CLASSES_PASS"
+                not in global_input.stdout or
+                "R171_PINNED_VANILLA_189_GLOBAL_SURFACE_SHA256 "
+                "b029538b90e0e23947c9224779028679f0faced032f5a469b07f69b8859dd11e"
+                not in global_input.stdout or
+                "R171_ORIGINAL_RENDERER_EXTERNAL_INPUT_MUTATION_DETECTED"
+                not in global_input.stdout or
+                "R171_AVE_METHOD_STATIC_AUDIT_UNCHANGED_BUT_UNSAFE"
+                not in global_input.stdout):
+            raise RuntimeError("R171 original Minecraft global input audit failed: " +
+                               global_input.stdout[-1900:] +
+                               global_input.stderr[-1900:])
+        print(global_input.stdout.rstrip(), flush=True)
+        # R194: follow only exact declared method call targets upstream of
+        # R171 input sites across the pinned original Java 8 class corpus.
+        # Deliberately fail to certify virtual/interface/reflective coverage.
+        call_graph = subprocess.run(
+            [str(java), "-cp", cp,
+             "dev.slinkywinky.attach.R194OriginalInputCallReachabilitySmoke",
+             str(destination.resolve())],
+            check=False, capture_output=True, text=True, timeout=70)
+        if (call_graph.returncode != 0 or
+                "R194_EXACT_PINNED_JAR_GRAPH_PASS"
+                not in call_graph.stdout or
+                "R194_VIRTUAL_DISPATCH_UNRESOLVED_NEGATIVE_CONTROL_PASS"
+                not in call_graph.stdout or
+                "R194_GRAPH_SHA256 "
+                "f0b1cb8aee451b56302a0035ec92665829c774a251718b4e00f61852d9e3bdfd"
+                not in call_graph.stdout or
+                "R194_NOT_VIRTUAL_OR_HARDWARE_DISPATCH_PROOF"
+                not in call_graph.stdout):
+            raise RuntimeError("R194 original 1.8.9 declared-call reachability failed: "+
+                               call_graph.stdout[-2200:]+call_graph.stderr[-2200:])
+        print(call_graph.stdout.rstrip(), flush=True)
+        # R195: expand possible virtual/interface targets over known
+        # concrete descendants, without pretending to prove runtime paths.
+        possible_dispatch = subprocess.run(
+            [str(java), "-cp", cp,
+             "dev.slinkywinky.attach.R195PossibleInputDispatchSmoke",
+             str(destination.resolve())],
+            check=False, capture_output=True, text=True, timeout=90)
+        if (possible_dispatch.returncode != 0 or
+                "R195_PINNED_ORIGINAL_HIERARCHY_SCAN_PASS"
+                not in possible_dispatch.stdout or
+                "R195_CLASS_OVERRIDE_POSSIBLE_INPUT_EDGE_PASS"
+                not in possible_dispatch.stdout or
+                "R195_INTERFACE_POSSIBLE_INPUT_EDGE_PASS"
+                not in possible_dispatch.stdout or
+                "R195_PINNED_DISPATCH_SHA256 "
+                "3c8399abdc065c43d933e14355b6835675898e2386851054940fa006ef60fbfe"
+                not in possible_dispatch.stdout or
+                "R195_NOT_RUNTIME_INPUT_OWNERSHIP_OR_GAMEPLAY_PROOF"
+                not in possible_dispatch.stdout):
+            raise RuntimeError("R195 source hierarchy input graph mismatch: "+
+                               possible_dispatch.stdout[-2200:]+
+                               possible_dispatch.stderr[-2200:])
+        print(possible_dispatch.stdout.rstrip(), flush=True)
+        # R173: exact-source GUI singleton getter and axu screen field,
+        # plus same-count getter mutation negative control. No game attach.
+        original_gui = subprocess.run(
+            [str(java), "-cp", cp,
+             "dev.slinkywinky.attach.R173OriginalGuiFieldAudit",
+             str(destination.resolve())],
+            check=False, capture_output=True, text=True, timeout=70)
+        if (original_gui.returncode != 0 or
+                "R173_MOJANG_189_AVE_SINGLETON_GUI_FIELD_EXACT_SOURCE_PASS"
+                not in original_gui.stdout or
+                "R173_ALTERNATE_SINGLETON_NEGATIVE_CONTROL_PASS"
+                not in original_gui.stdout or
+                "R173_OFFLINE_ONLY_ORIGINAL_BYTES_UNCHANGED"
+                not in original_gui.stdout):
+            raise RuntimeError("R173 exact Mojang GUI field audit failed: " +
+                               original_gui.stdout[-1400:] +
+                               original_gui.stderr[-1400:])
+        print(original_gui.stdout.rstrip(), flush=True)
 
         # R72: a separate, offline-only ASM dry run of the SHA-pinned bfk
         # method. The Java helper never writes modified game class bytes.

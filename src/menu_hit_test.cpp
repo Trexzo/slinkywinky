@@ -7,6 +7,7 @@
 #include "slinkywinky/menu_dropdown_geometry.hpp"
 #include "slinkywinky/menu_numeric_geometry.hpp"
 #include "slinkywinky/menu_color_geometry.hpp"
+#include "slinkywinky/menu_color_modal_geometry.hpp"
 #include "slinkywinky/menu_text_geometry.hpp"
 #include "slinkywinky/menu_bind_preview.hpp"
 #include "slinkywinky/menu_unload_modal_geometry.hpp"
@@ -80,6 +81,36 @@ std::optional<MenuHit> hit_test_menu(
     const float y=static_cast<float>(
         client_y-static_cast<int>(panel->top))/panel->scale;
     const float w=panel->logical_width();
+    // R200: first-party color picker owns every pointer hit while open.
+    // Background nav, toggle, slider and module hits must not click through.
+    if(frame.dropdown_preview &&
+       frame.dropdown_preview->kind==MenuDropdownKind::ColorPicker) {
+        const auto& owner=*frame.dropdown_preview;
+        const auto& modules=official_module_catalog();
+        const auto& all=recovered_widget_catalog();
+        if(owner.catalog_index>=modules.size() ||
+           owner.widget_index>=all.size() ||
+           modules[owner.catalog_index].tab!=frame.tab ||
+           all[owner.widget_index].kind!=RecoveredWidgetKind::Color ||
+           std::string_view(all[owner.widget_index].module)!=
+                modules[owner.catalog_index].name)return std::nullopt;
+        const auto modal=menu_color_modal_geometry(
+            panel->logical_width(),panel->logical_height());
+        if(!modal)return std::nullopt;
+        if(modal->hex.contains(x,y))
+            return MenuHit{MenuHitKind::ColorPopupHexField,frame.tab};
+        if(modal->close.contains(x,y))
+            return MenuHit{MenuHitKind::ColorPopupClose,frame.tab};
+        for(unsigned i=0;i<3u;++i)
+            if(modal->hsl[i].contains(x,y))
+                return MenuHit{MenuHitKind::ColorPopupHsl,frame.tab,
+                               owner.catalog_index,i};
+        for(unsigned i=0;i<8u;++i)
+            if(modal->recent[i].contains(x,y))
+                return MenuHit{MenuHitKind::ColorPopupRecent,frame.tab,
+                               owner.catalog_index,i};
+        return std::nullopt;
+    }
     // R128: confirmation owns the entire pointer surface. Only the
     // recovered X and Continue button can be hit; no click-through.
     if(frame.profile_action_preview) {
@@ -111,6 +142,29 @@ std::optional<MenuHit> hit_test_menu(
     // R127: an open dropdown owns the only admissible mouse targets.
     // No click may pass through the floating popup to modules or nav tabs.
     if(frame.dropdown_preview) {
+        // R227: the original >=6 optional dropdown is a searchable
+        // two-column modal. Only painted modal hits are admissible.
+        if(frame.dropdown_preview->kind==MenuDropdownKind::RecoveredChoice &&
+           menu_source_large_optional_choice(
+               frame.dropdown_preview->widget_index)) {
+            const auto search=menu_search_popup_geometry(
+                frame,w,panel->logical_height());
+            if(!search || !search->panel.contains(x,y))
+                return std::nullopt;
+            if(search->close.contains(x,y))
+                return MenuHit{MenuHitKind::SearchPopupClose,frame.tab,
+                               frame.dropdown_preview->catalog_index};
+            if(search->field.contains(x,y))
+                return MenuHit{MenuHitKind::SearchPopupField,frame.tab,
+                               frame.dropdown_preview->catalog_index};
+            for(unsigned j=0u;j<search->matches.count;++j) {
+                if(search->result_cell(j).contains(x,y))
+                    return MenuHit{MenuHitKind::SearchPopupOption,frame.tab,
+                                   frame.dropdown_preview->catalog_index,
+                                   search->matches.indices[j]};
+            }
+            return std::nullopt;
+        }
         const auto pop=menu_dropdown_popup_geometry(
             frame,w,panel->logical_height());
         if(!pop || x<pop->x || x>=pop->x+pop->width ||
@@ -253,6 +307,11 @@ std::optional<MenuHit> hit_test_menu(
                     const auto global=static_cast<std::size_t>(
                         widgets[j]-all.data());
                     if(global>=all.size())return std::nullopt;
+                    const auto clear=menu_dropdown_clear_geometry(
+                        frame,w,panel->logical_height(),index,global);
+                    if(clear && clear->contains(x,y))
+                        return MenuHit{MenuHitKind::RecoveredChoiceClear,
+                                       frame.tab,index,global};
                     return MenuHit{MenuHitKind::RecoveredChoiceControl,
                                    frame.tab,index,global};
                 }
@@ -333,11 +392,12 @@ std::optional<MenuHit> hit_test_menu(
                             ((value.lower-widget.min_value)/span);
                         const float upperX=track->x+track->width*
                             ((value.upper-widget.min_value)/span);
-                        // Same nearest-handle choice as the recovered
-                        // clickgui.tpl.html pointerdown algorithm. Ties
-                        // deterministically select the lower endpoint.
-                        const unsigned handle=std::fabs(x-lowerX)<=
-                            std::fabs(x-upperX)?0u:1u;
+                        // R221: original Slinky splits range capture
+                        // areas at the midpoint, even for coincident knobs.
+                        // Nearest-handle distances tie everywhere after
+                        // R220 collapses endpoints, trapping handle 1.
+                        const float midpoint=(lowerX+upperX)*0.5f;
+                        const unsigned handle=x<=midpoint?0u:1u;
                         return MenuHit{MenuHitKind::RecoveredRangePreview,
                                        frame.tab,index,global,handle};
                     }

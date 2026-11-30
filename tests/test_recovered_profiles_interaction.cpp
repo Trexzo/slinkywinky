@@ -111,7 +111,20 @@ int main() {
             *frame,mode,inside.first,inside.second);
         CHECK(inputHit && inputHit->kind==MenuHitKind::ProfileNameField);
         CHECK(menu.focus_profile_name_preview());
+        CHECK(menu.modal_input_owned() && nav.color_modal_open());
         CHECK(!menu.focus_profile_name_preview());
+        // R231: a focused source edit field blocks all background
+        // tab, scale, profile and navigation actions until committed.
+        CHECK(!menu.select(MenuTab::Combat));
+        CHECK(!bridge.select(MenuTab::Combat));
+        CHECK(!nav.select_tab(MenuTab::Combat));
+        CHECK(!nav.apply(MenuNavAction::NextTab));
+        CHECK(!menu.open_unload_confirmation_preview());
+        CHECK(!menu.set_accent(0x112233u));
+        CHECK(!menu.set_scale(1.2f));
+        CHECK(!bridge.adopt(bridge.settings()));
+        CHECK(menu.tab()==MenuTab::Profiles &&
+              menu.profile_name_focused());
         CHECK(!menu.append_profile_name_preview("/"));
         CHECK(!menu.append_profile_name_preview("\\"));
         CHECK(!menu.append_profile_name_preview("\xC3\xA4"));
@@ -160,12 +173,34 @@ int main() {
             *updated,mode,chipXY.first,chipXY.second,420,true);
         CHECK(held && held->kind==MenuHitKind::ProfileBindChip);
         CHECK(menu.begin_profile_bind_capture(held->catalog_index));
+        CHECK(menu.modal_input_owned() && nav.color_modal_open());
+        CHECK(!menu.select(MenuTab::Combat));
+        CHECK(!bridge.select(MenuTab::Combat));
+        CHECK(!nav.select_tab(MenuTab::Combat));
+        CHECK(!menu.open_unload_confirmation_preview());
+        CHECK(!menu.set_scale(1.15f));
+        CHECK(!bridge.adopt(bridge.settings()));
+        CHECK(menu.tab()==MenuTab::Profiles &&
+              menu.profile_bind_capture_index()==1u);
         CHECK(!menu.begin_profile_bind_capture(0u));
         CHECK(!menu.focus_profile_name_preview());
         CHECK(!menu.commit_profile_bind_capture(0xFFFFu));
-        CHECK(!menu.commit_profile_bind_capture(0x08u)); // long label
+        // R232: BACKSPACE is source-bindable; long labels must not
+        // be rejected merely for needing more than eight glyphs.
+        CHECK(menu.commit_profile_bind_capture(0x08u));
+        CHECK(menu.local_profiles()[1].bind=="BACKSPACE");
+        auto boundFrame=frames.next(menu,&bridge,&nav);
+        const auto wide=menu_profile_bind_rect(
+            *boundFrame,panel->logical_width(),
+            panel->logical_height(),1u);
+        CHECK(wide && wide->width>=75.0f);
+        CHECK(menu.begin_profile_bind_capture(1u));
         auto bindFrame=frames.next(menu,&bridge,&nav);
-        CHECK(bindFrame && bindFrame->profile_bind_capture_index==1u);
+        const auto capturing=menu_profile_bind_rect(
+            *bindFrame,panel->logical_width(),
+            panel->logical_height(),1u);
+        CHECK(bindFrame && bindFrame->profile_bind_capture_index==1u &&
+              capturing && capturing->width>=110.0f);
         CHECK(menu.commit_profile_bind_capture(0x75u)); // F6
         CHECK(menu.local_profiles()[1].bind=="F6");
         CHECK(!menu.profile_bind_capture_index());
@@ -210,6 +245,29 @@ int main() {
         CHECK(!hit_test_menu(*modal,mode,inside.first,inside.second));
         CHECK(!menu.focus_profile_name_preview());
         CHECK(!menu.create_profile_preview());
+        // R230: confirmations have the same exclusive ownership as
+        // dropdowns and Unload. The pending action and card count
+        // must survive a refused tab or a rival modal request.
+        const auto owned=menu.profile_action_preview();
+        const auto count=menu.local_profiles().size();
+        const auto stableSettings=serialize_settings(bridge.settings());
+        CHECK(menu.modal_input_owned());
+        CHECK(!menu.select(MenuTab::Combat));
+        CHECK(!bridge.select(MenuTab::Combat));
+        CHECK(!nav.select_tab(MenuTab::Combat));
+        CHECK(!nav.apply(MenuNavAction::NextTab));
+        CHECK(!menu.scroll_by(1));
+        CHECK(!menu.scroll_by_visible(1,3u));
+        CHECK(!bridge.scroll_by(1));
+        CHECK(!bridge.scroll_by_visible(1,3u));
+        CHECK(!menu.open_unload_confirmation_preview());
+        CHECK(!menu.set_scale(1.25f));
+        CHECK(!menu.set_accent(0x112233u));
+        CHECK(!bridge.adopt(bridge.settings()));
+        CHECK(menu.profile_action_preview()==owned &&
+              menu.tab()==MenuTab::Profiles &&
+              menu.local_profiles().size()==count &&
+              serialize_settings(bridge.settings())==stableSettings);
         CHECK(menu.confirm_profile_action_preview());
         CHECK(menu.local_profiles().size()==2u);
         CHECK(!menu.profile_action_preview()); // no disk load

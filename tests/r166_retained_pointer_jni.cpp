@@ -11,6 +11,7 @@
 #include "slinkywinky/menu_hit_test.hpp"
 #include "slinkywinky/menu_visual_geometry.hpp"
 #include "slinkywinky/menu_numeric_geometry.hpp"
+#include "slinkywinky/menu_numeric_tooltip.hpp"
 #include "slinkywinky/menu_dropdown_geometry.hpp"
 #include "slinkywinky/menu_settings_vertical.hpp"
 #include <array>
@@ -21,10 +22,12 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <limits>
 #include <mutex>
 #include <optional>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace {
 constexpr unsigned kWidth=676u,kHeight=630u;
@@ -490,4 +493,302 @@ Java_dev_slinkywinky_attach_R169DropdownJniSmoke_aimOptionTarget(
         if(result)env->SetIntArrayRegion(result,0,2,xy);
         return result;
     }catch(...) {return nullptr;}
+}
+
+// R175: disposable JNI entry points exercising the SAME production C++
+// owner-bound passive hover model; no original game mouse interception.
+// The source-recovered coordinates are provided by R167 sliderTarget.
+extern "C" JNIEXPORT jboolean JNICALL
+Java_dev_slinkywinky_attach_R175RetainedHoverJniSmoke_observeHover(
+        JNIEnv*,jclass,jint x,jint y,jboolean foreground,
+        jint width,jint height) {
+    std::lock_guard<std::mutex> lock(gate);
+    if(!session || !session->valid() ||
+       width<320 || height<240 || width>8192 || height>8192)
+        return JNI_FALSE;
+    try {
+        return session->ui->observe_hover(
+            session->gl,session->dc,
+            static_cast<unsigned>(width),static_cast<unsigned>(height),
+            x,y,foreground==JNI_TRUE,true)?JNI_TRUE:JNI_FALSE; // disposable fixture: synthetic release
+    }catch(...) {return JNI_FALSE;}
+}
+extern "C" JNIEXPORT jintArray JNICALL
+Java_dev_slinkywinky_attach_R175RetainedHoverJniSmoke_hoverReceipt(
+        JNIEnv* env,jclass) {
+    std::lock_guard<std::mutex> lock(gate);
+    if(!env || !session || !session->valid())return nullptr;
+    try {
+        const auto hit=session->ui->observed_numeric_hover();
+        if(!hit || hit->catalog_index>67u ||
+           hit->widget_index>=slinkywinky::recovered_widget_catalog().size())
+            return nullptr;
+        const jint record[2]={
+            static_cast<jint>(hit->catalog_index),
+            static_cast<jint>(hit->widget_index)
+        };
+        jintArray result=env->NewIntArray(2);
+        if(result)env->SetIntArrayRegion(result,0,2,record);
+        return result;
+    }catch(...) {return nullptr;}
+}
+
+// R176: read-only evidence from the same source-retained WGL hover owner.
+// Test DLL only. No original game or game input can enter this endpoint.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_dev_slinkywinky_attach_R175RetainedHoverJniSmoke_hoverEvidence(
+        JNIEnv* env,jclass) {
+    std::lock_guard<std::mutex> lock(gate);
+    if(!env || !session || !session->valid())return nullptr;
+    try {
+        const auto data=session->ui->hover_evidence(
+            session->gl,session->dc,kWidth,kHeight);
+        if(!data)return nullptr;
+        jint value[5]={};
+        for(std::size_t i=0;i<5;i++) {
+            if((*data)[i]>static_cast<std::uint64_t>(
+                    std::numeric_limits<jint>::max()))return nullptr;
+            value[i]=static_cast<jint>((*data)[i]);
+        }
+        jintArray result=env->NewIntArray(5);
+        if(result)env->SetIntArrayRegion(result,0,5,value);
+        return result;
+    }catch(...) {return nullptr;}
+}
+
+// R177: isolated REAL GL11 framebuffer readback, bounded to the
+// source-identified recovered Auto Block / Main / Range tooltip rectangle.
+// Never linked into the production JNI library or Java instrumentation.
+extern "C" JNIEXPORT jlong JNICALL
+Java_dev_slinkywinky_attach_R177RetainedTooltipPixelsSmoke_pixelDigest(
+        JNIEnv*,jclass) {
+    std::lock_guard<std::mutex> lock(gate);
+    if(!session || !session->valid() ||
+       session->ui->focused_row()!=std::optional<std::size_t>(1u) ||
+       session->ui->settings_page(1u)!=std::optional<std::size_t>(0u))
+        return static_cast<jlong>(-1);
+    try {
+        slinkywinky::MenuState mirror;
+        if(!mirror.toggle_expanded(1u))return static_cast<jlong>(-1);
+        slinkywinky::MenuProfileBridge local(mirror);
+        const auto& source=slinkywinky::recovered_widget_catalog();
+        std::size_t index=source.size();
+        for(std::size_t i=0;i<source.size();++i) {
+            const auto& w=source[i];
+            if(std::string_view(w.module)=="Auto Block" &&
+               std::string_view(w.group)=="Main" &&
+               std::string_view(w.label)=="Range" &&
+               w.kind==slinkywinky::RecoveredWidgetKind::Slider) {
+                index=i;break;
+            }
+        }
+        if(index==source.size() ||
+           !mirror.set_numeric_hover(
+               slinkywinky::MenuNumericHover{1u,index}))
+            return static_cast<jlong>(-1);
+        slinkywinky::MenuRenderSession frames;
+        if(!frames.attach(177u,kWidth,kHeight))return static_cast<jlong>(-1);
+        const auto frame=frames.next(mirror,&local);
+        const auto panel=slinkywinky::menu_panel_geometry(
+            kWidth,kHeight,false,slinkywinky::MenuPanelMode::CompactOverlay);
+        if(!frame || !panel || panel->scale<=0.0f)return static_cast<jlong>(-1);
+        const auto rect=slinkywinky::menu_numeric_tooltip_geometry(
+            *frame,panel->logical_width(),panel->logical_height());
+        if(!rect || rect->width<12.0f || rect->height!=20.0f)
+            return static_cast<jlong>(-1);
+        const int clientX=static_cast<int>(
+            std::floor(panel->left+rect->x*panel->scale));
+        const int clientY=static_cast<int>(
+            std::floor(panel->top+rect->y*panel->scale));
+        const int pixelsW=static_cast<int>(
+            std::ceil(rect->width*panel->scale));
+        const int pixelsH=static_cast<int>(
+            std::ceil(rect->height*panel->scale));
+        if(clientX<0 || clientY<0 || pixelsW<8 || pixelsH<8 ||
+           clientX+pixelsW>static_cast<int>(kWidth) ||
+           clientY+pixelsH>static_cast<int>(kHeight))
+            return static_cast<jlong>(-1);
+        // Re-establish one deterministic framebuffer for each render.
+        // The only possible pixel difference in the bounded source tooltip
+        // location is the first-party GL11 menu's passive hover state.
+        glClearColor(0,0,0,0);
+        glClear(GL_COLOR_BUFFER_BIT);
+        if(!session->ui->draw(session->gl,session->dc,kWidth,kHeight))
+            return static_cast<jlong>(-1);
+        glFinish();
+        GLint readBuffer=0;
+        glGetIntegerv(GL_READ_BUFFER,&readBuffer);
+        if(readBuffer<=0)return static_cast<jlong>(-1);
+        glReadBuffer(GL_BACK);
+        std::vector<unsigned char> pixels(
+            static_cast<std::size_t>(pixelsW)*
+            static_cast<std::size_t>(pixelsH)*4u);
+        glPixelStorei(GL_PACK_ALIGNMENT,1);
+        glReadPixels(clientX,
+                     static_cast<int>(kHeight)-clientY-pixelsH,
+                     pixelsW,pixelsH,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+        const GLenum error=glGetError();
+        glReadBuffer(static_cast<GLenum>(readBuffer));
+        if(error!=GL_NO_ERROR || glGetError()!=GL_NO_ERROR)
+            return static_cast<jlong>(-1);
+        std::uint64_t hash=14695981039346656037ull;
+        for(auto item:pixels){hash^=item;hash*=1099511628211ull;}
+        return static_cast<jlong>(hash);
+    }catch(...){return static_cast<jlong>(-1);}
+}
+
+// R179: test-only JNI evidence from the actual first-party retained native
+// source target. No desktop cursor movement, game attach, or click action.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_dev_slinkywinky_attach_R179ExactSourceTargetJniSmoke_target(
+        JNIEnv* env,jclass) {
+    std::lock_guard<std::mutex> lock(gate);
+    if(!env || !session || !session->valid())return nullptr;
+    const auto target=session->ui->source_hover_target(
+        session->gl,session->dc,kWidth,kHeight);
+    if(!target)return nullptr;
+    const jint data[6]={target->left,target->top,target->right,
+                        target->bottom,target->center_x,target->center_y};
+    jintArray out=env->NewIntArray(6);
+    if(out)env->SetIntArrayRegion(out,0,6,data);
+    return out;
+}
+extern "C" JNIEXPORT jintArray JNICALL
+Java_dev_slinkywinky_attach_R179ExactSourceTargetJniSmoke_evidence(
+        JNIEnv* env,jclass) {
+    std::lock_guard<std::mutex> lock(gate);
+    if(!env || !session || !session->valid())return nullptr;
+    const auto e=session->ui->source_hover_evidence(
+        session->gl,session->dc,kWidth,kHeight);
+    if(!e)return nullptr;
+    for(const auto count:*e)
+        if(count>static_cast<std::uint64_t>(
+                     std::numeric_limits<jint>::max()))return nullptr;
+    const jint data[3]={
+        static_cast<jint>((*e)[0]),static_cast<jint>((*e)[1]),
+        static_cast<jint>((*e)[2])};
+    jintArray out=env->NewIntArray(3);
+    if(out)env->SetIntArrayRegion(out,0,3,data);
+    return out;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_dev_slinkywinky_attach_R179ExactSourceTargetJniSmoke_nextTab(
+        JNIEnv*,jclass) {
+    std::lock_guard<std::mutex> lock(gate);
+    if(!session || !session->valid() ||
+       session->ui->focused_row()!=std::optional<std::size_t>(1u) ||
+       !session->ui->settings_page(1u))return JNI_FALSE;
+    return session->ui->apply(slinkywinky::MenuNavAction::NextTab)?
+           JNI_TRUE:JNI_FALSE;
+}
+// R182: DISPOSABLE JNI only. The first-party native model receives a
+// test-supplied foreground flag; these counters are not hardware evidence.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_dev_slinkywinky_attach_R182FocusCycleJniSmoke_targetCenter(
+        JNIEnv* env,jclass) {
+    std::lock_guard<std::mutex> lock(gate);
+    if(!env || !session || !session->valid())return nullptr;
+    const auto target=session->ui->source_hover_target(
+        session->gl,session->dc,kWidth,kHeight);
+    if(!target)return nullptr;
+    const jint data[2]={target->center_x,target->center_y};
+    jintArray result=env->NewIntArray(2);
+    if(result)env->SetIntArrayRegion(result,0,2,data);
+    return result;
+}
+extern "C" JNIEXPORT jintArray JNICALL
+Java_dev_slinkywinky_attach_R182FocusCycleJniSmoke_focusEvidence(
+        JNIEnv* env,jclass,jint width,jint height) {
+    std::lock_guard<std::mutex> lock(gate);
+    if(!env || !session || !session->valid() ||
+       width<320 || height<240 || width>8192 || height>8192)
+        return nullptr;
+    const auto evidence=session->ui->focus_cycle_evidence(
+        session->gl,session->dc,
+        static_cast<unsigned>(width),static_cast<unsigned>(height));
+    if(!evidence)return nullptr;
+    for(const auto count:*evidence)
+        if(count>static_cast<std::uint64_t>(
+                     std::numeric_limits<jint>::max()))return nullptr;
+    const jint data[3]={static_cast<jint>((*evidence)[0]),
+                        static_cast<jint>((*evidence)[1]),
+                        static_cast<jint>((*evidence)[2])};
+    jintArray out=env->NewIntArray(3);
+    if(out)env->SetIntArrayRegion(out,0,3,data);
+    return out;
+}
+extern "C" JNIEXPORT jintArray JNICALL
+Java_dev_slinkywinky_attach_R182FocusCycleJniSmoke_sourceEvidence(
+        JNIEnv* env,jclass) {
+    std::lock_guard<std::mutex> lock(gate);
+    if(!env || !session || !session->valid())return nullptr;
+    const auto evidence=session->ui->source_hover_evidence(
+        session->gl,session->dc,kWidth,kHeight);
+    if(!evidence)return nullptr;
+    for(const auto count:*evidence)
+        if(count>static_cast<std::uint64_t>(
+                     std::numeric_limits<jint>::max()))return nullptr;
+    const jint data[3]={static_cast<jint>((*evidence)[0]),
+                        static_cast<jint>((*evidence)[1]),
+                        static_cast<jint>((*evidence)[2])};
+    jintArray out=env->NewIntArray(3);
+    if(out)env->SetIntArrayRegion(out,0,3,data);
+    return out;
+}
+
+// R183: test-only exact OS focus sequence injected as synthetic status data.
+// The JNI DLL is disposable and NEVER part of the Minecraft injector.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_dev_slinkywinky_attach_R183ExactWindowFocusJniSmoke_target(
+        JNIEnv* env,jclass) {
+    std::lock_guard<std::mutex> lock(gate);
+    if(!env || !session || !session->valid())return nullptr;
+    const auto target=session->ui->source_hover_target(
+        session->gl,session->dc,kWidth,kHeight);
+    if(!target)return nullptr;
+    const jint data[2]={target->center_x,target->center_y};
+    jintArray out=env->NewIntArray(2);
+    if(out)env->SetIntArrayRegion(out,0,2,data);
+    return out;
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_dev_slinkywinky_attach_R183ExactWindowFocusJniSmoke_sample(
+        JNIEnv*,jclass,jint status,jboolean pointerValid,
+        jint x,jint y,jint width,jint height) {
+    std::lock_guard<std::mutex> lock(gate);
+    if(!session || !session->valid() ||
+       status<-1 || status>1 ||
+       width!=static_cast<jint>(kWidth) ||
+       height!=static_cast<jint>(kHeight))return JNI_FALSE;
+    try {
+        const bool physical=pointerValid==JNI_TRUE;
+        if(!session->ui->observe_hover(
+               session->gl,session->dc,kWidth,kHeight,x,y,physical))
+            return JNI_FALSE;
+        return session->ui->observe_original_window_focus(
+            session->gl,session->dc,kWidth,kHeight,
+            static_cast<slinkywinky::OriginalWindowFocusState>(status),
+            physical)?JNI_TRUE:JNI_FALSE;
+    }catch(...) {return JNI_FALSE;}
+}
+extern "C" JNIEXPORT jintArray JNICALL
+Java_dev_slinkywinky_attach_R183ExactWindowFocusJniSmoke_evidence(
+        JNIEnv* env,jclass,jint width,jint height) {
+    std::lock_guard<std::mutex> lock(gate);
+    if(!env || !session || !session->valid() ||
+       width<320 || height<240 || width>8192 || height>8192)
+        return nullptr;
+    const auto evidence=session->ui->original_window_focus_evidence(
+        session->gl,session->dc,
+        static_cast<unsigned>(width),static_cast<unsigned>(height));
+    if(!evidence)return nullptr;
+    for(const auto count:*evidence)
+        if(count>static_cast<std::uint64_t>(
+                     std::numeric_limits<jint>::max()))return nullptr;
+    jint data[6]{};
+    for(std::size_t i=0;i<6u;i++)data[i]=static_cast<jint>((*evidence)[i]);
+    jintArray result=env->NewIntArray(6);
+    if(result)env->SetIntArrayRegion(result,0,6,data);
+    return result;
 }

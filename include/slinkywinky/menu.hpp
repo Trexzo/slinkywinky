@@ -1,4 +1,5 @@
 #pragma once
+#include "slinkywinky/menu_color_popup_preview.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -57,7 +58,8 @@ bool save_piercing_preview(const std::filesystem::path& file,
 
 // R127: a preview-only popup description; never a game/injector input route.
 enum class MenuDropdownKind : std::uint8_t {
-    AimMode, TargetMode, PiercingSort, RecoveredChoice, RecoveredMulti
+    AimMode, TargetMode, PiercingSort, RecoveredChoice, RecoveredMulti,
+    ColorPicker // R200: modal marker reuses existing frame slot/ABI
 };
 struct MenuDropdownPreview {
     MenuDropdownKind kind=MenuDropdownKind::AimMode;
@@ -181,6 +183,13 @@ inline bool operator!=(const MenuBindPreview& a,
     return !(a==b);
 }
 
+// R200: source-indexed, wholly in-memory modal ownership token.
+// A click can never choose a different module while the popup is open.
+struct MenuColorPopupOwner {
+    std::size_t catalog_index=0u;
+    std::size_t widget_index=0u;
+};
+
 struct MenuItem {
     std::size_t catalog_index=0;
     std::string title;
@@ -196,6 +205,14 @@ class MenuState {
 public:
     // Explicit offline preview import; never applies ClientSettings or module flags.
     bool restore_local_preview(const MenuPreviewDocument& document) noexcept;
+    // R200: removes the separate popup sidecar without enlarging this
+    // original-JNI-facing model or its containing WGL retained object.
+    MenuState() = default;
+    MenuState(const MenuState&) = default;
+    MenuState& operator=(const MenuState&) = default;
+    MenuState(MenuState&&) noexcept = default;
+    MenuState& operator=(MenuState&&) noexcept = default;
+    ~MenuState() noexcept;
     MenuTab tab() const noexcept {return selected_;}
     std::size_t scroll() const noexcept {return scroll_;}
     const MenuAppearance& appearance() const noexcept {return appearance_;}
@@ -232,6 +249,18 @@ public:
     }
     std::optional<MenuProfileActionPreview> profile_action_preview()
         const noexcept { return profile_action_preview_; }
+    // R230/R231: dialogs, profile text edit and keybind capture
+    // exclusively own navigation and background profile editing.
+    // This is a pure read-only predicate; no MenuState ABI change.
+    bool modal_input_owned() const noexcept {
+        return dropdown_preview_.has_value() ||
+               unload_confirmation_preview_ ||
+               profile_action_preview_.has_value() ||
+               profile_name_focused_ ||
+               profile_bind_capture_index_.has_value() ||
+               bind_capture_index_.has_value() ||
+               focused_text_widget_.has_value();
+    }
     bool set_profile_icon_hover(
         std::optional<MenuProfileIconHover> hover) noexcept;
     std::optional<MenuProfileIconHover> profile_icon_hover()
@@ -298,7 +327,17 @@ public:
         std::size_t catalog_index,std::size_t widget_index) noexcept;
     bool open_recovered_multi_preview(
         std::size_t catalog_index,std::size_t widget_index) noexcept;
+    // Source-only large optional dropdown clear X; local preview only.
+    bool clear_recovered_choice_preview(
+        std::size_t catalog_index,std::size_t widget_index) noexcept;
     bool scroll_preview_popup(int direction) noexcept;
+    // R227: keyboard input only for the source large optional popup.
+    // Stored outside MenuState ABI; no original game input interception.
+    bool search_preview_popup_key(unsigned lwjgl_key);
+    // R228: original gui_layout.cpp carries up to four typed chars
+    // separately from the key code. Strict source ASCII filter, max 100.
+    bool append_search_preview_popup_text(std::string_view typed_chars);
+    std::string search_preview_popup_query() const;
     bool select_preview_dropdown_option(unsigned option) noexcept;
     bool close_preview_dropdown() noexcept;
     // R128: recovered seven-tab Unload confirmation is display-only.
@@ -340,12 +379,26 @@ public:
     recovered_color_overrides() const noexcept {
         return recovered_color_overrides_;
     }
+    // R200: actual retained WGL dialog uses only local source-indexed
+    // preview settings; no Minecraft input, JNI or game profile writes.
+    bool open_recovered_color_popup(std::size_t catalog_index,
+                                    std::size_t widget_index) noexcept;
+    bool set_color_popup_hsl_channel(unsigned channel,float ratio) noexcept;
+    bool select_color_popup_recent(unsigned index) noexcept;
+    bool begin_color_popup_hex_edit() noexcept;
+    bool color_popup_key(unsigned lwjgl_key) noexcept;
+    bool close_color_popup(bool apply) noexcept;
+    std::optional<MenuColorPopupOwner> color_popup_owner() const noexcept;
+    std::optional<MenuColorPopupPreview> color_popup_model() const;
     // R137: inline text editing in first-party GUI preview only.
     // No Friends list or item registry mutations.
     bool focus_recovered_text_preview(
         std::size_t catalog_index,std::size_t widget_index) noexcept;
     bool blur_recovered_text_preview() noexcept;
     bool append_recovered_text_preview(std::string_view unicode_scalar);
+    // R235: one source InEv.ch[4] payload is validated and committed
+    // atomically. Invalid UTF-8 or a full field cannot append a prefix.
+    bool append_recovered_text_event_preview(std::string_view source_bytes);
     bool erase_recovered_text_preview() noexcept;
     std::optional<std::size_t> focused_text_widget() const noexcept {
         return focused_text_widget_;

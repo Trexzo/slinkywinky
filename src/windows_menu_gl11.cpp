@@ -12,6 +12,7 @@
 #include "slinkywinky/menu_visual_geometry.hpp"
 #include "slinkywinky/menu_expander_geometry.hpp"
 #include "slinkywinky/menu_bind_preview.hpp"
+#include "slinkywinky/menu_color_modal_geometry.hpp"
 #include "slinkywinky/menu_dropdown_geometry.hpp"
 #include "slinkywinky/menu_unload_modal_geometry.hpp"
 #include "slinkywinky/menu_visual_copy.hpp"
@@ -96,6 +97,89 @@ void round_rect(float x,float y,float w,float h,float radius) noexcept {
     // between the top corners was omitted, producing a diagonal cutout.
     glVertex2f(x+w-r,y);
     glEnd();
+}
+// R202: source candidate renders a 10px colored HSL knob with
+// a thin dark outline. Fixed-function GL11, no textures or allocations.
+void color_popup_knob(float x,float y,float radius,
+                      std::uint32_t center) noexcept {
+    constexpr float tau=6.2831853071795864769f;
+    constexpr unsigned steps=32u;
+    rgb(center);
+    glBegin(GL_TRIANGLE_FAN);
+    glVertex2f(x,y);
+    for(unsigned i=0;i<=steps;++i) {
+        const float angle=tau*static_cast<float>(i)/
+                          static_cast<float>(steps);
+        glVertex2f(x+radius*std::cos(angle),
+                   y+radius*std::sin(angle));
+    }
+    glEnd();
+    rgb(0x404040u);
+    glLineWidth(2.0f);
+    glBegin(GL_LINE_LOOP);
+    for(unsigned i=0;i<steps;++i) {
+        const float angle=tau*static_cast<float>(i)/
+                          static_cast<float>(steps);
+        glVertex2f(x+radius*std::cos(angle),
+                   y+radius*std::sin(angle));
+    }
+    glEnd();
+}
+// R204: GL1.1 source-informed gradient with 5px quarter-circle
+// clipping at the outer bar edges. Hue is six separately interpolated
+// horizontal segments; S/L use NanoVG's diagonal full-bar gradient
+// vector (x,y)->(x+w,y+h), approximated by per-vertex RGB interpolation.
+// No stencil/depth/texture state, no GL11 client ABI changes.
+bool color_popup_rounded_gradient(
+        const MenuColorModalRect& bar,float t0,float t1,
+        std::uint32_t from,std::uint32_t to,
+        bool diagonal) noexcept {
+    if(bar.width<=0.0f || bar.height<=0.0f ||
+       t0<0.0f || t1>1.0f || t0>=t1)return false;
+    const float start=bar.x+bar.width*t0;
+    const float width=bar.width*(t1-t0);
+    const int slices=std::max(
+        1,static_cast<int>(std::ceil(width/1.25f)));
+    const float denominator=bar.width*bar.width+
+                            bar.height*bar.height;
+    auto tint=[&](float x,float y) noexcept {
+        const float t=std::clamp(diagonal?
+            (((x-bar.x)*bar.width+
+              (y-bar.y)*bar.height)/denominator):
+            ((x-start)/width),0.0f,1.0f);
+        auto lerp=[t](unsigned a,unsigned b) noexcept {
+            return static_cast<std::uint32_t>(
+                std::lround(static_cast<float>(a)+
+                    (static_cast<float>(b)-static_cast<float>(a))*t));
+        };
+        const auto red=lerp((from>>16u)&255u,(to>>16u)&255u);
+        const auto green=lerp((from>>8u)&255u,(to>>8u)&255u);
+        const auto blue=lerp(from&255u,to&255u);
+        rgb((red<<16u)|(green<<8u)|blue);
+    };
+    glShadeModel(GL_SMOOTH);
+    glBegin(GL_QUADS);
+    for(int i=0;i<slices;++i) {
+        const float x0=start+width*static_cast<float>(i)/
+                             static_cast<float>(slices);
+        const float x1=start+width*static_cast<float>(i+1)/
+                             static_cast<float>(slices);
+        const auto s0=menu_color_bar_span(bar,x0);
+        const auto s1=menu_color_bar_span(bar,x1);
+        // The parent panel has already passed strict finite geometry.
+        // All x positions here lie in the logical modal bar rectangle.
+        if(!s0 || !s1){glEnd();return false;}
+        tint(x0,s0->top);
+        glVertex2f(x0,s0->top);
+        tint(x0,s0->bottom);
+        glVertex2f(x0,s0->bottom);
+        tint(x1,s1->bottom);
+        glVertex2f(x1,s1->bottom);
+        tint(x1,s1->top);
+        glVertex2f(x1,s1->top);
+    }
+    glEnd();
+    return true;
 }
 // Legacy glyphs remain a deterministic fallback if a Windows font isn't
 // available; the default is grayscale Segoe UI supplied by the local OS.
@@ -205,7 +289,8 @@ void draw_recovered_widget(const RecoveredWidget& widget,
                            std::optional<std::uint32_t> colorOverride={},
                            std::string_view textOverride={},
                            bool textFocused=false,
-                           float booleanHover=0.0f)
+                           float booleanHover=0.0f,
+                           bool dropdownClear=false)
                            noexcept {
     const auto column=menu_setting_column(x,cardWidth);
     const float controlX=column.x;
@@ -277,7 +362,20 @@ void draw_recovered_widget(const RecoveredWidget& widget,
                 !textOverride.empty()?0xDDDDDDu:0x999999u);
             text(label,controlX+6.0f,
                  menu_control_center_text_y(controlY,20.0f,15.0f),
-                 15.0f,controlW-12.0f);
+                 15.0f,controlW-(dropdownClear?32.0f:12.0f));
+            if(widget.kind==RecoveredWidgetKind::Dropdown &&
+               dropdownClear) {
+                // Pinned source large-optional X: rightmost 20x20.
+                const float cx=controlX+controlW-20.0f;
+                rgb(0x777777u);
+                glLineWidth(1.5f);
+                glBegin(GL_LINES);
+                glVertex2f(cx+6.0f,controlY+6.0f);
+                glVertex2f(cx+14.0f,controlY+14.0f);
+                glVertex2f(cx+14.0f,controlY+6.0f);
+                glVertex2f(cx+6.0f,controlY+14.0f);
+                glEnd();
+            }
             if(widget.kind==RecoveredWidgetKind::Text && textFocused) {
                 const float measured=textOverride.empty()?0.0f:
                     measure_preview_text(textOverride,15.0f);
@@ -388,6 +486,14 @@ bool draw_menu_gl11(const MenuRenderFrame& frame,
                     HGLRC expected_context,HDC expected_dc,
                     MenuGL11Mode mode,
                     std::optional<std::size_t> focused_catalog_index) noexcept {
+    return draw_menu_gl11(frame,expected_context,expected_dc,mode,
+                          focused_catalog_index,nullptr);
+}
+bool draw_menu_gl11(const MenuRenderFrame& frame,
+                    HGLRC expected_context,HDC expected_dc,
+                    MenuGL11Mode mode,
+                    std::optional<std::size_t> focused_catalog_index,
+                    const MenuColorPopupPreview* color_popup) noexcept {
     // Never use a context inferred only from a PID. Require exact equality.
     if((mode!=MenuGL11Mode::StandalonePreview &&
         mode!=MenuGL11Mode::BoundedOverlay &&
@@ -458,6 +564,11 @@ bool draw_menu_gl11(const MenuRenderFrame& frame,
        (frame.control_motion && !menu_control_motion_valid(
             *frame.control_motion)))
         return false;
+    // A forged standalone frame cannot request the new color popup unless
+    // its extra first-party owner snapshot is explicitly supplied.
+    if(frame.dropdown_preview &&
+       frame.dropdown_preview->kind==MenuDropdownKind::ColorPicker &&
+       (!color_popup || !color_popup->active()))return false;
     ScopedFixedFunctionState state;
     if(!state.ready())return false;
     glDisable(GL_DEPTH_TEST);
@@ -557,10 +668,15 @@ bool draw_menu_gl11(const MenuRenderFrame& frame,
                        menu_card_radius);
             const float nameX=rect.x+8.0f;
             const float iconX=rect.x+rect.width-124.0f;
-            const float titleWidth=std::max(30.0f,iconX-nameX-45.0f);
+            const auto chip=menu_profile_bind_rect(frame,w,h,i);
+            // The bind chip is the interactive owner of this space:
+            // constrain the name text BEFORE drawing it, otherwise a
+            // 28-byte name can paint across a long valid key label.
+            const float titleWidth=std::max(
+                30.0f,chip?
+                chip->x-nameX-5.0f:iconX-nameX-45.0f);
             rgb(0xdddddd);
             text(card.name,nameX,rect.y+8.0f,16.0f,titleWidth);
-            const auto chip=menu_profile_bind_rect(frame,w,h,i);
             if(chip) {
                 const bool capturing=frame.profile_bind_capture_index==i;
                 const bool bound=!card.bind.empty()&&card.bind!="NONE";
@@ -893,10 +1009,17 @@ bool draw_menu_gl11(const MenuRenderFrame& frame,
                     frame.control_motion &&
                     frame.control_motion->hovered_boolean==visualWidgetIndex?
                     frame.control_motion->switch_hover_opacity:0.0f;
+                const bool dropdownClear=
+                    display.kind==RecoveredWidgetKind::Dropdown &&
+                    menu_source_large_optional_choice(visualWidgetIndex) &&
+                    menu_dropdown_clear_geometry(
+                        frame,w,h,item.catalog_index,
+                        visualWidgetIndex).has_value();
                 draw_recovered_widget(display,left,
                     settingY+menu_settings_control_offset(preview,j)-2.0f,
                     rect.width,frame.appearance.accent_rgb,selectedChoice,
-                    multiCaption,colorOverride,textOverride,textFocused,hover);
+                    multiCaption,colorOverride,textOverride,textFocused,
+                    hover,dropdownClear);
             }
             if(count>5) {
                 char pagination[70]{};
@@ -917,7 +1040,11 @@ bool draw_menu_gl11(const MenuRenderFrame& frame,
     }
     // R127: draw the source-shaped dropdown *after* cards so it floats
     // above later columns. This is a preview-only, immutable frame surface.
-    if(frame.dropdown_preview) {
+    if(frame.dropdown_preview &&
+       frame.dropdown_preview->kind!=MenuDropdownKind::ColorPicker &&
+       !(frame.dropdown_preview->kind==MenuDropdownKind::RecoveredChoice &&
+         menu_source_large_optional_choice(
+             frame.dropdown_preview->widget_index))) {
         ScopedVisualAlpha popupFade(frame.control_motion?
             frame.control_motion->popup_opacity:1.0f);
         const auto popup=menu_dropdown_popup_geometry(frame,w,h);
@@ -961,7 +1088,9 @@ bool draw_menu_gl11(const MenuRenderFrame& frame,
             const unsigned maxOffset=
                 popup->total_options-popup->option_count;
             const float ratio=maxOffset?
-                static_cast<float>(popup->first_option)/maxOffset:0.0f;
+                static_cast<float>(
+                    popup->first_option-popup->first_selectable_option)/
+                    maxOffset:0.0f;
             rgb(0x505050);
             round_rect(popup->x+popup->width-6.0f,
                        popup->y+6.0f,3.0f,track,1.5f);
@@ -970,6 +1099,193 @@ bool draw_menu_gl11(const MenuRenderFrame& frame,
                        popup->y+6.0f+(track-thumb)*ratio,
                        3.0f,thumb,1.5f);
         }
+    }
+    // R227: pinned gui_popups.cpp kind=4 Select item modal. Its
+    // search box and two 25px-column rows replace the temporary inline
+    // six-row scroller for the original 10-option optional Slot 1 only.
+    if(frame.dropdown_preview &&
+       frame.dropdown_preview->kind==MenuDropdownKind::RecoveredChoice &&
+       menu_source_large_optional_choice(
+           frame.dropdown_preview->widget_index)) {
+        ScopedVisualAlpha popupFade(frame.control_motion?
+            frame.control_motion->popup_opacity:1.0f);
+        const auto popup=menu_search_popup_geometry(frame,w,h);
+        if(!popup)return false;
+        rgb(0x141414u);
+        round_rect(popup->panel.x,popup->panel.y,popup->panel.width,
+                   popup->panel.height,20.0f);
+        rgb(0xdddddd);
+        text("Select item",popup->title.x,
+             menu_control_center_text_y(
+                 popup->title.y,popup->title.height,16.0f),
+             16.0f,popup->title.width-28.0f);
+        // Close X on the recovered 20px title-bar hit square.
+        const float cx=popup->close.x,cy=popup->close.y;
+        rgb(0x999999u);
+        glLineWidth(2.0f);
+        glBegin(GL_LINES);
+        glVertex2f(cx+4.0f,cy+4.0f);
+        glVertex2f(cx+16.0f,cy+16.0f);
+        glVertex2f(cx+16.0f,cy+4.0f);
+        glVertex2f(cx+4.0f,cy+16.0f);
+        glEnd();
+        rgb(0x404040u);
+        round_rect(popup->field.x,popup->field.y,
+                   popup->field.width,popup->field.height,8.0f);
+        rgb(0x141414u);
+        round_rect(popup->field.x+2.0f,popup->field.y+2.0f,
+                   popup->field.width-4.0f,popup->field.height-4.0f,6.0f);
+        // R228: original gui_popups.cpp draw_tracked_text paints the
+        // actual edit_text (even empty) and its caret, never a fake
+        // "Search..." placeholder. Keep the trailing typed text
+        // visible when 100 source-accepted characters exceed the box.
+        std::string_view visible=frame.dropdown_search_query;
+        const float available=popup->field.width-18.0f;
+        const auto width_of=[](std::string_view chars) noexcept {
+            if(chars.empty())return 0.0f;
+            const float native=measure_menu_system_text(chars,15.0f);
+            return native>0.0f?native:
+                static_cast<float>(chars.size())*8.0f;
+        };
+        if(width_of(visible)>available) {
+            std::size_t lo=0u,hi=visible.size();
+            // The measured suffix width is monotonic. Binary search
+            // bounds GL/GDI work even for original's 100-char limit.
+            while(lo<hi) {
+                const std::size_t mid=lo+(hi-lo)/2u;
+                if(width_of(visible.substr(mid))<=available)
+                    hi=mid;
+                else lo=mid+1u;
+            }
+            visible.remove_prefix(lo);
+        }
+        rgb(0xdddddd);
+        text(visible,popup->field.x+8.0f,
+             menu_control_center_text_y(
+                 popup->field.y,popup->field.height,15.0f),
+             15.0f,available);
+        // The text caret is visible even for an empty or no-match
+        // query, like the source tracked edit field.
+        const float caretX=popup->field.x+8.0f+
+            std::min(available-2.0f,width_of(visible)+1.0f);
+        rgb(0x999999u);
+        quad(caretX,popup->field.y+6.0f,
+             1.0f,popup->field.height-12.0f);
+        for(unsigned j=0u;j<popup->matches.count;++j) {
+            const auto cell=popup->result_cell(j);
+            const auto index=popup->matches.indices[j];
+            const auto label=menu_source_choice_label(
+                frame.dropdown_preview->widget_index,index);
+            rgb(0xdddddd);
+            text(label,cell.x+6.0f,
+                 menu_control_center_text_y(cell.y,cell.height,16.0f),
+                 16.0f,cell.width-12.0f);
+        }
+    }
+    // R200: a real first-party GL11 modal layered above all source cards.
+    // Geometry is shared with pointer hit tests. No Windows ChooseColor
+    // dialog, JNI, Minecraft dispatch or external data is involved.
+    if(frame.dropdown_preview &&
+       frame.dropdown_preview->kind==MenuDropdownKind::ColorPicker) {
+        const auto layout=menu_color_modal_geometry(w,h);
+        if(!layout || !color_popup ||
+           !color_popup->active())return false;
+        const auto& picker=*color_popup;
+        const auto rgbValue=picker.current();
+        const auto slider=picker.hsl();
+        const auto hex=picker.hex6();
+        if(!rgbValue || !slider || !hex)return false;
+        rgba(0x090909u,195);
+        quad(0.0f,0.0f,w,h);
+        rgb(0x404040u);
+        round_rect(layout->outer.x-1.0f,layout->outer.y-1.0f,
+                   layout->outer.width+2.0f,layout->outer.height+2.0f,14.0f);
+        rgb(0x141414u);
+        round_rect(layout->outer.x,layout->outer.y,
+                   layout->outer.width,layout->outer.height,13.0f);
+        // R202 native gui_popups.cpp: title row ends in a 20px
+        // X. Closing that X commits the chosen local color preview.
+        rgb(0xdddddd);
+        text("Color picker",layout->outer.x+18.0f,
+             layout->outer.y+14.0f,16.0f,layout->outer.width-58.0f);
+        rgb(0x999999u);
+        const auto& cross=layout->close;
+        glLineWidth(2.0f);
+        glBegin(GL_LINES);
+        glVertex2f(cross.x+4.0f,cross.y+4.0f);
+        glVertex2f(cross.x+cross.width-4.0f,
+                   cross.y+cross.height-4.0f);
+        glVertex2f(cross.x+cross.width-4.0f,cross.y+4.0f);
+        glVertex2f(cross.x+4.0f,cross.y+cross.height-4.0f);
+        glEnd();
+        rgb(*rgbValue);
+        round_rect(layout->preview.x,layout->preview.y,
+                   layout->preview.width,layout->preview.height,5.0f);
+        rgb(0x343434u);
+        round_rect(layout->hex.x,layout->hex.y,
+                   layout->hex.width,layout->hex.height,5.0f);
+        rgb(0xdddddd);
+        const std::string hexLabel=picker.hex_editing()?
+            "#"+std::string(picker.hex_buffer())+"|":
+            "#"+*hex;
+        text(hexLabel,layout->hex.x+8.0f,layout->hex.y+4.0f,
+             15.0f,layout->hex.width-16.0f);
+        constexpr std::array<std::string_view,3> labels{{
+            "Hue","Saturation","Lightness"}};
+        for(unsigned row=0;row<3u;++row) {
+            const auto& bar=layout->hsl[row];
+            rgb(0xdddddd);
+            text(labels[row],bar.x,bar.y-20.0f,14.0f,bar.width);
+            // R204: the candidate native NanoVG uses a 5px quarter-
+            // round at the hue bar's first/last sectors; Saturation and
+            // Lightness use the same rounded, diagonally-graded tracks.
+            // The shared vertical-span model clips only the color fill,
+            // not the original source-indexed rectangular hit surface.
+            const unsigned segments=row==0u?6u:1u;
+            for(unsigned i=0;i<segments;++i) {
+                auto a=*slider;
+                auto b=*slider;
+                const float left=static_cast<float>(i)/
+                                 static_cast<float>(segments);
+                const float right=static_cast<float>(i+1u)/
+                                  static_cast<float>(segments);
+                if(row==0u){a.hue=left;b.hue=right;}
+                else if(row==1u){a.saturation=0.0f;b.saturation=1.0f;}
+                else {a.lightness=0.0f;b.lightness=1.0f;}
+                const auto c0=MenuColorPopupPreview::hsl_to_rgb(a);
+                const auto c1=MenuColorPopupPreview::hsl_to_rgb(b);
+                if(!c0 || !c1 ||
+                   !color_popup_rounded_gradient(
+                       bar,left,right,*c0,*c1,row!=0u))
+                    return false;
+            }
+            // Native source uses a colored circular slider marker,
+            // radius 10px, with a 2px #404040 outline.
+            const float value=row==0u?slider->hue:
+                (row==1u?slider->saturation:slider->lightness);
+            const auto picked=MenuColorPopupPreview::hsl_to_rgb(*slider);
+            if(!picked)return false;
+            color_popup_knob(bar.x+10.0f+
+                             (bar.width-20.0f)*value,
+                             bar.y+bar.height*0.5f,10.0f,*picked);
+        }
+        rgb(0xdddddd);
+        text("Recently used",layout->recent[0].x,
+             layout->recent[0].y-17.0f,13.0f,
+             layout->outer.width-36.0f);
+        for(unsigned i=0;i<8u;++i) {
+            const auto recent=picker.recent(i);
+            if(!recent)return false;
+            const auto& tile=layout->recent[i];
+            // Source: 5px rounded swatch with hover-like grey border.
+            rgb(0x404040u);
+            round_rect(tile.x-1.0f,tile.y-1.0f,
+                       tile.width+2.0f,tile.height+2.0f,5.0f);
+            rgb(*recent);
+            round_rect(tile.x,tile.y,tile.width,tile.height,5.0f);
+        }
+        // R202: no invented footer buttons. Original candidate's
+        // color picker closes through its common title-bar X only.
     }
     // R128: the source-backed seventh tab displays only an inert modal.
     // The commercial client's unload operation is deliberately NOT wired.
@@ -1073,6 +1389,102 @@ bool draw_menu_gl11(const MenuRenderFrame& frame,
     }
     // We intentionally avoid altering GL_VIEWPORT, FBO, shader, texture
     // selection or app-managed caches; state restoration is GL1.1 only.
+    return true;
+}
+// R207: real first-party WGL ArrayList drawing path, isolated from both
+// the menu's demo enable flags and unverified Minecraft live hooks.
+// Chat 2's ModuleControlState version-1 owner snapshot is the intended
+// future source; this renderer takes only a bounded copy of that state.
+bool draw_module_arraylist_gl11(
+        const ModuleArrayListSnapshot& snapshot,
+        HGLRC expected_context,HDC expected_dc,
+        unsigned viewport_width,unsigned viewport_height,
+        std::uint32_t accent_rgb) noexcept {
+    if(!expected_context || !expected_dc ||
+       viewport_width<320u || viewport_width>8192u ||
+       viewport_height<240u || viewport_height>8192u ||
+       accent_rgb>0xFFFFFFu ||
+       wglGetCurrentContext()!=expected_context ||
+       wglGetCurrentDC()!=expected_dc)
+        return false;
+    GLint viewport[4]{};
+    glGetIntegerv(GL_VIEWPORT,viewport);
+    if(viewport[0]!=0 || viewport[1]!=0 ||
+       viewport[2]!=static_cast<GLint>(viewport_width) ||
+       viewport[3]!=static_cast<GLint>(viewport_height))
+        return false;
+    std::optional<ModuleArrayListDisplay> display;
+    try {display=make_module_arraylist_display(snapshot);}
+    catch(...) {return false;}
+    if(!display)return false;
+    if(display->active_names.empty())return true;
+    struct Label {
+        std::string_view name{};
+        float width=0.0f;
+    };
+    std::array<Label,66> labels{};
+    if(display->active_names.size()>labels.size())return false;
+    for(std::size_t i=0;i<display->active_names.size();++i) {
+        const auto& name=display->active_names[i];
+        const float measured=measure_menu_system_text(name,14.0f);
+        labels[i]={name,measured>0.0f?measured:
+                    static_cast<float>(name.size())*9.0f};
+        if(!std::isfinite(labels[i].width) ||
+           labels[i].width<=0.0f ||
+           labels[i].width>static_cast<float>(viewport_width)-36.0f)
+            return false;
+    }
+    std::sort(labels.begin(),labels.begin()+display->active_names.size(),
+        [](const Label& a,const Label& b){
+            return a.width==b.width?a.name<b.name:a.width>b.width;
+        });
+    ScopedFixedFunctionState state;
+    if(!state.ready())return false;
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
+    glDisable(GL_ALPHA_TEST);
+    glDisable(GL_FOG);
+    glDisable(GL_CULL_FACE);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+    glMatrixMode(GL_PROJECTION);
+    glLoadIdentity();
+    glOrtho(0,static_cast<GLdouble>(viewport_width),
+            static_cast<GLdouble>(viewport_height),0,-1,1);
+    glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
+    glMatrixMode(GL_TEXTURE);
+    glLoadIdentity();
+    glMatrixMode(GL_MODELVIEW);
+    const std::size_t limit=std::min<std::size_t>(
+        display->active_names.size(),(viewport_height-12u)/20u);
+    const float right=static_cast<float>(viewport_width)-8.0f;
+    for(std::size_t i=0;i<limit;++i) {
+        const auto& label=labels[i];
+        const float rowY=8.0f+static_cast<float>(i)*20.0f;
+        const float rowW=label.width+17.0f;
+        const float rowX=right-rowW;
+        rgba(0x101014u,180u);
+        quad(rowX,rowY,rowW,19.0f);
+        // R219: the 3px accent is explicitly opaque first-party geometry.
+        // Some Windows WGL software/PFD paths round an alpha=255 SRC_ALPHA
+        // blend against the underlying panel (F35D12 -> F05B10). Draw just
+        // this solid strip without blending, then restore HUD alpha blending
+        // for its glyphs and later rows. ScopedFixedFunctionState restores
+        // the caller's ORIGINAL enable/func when the HUD returns.
+        glDisable(GL_BLEND);
+        rgb(accent_rgb);
+        quad(right-3.0f,rowY,3.0f,19.0f);
+        glEnable(GL_BLEND);
+        rgb(0xFFFFFFu);
+        text(label.name,rowX+7.0f,rowY+2.0f,14.0f,
+             label.width+2.0f);
+    }
+    // The first-party renderer deliberately does NOT pretend a
+    // requested-only menu toggle is active. No input, control or command
+    // generation occurs here, including during drawing and unload.
     return true;
 }
 } // namespace slinkywinky

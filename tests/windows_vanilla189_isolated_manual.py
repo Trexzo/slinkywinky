@@ -16,7 +16,146 @@ import sys
 import time
 import zipfile
 
+from r206_original_input_readiness import classify_passive_original
+
 PINNED_CLIENT_SHA256 = "14f0d96d1a56fb4f5c3b2233d00699525893fe5ce3dcf181e7de59120595d298"
+R176_HOVER_MARKER="R176_ORIGINAL_WINDOW_PASSIVE_HOVER_RECEIPT_PASS"
+R176_HOVER_REGEX=re.compile(
+    r"^R176_ORIGINAL_WINDOW_PASSIVE_HOVER_RECEIPT_PASS "
+    r"frames=64 samples=63 foreground=([0-9]{1,3}) "
+    r"numeric=([0-9]{1,3}) bind=([0-9]{1,3}) "
+    r"native_click_delivery=disabled\r?$",re.MULTILINE)
+
+def verify_r176_original_hover_marker(stdout):
+    """Strict original-process counter-only proof, NOT visual tooltip proof."""
+    if not isinstance(stdout,str) or stdout.count(R176_HOVER_MARKER)!=1:
+        raise RuntimeError("R176 missing/ambiguous original-JVM hover marker")
+    hit=list(R176_HOVER_REGEX.finditer(stdout))
+    if len(hit)!=1:
+        raise RuntimeError("R176 unexpected exact original-JVM hover receipt shape")
+    fg,numeric,bind=map(int,hit[0].groups())
+    if fg>63 or numeric>fg or bind>fg or numeric+bind>fg:
+        raise RuntimeError("R176 impossible original-JVM hover counters")
+    return fg,numeric,bind
+
+R178_SLIDER_MARKER="R178_ORIGINAL_SOURCE_SLIDER_HOVER_WINDOW_PASS"
+R178_SLIDER_REGEX=re.compile(
+    r"^R178_ORIGINAL_SOURCE_SLIDER_HOVER_WINDOW_PASS "
+    r"eligible_draws=60 frames=64 actions=4 "
+    r"foreground=([0-9]{1,3}) native_click_delivery=disabled\r?$",
+    re.MULTILINE)
+
+def verify_r178_original_slider_window(stdout,original_foreground):
+    """Source-visible 60 frames, NOT actual foreground mouse interaction."""
+    if not isinstance(stdout,str) or stdout.count(R178_SLIDER_MARKER)!=1:
+        raise RuntimeError("R178 missing or duplicate original-JVM slider window")
+    matched=list(R178_SLIDER_REGEX.finditer(stdout))
+    if len(matched)!=1:
+        raise RuntimeError("R178 invalid original-JVM slider window shape")
+    foreground=int(matched[0].group(1))
+    if (not isinstance(original_foreground,int) or
+        foreground!=original_foreground or foreground<0 or foreground>63):
+        raise RuntimeError("R178 contradicted original R176 foreground evidence")
+    return 60
+
+R179_SOURCE_MARKER="R179_ORIGINAL_NATIVE_SOURCE_TARGET_PASS"
+R179_SOURCE_REGEX=re.compile(
+    r"^R179_ORIGINAL_NATIVE_SOURCE_TARGET_PASS "
+    r"frames=64 source_draws=60 exact_hits=([0-9]{1,3}) "
+    r"native_click_delivery=disabled\r?$",re.MULTILINE)
+
+def verify_r179_original_native_target(stdout,foreground,numeric):
+    """Actual first-party C++ source geometry, not physical visual proof."""
+    if not isinstance(stdout,str) or stdout.count(R179_SOURCE_MARKER)!=1:
+        raise RuntimeError("R179 missing or duplicate original native target receipt")
+    matches=list(R179_SOURCE_REGEX.finditer(stdout))
+    if len(matches)!=1:
+        raise RuntimeError("R179 forged original native source geometry receipt")
+    hits=int(matches[0].group(1))
+    if not isinstance(foreground,int) or not isinstance(numeric,int) or (
+        hits<0 or hits>60 or hits>foreground or hits>numeric or
+        foreground>63 or numeric>foreground):
+        raise RuntimeError("R179 native source hit contradicts R176 original window")
+    return hits
+
+def verify_r181_repeated_foreground_source_hits(stdout, minimum_hits=2):
+    """Require repeated original-JVM foreground hits on the exact drawn slider.
+
+    Only call this on a completed, source-pinned original-client render session
+    whose restoration was independently verified by the surrounding harness.
+    Each existing verifier rejects malformed, duplicate, forged, inconsistent
+    or click-enabled marker receipts. Counts are OBSERVATIONS, never input
+    ownership or proof that a human hardware device caused the cursor motion.
+    The samples need not be consecutive; this does not certify a focus cycle.
+    """
+    if type(minimum_hits) is not int or minimum_hits<2 or minimum_hits>60:
+        raise RuntimeError("R181 minimum source hits must be an integer 2..60")
+    foreground, numeric, _=verify_r176_original_hover_marker(stdout)
+    verify_r178_original_slider_window(stdout,foreground)
+    exact=verify_r179_original_native_target(stdout,foreground,numeric)
+    if (foreground<minimum_hits or numeric<minimum_hits or
+        exact<minimum_hits):
+        raise RuntimeError(
+            "R181 original foreground source slider did not receive "
+            "the required repeated observed hover hits")
+    return foreground,numeric,exact
+
+R182_FOCUS_MARKER="R182_ORIGINAL_NATIVE_FOCUS_CYCLE_PASS"
+R182_FOCUS_REGEX=re.compile(
+    r"^R182_ORIGINAL_NATIVE_FOCUS_CYCLE_PASS "
+    r"frames=64 losses=([0-9]{1,3}) regains=([0-9]{1,3}) "
+    r"post_hits=([0-9]{1,3}) native_click_delivery=disabled\r?$",
+    re.MULTILINE)
+
+def verify_r182_original_focus_cycle(stdout,require_cycle=False):
+    """Actual source-validated WGL observations, not input capture proof."""
+    if not isinstance(stdout,str) or stdout.count(R182_FOCUS_MARKER)!=1:
+        raise RuntimeError("R182 missing/duplicate original-JVM focus chronology")
+    matches=list(R182_FOCUS_REGEX.finditer(stdout))
+    if len(matches)!=1:
+        raise RuntimeError("R182 malformed original-JVM focus chronology")
+    if type(require_cycle) is not bool:
+        raise RuntimeError("R182 focus-cycle requirement must be explicit boolean")
+    fg,numeric,bind=verify_r176_original_hover_marker(stdout)
+    verify_r178_original_slider_window(stdout,fg)
+    exact=verify_r179_original_native_target(stdout,fg,numeric)
+    losses,regains,post=map(int,matches[0].groups())
+    if (regains>losses or post>exact or losses>fg or
+        losses+regains>63 or (regains==0 and post!=0) or
+        (require_cycle and (losses<1 or regains<1 or post<1))):
+        raise RuntimeError("R182 impossible or insufficient original focus cycle")
+    return losses,regains,post
+
+R183_WINDOW_MARKER="R183_ORIGINAL_EXACT_WINDOW_OS_FOCUS_PASS"
+R183_WINDOW_REGEX=re.compile(
+    r"^R183_ORIGINAL_EXACT_WINDOW_OS_FOCUS_PASS "
+    r"frames=64 foreground=([0-9]{1,3}) background=([0-9]{1,3}) "
+    r"refused=([0-9]{1,3}) losses=([0-9]{1,3}) "
+    r"regains=([0-9]{1,3}) post_hits=([0-9]{1,3}) "
+    r"native_click_delivery=disabled\r?$",re.MULTILINE)
+
+def verify_r183_original_window_focus(stdout,require_cycle=False):
+    """Original-pinned read-only OS HWND focus tri-state (not physical input)."""
+    if not isinstance(stdout,str) or stdout.count(R183_WINDOW_MARKER)!=1:
+        raise RuntimeError("R183 missing/duplicate original-JVM OS focus evidence")
+    matches=list(R183_WINDOW_REGEX.finditer(stdout))
+    if len(matches)!=1 or type(require_cycle) is not bool:
+        raise RuntimeError("R183 malformed OS focus receipt or requirement")
+    foreground,numeric,_=verify_r176_original_hover_marker(stdout)
+    verify_r178_original_slider_window(stdout,foreground)
+    exact=verify_r179_original_native_target(stdout,foreground,numeric)
+    losses,regains,compat_post=verify_r182_original_focus_cycle(stdout)
+    fg,bg,refused,osloss,osregain,post=map(int,matches[0].groups())
+    if (fg+bg+refused!=63 or fg>foreground or
+        osloss>fg or osloss>bg or osregain>osloss or
+        osloss>osregain+refused+1 or
+        post>fg or post>exact or post>compat_post or
+        (osregain==0 and post!=0) or
+        (require_cycle and (refused!=0 or osloss<1 or
+                            osregain<1 or post<1))):
+        raise RuntimeError("R183 OS window focus cycle contradicted native source")
+    return fg,bg,refused,osloss,osregain,post
+
 MARKERS = (
     "CALLBACK_CLASSLOADER_VALIDATED",
     "OBSERVATION_MAPPING_ADMITTED",
@@ -157,6 +296,12 @@ def main():
                         help="R100 isolated real 1.8.9 externally acknowledged menu navigation and stop")
     parser.add_argument("--render-retained-acceptance", action="store_true",
                         help="R99 opt-in: 64 original-game retained GL11 frames and inert navigation verification")
+    parser.add_argument("--require-foreground-source-hits", action="store_true",
+                        help="R181 manually supervised original-JVM test: require at least 2 foreground cursor samples hitting the actual painted Auto Block Range slider; never route clicks")
+    parser.add_argument("--require-focus-cycle-source-hit", action="store_true",
+                        help="R182 supervised read-only focus loss/recovery plus post-reacquisition exact slider hit; also requires --require-foreground-source-hits")
+    parser.add_argument("--require-exact-os-focus-cycle", action="store_true",
+                        help="R183 strict original Win32 foreground->background->foreground and exact post-recovery source hit; also requires R182 mode")
     parser.add_argument("--render-key-acceptance", action="store_true",
                         help="R95 opt-in: exact own-game window SendInput Insert x2 plus native stop, not physical hardware")
     parser.add_argument("--render-manual-acceptance", action="store_true",
@@ -192,6 +337,14 @@ def main():
                                            args.require_ray_entity or
                                            args.continuous_observation):
         parser.error("R90 renderer acceptance must run alone, not with world/tick probes")
+    if args.require_foreground_source_hits and not args.render_retained_acceptance:
+        parser.error("--require-foreground-source-hits requires --render-retained-acceptance")
+    if args.require_focus_cycle_source_hit and not args.require_foreground_source_hits:
+        parser.error("--require-focus-cycle-source-hit requires --require-foreground-source-hits")
+    if args.require_exact_os_focus_cycle and not args.require_focus_cycle_source_hit:
+        parser.error("--require-exact-os-focus-cycle requires --require-focus-cycle-source-hit")
+    if args.require_foreground_source_hits and not sys.stdin.isatty():
+        parser.error("R181 foreground source-hit admission requires an interactive terminal")
     if args.require_ray_entity and not args.world_observation:
         parser.error("--require-ray-entity requires --world-observation")
     if args.continuous_observation and not args.world_observation:
@@ -337,6 +490,19 @@ def main():
             time.sleep(0.25)
         return False
 
+    if args.require_foreground_source_hits:
+        print("R181 MANUAL READ-ONLY: focus the isolated Minecraft window and",flush=True)
+        print("hover over Auto Block > Main > Range once the native overlay",flush=True)
+        print("appears. Do not click; no mouse movement or button is generated.",flush=True)
+        print("The test requires at least TWO original foreground samples inside",flush=True)
+        print("the actually drawn slider. Failure is expected when backgrounded.",flush=True)
+        if args.require_focus_cycle_source_hit:
+            print("R182: after an initial foreground hover, manually switch",flush=True)
+            print("away from Minecraft and back, then hover the slider again.",flush=True)
+            print("Only a source hit AFTER verified focus recovery is accepted.",flush=True)
+            if args.require_exact_os_focus_cycle:
+                print("R183: strict Win32 OS focus identity is required.",flush=True)
+                print("An invalid pointer read can NEVER count as focus loss.",flush=True)
     print("Launching one isolated vanilla 1.8.9 JVM; no Forge.", flush=True)
     with log.open("xb" if (args.render_context_acceptance or args.render_overlay_acceptance or args.render_multiframe_acceptance or args.render_visibility_acceptance or args.render_manual_acceptance or args.render_key_acceptance or args.render_retained_acceptance or args.render_operator_menu_acceptance or args.render_window_audit_acceptance) else "wb") as output:
         game = subprocess.Popen(
@@ -429,6 +595,19 @@ def main():
                     "--timeout-seconds", "45",
                     "--execute", "--report", str(report)
                 ]
+                # R181 opt-in: a brief, passive preparation window to let
+                # the operator manually bring the isolated game to foreground.
+                # No Get/SetForegroundWindow, SendInput, mouse move or click.
+                # The source slider will appear only after the harness starts.
+                if args.require_foreground_source_hits:
+                    print("R181: bring the isolated Minecraft window to the",
+                          "foreground now; no scripted input is sent.",flush=True)
+                    for remaining in (3,2,1):
+                        print("R181: passive source-hit run begins in",
+                              remaining,flush=True)
+                        time.sleep(1.0)
+                    if game.poll() is not None:
+                        raise RuntimeError("R181 original game exited during preparation")
                 # The R81 harness independently checks exact class hashes,
                 # target PID birth, fresh JVM stdout, WGL ownership and the
                 # original-bytecode restoration before each subsequent stage.
@@ -468,6 +647,79 @@ def main():
                     print("R100_EXTERNAL_OPERATOR_COMMANDS_NOT_GAME_KEYBOARD_OR_MOUSE",flush=True)
                     return
                 if args.render_retained_acceptance:
+                    # R176: the new marker MUST originate from this one
+                    # exact-JAR, source-restored original client JVM log.
+                    # It proves only counter-only WGL passive hover samples.
+                    fg,num,bind=verify_r176_original_hover_marker(read_log())
+                    eligible=verify_r178_original_slider_window(
+                        read_log(),fg)
+                    exact=verify_r179_original_native_target(read_log(),fg,num)
+                    losses,regains,post=verify_r182_original_focus_cycle(
+                        read_log(),args.require_focus_cycle_source_hit)
+                    os_counts=verify_r183_original_window_focus(
+                        read_log(),args.require_exact_os_focus_cycle)
+                    # R206: meaningful original foreground focus is not
+                    # exclusive live input. Preserve this hard distinction
+                    # using only the restored R99 report and exact source
+                    # read-only hover counters from this ORIGINAL JVM.
+                    readiness=classify_passive_original(
+                        evidence,foreground=fg,numeric=num,bind=bind,
+                        exact=exact,source_draws=eligible,
+                        os_focus=os_counts)
+                    if (readiness.input_exclusivity_certified or
+                            readiness.interactive_gui_verified or
+                            readiness.gameplay_modules_verified or
+                            readiness.original_click_delivery!="disabled"):
+                        raise RuntimeError(
+                            "R206 original passive evidence wrongly promoted")
+                    print(
+                        "R206_ORIGINAL_PASSIVE_INPUT_SCOPE_PASS "+
+                        "foreground="+str(readiness.foreground_samples)+
+                        " exact_hover="+str(readiness.exact_source_hover_samples)+
+                        " source_hover="+
+                        str(readiness.source_hover_observed).lower()+
+                        " click=disabled gui_interactive=false",flush=True)
+                    if args.require_exact_os_focus_cycle:
+                        print("R183_ORIGINAL_VANILLA_EXACT_OS_FOCUS_RECOVERY_PASS "+
+                              "foreground="+str(os_counts[0])+" background="+str(os_counts[1])+
+                              " refused="+str(os_counts[2])+
+                              " losses="+str(os_counts[3])+" regains="+str(os_counts[4])+
+                              " post_hits="+str(os_counts[5])+
+                              " native_click_delivery=disabled",flush=True)
+                        print("R183_REAL_OS_FOCUS_NOT_HARDWARE_INPUT_PROOF",flush=True)
+                    if args.require_focus_cycle_source_hit:
+                        print("R182_ORIGINAL_VANILLA_FOCUS_RECOVERY_SOURCE_PASS "+
+                              "losses="+str(losses)+" regains="+str(regains)+
+                              " post_hits="+str(post)+
+                              " native_click_delivery=disabled",flush=True)
+                        print("R182_READ_ONLY_NOT_EXCLUSIVE_GAME_INPUT",flush=True)
+                    if args.require_foreground_source_hits:
+                        observed=verify_r181_repeated_foreground_source_hits(
+                            read_log(),2)
+                        if observed!=(fg,num,exact):
+                            raise RuntimeError(
+                                "R181 original-JVM source counter reconciliation mismatch")
+                        print("R181_ORIGINAL_VANILLA_FOREGROUND_SOURCE_HITS_PASS "+
+                              "foreground="+str(fg)+" numeric="+str(num)+
+                              " exact_hits="+str(exact)+
+                              " native_click_delivery=disabled",flush=True)
+                        print("R181_CURSOR_OBSERVATION_NOT_HARDWARE_OR_FOCUS_CYCLE_PROOF",
+                              flush=True)
+                    print("R179_ORIGINAL_VANILLA_NATIVE_SOURCE_TARGET_PASS "+
+                          "source_draws=60 exact_hits="+str(exact)+
+                          " foreground="+str(fg),flush=True)
+                    print("R179_SOURCE_RECT_EXISTS_NOT_FOREGROUND_VISUAL_PROOF",
+                          flush=True)
+                    print("R178_ORIGINAL_VANILLA_189_SLIDER_WINDOW_SOURCE_PASS "+
+                          "eligible_draws="+str(eligible)+
+                          " foreground="+str(fg),flush=True)
+                    print("R178_SOURCE_VISIBLE_WINDOW_NOT_PHYSICAL_TOOLTIP_PROOF",
+                          flush=True)
+                    print("R176_ORIGINAL_VANILLA_189_HOVER_COUNTERS_PASS "
+                          "samples=63 foreground="+str(fg)+
+                          " numeric="+str(num)+" bind="+str(bind),flush=True)
+                    print("R176_HOVER_COUNTERS_NOT_PHYSICAL_TOOLTIP_OR_EXCLUSIVE_CLICK_PROOF",
+                          flush=True)
                     print("R99_ORIGINAL_189_RETAINED_MENU_RECEIPTS_PASS",
                           "pid=" + str(game.pid), "report=" + str(report),flush=True)
                     print("R99_IN_GAME_RETAINED_RENDER_NOT_INTERACTIVE_OR_GAMEPLAY",flush=True)

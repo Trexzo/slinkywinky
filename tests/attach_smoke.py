@@ -77,6 +77,15 @@ try:
             raise AssertionError("R164 offline gate tests missing from audit JAR")
     if entries.intersection(r164_source_only):
         raise AssertionError("R164 offline input gate leaked into injected agent")
+    # R240 verifier is source-audit ONLY. The production observer is
+    # separately included in instrument.jar, but the Mojang JAR audit/test
+    # class must never be injected.
+    r240_audit="dev/slinkywinky/attach/R240OriginalInputEntryWeaveAudit.class"
+    r240_prod="dev/slinkywinky/instrument/OriginalInputFrameDiagnostic.class"
+    if (r240_audit not in audit_entries or r240_audit in entries or
+            r240_prod not in entries):
+        raise AssertionError("R240 original source verifier/agent separation failed")
+    print("PASS: R240 source-only verifier separate from passive input observer")
     print("PASS: R164 method-isolation gate is confined to offline audit JAR")
     # R165's coordinator is intentionally built ONLY by CTest. It is not
     # even part of the read-only Mojang audit JAR, much less the agent.
@@ -118,6 +127,101 @@ try:
         if r169_fixture in set(audit.namelist()):
             raise AssertionError("R169 popup pointer smoke leaked into audit JAR")
     print("PASS: R169 source popup JNI smoke excluded from runtime JARs")
+    r175_fixture="dev/slinkywinky/attach/R175RetainedHoverJniSmoke.class"
+    if r175_fixture in entries:
+        raise AssertionError("R175 disposable Java8 hover smoke leaked into agent")
+    with zipfile.ZipFile(render_audit_jar,"r") as audit:
+        if r175_fixture in set(audit.namelist()):
+            raise AssertionError("R175 disposable hover test leaked into source audit")
+    print("PASS: R175 native-passive hover test excluded from runtime and audit JARs")
+    r176_fixture="dev/slinkywinky/instrument/R176RetainedHoverReceiptSmoke.class"
+    if r176_fixture in entries:
+        raise AssertionError("R176 format-only Java8 fixture leaked to agent")
+    with zipfile.ZipFile(render_audit_jar,"r") as audit:
+        if r176_fixture in set(audit.namelist()):
+            raise AssertionError("R176 format-only fixture leaked to original source audit")
+    print("PASS: R176 hover receipt format fixture absent from distributable and audit")
+    r177_fixture="dev/slinkywinky/attach/R177RetainedTooltipPixelsSmoke.class"
+    if r177_fixture in entries:
+        raise AssertionError("R177 disposable source tooltip pixel smoke leaked into agent")
+    with zipfile.ZipFile(render_audit_jar,"r") as audit:
+        if r177_fixture in set(audit.namelist()):
+            raise AssertionError("R177 disposable source tooltip pixel smoke leaked to audit")
+    print("PASS: R177 pixel fixture stays out of production and audit Java JARs")
+    r178_fixture="dev/slinkywinky/instrument/R178RetainedHoverScheduleSmoke.class"
+    if r178_fixture in entries:
+        raise AssertionError("R178 source-hover fixture leaked into agent")
+    with zipfile.ZipFile(render_audit_jar,"r") as audit:
+        if r178_fixture in set(audit.namelist()):
+            raise AssertionError("R178 source-hover fixture leaked into audit")
+    print("PASS: R178 schedule fixture excluded from distribution")
+    r179_test_classes={
+        "dev/slinkywinky/attach/R179ExactSourceTargetJniSmoke.class",
+        "dev/slinkywinky/instrument/R179OriginalSourceTargetReceiptSmoke.class",
+    }
+    if entries.intersection(r179_test_classes):
+        raise AssertionError("R179 disposable source target test leaked into agent")
+    with zipfile.ZipFile(render_audit_jar,"r") as audit:
+        if set(audit.namelist()).intersection(r179_test_classes):
+            raise AssertionError("R179 source target test leaked to audit JAR")
+    print("PASS: R179 native slider geometry/test receipts excluded from JARs")
+    r171_source_classes = {
+        "dev/slinkywinky/attach/R171VanillaJarInputSurface.class",
+        "dev/slinkywinky/attach/R171VanillaJarInputSurfaceSmoke.class",
+    }
+    with zipfile.ZipFile(render_audit_jar, "r") as inspected:
+        if not r171_source_classes.issubset(set(inspected.namelist())):
+            raise AssertionError("R171 read-only game-wide input audit absent")
+    if entries.intersection(r171_source_classes):
+        raise AssertionError("R171 test-only global input audit leaked into agent")
+    print("PASS: R171 game-wide input source audit only in offline audit JAR")
+    r194_graph_classes = {
+        "dev/slinkywinky/attach/R194OriginalInputCallReachability.class",
+        "dev/slinkywinky/attach/R194OriginalInputCallReachabilitySmoke.class",
+    }
+    with zipfile.ZipFile(render_audit_jar, "r") as inspected:
+        if not r194_graph_classes.issubset(set(inspected.namelist())):
+            raise AssertionError("R194 original-call-graph offline audit absent")
+    if entries.intersection(r194_graph_classes):
+        raise AssertionError("R194 static original input graph leaked into agent")
+    print("PASS: R194 original input call graph only in offline audit JAR")
+    r195_dispatch_classes = {
+        "dev/slinkywinky/attach/R195PossibleInputDispatch.class",
+        "dev/slinkywinky/attach/R195PossibleInputDispatchSmoke.class",
+    }
+    with zipfile.ZipFile(render_audit_jar, "r") as inspected:
+        if not r195_dispatch_classes.issubset(set(inspected.namelist())):
+            raise AssertionError("R195 offline-only polymorphic audit absent")
+    if entries.intersection(r195_dispatch_classes):
+        raise AssertionError("R195 polymorphic input audit leaked to game agent")
+    print("PASS: R195 original polymorphic input audit only in offline audit JAR")
+    r172_fixture="dev/slinkywinky/instrument/R172OriginalPointerReceiptSmoke.class"
+    if r172_fixture in entries:
+        raise AssertionError("R172 Java8 pointer receipt smoke leaked into agent")
+    with zipfile.ZipFile(render_audit_jar, "r") as audit:
+        if r172_fixture in set(audit.namelist()):
+            raise AssertionError("R172 Java8 pointer receipt smoke leaked into audit JAR")
+    print("PASS: R172 Java8 pointer fixture absent from runtime and audit JARs")
+    r173_probe="dev/slinkywinky/instrument/OriginalGuiScreenProbe.class"
+    r173_audit="dev/slinkywinky/attach/R173OriginalGuiFieldAudit.class"
+    r173_test="dev/slinkywinky/instrument/R173OriginalGuiScreenProbeSmoke.class"
+    if r173_probe not in entries or r173_test in entries or r173_audit in entries:
+        raise AssertionError("R173 original GUI probe agent class isolation failed")
+    with zipfile.ZipFile(render_audit_jar,"r") as audit:
+        audited=set(audit.namelist())
+        if r173_audit not in audited or r173_test in audited:
+            raise AssertionError("R173 static Mojang GUI source audit JAR isolation failed")
+    if "ave.class" in entries or "axu.class" in entries:
+        raise AssertionError("R173 fake test-only original class names leaked")
+    print("PASS: R173 runtime read-only game GUI probe isolated from audit/test fixtures")
+    r174_audit="dev/slinkywinky/instrument/OriginalPointerArbitrationAudit.class"
+    r174_fixture="dev/slinkywinky/instrument/R174OriginalInputOverlapSmoke.class"
+    if r174_audit not in entries or r174_fixture in entries:
+        raise AssertionError("R174 read-only input risk classifier package boundary failed")
+    with zipfile.ZipFile(render_audit_jar,"r") as audit:
+        if r174_fixture in set(audit.namelist()):
+            raise AssertionError("R174 runtime-only audit smoke leaked to offline source")
+    print("PASS: R174 risk classifier in agent; test-only fixture excluded")
     classpath = str(classes) + ";" + str(instrument_jar)
     delegated = subprocess.run(
         [str(java), "-cp", classpath, "dev.slinkywinky.attach.ClassLoaderSmoke"],
