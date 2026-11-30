@@ -20,6 +20,32 @@ public final class SprintObservationProbeSmoke {
                              new double[6], new float[2],
                              new float[]{-1.0f, 0.0f, 0.1f});
     }
+    // R390: disposable Java field Port, never a Minecraft object.
+    private static final class R390Fields implements AntiDebuffFieldActions.Port {
+        final Object world=new Object(), player=new Object();
+        int duration=73, writes;
+        float portal=0.625f, previous=0.375f;
+        boolean present=true;
+        @Override public Object worldIdentity(){return world;}
+        @Override public Object playerIdentity(){return player;}
+        @Override public boolean blindnessEffectPresent(){return present;}
+        @Override public int blindnessDuration(){return duration;}
+        @Override public void setBlindnessDuration(int ticks){
+            if(ticks!=0)throw new IllegalArgumentException("Only zero is owned");
+            duration=ticks;++writes;
+        }
+        @Override public float timeInPortal(){return portal;}
+        @Override public float prevTimeInPortal(){return previous;}
+        @Override public void setTimeInPortal(float value){
+            if(value!=0f)throw new IllegalArgumentException("Only zero is owned");
+            portal=value;++writes;
+        }
+        @Override public void setPrevTimeInPortal(float value){
+            if(value!=0f)throw new IllegalArgumentException("Only zero is owned");
+            previous=value;++writes;
+        }
+    }
+
     public static void main(String[] ignored) throws Exception {
         try (final SprintObservationProbe probe = new SprintObservationProbe()) {
             SprintObservationProbe.Decision first =
@@ -350,6 +376,82 @@ public final class SprintObservationProbeSmoke {
         System.out.println("R389_JAVA8_FOUR_MODULE_NATIVE_OWNER_PASS " +
             "native_event18=POLICY_ONLY original_hook=UNVERIFIED " +
             "toggle=1 settings=1 world_reentry=1 foreign_owner_refused=1");
+
+        // R390: not just a native JNI decision -- the acknowledged owner
+        // controls whether a separate, explicitly admitted field Port writes.
+        try (SprintObservationProbe session = new SprintObservationProbe()) {
+            session.setModuleEnabled(SprintObservationProbe.ANTI_DEBUFF,true);
+            session.setAntiDebuffSettings(true,true);
+            final R390Fields fields=new R390Fields();
+            final int[] inWorld={3,0,0,0,0,0,0,0};
+            final int[] extra={1,0,0,0,-1};
+            final float[] passive={1,1,1};
+            final int[] event={18,1,1,1,1};
+            final NativeAntiDebuffFieldBridge handoff =
+                new NativeAntiDebuffFieldBridge(session);
+            boolean gated=false;
+            try {
+                handoff.applyAdmitted(new long[]{11000,70},inWorld,
+                    new double[6],new float[2],new float[3],
+                    extra,passive,event,fields,false,true);
+            } catch(IllegalStateException expected){gated=true;}
+            check(gated && fields.writes==0 && fields.duration==73,
+                  "non-verified event performed native-owned field actions");
+            gated=false;
+            try {
+                handoff.applyAdmitted(new long[]{11000,70},inWorld,
+                    new double[6],new float[2],new float[3],
+                    extra,passive,event,fields,true,false);
+            } catch(IllegalStateException expected){gated=true;}
+            check(gated && fields.writes==0,
+                  "non-local or non-permitted context mutated player fields");
+
+            AntiDebuffFieldActions.Result applied =
+                handoff.applyAdmitted(new long[]{11000,70},inWorld,
+                    new double[6],new float[2],new float[3],
+                    extra,passive,event,fields,true,true);
+            check(applied.admitted && applied.blindnessDurationCleared &&
+                  applied.portalFieldsCleared && fields.duration==0 &&
+                  fields.portal==0f && fields.previous==0f &&
+                  fields.writes==3 && applied.generation==70,
+                  "native owner acknowledgement did not produce both verified field writes");
+
+            session.setModuleEnabled(SprintObservationProbe.ANTI_DEBUFF,false);
+            final int previousWrites=fields.writes;
+            gated=false;
+            try {
+                handoff.applyAdmitted(new long[]{11001,70},inWorld,
+                    new double[6],new float[2],new float[3],
+                    extra,passive,event,fields,true,true);
+            } catch(IllegalStateException expected){gated=true;}
+            check(gated && previousWrites==fields.writes,
+                  "native-disabled module still wrote game fields");
+
+            final boolean[] foreign={false};
+            Thread outsider=new Thread(() -> {
+                try {
+                    handoff.applyAdmitted(new long[]{11002,70},inWorld,
+                        new double[6],new float[2],new float[3],
+                        extra,passive,event,fields,true,true);
+                } catch(IllegalStateException expected){foreign[0]=true;}
+            });
+            outsider.start();outsider.join();
+            check(foreign[0] && fields.writes==previousWrites,
+                  "foreign action thread modified native-owned game fields");
+
+            handoff.close();
+            gated=false;
+            try {
+                handoff.applyAdmitted(new long[]{11003,70},inWorld,
+                    new double[6],new float[2],new float[3],
+                    extra,passive,event,fields,true,true);
+            } catch(IllegalStateException expected){gated=true;}
+            check(gated && fields.writes==previousWrites,
+                  "retired action boundary remained enabled");
+        }
+        System.out.println("R390_JAVA8_NATIVE_ACK_TO_FIELD_PORT_PASS " +
+            "local_owner_gate=1 event18_external_gate=1 actual_fake_fields=3 " +
+            "disable=1 foreign_owner_refusal=1 retirement=1");
 
         // R224: same owner, same native session and admitted world
         // generation. This is a pure Strafe decision, never a game action.
