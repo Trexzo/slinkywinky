@@ -590,6 +590,15 @@ if(SLINKYWINKY_BUILD_JNI)
     ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include ${JNI_INCLUDE_DIRS})
   if(BUILD_TESTING)
     find_package(Java COMPONENTS Runtime Development REQUIRED)
+    # R382: recover actual Java8 Anti Debuff event-18 blindness and
+    # nausea writes without claiming an authenticated live dispatcher.
+    add_test(NAME r382_java8_anti_debuff_original_field_actions COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r382_anti_debuff_java8_field_actions.cmake)
+    set_tests_properties(r382_java8_anti_debuff_original_field_actions PROPERTIES TIMEOUT 30)
     # R378: source-shaped pre-camera render START/END lifecycle, bounded
     # TEMP-only field action and wrong-owner/unpaired-render recovery.
     add_test(NAME r378_java8_no_hurt_cam_render_phase_source_lease COMMAND ${CMAKE_COMMAND}
