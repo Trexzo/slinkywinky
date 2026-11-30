@@ -3,6 +3,7 @@ package dev.slinkywinky.forge;
 import dev.slinkywinky.AntiDebuffFieldActions;
 import dev.slinkywinky.NativeAntiDebuffFieldBridge;
 import dev.slinkywinky.SprintObservationProbe;
+import dev.slinkywinky.SourceRuntimePreview;
 import java.io.File;
 import java.io.IOException;
 import net.minecraft.client.Minecraft;
@@ -27,10 +28,11 @@ public final class ForgeR391NativeAntiDebuffWorldTrial {
     private final Thread owner;
     private Object world,player;
     private SprintObservationProbe nativeOwner;
+    private SourceRuntimePreview sourceOwner;
     private NativeAntiDebuffFieldBridge handoff;
     private int menuTicks, phase;
     private boolean worldRequested, finished;
-    private long clock=39100L;
+    private long clock=39100L, sourceTick=1L;
 
     public ForgeR391NativeAntiDebuffWorldTrial(Minecraft minecraft) {
         if(!Boolean.getBoolean(PROPERTY) || minecraft==null ||
@@ -86,11 +88,20 @@ public final class ForgeR391NativeAntiDebuffWorldTrial {
             boolean localPermitted) {
         final int[] context={18,1,blind?1:0,nausea?1:0,
                              fieldPort.blindnessEffectPresent()?1:0};
-        return handoff.applyAdmitted(
-            new long[]{clock++,1},new int[]{3,0,0,0,0,0,0,0},
+        // Native source e18 is the SAME first-party C++ bridge as R358.
+        // Its test identities are deliberately synthetic: this Forge tick
+        // does NOT attest the private original Slinky dispatcher.
+        final SourceRuntimePreview.Receipt nativeTick=sourceVerified?
+            sourceOwner.observe(501,502,1,sourceTick++,
+                SourceRuntimePreview.LAG_RANGE_TICK,
+                new int[]{1,0,0,0,0,0,0,0,0,0,0,0},
+                new double[]{0,10,0,0,0,150}):null;
+        return handoff.applyNativeSourceReceipt(
+            nativeTick,new long[]{clock++,1},
+            new int[]{3,0,0,0,0,0,0,0},
             new double[6],new float[2],new float[3],
             new int[]{1,0,0,0,-1},new float[]{1,1,1},
-            context,fieldPort,sourceVerified,localPermitted);
+            context,fieldPort,localPermitted);
     }
 
     @SubscribeEvent
@@ -116,6 +127,7 @@ public final class ForgeR391NativeAntiDebuffWorldTrial {
             final ForgeAntiDebuffFieldPort p=fields();
             if(nativeOwner==null) {
                 nativeOwner=new SprintObservationProbe();
+                sourceOwner=new SourceRuntimePreview();
                 handoff=new NativeAntiDebuffFieldBridge(nativeOwner);
                 nativeOwner.setModuleEnabled(SprintObservationProbe.ANTI_DEBUFF,true);
                 System.out.println("[SlinkyWinkyPreview] R391_NATIVE_JNI_SESSION_READY");
@@ -181,10 +193,11 @@ public final class ForgeR391NativeAntiDebuffWorldTrial {
                             SprintObservationProbe.ANTI_DEBUFF).activeInWorld,
                         "refused native admission mutated real Minecraft fields");
                 handoff.close();
+                sourceOwner.close();
                 nativeOwner.close();
                 finished=true;
                 System.out.println("[SlinkyWinkyPreview] R391_REAL_NATIVE_REFUSALS_PASS " +
-                    "event18=SIMULATED nativeJNI=REAL originalInjector=NOT_TESTED");
+                    "event18=SIMULATED nativeJNI=REAL sourceJNIE18=REAL originalInjector=NOT_TESTED");
                 if(Boolean.getBoolean("slinkywinky.r391ExitAfterProof")){
                     System.out.println("[SlinkyWinkyPreview] R391_NATIVE_CLEAN_EXIT_PASS");
                     mc.shutdown();
