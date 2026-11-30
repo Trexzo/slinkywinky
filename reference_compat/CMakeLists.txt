@@ -819,6 +819,22 @@ if(BUILD_TESTING)
   set_tests_properties(r211_three_module_control_integration
     PROPERTIES TIMEOUT 15)
 
+  # R388: the existing R211 native owner also accepts source event 18 for
+  # independently selected Anti Debuff proposals. No game field writes.
+  add_executable(slinkywinky_r388_anti_debuff_owner_test
+    tests/test_r388_anti_debuff_owner.cpp
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/observation.cpp")
+  target_include_directories(slinkywinky_r388_anti_debuff_owner_test PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/../include")
+  target_link_libraries(slinkywinky_r388_anti_debuff_owner_test PRIVATE
+    slinkywinky_reference_event_model
+    slinkywinky_reference_firstparty_core
+    Threads::Threads)
+  add_test(NAME r388_native_anti_debuff_authoritative_owner
+    COMMAND slinkywinky_r388_anti_debuff_owner_test)
+  set_tests_properties(r388_native_anti_debuff_authoritative_owner
+    PROPERTIES TIMEOUT 15)
+
   # R200: reusable first-party native toggle owner fence. The test uses
   # invented module identities and a synthetic native enqueue/apply adapter.
   # It compiles on both Windows and Linux and never loads upstream code.
