@@ -26,6 +26,9 @@ struct SprintObservedTick {
     std::optional<NoSlowInput> no_slow{};
     // R388: typed native owner event-18 input, never a Minecraft field writer.
     std::optional<AntiDebuffInput> anti_debuff{};
+    // Explicit, separately verified input admission. A caller asserting this
+    // flag is NOT evidence that the commercial dispatcher was recovered.
+    bool anti_debuff_event_authenticated = false;
 };
 
 struct SprintObservedDecision {
@@ -161,6 +164,8 @@ public:
             (sample.jump_delay && sample.jump_delay->in_game != player) ||
             (sample.no_slow && !player) ||
             (sample.anti_debuff && !player) ||
+            (sample.anti_debuff.has_value() !=
+             sample.anti_debuff_event_authenticated) ||
             (sample.no_slow &&
              (sample.no_slow->forward != sample.movement.forward ||
               sample.no_slow->strafe != sample.movement.strafe ||
