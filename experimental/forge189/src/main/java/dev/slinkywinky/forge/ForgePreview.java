@@ -268,6 +268,13 @@ public final class ForgePreview {
             FMLCommonHandler.instance().bus().register(
                 new ForgeNoHurtCamRenderTrial(Minecraft.getMinecraft()));
         }
+        // R386: bounded actual-world Anti Debuff field acceptance.
+        // This is a simulated source event 18 in isolated ForgeGradle,
+        // NOT the standalone native event dispatcher.
+        if (Boolean.getBoolean("slinkywinky.r386AntiDebuffForgeTrial")) {
+            FMLCommonHandler.instance().bus().register(
+                new ForgeAntiDebuffWorldTrial(Minecraft.getMinecraft()));
+        }
         System.out.println("[SlinkyWinkyPreview] initialized - " +
             (R212_ACTION_TEST ? "isolated R212 action-trial mode" : "read-only"));
         if (R212_ACTION_TEST) {
