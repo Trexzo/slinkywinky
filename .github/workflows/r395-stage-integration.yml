@@ -80,7 +80,10 @@ jobs:
           python3 -m py_compile "$stage/tests/official_189_render_audit.py"
           git -C "$stage" add --all
           test -z "$(git -C "$stage" diff --name-only --diff-filter=U)"
-          git -C "$stage" diff --cached --check
+          # Java agent manifest main sections can require a trailing blank
+          # separator. Preserve those pre-existing bytes while still rejecting
+          # whitespace errors everywhere else (space-before-EOL, indentation).
+          git -C "$stage" -c core.whitespace=-blank-at-eof diff --cached --check
           git -C "$stage" -c user.name='R395 staging integration' \
              -c user.email='r395-staging@localhost.invalid' \
              commit -m 'R395 staging only: reconcile PR1 GUI with PR2 gameplay and preserve both parents'
