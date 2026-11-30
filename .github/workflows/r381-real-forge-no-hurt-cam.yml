@@ -46,9 +46,15 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y xvfb libgl1-mesa-dri libgl1 libxrandr2 libxcursor1 libxi6 libxtst6 libopenal1
+          # Legacy LWJGL 2.9.4 shells out to the xrandr EXECUTABLE to
+          # enumerate available modes. libxrandr2 alone is insufficient:
+          # its absence previously caused LinuxDisplay.java:951 AIOOBE.
+          sudo apt-get install -y xvfb x11-xserver-utils libgl1-mesa-dri libgl1 libxrandr2 libxcursor1 libxi6 libxtst6 libopenal1
           test -x /usr/bin/xvfb-run
-          echo "R381_VIRTUAL_GL_DISPLAY_READY_PASS"
+          command -v xrandr
+          xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' \
+            bash -c 'xrandr --query; xrandr --query | grep -q " connected "'
+          echo "R381_VIRTUAL_XRANDR_DISPLAY_MODES_PASS"
 
       - name: Launch real Minecraft 1.8.9 game in TEMP and verify six renderer END fields
         shell: bash
