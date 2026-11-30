@@ -56,6 +56,16 @@ def resolve_hunk(path,index,ours,gui):
         return ours+gui
     if path=="include/slinkywinky/menu.hpp":
         require("restore_local_preview(" in ours and "~MenuState()" in gui,"menu declarations")
+        # PR1's explicitly declared destructor suppresses implicit C++17
+        # noexcept move generation. PR2's preview publication requires an
+        # atomic noexcept move assignment; retain normal copy operations.
+        gui=one(gui,"    ~MenuState() noexcept;\n",
+            "    MenuState() = default;\n"
+            "    MenuState(const MenuState&) = default;\n"
+            "    MenuState& operator=(const MenuState&) = default;\n"
+            "    MenuState(MenuState&&) noexcept = default;\n"
+            "    MenuState& operator=(MenuState&&) noexcept = default;\n"
+            "    ~MenuState() noexcept;\n")
         return ours+gui
     if path.endswith("InstrumentationProbe.java"):
         require("r358SourceReadOnly" in ours and "R258Event8ReadOnlyObservation" in gui,"original tick source")
