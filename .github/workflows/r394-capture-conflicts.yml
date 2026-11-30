@@ -1,0 +1,79 @@
+name: R394 exact GUI/gameplay conflict source capture
+
+on:
+  push:
+    branches:
+      - integration/openslinky-fd9c592-reference
+    paths:
+      - 'tools/r394_capture_merge_conflicts.py'
+      - '.github/workflows/r394-capture-conflicts.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r394-capture-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source-preserving-conflict-capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout exact gameplay source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read current independent GUI commit without writing refs
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin refs/heads/reconstruction/r1-core-fidelity:refs/remotes/origin/reconstruction/r1-core-fidelity
+          git rev-parse --verify refs/remotes/origin/reconstruction/r1-core-fidelity
+
+      - name: Capture actual conflict chunks and exact stages
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/r394_capture_merge_conflicts.py \
+            --source . \
+            --temp-worktree "${RUNNER_TEMP}/r394-disposable-worktree" \
+            --output "${RUNNER_TEMP}/r394-merge-conflict-bundle" \
+            --gui refs/remotes/origin/reconstruction/r1-core-fidelity \
+            --gameplay HEAD
+          python3 - <<'PY'
+          import json, os, pathlib
+          p=json.loads((pathlib.Path(os.environ["RUNNER_TEMP"])/
+                        "r394-merge-conflict-bundle/r394-conflicts.json").read_text())
+          lines=[
+            "## R394 exact source-preserving conflict capture",
+            "",
+            "- Gameplay tip: `"+p["gameplay_sha"]+"`",
+            "- GUI tip: `"+p["gui_sha"]+"`",
+            "- Verified conflict paths: "+str(len(p["conflict_paths"])),
+            "",
+          ]
+          for file in p["conflict_paths"]:
+            lines.append("- `"+file+"`: "+
+                         str(p["conflicts"][file]["hunk_count"])+" conflict blocks")
+          lines.extend([
+            "",
+            "All original conflict stage1/base, stage2/gameplay, stage3/GUI",
+            "and actual conflict-marker files are preserved in the uploaded",
+            "artifact. Neither source branch is modified."
+          ])
+          print("\n".join(lines))
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as out:
+            out.write("\n".join(lines)+"\n")
+          PY
+
+      - name: Publish full conflict evidence for review
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r394-every-merge-conflict-and-both-sources
+          path: ${{ runner.temp }}/r394-merge-conflict-bundle
+          retention-days: 14
