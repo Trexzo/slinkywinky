@@ -3,6 +3,12 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+# R384: avoid building obsolete intermediate commits during large source
+# reconstruction batches. Push and PR for the same branch share a group.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   standalone-native-loader:
     runs-on: windows-latest
