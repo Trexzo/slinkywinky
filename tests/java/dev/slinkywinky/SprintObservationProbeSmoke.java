@@ -377,9 +377,10 @@ public final class SprintObservationProbeSmoke {
             "native_event18=POLICY_ONLY original_hook=UNVERIFIED " +
             "toggle=1 settings=1 world_reentry=1 foreign_owner_refused=1");
 
-        // R390: not just a native JNI decision -- the acknowledged owner
-        // controls whether a separate, explicitly admitted field Port writes.
-        try (SprintObservationProbe session = new SprintObservationProbe()) {
+        // R393: native source event18 policy receipt -> fourth native
+        // module owner ACK -> R382 field Port. No naked verified boolean.
+        try (SourceRuntimePreview source = new SourceRuntimePreview();
+             SprintObservationProbe session = new SprintObservationProbe()) {
             session.setModuleEnabled(SprintObservationProbe.ANTI_DEBUFF,true);
             session.setAntiDebuffSettings(true,true);
             final R390Fields fields=new R390Fields();
@@ -387,71 +388,94 @@ public final class SprintObservationProbeSmoke {
             final int[] extra={1,0,0,0,-1};
             final float[] passive={1,1,1};
             final int[] event={18,1,1,1,1};
+            final int[] sourceBits={1,0,0,0,0,0,0,0,0,0,0,0};
+            final double[] sourceVals={0,10,0,0,0,150};
             final NativeAntiDebuffFieldBridge handoff =
                 new NativeAntiDebuffFieldBridge(session);
+            SourceRuntimePreview.Receipt sourceTick=source.observe(
+                901,902,70,1,SourceRuntimePreview.LAG_RANGE_TICK,
+                sourceBits,sourceVals);
+            check(sourceTick.sourceEvent==18 && sourceTick.at(2)==1 &&
+                  sourceTick.ownedByCurrentThread(),
+                  "first-party JNI source event18 receipt invalid");
+
             boolean gated=false;
             try {
-                handoff.applyAdmitted(new long[]{11000,70},inWorld,
-                    new double[6],new float[2],new float[3],
-                    extra,passive,event,fields,false,true);
-            } catch(IllegalStateException expected){gated=true;}
-            check(gated && fields.writes==0 && fields.duration==73,
-                  "non-verified event performed native-owned field actions");
-            gated=false;
-            try {
-                handoff.applyAdmitted(new long[]{11000,70},inWorld,
-                    new double[6],new float[2],new float[3],
-                    extra,passive,event,fields,true,false);
+                handoff.applyNativeSourceReceipt(null,new long[]{11000,70},
+                    inWorld,new double[6],new float[2],new float[3],
+                    extra,passive,event,fields,true);
             } catch(IllegalStateException expected){gated=true;}
             check(gated && fields.writes==0,
-                  "non-local or non-permitted context mutated player fields");
+                  "missing native source receipt performed field writes");
+            gated=false;
+            try {
+                handoff.applyNativeSourceReceipt(sourceTick,new long[]{11000,70},
+                    inWorld,new double[6],new float[2],new float[3],
+                    extra,passive,event,fields,false);
+            } catch(IllegalStateException expected){gated=true;}
+            check(gated && fields.writes==0,
+                  "non-permitted local context mutated fields");
 
             AntiDebuffFieldActions.Result applied =
-                handoff.applyAdmitted(new long[]{11000,70},inWorld,
+                handoff.applyNativeSourceReceipt(sourceTick,
+                    new long[]{11000,70},inWorld,
                     new double[6],new float[2],new float[3],
-                    extra,passive,event,fields,true,true);
+                    extra,passive,event,fields,true);
             check(applied.admitted && applied.blindnessDurationCleared &&
                   applied.portalFieldsCleared && fields.duration==0 &&
                   fields.portal==0f && fields.previous==0f &&
                   fields.writes==3 && applied.generation==70,
-                  "native owner acknowledgement did not produce both verified field writes");
-
-            session.setModuleEnabled(SprintObservationProbe.ANTI_DEBUFF,false);
-            final int previousWrites=fields.writes;
+                  "source receipt + native ACK did not perform verified field writes");
             gated=false;
             try {
-                handoff.applyAdmitted(new long[]{11001,70},inWorld,
-                    new double[6],new float[2],new float[3],
-                    extra,passive,event,fields,true,true);
+                handoff.applyNativeSourceReceipt(sourceTick,new long[]{11001,70},
+                    inWorld,new double[6],new float[2],new float[3],
+                    extra,passive,event,fields,true);
             } catch(IllegalStateException expected){gated=true;}
-            check(gated && previousWrites==fields.writes,
+            check(gated && fields.writes==3,
+                  "replayed original source receipt authorized a second mutation");
+
+            session.setModuleEnabled(SprintObservationProbe.ANTI_DEBUFF,false);
+            sourceTick=source.observe(901,902,70,2,
+                SourceRuntimePreview.LAG_RANGE_TICK,sourceBits,sourceVals);
+            final int before=fields.writes;
+            gated=false;
+            try {
+                handoff.applyNativeSourceReceipt(sourceTick,new long[]{11002,70},
+                    inWorld,new double[6],new float[2],new float[3],
+                    extra,passive,event,fields,true);
+            } catch(IllegalStateException expected){gated=true;}
+            check(gated && before==fields.writes,
                   "native-disabled module still wrote game fields");
 
             final boolean[] foreign={false};
+            final SourceRuntimePreview.Receipt issued=source.observe(
+                901,902,70,3,SourceRuntimePreview.LAG_RANGE_TICK,
+                sourceBits,sourceVals);
             Thread outsider=new Thread(() -> {
                 try {
-                    handoff.applyAdmitted(new long[]{11002,70},inWorld,
-                        new double[6],new float[2],new float[3],
-                        extra,passive,event,fields,true,true);
+                    handoff.applyNativeSourceReceipt(issued,new long[]{11003,70},
+                        inWorld,new double[6],new float[2],new float[3],
+                        extra,passive,event,fields,true);
                 } catch(IllegalStateException expected){foreign[0]=true;}
             });
             outsider.start();outsider.join();
-            check(foreign[0] && fields.writes==previousWrites,
+            check(foreign[0] && fields.writes==before,
                   "foreign action thread modified native-owned game fields");
 
             handoff.close();
             gated=false;
             try {
-                handoff.applyAdmitted(new long[]{11003,70},inWorld,
-                    new double[6],new float[2],new float[3],
-                    extra,passive,event,fields,true,true);
+                handoff.applyNativeSourceReceipt(issued,new long[]{11004,70},
+                    inWorld,new double[6],new float[2],new float[3],
+                    extra,passive,event,fields,true);
             } catch(IllegalStateException expected){gated=true;}
-            check(gated && fields.writes==previousWrites,
-                  "retired action boundary remained enabled");
+            check(gated && fields.writes==before,
+                  "retired source-bound action lease remained enabled");
         }
-        System.out.println("R390_JAVA8_NATIVE_ACK_TO_FIELD_PORT_PASS " +
-            "local_owner_gate=1 event18_external_gate=1 actual_fake_fields=3 " +
-            "disable=1 foreign_owner_refusal=1 retirement=1");
+        System.out.println("R393_JAVA8_NATIVE_SOURCE_RECEIPT_TO_FIELDS_PASS " +
+            "native_source_event18=1 replay_denied=1 owner=1 " +
+            "disabled=1 same_thread=1 local_gate=1 original_hook=UNVERIFIED");
 
         // R224: same owner, same native session and admitted world
         // generation. This is a pure Strafe decision, never a game action.
