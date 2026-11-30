@@ -24,6 +24,8 @@ struct SprintObservedTick {
     // invent a jump counter or current Minecraft held-item state.
     std::optional<JumpDelayInput> jump_delay{};
     std::optional<NoSlowInput> no_slow{};
+    // R388: typed native owner event-18 input, never a Minecraft field writer.
+    std::optional<AntiDebuffInput> anti_debuff{};
 };
 
 struct SprintObservedDecision {
@@ -36,6 +38,7 @@ struct SprintObservedDecision {
     SprintMovementDecision movement{};
     std::optional<int> proposed_jump_ticks{};
     std::optional<NoSlowDecision> no_slow{};
+    std::optional<AntiDebuffDecision> anti_debuff{};
 };
 
 class SprintObservationPreview final {
@@ -83,6 +86,16 @@ public:
         return true;
     }
 
+    // R388: settings are owned by this same session. A GUI may request
+    // changes but a proposal is never a game-field write or an event proof.
+    bool configure_anti_debuff(bool blindness, bool nausea) noexcept {
+        if (stopped_ || std::this_thread::get_id() != owner_) return false;
+        anti_debuff_blindness_ = blindness;
+        anti_debuff_nausea_ = nausea;
+        anti_debuff_override_ = true;
+        return true;
+    }
+
     std::optional<slinkywinky::ModuleControlState> control_state(
         std::string_view name) const noexcept {
         if (stopped_ || std::this_thread::get_id() != owner_) return std::nullopt;
@@ -95,7 +108,8 @@ public:
             bridge_ && selection_[*id] && bridge_->enabled(*id);
         state.settings_override =
             *id == kSprintModule ? sprint_override_ :
-            *id == kNoSlowModule ? no_slow_override_ : false;
+            *id == kNoSlowModule ? no_slow_override_ :
+            *id == kAntiDebuffModule ? anti_debuff_override_ : false;
         state.world_generation = generation_;
         return state;
     }
@@ -120,6 +134,20 @@ public:
         return states;
     }
 
+    // Preserve R211's three-row ABI for existing Java/JNI readers. The
+    // expanded state is separately available for the eventual GUI owner.
+    std::optional<std::vector<slinkywinky::ModuleControlState>>
+    expanded_control_states() const {
+        if (stopped_ || std::this_thread::get_id() != owner_)
+            return std::nullopt;
+        auto states = control_states();
+        if (!states) return std::nullopt;
+        auto anti = control_state("Anti Debuff");
+        if (!anti) return std::nullopt;
+        states->push_back(std::move(*anti));
+        return states;
+    }
+
     SprintObservedDecision observe(const SprintObservedTick& sample) {
         SprintObservedDecision result;
         if (stopped_ || std::this_thread::get_id() != owner_ ||
@@ -132,6 +160,7 @@ public:
             sample.movement.player_present != player ||
             (sample.jump_delay && sample.jump_delay->in_game != player) ||
             (sample.no_slow && !player) ||
+            (sample.anti_debuff && !player) ||
             (sample.no_slow &&
              (sample.no_slow->forward != sample.movement.forward ||
               sample.no_slow->strafe != sample.movement.strafe ||
@@ -222,6 +251,27 @@ public:
                     result.no_slow = movement_frame.no_slow->decision;
                 }
             }
+
+            // R388: independently selected source event 18 on the SAME
+            // generation-checked owner/session, after movement callbacks.
+            // Admission of actual game event 18 remains the caller's duty.
+            if (selection_[kAntiDebuffModule] && sample.anti_debuff) {
+                ExecutionFrame late_frame;
+                late_frame.event = kAntiDebuffEvent;
+                late_frame.world_present = late_frame.player_present = true;
+                AntiDebuffInput input = *sample.anti_debuff;
+                if (anti_debuff_override_) {
+                    input.blindness_setting = anti_debuff_blindness_;
+                    input.nausea_setting = anti_debuff_nausea_;
+                }
+                late_frame.anti_debuff = AntiDebuffTickPayload{input, {}, 0};
+                if (!bridge_->dispatch(late_frame) ||
+                    late_frame.anti_debuff->executions != 1) {
+                    shutdown();
+                    return result;
+                }
+                result.anti_debuff = late_frame.anti_debuff->decision;
+            }
         } else {
             // Inactive worlds retire callbacks and preserve all three UI
             // selections plus explicit settings for subsequent generation.
@@ -263,13 +313,15 @@ private:
     static constexpr std::size_t kJumpModule = 0;
     static constexpr std::size_t kNoSlowModule = 1;
     static constexpr std::size_t kSprintModule = 2;
-    static constexpr std::size_t kModuleCount = 3;
+    static constexpr std::size_t kAntiDebuffModule = 3;
+    static constexpr std::size_t kModuleCount = 4;
 
     static std::optional<std::size_t> module_id(
         std::string_view name) noexcept {
         if (name == "No Jump Delay") return kJumpModule;
         if (name == "No Slow") return kNoSlowModule;
         if (name == "Sprint") return kSprintModule;
+        if (name == "Anti Debuff") return kAntiDebuffModule;
         return std::nullopt;
     }
 
@@ -283,11 +335,14 @@ private:
             {"Sprint", 1,
              {{kSprintPlayerUpdateEvent, 100},
               {kSprintMovementInputEvent, 100}}, false});
+        const auto debuff = bridge_->add(
+            {"Anti Debuff", 2, {{kAntiDebuffEvent, 0}}, false});
         if (jump != kJumpModule || slow != kNoSlowModule ||
-            sprint != kSprintModule ||
+            sprint != kSprintModule || debuff != kAntiDebuffModule ||
             !bridge_->bind_no_jump_delay(jump) ||
             !bridge_->bind_no_slow(slow) ||
-            !bridge_->bind_sprint(sprint))
+            !bridge_->bind_sprint(sprint) ||
+            !bridge_->bind_anti_debuff(debuff))
             throw std::logic_error("R211 failed to bind three native modules");
         for (std::size_t id = 0; id < kModuleCount; ++id) {
             if (selection_[id] && !bridge_->request(id, true))
@@ -303,9 +358,12 @@ private:
     std::uint64_t generation_ = 0;
     SprintSettings sprint_settings_{};
     NoSlowSettings no_slow_settings_{};
-    std::array<bool, kModuleCount> selection_{{false, false, true}};
+    std::array<bool, kModuleCount> selection_{{false, false, true, false}};
     bool sprint_override_ = false;
     bool no_slow_override_ = false;
+    bool anti_debuff_blindness_ = false;
+    bool anti_debuff_nausea_ = false;
+    bool anti_debuff_override_ = false;
     bool stopped_ = false;
 };
 
