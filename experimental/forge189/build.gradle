@@ -41,6 +41,33 @@ sourceSets {
 }
 compileJava.options.encoding = 'UTF-8'
 
+// R381: never enabled by an ordinary build, ForgeGradle test, or user
+// launch. An explicit CI-only Gradle property scopes a genuine 1.8.9
+// development-client acceptance to a fresh direct child of JVM TEMP.
+// ForgeGradle 2.1's runClient is a JavaExec task (Gradle 2.14.1).
+if (project.hasProperty('r381NoHurtCamCi')) {
+    if (System.getenv('GITHUB_ACTIONS') != 'true')
+        throw new GradleException('R381 real-client trial is CI-only')
+    def tempRoot = new File(System.getProperty('java.io.tmpdir'))
+        .canonicalFile
+    def trialRoot = new File(tempRoot,
+        'slinkywinky-r379-independent-forge-R381CI')
+    if (trialRoot.exists())
+        throw new GradleException('R381 refuses reused game directory')
+    minecraft.runDir = trialRoot.absolutePath
+    project.afterEvaluate {
+        def client = tasks.getByName('runClient')
+        client.jvmArgs(
+            '-Dslinkywinky.r379NoHurtCamForgeTrial=true',
+            '-Dslinkywinky.r381ExitAfterProof=true',
+            '-Xmx1536m'
+        )
+        client.args('--username', 'R379Offline',
+                    '--accessToken', '0')
+    }
+}
+
+
  // R214 test-only Java8 agent. This manifest attribute has NO effect during
  // ordinary Forge mod loading; it must be explicitly passed as -javaagent
  // in an isolated TEMP-only launch with the matching JVM property.
