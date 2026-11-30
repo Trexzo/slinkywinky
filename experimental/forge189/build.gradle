@@ -68,6 +68,32 @@ if (project.hasProperty('r381NoHurtCamCi')) {
 }
 
 
+// R386: independently gated actual-game Anti Debuff field test.
+// Never changes ordinary ForgePreview behavior, standalone injection,
+// or the R381 No Hurt Cam acceptance profile.
+if (project.hasProperty('r386AntiDebuffCi')) {
+    if (System.getenv('GITHUB_ACTIONS') != 'true' ||
+        project.hasProperty('r381NoHurtCamCi'))
+        throw new GradleException('R386 requires exclusive CI-only admission')
+    def tempRoot = new File(System.getProperty('java.io.tmpdir'))
+        .canonicalFile
+    def trialRoot = new File(tempRoot,
+        'slinkywinky-r386-independent-forge-R386CI')
+    if (trialRoot.exists())
+        throw new GradleException('R386 refuses reused game directory')
+    minecraft.runDir = trialRoot.absolutePath
+    project.afterEvaluate {
+        def client = tasks.getByName('runClient')
+        client.jvmArgs(
+            '-Dslinkywinky.r386AntiDebuffForgeTrial=true',
+            '-Dslinkywinky.r386ExitAfterProof=true',
+            '-Xmx1536m'
+        )
+        client.args('--username', 'R386Offline',
+                    '--accessToken', '0')
+    }
+}
+
  // R214 test-only Java8 agent. This manifest attribute has NO effect during
  // ordinary Forge mod loading; it must be explicitly passed as -javaagent
  // in an isolated TEMP-only launch with the matching JVM property.
