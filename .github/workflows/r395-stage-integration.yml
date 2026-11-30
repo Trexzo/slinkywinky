@@ -77,6 +77,29 @@ jobs:
           print("R395_ALL_EIGHT_SOURCE_STAGE_SHA256_PASS")
           PY
           python3 "$stage/tools/r395_semantic_merge.py" --root "$stage"
+          # R395.3: PR2 preview import is an explicit atomic restore, NOT a
+          # user input gesture. Its staged copy can carry PR1 modal flags;
+          # clear only copied transient modal owners before normal select().
+          python3 - <<'PY'
+          import os, pathlib
+          path=pathlib.Path(os.environ["R395_STAGE"])/"src/menu_preview_document.cpp"
+          text=path.read_text()
+          old="        if(!staged.select(staged.selected_))return false;"
+          new="""        // Clear only TRANSIENT modal claims in the disposable staged copy.
+          // Normal user-driven select() still refuses modal background input.
+          staged.dropdown_preview_.reset();
+          staged.unload_confirmation_preview_=false;
+          staged.profile_action_preview_.reset();
+          staged.profile_name_focused_=false;
+          staged.profile_bind_capture_index_.reset();
+          staged.bind_capture_index_.reset();
+          staged.focused_text_widget_.reset();
+          if(!staged.select(staged.selected_))return false;"""
+          if text.count(old)!=1:
+              raise SystemExit("R395 unexpected atomic preview restore source")
+          path.write_text(text.replace(old,new))
+          print("R395_STAGED_PREVIEW_MODAL_TRANSACTION_PATCH_PASS")
+          PY
           python3 -m py_compile "$stage/tests/official_189_render_audit.py"
           git -C "$stage" add --all
           test -z "$(git -C "$stage" diff --name-only --diff-filter=U)"
