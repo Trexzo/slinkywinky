@@ -160,6 +160,31 @@ int main() {
         CHECK(Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeMouseCancel(
             env,nullptr)==JNI_TRUE);
         std::uint64_t clock=1000;
+        // R407: real WGL source tabs navigate only after a paired click.
+        // No tab creates a module-owner control request.
+        const auto clickTab=[&](int target) {
+            clock+=600;
+            const double logicalWidth=480.0/0.7;
+            const double tabWidth=(logicalWidth-16.0)/7.0;
+            const int x=static_cast<int>(std::lround(
+                98.0+0.7*(8.0+(target+0.5)*tabWidth)));
+            const int y=125;
+            CHECK(Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeMouseDown(
+                env,nullptr,W,H,x,y,static_cast<jlong>(clock++))==JNI_TRUE);
+            CHECK(!Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeMouseUp(
+                env,nullptr,W,H,x,y,static_cast<jlong>(clock++)));
+            CHECK(Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativePaint(
+                env,nullptr,W,H)==JNI_TRUE);
+            const auto view=jvm.read<5>(
+                Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeView(
+                    env,nullptr));
+            CHECK(view[0]==1 && view[1]==0 && view[4]==target);
+        };
+        clickTab(0); // Combat is catalogue-only in this isolated GUI.
+        CHECK(Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeMouseDown(
+            env,nullptr,W,H,553,161,static_cast<jlong>(clock++))==JNI_FALSE);
+        clickTab(2); // Visual has one JNI-owned native switch.
+        clickTab(1); // Return to Move before the source click sequence.
         unsigned activeMask=0;
         for(int pass=0;pass<2;++pass) {
             for(std::size_t i=0;i<Names.size();++i) {
@@ -168,8 +193,11 @@ int main() {
                 // clicks must not be synthetic near-simultaneous replays.
                 clock+=600;
                 jstring canonical=jvm.name(Names[i]);
-                CHECK(Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeFocus(
-                    env,nullptr,canonical,W,H)==JNI_TRUE);
+                // No Slow remains source-visible after selecting No Jump
+                // Delay. A physical click must focus No Slow by itself.
+                if(!(pass==0 && i==1))
+                    CHECK(Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeFocus(
+                        env,nullptr,canonical,W,H)==JNI_TRUE);
                 CHECK(Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativePaint(
                     env,nullptr,W,H)==JNI_TRUE);
                 auto position=jvm.coords(
@@ -234,7 +262,7 @@ int main() {
                  <<" requests=8 names=4 source_epochs=9"
                  <<" mismatch_release_denied=1 orphan_up_denied=1"
                  <<" replay_ack_denied=1 unready_active_denied=1"
-                 <<" final_requested_mask=0\\n";
+                 <<" final_requested_mask=0 tab_pointer=3 direct_row_focus=1\\n";
         return 0;
     } catch(const std::exception& e) {
         std::cerr<<e.what()<<"\\n";
