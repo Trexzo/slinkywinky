@@ -1,0 +1,367 @@
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <GL/gl.h>
+#include <jni.h>
+#include "slinkywinky/windows_retained_menu_preview.hpp"
+#include "slinkywinky/gui_module_control_handoff.hpp"
+#include "slinkywinky/menu_module_paint_receipt.hpp"
+#include "slinkywinky/menu_visual_geometry.hpp"
+#include "slinkywinky/menu_hit_test.hpp"
+#include "slinkywinky/module_control_capabilities.hpp"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <limits>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <thread>
+
+namespace {
+using namespace slinkywinky;
+// R405 runs ONLY in the disposable Forge 1.8.9 GUI proof, never the
+// standalone loader or original game's injected native library.
+constexpr std::array<std::size_t,4> kSourceIndices{{21u,22u,25u,27u}};
+struct Session {
+    const std::thread::id owner=std::this_thread::get_id();
+    WglRetainedMenuPreview menu;
+    ModuleArrayListFeed feed;
+    GuiModuleControlHandoff handoff;
+    MenuMouseGesture mouse;
+    std::uint64_t source_sequence=1;
+    std::uint64_t held_source_sequence=0;
+    std::uint64_t held_ms=0;
+    std::size_t held_index=67u;
+    HGLRC held_gl=nullptr;
+    HDC held_dc=nullptr;
+    std::uint64_t pending_id=0;
+    std::size_t pending_index=67u;
+    bool pending_target=false;
+    bool configured=false;
+};
+thread_local std::unique_ptr<Session> owner_session;
+bool owned() noexcept {
+    return owner_session &&
+        owner_session->owner==std::this_thread::get_id();
+}
+bool surface(jint width,jint height,HGLRC& gl,HDC& dc) noexcept {
+    if(width<676 || width>8192 || height<480 || height>8192)return false;
+    gl=wglGetCurrentContext();
+    dc=wglGetCurrentDC();
+    if(!gl || !dc)return false;
+    GLint viewport[4]{};
+    glGetIntegerv(GL_VIEWPORT,viewport);
+    return viewport[0]==0 && viewport[1]==0 &&
+           viewport[2]==width && viewport[3]==height;
+}
+std::size_t exact_index(JNIEnv* env,jstring canonical) {
+    if(!env || !canonical)return 67u;
+    const char* text=env->GetStringUTFChars(canonical,nullptr);
+    if(!text)return 67u;
+    const std::string supplied(text);
+    env->ReleaseStringUTFChars(canonical,text);
+    for(std::size_t i=0;i<kNativeOwnerProbeNames.size();++i)
+        if(supplied==kNativeOwnerProbeNames[i])
+            return kSourceIndices[i];
+    return 67u;
+}
+jlongArray tuple(JNIEnv* env,const std::array<jlong,5>& parts) {
+    if(!env)return nullptr;
+    auto* out=env->NewLongArray(5);
+    if(out)env->SetLongArrayRegion(out,0,5,parts.data());
+    return out;
+}
+bool matched(const MenuRenderFrame& frame,int x,int y,
+             std::size_t index) noexcept {
+    const auto hit=hit_test_menu(frame,MenuPanelMode::CompactOverlay,x,y);
+    if(!hit || hit->kind!=MenuHitKind::Toggle ||
+       hit->catalog_index!=index ||
+       frame.native_owner_paint.empty())return false;
+    const auto snap=owner_session->feed.latest();
+    if(!snap || snap->source_sequence!=owner_session->source_sequence ||
+       !make_module_arraylist_display(*snap))return false;
+    const auto& catalog=official_module_catalog();
+    if(index>=catalog.size() ||
+       module_control_capability(catalog[index].name)!=
+           ModuleControlCapability::NativeOwnerProbe)
+        return false;
+    for(const auto& row:frame.native_owner_paint) {
+        if(row.catalog_index==index &&
+           row.source_sequence==snap->source_sequence &&
+           row.world_generation==snap->world_generation)
+            return true;
+    }
+    return false;
+}
+void release_held() noexcept {
+    if(!owned())return;
+    owner_session->mouse.cancel();
+    owner_session->held_source_sequence=0;
+    owner_session->held_ms=0;
+    owner_session->held_index=67u;
+    owner_session->held_gl=nullptr;
+    owner_session->held_dc=nullptr;
+}
+const MenuRenderFrame* painted(HGLRC gl,HDC dc,jint w,jint h) noexcept {
+    if(!owned() || !owner_session->configured)return nullptr;
+    return owner_session->menu.fixture_painted_frame(
+        gl,dc,static_cast<unsigned>(w),static_cast<unsigned>(h));
+}
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeOpen(
+        JNIEnv*,jclass) {
+    if(owner_session)return JNI_FALSE;
+    try {
+        auto s=std::make_unique<Session>();
+        ModuleArrayListSnapshot initial;
+        initial.source_sequence=1;
+        initial.world_generation=0;
+        initial.world_ready=false;
+        for(const auto canonical:kNativeOwnerProbeNames)
+            initial.modules.push_back({std::string(canonical),false,false,0});
+        if(!s->feed.publish(initial))return JNI_FALSE;
+        owner_session=std::move(s);
+        return JNI_TRUE;
+    } catch(...) {return JNI_FALSE;}
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativePaint(
+        JNIEnv*,jclass,jint width,jint height) {
+    if(!owned())return JNI_FALSE;
+    HGLRC gl=nullptr;HDC dc=nullptr;
+    if(!surface(width,height,gl,dc))return JNI_FALSE;
+    try {
+        if(!owner_session->configured) {
+            if(!owner_session->menu.draw(gl,dc,width,height) ||
+               !owner_session->menu.apply(MenuNavAction::NextTab))
+                return JNI_FALSE;
+            owner_session->configured=true;
+        }
+        // Every visible module must use this ONE owner snapshot. The
+        // overlay may refuse a tab where no native controls are visible.
+        return owner_session->menu.draw_all_from_native_feed(
+            gl,dc,width,height,owner_session->feed,
+            owner_session->source_sequence) ? JNI_TRUE:JNI_FALSE;
+    } catch(...) {return JNI_FALSE;}
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeFocus(
+        JNIEnv* env,jclass,jstring canonical,
+        jint width,jint height) {
+    if(!owned() || owner_session->pending_id ||
+       owner_session->held_source_sequence)return JNI_FALSE;
+    HGLRC gl=nullptr;HDC dc=nullptr;
+    if(!surface(width,height,gl,dc))return JNI_FALSE;
+    const auto index=exact_index(env,canonical);
+    if(index==67u || !owner_session->configured)return JNI_FALSE;
+    const MenuTab target=official_module_catalog()[index].tab;
+    const auto current=owner_session->menu.tab();
+    if(current!=target) {
+        if(current==MenuTab::Move && target==MenuTab::Visual) {
+            if(!owner_session->menu.apply(MenuNavAction::NextTab))
+                return JNI_FALSE;
+        } else if(current==MenuTab::Visual && target==MenuTab::Move) {
+            if(!owner_session->menu.apply(MenuNavAction::PreviousTab))
+                return JNI_FALSE;
+        } else return JNI_FALSE;
+    }
+    for(std::size_t k=0;k<official_module_catalog().size();++k) {
+        if(owner_session->menu.focused_row() &&
+           *owner_session->menu.focused_row()==index)
+            return JNI_TRUE;
+        if(!owner_session->menu.apply(MenuNavAction::NextRow))
+            return JNI_FALSE;
+    }
+    return JNI_FALSE;
+}
+extern "C" JNIEXPORT jintArray JNICALL
+Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeSourcePoint(
+        JNIEnv* env,jclass,jstring canonical,jint width,jint height) {
+    if(!owned() || owner_session->pending_id ||
+       owner_session->held_source_sequence)return nullptr;
+    HGLRC gl=nullptr;HDC dc=nullptr;
+    if(!surface(width,height,gl,dc))return nullptr;
+    const auto index=exact_index(env,canonical);
+    if(index==67u || owner_session->menu.focused_row()!=
+                     std::optional<std::size_t>(index))return nullptr;
+    const auto* frame=painted(gl,dc,width,height);
+    if(!frame)return nullptr;
+    const auto panel=menu_panel_geometry(
+        width,height,frame->appearance.wide,
+        MenuPanelMode::CompactOverlay);
+    if(!panel)return nullptr;
+    for(std::size_t i=0;i<frame->visible.size();++i) {
+        if(frame->visible[i].catalog_index!=index)continue;
+        const auto card=menu_module_card_rect(
+            *frame,panel->logical_width(),i);
+        if(card.y+card.height>
+           panel->logical_height()-menu_panel_padding)return nullptr;
+        const int px=static_cast<int>(std::lround(
+            panel->left+panel->scale*(card.x+card.width-
+            menu_card_inner_padding-menu_switch_width+20.0f)));
+        const int py=static_cast<int>(std::lround(
+            panel->top+panel->scale*(card.y+menu_card_inner_padding+10.0f)));
+        if(!matched(*frame,px,py,index))return nullptr;
+        const jint values[2]={px,py};
+        auto* answer=env->NewIntArray(2);
+        if(answer)env->SetIntArrayRegion(answer,0,2,values);
+        return answer;
+    }
+    return nullptr;
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeMouseDown(
+        JNIEnv*,jclass,jint width,jint height,jint px,jint py,jlong ms) {
+    if(!owned() || owner_session->pending_id ||
+       owner_session->held_source_sequence || ms<=0)return JNI_FALSE;
+    HGLRC gl=nullptr;HDC dc=nullptr;
+    if(!surface(width,height,gl,dc))return JNI_FALSE;
+    const auto* frame=painted(gl,dc,width,height);
+    const auto hit=frame ? hit_test_menu(
+        *frame,MenuPanelMode::CompactOverlay,px,py):std::nullopt;
+    if(!hit || hit->kind!=MenuHitKind::Toggle ||
+       !matched(*frame,px,py,hit->catalog_index) ||
+       owner_session->menu.focused_row()!=
+           std::optional<std::size_t>(hit->catalog_index) ||
+       !owner_session->mouse.press(*frame,MenuPanelMode::CompactOverlay,
+            px,py,static_cast<std::uint64_t>(ms),true))
+        return JNI_FALSE;
+    owner_session->held_index=hit->catalog_index;
+    owner_session->held_source_sequence=owner_session->source_sequence;
+    owner_session->held_ms=static_cast<std::uint64_t>(ms);
+    owner_session->held_gl=gl;
+    owner_session->held_dc=dc;
+    return JNI_TRUE;
+}
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeMouseUp(
+        JNIEnv* env,jclass,jint width,jint height,jint px,jint py,jlong ms) {
+    if(!owned() || !owner_session->held_source_sequence)return nullptr;
+    HGLRC gl=nullptr;HDC dc=nullptr;
+    if(!surface(width,height,gl,dc) || gl!=owner_session->held_gl ||
+       dc!=owner_session->held_dc || ms<=0 ||
+       static_cast<std::uint64_t>(ms)<=owner_session->held_ms) {
+        release_held();return nullptr;
+    }
+    const auto* frame=painted(gl,dc,width,height);
+    const auto index=owner_session->held_index;
+    if(!frame || !matched(*frame,px,py,index) ||
+       owner_session->held_source_sequence!=owner_session->source_sequence) {
+        release_held();return nullptr;
+    }
+    const auto released=owner_session->mouse.release(
+        *frame,MenuPanelMode::CompactOverlay,px,py,
+        static_cast<std::uint64_t>(ms),true);
+    const auto sourceSeq=owner_session->held_source_sequence;
+    release_held();
+    if(!released || released->kind!=MenuHitKind::Toggle ||
+       released->catalog_index!=index)return nullptr;
+    try {
+        if(!owner_session->menu.queue_painted_native_hit(
+            owner_session->handoff,owner_session->feed,
+            gl,dc,width,height,*released,sourceSeq))
+            return nullptr;
+        const auto request=owner_session->handoff.take_on_module_owner();
+        if(!request || request->observed_source_sequence!=sourceSeq ||
+           request->world_generation!=0 ||
+           request->canonical_name!=official_module_catalog()[index].name)
+            return nullptr;
+        owner_session->pending_id=request->id;
+        owner_session->pending_index=index;
+        owner_session->pending_target=request->enable;
+        return tuple(env,{
+            static_cast<jlong>(request->id),
+            request->enable?1L:0L,
+            static_cast<jlong>(request->observed_source_sequence),
+            0L,
+            static_cast<jlong>(index)});
+    } catch(...) {return nullptr;}
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeAck(
+        JNIEnv*,jclass,jlong id,jlong observedSequence,
+        jint index,jboolean enabled,jboolean active) {
+    if(!owned() || id<=0 || observedSequence<=0 ||
+       owner_session->pending_id!=static_cast<std::uint64_t>(id) ||
+       owner_session->pending_index!=static_cast<std::size_t>(index) ||
+       owner_session->pending_target!=(enabled==JNI_TRUE) ||
+       active!=JNI_FALSE ||
+       static_cast<std::uint64_t>(observedSequence)!=
+           owner_session->source_sequence ||
+       owner_session->source_sequence==
+           std::numeric_limits<std::uint64_t>::max())return JNI_FALSE;
+    try {
+        const auto old=owner_session->feed.latest();
+        if(!old || old->source_sequence!=owner_session->source_sequence ||
+           old->modules.size()!=kSourceIndices.size())
+            return JNI_FALSE;
+        auto next=*old;
+        const auto canonical=std::string_view(
+            official_module_catalog()[index].name);
+        const auto row=std::find_if(
+            next.modules.begin(),next.modules.end(),
+            [canonical](const ModuleArrayListState& state) {
+                return std::string_view(state.canonical_name)==canonical;
+            });
+        if(row==next.modules.end() ||
+           row->requested_enabled==(enabled==JNI_TRUE))
+            return JNI_FALSE;
+        row->requested_enabled=enabled==JNI_TRUE;
+        next.source_sequence++;
+        if(!owner_session->handoff.acknowledge_on_module_owner(
+            static_cast<std::uint64_t>(id),next,owner_session->feed))
+            return JNI_FALSE;
+        owner_session->source_sequence=next.source_sequence;
+        owner_session->pending_id=0;
+        owner_session->pending_index=67u;
+        return JNI_TRUE;
+    } catch(...) {return JNI_FALSE;}
+}
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeView(
+        JNIEnv* env,jclass) {
+    if(!owned())return nullptr;
+    const auto snap=owner_session->feed.latest();
+    if(!snap || snap->source_sequence!=owner_session->source_sequence ||
+       snap->modules.size()!=4u)return nullptr;
+    std::uint64_t mask=0;
+    for(std::size_t i=0;i<snap->modules.size();++i) {
+        if(std::string_view(snap->modules[i].canonical_name)!=
+           kNativeOwnerProbeNames[i] ||
+           snap->modules[i].world_generation!=0 ||
+           snap->modules[i].active_in_world)return nullptr;
+        if(snap->modules[i].requested_enabled)mask|=(1u<<i);
+    }
+    return tuple(env,{
+        static_cast<jlong>(snap->source_sequence),
+        static_cast<jlong>(mask),
+        0L,
+        static_cast<jlong>(owner_session->menu.drawn_frames()),
+        static_cast<jlong>(owner_session->menu.tab())});
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeMouseCancel(
+        JNIEnv*,jclass) {
+    if(!owned())return JNI_FALSE;
+    release_held();
+    return JNI_TRUE;
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeClose(
+        JNIEnv*,jclass) {
+    if(!owned())return JNI_FALSE;
+    release_held();
+    const bool closed=!owner_session->menu.active() ||
+        owner_session->menu.close();
+    owner_session->handoff.retire();
+    owner_session->feed.retire();
+    owner_session.reset();
+    return closed?JNI_TRUE:JNI_FALSE;
+}
+#endif
