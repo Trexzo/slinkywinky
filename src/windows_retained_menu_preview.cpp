@@ -3,6 +3,7 @@
 #endif
 #include "slinkywinky/windows_retained_menu_preview.hpp"
 #include "slinkywinky/gui_module_control_handoff.hpp"
+#include "slinkywinky/menu_module_paint_receipt.hpp"
 #include "slinkywinky/menu_numeric_geometry.hpp"
 #include "slinkywinky/menu_dropdown_geometry.hpp"
 #include "slinkywinky/menu_color_modal_geometry.hpp"
@@ -225,9 +226,16 @@ bool WglRetainedMenuPreview::draw_authoritative(
     }
     // R180: snapshot ONLY after a successful real GL11 frame. A newly
     // navigated (but not yet drawn) menu cannot expose a source hover target.
-    const auto rendered_frame=pointer_frames_.next(
+    auto rendered_frame=pointer_frames_.next(
         menu_,&profile_,&navigation_);
     if(!rendered_frame)return refuse_paint();
+    if(native_feed && !apply_native_owner_paint_receipt(
+        *rendered_frame,*native_feed,canonical,expected_source_sequence))
+        return refuse_paint();
+    // R399.2: only AFTER a successful matching GL11 paint, the exact
+    // authoritative source receipt is copied into the input hit snapshot.
+    // A native preview checkbox or stale source frame cannot authorize a
+    // physical mouse target. Gesture equality cancels on owner-state drift.
     if(was_active) {
         if(source_visible_draws_==
            std::numeric_limits<std::uint64_t>::max())return refuse_paint();
