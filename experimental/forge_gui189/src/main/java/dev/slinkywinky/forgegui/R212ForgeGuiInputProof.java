@@ -35,6 +35,16 @@ public final class R212ForgeGuiInputProof {
     private boolean requestedSprint;
     private R213NativeSprintBridge nativeSprint;
     private R214NativeMenuOverlay nativeGl11;
+    // R401: separate, explicitly opted-in, title-screen-only four-module
+    // GUI proof. The older Sprint GL11 flow remains untouched.
+    private static final String FOUR_AUTO=
+        "slinkywinky.r401FourNativeGuiAutoProof";
+    private R401FourNativeScreen r401Screen;
+    private int r401Actions;
+    private static final String[] R401_SEQUENCE={
+        "No Jump Delay","No Slow","Sprint","Anti Debuff",
+        "No Jump Delay","No Slow","Sprint","Anti Debuff"
+    };
     private static boolean sourceMouseMode() {
         return Boolean.getBoolean("slinkywinky.r215SourceMouseAuto") ||
                Boolean.getBoolean("slinkywinky.r215SourceMouseManual");
@@ -69,6 +79,10 @@ public final class R212ForgeGuiInputProof {
         if(clientOwner!=Thread.currentThread())
             throw new IllegalStateException("R212 wrong Minecraft GUI owner");
         ++ticks;
+        if(Boolean.getBoolean(FOUR_AUTO)) {
+            r401FourNativeTick(mc);
+            return;
+        }
         final boolean automatic=Boolean.getBoolean(AUTO_TEST);
         if(automatic) {
             if(stage==0 && ticks>=8 && mc.currentScreen instanceof GuiMainMenu) {
@@ -220,6 +234,156 @@ public final class R212ForgeGuiInputProof {
                 screen.observeFocus(Display.isActive());
             }
         }
+    }
+
+    // R401: a REAL Minecraft-owned GuiScreen (not the recovered Slinky
+    // standalone injector). All native actions remain requested-only and
+    // inactive because this exact isolated client has no loaded world.
+    private void r401FourNativeTick(Minecraft mc) {
+        if(!Boolean.getBoolean(OPT_IN) ||
+           !Boolean.getBoolean("slinkywinky.r213NativeSprintBridge") ||
+           Boolean.getBoolean("slinkywinky.r214NativeGuiOverlay") ||
+           sourceMouseMode() || Boolean.getBoolean(MANUAL_TEST))
+            throw new IllegalStateException("R401 isolated native-owner gate missing");
+        if(stage==0 && ticks>=8 && mc.currentScreen instanceof GuiMainMenu) {
+            savedScreen=mc.currentScreen;
+            nativeSprint=new R213NativeSprintBridge();
+            for(R213NativeSprintBridge.Ack a:nativeSprint.expandedSnapshot())
+                if(a.id!=0 || a.generation!=0 || a.requested || a.active)
+                    throw new IllegalStateException("R401 false initial native state");
+            r401Screen=new R401FourNativeScreen(this,savedScreen);
+            mc.displayGuiScreen(r401Screen);
+            if(mc.currentScreen!=r401Screen)
+                throw new IllegalStateException("R401 Minecraft GuiScreen absent");
+            stage=1;
+            System.out.println("R401_REAL_FORGE189_FOUR_NATIVE_GUIScreen_OPEN");
+        } else if(stage==1 && ticks>=12+2*r401Actions) {
+            if(mc.currentScreen!=r401Screen || r401Actions>=R401_SEQUENCE.length)
+                throw new IllegalStateException("R401 lost source-owned screen");
+            final String canonical=R401_SEQUENCE[r401Actions];
+            final boolean expected=r401Actions<4;
+            r401Screen.fixtureVanillaButtonClick(canonical);
+            if(lastRequestId!=r401Actions+1 ||
+               r401Screen.actionCount()!=r401Actions+1 ||
+               nativeSprint.snapshot(canonical).requested!=expected)
+                throw new IllegalStateException("R401 native owner receipt mismatch");
+            ++r401Actions;
+            if(r401Actions==R401_SEQUENCE.length)stage=2;
+        } else if(stage==2 && ticks>=30) {
+            for(R213NativeSprintBridge.Ack a:nativeSprint.expandedSnapshot())
+                if(a.requested || a.active || a.generation!=0)
+                    throw new IllegalStateException("R401 final native state drift");
+            if(r401Screen.actionCount()!=8 || lastRequestId!=8)
+                throw new IllegalStateException("R401 incomplete GUI input sequence");
+            r401Screen.fixtureVanillaEscape();
+            if(mc.currentScreen!=savedScreen)
+                throw new IllegalStateException("R401 original screen not restored");
+            nativeSprint.close();
+            nativeSprint=null;
+            r401Screen=null;
+            stage=3;
+            System.out.println(
+                "R401_REAL_FORGE189_FOUR_GUI_BUTTONS_NATIVE_JNI_ACK_PASS " +
+                "buttons=4 requests=8 native_ack=8 game_writes=0 " +
+                "original_gl11=UNVERIFIED restore=1");
+        } else if(stage==3 && ticks>=34) {
+            finished=true;
+            System.out.println("R401_ISOLATED_CLIENT_CLEAN_SHUTDOWN");
+            FMLCommonHandler.instance().exitJava(0,false);
+        }
+    }
+
+    private static final class R401FourNativeScreen extends GuiScreen {
+        private final R212ForgeGuiInputProof host;
+        private final GuiScreen prior;
+        private final GuiButton[] buttons=new GuiButton[4];
+        private Thread owner;
+        private int actions;
+
+        R401FourNativeScreen(R212ForgeGuiInputProof host,GuiScreen prior) {
+            this.host=host;this.prior=prior;
+        }
+        @Override public void initGui() {
+            owner=Thread.currentThread();
+            buttonList.clear();
+            final String[] names=R213NativeSprintBridge.controlledNames();
+            if(names.length!=4)
+                throw new IllegalStateException("R401 JNI catalogue mismatch");
+            for(int i=0;i<names.length;i++) {
+                buttons[i]=new GuiButton(401+i,width/2-110,
+                    height/2-68+i*30,220,24,names[i]+" | native OFF");
+                buttonList.add(buttons[i]);
+            }
+        }
+        private void requireOwner() {
+            if(Thread.currentThread()!=owner || mc==null ||
+               mc.currentScreen!=this || mc.theWorld!=null ||
+               mc.thePlayer!=null || host.nativeSprint==null)
+                throw new IllegalStateException("R401 foreign/gameplay GUI owner");
+        }
+        @Override protected void actionPerformed(GuiButton clicked)
+                throws IOException {
+            requireOwner();
+            for(int i=0;i<buttons.length;i++) {
+                if(clicked!=buttons[i] || clicked.id!=401+i)continue;
+                final String canonical=R213NativeSprintBridge.controlledNames()[i];
+                final R213NativeSprintBridge.Ack before=
+                    host.nativeSprint.snapshot(canonical);
+                if(before.active || before.generation!=0)
+                    throw new IllegalStateException("R401 world not absent");
+                final R213NativeSprintBridge.Ack ack=
+                    host.nativeSprint.request(host.lastRequestId+1,
+                        canonical,!before.requested);
+                if(ack.id!=host.lastRequestId+1 ||
+                   !canonical.equals(ack.module) ||
+                   ack.requested==before.requested || ack.active ||
+                   ack.generation!=0)
+                    throw new IllegalStateException("R401 unowned JNI ack");
+                host.lastRequestId=ack.id;
+                actions++;
+                clicked.displayString=canonical+" | native "+
+                    (ack.requested?"ON":"OFF");
+                System.out.println("R401_MINECRAFT_GUIScreen_NATIVE_ACK "+
+                    "id="+ack.id+" canonical="+canonical+
+                    " requested="+ack.requested+" active="+ack.active);
+                return;
+            }
+            throw new IllegalStateException("R401 unknown GUI button");
+        }
+        @Override protected void keyTyped(char ch,int code)
+                throws IOException {
+            requireOwner();
+            if(code==Keyboard.KEY_ESCAPE)mc.displayGuiScreen(prior);
+            else super.keyTyped(ch,code);
+        }
+        void fixtureVanillaButtonClick(String canonical) {
+            requireOwner();
+            final String[] names=R213NativeSprintBridge.controlledNames();
+            for(int i=0;i<names.length;i++) {
+                if(!names[i].equals(canonical))continue;
+                try {
+                    // In-process fixture invokes Minecraft's native GuiScreen
+                    // input path, never LWJGL/OS dispatch or a forged JNI ACK.
+                    mouseClicked(buttons[i].xPosition+buttons[i].width/2,
+                                 buttons[i].yPosition+buttons[i].height/2,0);
+                    mouseReleased(buttons[i].xPosition+buttons[i].width/2,
+                                  buttons[i].yPosition+buttons[i].height/2,0);
+                } catch(IOException fail) {
+                    throw new IllegalStateException("R401 vanilla click refused",fail);
+                }
+                return;
+            }
+            throw new IllegalArgumentException("R401 unknown request target");
+        }
+        void fixtureVanillaEscape() {
+            requireOwner();
+            try {keyTyped((char)0,Keyboard.KEY_ESCAPE);}
+            catch(IOException fail) {
+                throw new IllegalStateException("R401 ESC failure",fail);
+            }
+        }
+        int actionCount(){return actions;}
+        @Override public boolean doesGuiPauseGame(){return true;}
     }
 
     private void assertAuthoritativeSwitchVisual(long expectedSequence,
