@@ -11,6 +11,7 @@ import net.minecraft.potion.PotionEffect;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.WorldType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.gui.GuiScreen;
@@ -64,6 +65,10 @@ public final class R212ForgeGuiInputProof {
     private long r416SourceTick=1L,r416Clock=41600L;
     private int r416WorldPhase;
     private Object r416World,r416Player;
+    // R421: deliberately retain one read-only old-world Port for the
+    // post-unload negative check. No world/player references cross threads.
+    private boolean r421UnloadRequested;
+    private R416LocalAntiDebuffPort r421StalePort;
     private static boolean r416Enabled() {
         return Boolean.getBoolean(R416_WORLD) &&
             "true".equals(System.getenv("GITHUB_ACTIONS"));
@@ -79,6 +84,10 @@ public final class R212ForgeGuiInputProof {
     private static boolean r420Enabled() {
         return r419Enabled() &&
             Boolean.getBoolean("slinkywinky.r420SourceWorldInput");
+    }
+    private static boolean r421Enabled() {
+        return r420Enabled() &&
+            Boolean.getBoolean("slinkywinky.r421WorldUnloadingTrial");
     }
     private static String[] currentFourSequence() {
         return r416Enabled()?R416_SEQUENCE:R401_SEQUENCE;
@@ -121,6 +130,12 @@ public final class R212ForgeGuiInputProof {
         if(clientOwner!=Thread.currentThread())
             throw new IllegalStateException("R212 wrong Minecraft GUI owner");
         ++ticks;
+        if(r421UnloadRequested) {
+            // The final R421 lifecycle step is processed by the same
+            // Minecraft client thread, after the actual vanilla unload.
+            r421RetireAfterWorldUnload(mc);
+            return;
+        }
         if(Boolean.getBoolean(FOUR_AUTO)) {
             r401FourNativeTick(mc);
             return;
@@ -620,6 +635,20 @@ public final class R212ForgeGuiInputProof {
                 throw new IllegalStateException("R418 unwanted final phase");
             System.out.println("R418_IN_WORLD_GUI_SAME_NATIVE_OWNER_PASS "+
                 "requests=3 native_generation=1 original_gui=PARTIAL");
+            if(r421Enabled()) {
+                // Capture identity BEFORE real client-world teardown; a
+                // stale Port must fail once vanilla disconnects the player.
+                r421StalePort=port;
+                mc.loadWorld((WorldClient)null);
+                if(mc.theWorld!=null || mc.thePlayer!=null)
+                    throw new IllegalStateException(
+                        "R421 vanilla world/player unload not complete");
+                r421UnloadRequested=true;
+                System.out.println(
+                    "R421_REAL_SINGLEPLAYER_WORLD_UNLOADED_PASS "+
+                    "old_generation=1 client_world=null player=null");
+                return;
+            }
             r416Close(mc);
             return;
         }
@@ -629,12 +658,104 @@ public final class R212ForgeGuiInputProof {
         ++r416WorldPhase;
     }
 
-    private void r416Close(Minecraft mc) {
+    private void r421RetireAfterWorldUnload(Minecraft mc) {
+        if(!r421Enabled() || !r421UnloadRequested || stage!=3 ||
+           Thread.currentThread()!=clientOwner ||
+           !mc.isCallingFromMinecraftThread() ||
+           mc.theWorld!=null || mc.thePlayer!=null ||
+           r416World==null || r416Player==null ||
+           r421StalePort==null || nativeSprint==null ||
+           r416Handoff==null || r416Source==null)
+            throw new IllegalStateException(
+                "R421 unowned, incomplete or premature world retirement");
+        boolean staleWorldDenied=false,stalePlayerDenied=false;
+        try {r421StalePort.worldIdentity();}
+        catch(IllegalStateException expected) {
+            staleWorldDenied=expected.getMessage()!=null &&
+                expected.getMessage().contains(
+                    "R416 world/player/owner drift");
+        }
+        try {r421StalePort.playerIdentity();}
+        catch(IllegalStateException expected) {
+            stalePlayerDenied=expected.getMessage()!=null &&
+                expected.getMessage().contains(
+                    "R416 world/player/owner drift");
+        }
+        if(!staleWorldDenied || !stalePlayerDenied)
+            throw new IllegalStateException(
+                "R421 unloaded player/world accepted stale field Port");
+        System.out.println(
+            "R421_STALE_WORLD_AND_PLAYER_FIELD_OWNER_DENIED_PASS "+
+            "world=denied player=denied");
+
+        final R213NativeSprintBridge priorOwner=nativeSprint;
+        final SourceRuntimePreview priorSource=r416Source;
+        final SprintObservationProbe shared=
+            priorOwner.retainedLocalWorldSession();
+        final SprintObservationProbe.ControlState before=
+            shared.moduleState(SprintObservationProbe.ANTI_DEBUFF);
+        if(!before.requestedEnabled || !before.activeInWorld ||
+           before.worldGeneration!=1L)
+            throw new IllegalStateException(
+                "R421 pre-unload native lease not in expected world epoch");
+        // Even with the original world gone, forcibly deactivate native
+        // controls BEFORE retiring JNI. Never let a stale source receipt
+        // mutate the departed player or a future Minecraft world.
+        shared.setModuleEnabled(SprintObservationProbe.ANTI_DEBUFF,false);
+        final SprintObservationProbe.ControlState after=
+            shared.moduleState(SprintObservationProbe.ANTI_DEBUFF);
+        if(after.requestedEnabled || after.activeInWorld ||
+           after.worldGeneration!=1L)
+            throw new IllegalStateException(
+                "R421 abandoned native control remained enabled");
+        System.out.println(
+            "R421_NATIVE_MODULE_DEACTIVATED_ON_UNLOAD_PASS "+
+            "generation=1 requested=false active=false");
+
+        r416ReleaseNativeLeases();
+        boolean closedJniDenied=false,closedSourceDenied=false;
+        try {priorOwner.retainedLocalWorldSession();}
+        catch(IllegalStateException expected) {
+            closedJniDenied=expected.getMessage()!=null &&
+                expected.getMessage().contains("Invalid R397 native module owner");
+        }
+        try {
+            priorSource.observe(501,502,1,r416SourceTick++,
+                SourceRuntimePreview.LAG_RANGE_TICK,
+                new int[]{1,0,0,0,0,0,0,0,0,0,0,0},
+                new double[]{0,10,0,0,0,150});
+        } catch(IllegalStateException expected) {
+            closedSourceDenied=expected.getMessage()!=null &&
+                expected.getMessage().contains(
+                    "Closed or foreign source preview");
+        }
+        if(!closedJniDenied || !closedSourceDenied)
+            throw new IllegalStateException(
+                "R421 closed JNI or original-source fixture accepted stale use");
+        r416World=null;
+        r416Player=null;
+        r421StalePort=null;
+        r421UnloadRequested=false;
+        finished=true;
+        System.out.println(
+            "R421_UNLOADED_WORLD_SESSION_FULLY_RETIRED_PASS "+
+            "stale_jni=denied stale_event18=denied native_release=1");
+        System.out.println("R416_GUI_TO_REAL_WORLD_CLEAN_SHUTDOWN_PASS "+
+            "same_jni_owner=true original_event18=SIMULATED "+
+            "original_injector=NOT_TESTED");
+        mc.shutdown();
+    }
+
+    private void r416ReleaseNativeLeases() {
         if(r416Handoff==null || r416Source==null || nativeSprint==null)
-            throw new IllegalStateException("R418 native cleanup lease absent");
+            throw new IllegalStateException("R421 native cleanup lease absent");
         r416Handoff.close();r416Handoff=null;
         r416Source.close();r416Source=null;
         nativeSprint.close();nativeSprint=null;
+    }
+
+    private void r416Close(Minecraft mc) {
+        r416ReleaseNativeLeases();
         finished=true;
         System.out.println("R416_GUI_TO_REAL_WORLD_CLEAN_SHUTDOWN_PASS "+
             "same_jni_owner=true original_event18=SIMULATED "+
