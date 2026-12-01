@@ -119,6 +119,8 @@ Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeOpen(
     if(owner_session)return JNI_FALSE;
     try {
         auto s=std::make_unique<Session>();
+        if(!s->menu.configure_compact_before_first_draw(true))
+            return JNI_FALSE;
         ModuleArrayListSnapshot initial;
         initial.source_sequence=1;
         initial.world_generation=0;
