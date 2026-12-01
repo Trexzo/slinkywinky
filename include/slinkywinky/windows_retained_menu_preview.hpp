@@ -10,6 +10,7 @@
 #include "slinkywinky/menu_keyboard_router.hpp"
 #include "slinkywinky/menu_input_handoff_ledger.hpp"
 #include "slinkywinky/menu_render.hpp"
+#include "slinkywinky/module_arraylist.hpp"
 #include "slinkywinky/menu_source_hover_target.hpp"
 #include "slinkywinky/windows_menu_overlay_host.hpp"
 #include "slinkywinky/original_window_focus_trace.hpp"
@@ -44,6 +45,12 @@ public:
     // UI. Never writes to the local menu/profile or hit-test snapshot.
     bool draw(HGLRC context,HDC dc,unsigned width,unsigned height,
               std::optional<bool> acknowledged_sprint);
+    // R399: owner-feed paint for any of the four admitted native controls.
+    // Only the rendered switch value changes; input geometry stays source.
+    bool draw_from_native_feed(
+        HGLRC context,HDC dc,unsigned width,unsigned height,
+        const ModuleArrayListFeed& feed,std::string_view canonical,
+        std::uint64_t expected_source_sequence);
     bool apply(MenuNavAction action);
     // R210: opt-in source-focused request only, after a separately admitted
     // exclusive GUI gesture; never called by passive original input hooks.
@@ -177,6 +184,11 @@ public:
     WglRetainedMenuPreview(const WglRetainedMenuPreview&)=delete;
     WglRetainedMenuPreview& operator=(const WglRetainedMenuPreview&)=delete;
 private:
+    bool draw_authoritative(
+        HGLRC context,HDC dc,unsigned width,unsigned height,
+        std::optional<bool> acknowledged_sprint,
+        const ModuleArrayListFeed* native_feed,
+        std::string_view canonical,std::uint64_t expected_source_sequence);
     MenuState menu_;
     MenuProfileBridge profile_;
     MenuNavigation navigation_;
