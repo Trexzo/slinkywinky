@@ -1469,6 +1469,20 @@ if(WIN32)
       target_compile_features(slinkywinky_r405_four_gui_overlay PRIVATE cxx_std_17)
       target_link_libraries(slinkywinky_r405_four_gui_overlay PRIVATE
         slinkywinky_menu_gl11 slinkywinky_core opengl32 gdi32 user32)
+      # R406: disposable Win32 WGL context + actual Java8 JNI VM. Exercise
+      # exported R405 functions, source-painted mouse, and 8 owner ACKs.
+      # Never part of injected Minecraft or runtime release artifacts.
+      add_executable(slinkywinky_r406_real_wgl_jni_tests
+        tests/test_r406_native_four_wgl_jni.cpp)
+      target_include_directories(slinkywinky_r406_real_wgl_jni_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include ${JNI_INCLUDE_DIRS})
+      target_compile_features(slinkywinky_r406_real_wgl_jni_tests PRIVATE cxx_std_17)
+      target_link_libraries(slinkywinky_r406_real_wgl_jni_tests PRIVATE
+        slinkywinky_r405_four_gui_overlay opengl32 gdi32 user32)
+      add_test(NAME r406_real_wgl_four_module_jni_roundtrip
+        COMMAND slinkywinky_r406_real_wgl_jni_tests)
+      set_tests_properties(r406_real_wgl_four_module_jni_roundtrip
+        PROPERTIES TIMEOUT 60)
     endif()
   endif()
   if(BUILD_TESTING)
