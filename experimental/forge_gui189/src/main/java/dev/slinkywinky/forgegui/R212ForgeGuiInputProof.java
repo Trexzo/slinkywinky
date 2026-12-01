@@ -428,6 +428,33 @@ public final class R212ForgeGuiInputProof {
             new int[]{1,0,0,0,-1},new float[]{1,1,1},
             context,port,permitted);
     }
+    // R417: Minecraft legitimately decrements potion durations and
+    // interpolates portal distortion BETWEEN real client ticks. Refusal
+    // tests must compare a same-callback before/after snapshot, not seeded
+    // values from a previous tick. Also require the exact rejection gate.
+    private void r416AssertDeniedUnchanged(
+            R416LocalAntiDebuffPort port,
+            SourceRuntimePreview.Receipt receipt,boolean local,
+            String rejection) {
+        final boolean beforePresent=port.blindnessEffectPresent();
+        final int beforeDuration=beforePresent?port.blindnessDuration():-1;
+        final float beforePortal=port.timeInPortal();
+        final float beforePrev=port.prevTimeInPortal();
+        boolean expectedDenied=false;
+        try {r416Apply(port,receipt,local);}
+        catch(IllegalStateException failure) {
+            expectedDenied=failure.getMessage()!=null &&
+                failure.getMessage().contains(rejection);
+        }
+        final boolean afterPresent=port.blindnessEffectPresent();
+        if(!expectedDenied || beforePresent!=afterPresent ||
+           (beforePresent && port.blindnessDuration()!=beforeDuration) ||
+           port.timeInPortal()!=beforePortal ||
+           port.prevTimeInPortal()!=beforePrev)
+            throw new IllegalStateException(
+                "R417 denied native event changed real fields or wrong gate: "+
+                rejection);
+    }
     private void r416Seed(Minecraft mc,int duration,float portal,float previous) {
         mc.thePlayer.removePotionEffect(Potion.blindness.getId());
         mc.thePlayer.addPotionEffect(
@@ -485,24 +512,14 @@ public final class R212ForgeGuiInputProof {
         }
         case 1: {
             r416Seed(mc,80,0.5F,0.25F);
-            boolean refused=false;
-            try {r416Apply(port,r416LastReceipt,true);}
-            catch(IllegalStateException expected){refused=true;}
-            if(!refused || port.blindnessDuration()!=80 ||
-               port.timeInPortal()!=0.5F ||
-               port.prevTimeInPortal()!=0.25F)
-                throw new IllegalStateException("R416 replay mutated real fields");
+            r416AssertDeniedUnchanged(port,r416LastReceipt,true,
+                "R393 stale, replayed or foreign native source receipt");
             System.out.println("R416_REPLAYED_SOURCE_RECEIPT_DENIED_PASS");
             break;
         }
         case 2: {
-            boolean refused=false;
-            try {r416Apply(port,r416SourceReceipt(),false);}
-            catch(IllegalStateException expected){refused=true;}
-            if(!refused || port.blindnessDuration()!=80 ||
-               port.timeInPortal()!=0.5F ||
-               port.prevTimeInPortal()!=0.25F)
-                throw new IllegalStateException("R416 denied world mutated fields");
+            r416AssertDeniedUnchanged(port,r416SourceReceipt(),false,
+                "R393 missing or contradictory native event-18 field admission");
             System.out.println("R416_UNPERMITTED_WORLD_ACTION_DENIED_PASS");
             break;
         }
@@ -511,13 +528,8 @@ public final class R212ForgeGuiInputProof {
             if(shared.moduleState(SprintObservationProbe.ANTI_DEBUFF)
                     .requestedEnabled)
                 throw new IllegalStateException("R416 native disable rejected");
-            boolean refused=false;
-            try {r416Apply(port,r416SourceReceipt(),true);}
-            catch(IllegalStateException expected){refused=true;}
-            if(!refused || port.blindnessDuration()!=80 ||
-               port.timeInPortal()!=0.5F ||
-               port.prevTimeInPortal()!=0.25F)
-                throw new IllegalStateException("R416 disabled JNI mutated fields");
+            r416AssertDeniedUnchanged(port,r416SourceReceipt(),true,
+                "R390 module is not selected");
             System.out.println("R416_DISABLED_NATIVE_OWNER_DENIED_PASS");
             r416Handoff.close();r416Handoff=null;
             r416Source.close();r416Source=null;
