@@ -1,0 +1,113 @@
+name: R420 real Forge in-world source-painted GL11 paired mouse into same JNI owner
+
+on:
+  push:
+    branches:
+      - integration/r395-gui-gameplay-staging
+    paths:
+      - '.github/workflows/r420-real-in-world-gl11-source-click.yml'
+      - 'experimental/forge_gui189/**'
+      - 'src/r405_four_native_gl11_jni.cpp'
+      - 'java/dev/slinkywinky/SprintObservationProbe.java'
+      - 'java/dev/slinkywinky/NativeAntiDebuffFieldBridge.java'
+      - 'java/dev/slinkywinky/AntiDebuffFieldActions.java'
+      - 'java/dev/slinkywinky/SourceRuntimePreview.java'
+      - 'reference_compat/include/slinkywinky/**'
+      - 'reference_compat/src/**'
+      - 'tests/verify_r420_real_world_gl11_source_click.py'
+      - 'tests/verify_r419_real_world_gl11_source.py'
+      - 'tests/verify_r418_in_world_gui_native_owner.py'
+      - 'experimental/forge_gui189/src/main/java/dev/slinkywinky/forgegui/R213NativeSprintBridge.java'
+      - 'tools/Prepare-R414-IsolatedMesaJava.ps1'
+      - 'CMakeLists.txt'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r420-world-click-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  receipt-negatives:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/verify_r420_real_world_gl11_source_click.py --selftest
+
+  real-windows-forge-189-in-world-gl11-click:
+    runs-on: windows-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - name: Java 8 matching original Minecraft 1.8.9
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Legacy ForgeGradle-compatible build
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '2.14.1'
+          cache-disabled: true
+      - name: Verify native owner and GL11 JNI from exact checkout
+        shell: pwsh
+        run: |
+          cmake -S . -B build-r420 -A x64 -DSLINKYWINKY_BUILD_JNI=ON
+          if ($LASTEXITCODE -ne 0) {throw 'R420 CMake configure failed'}
+          cmake --build build-r420 --config Release --parallel 2 --target slinkywinky_jni slinkywinky_r405_four_gui_overlay
+          if ($LASTEXITCODE -ne 0) {throw 'R420 JNI/GL11 C++ compilation failed'}
+          foreach ($dll in @('slinkywinky_jni.dll','slinkywinky_r405_four_gui_overlay.dll')) {
+            if (!(Test-Path -LiteralPath (Join-Path 'build-r420/Release' $dll))) {
+              throw "R420 exact native owner binary absent: $dll"
+            }
+          }
+      - name: Execute one real GUI-selected JNI session into local world
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          $ErrorActionPreference='Stop'
+          $root=$env:GITHUB_WORKSPACE
+          $native=Join-Path $root 'build-r420/Release'
+          $game=Join-Path $env:TEMP ("slinkywinky-r212-gui-r416-"+$env:GITHUB_RUN_ID)
+          if (Test-Path -LiteralPath $game) {
+            throw 'R420 refuses reused Minecraft directory'
+          }
+          New-Item -ItemType Directory -Path $game | Out-Null
+          & (Join-Path $root 'tools/Prepare-R414-IsolatedMesaJava.ps1') `
+            -SourceJavaHome $env:JAVA_HOME -RunnerScratch $env:RUNNER_TEMP
+          if (!(Test-Path -LiteralPath (Join-Path $env:JAVA_HOME 'bin/opengl32.dll'))) {
+            throw 'R420 disposable Mesa Java8 runtime missing'
+          }
+          $env:SLINKYWINKY_R401_FOUR_GUI_AUTO_TEST='1'
+          $env:SLINKYWINKY_R405_FOUR_GL11_TEST='1'
+          $env:SLINKYWINKY_R213_NATIVE_TEST='1'
+          $env:SLINKYWINKY_R416_GUI_WORLD_ANTIDEBUFF_TEST='1'
+          $env:SLINKYWINKY_R418_IN_WORLD_GUI_TEST='1'
+          $env:SLINKYWINKY_R419_WORLD_GL11_TEST='1'
+          $env:SLINKYWINKY_R420_GL11_SOURCE_MOUSE_TEST='1'
+          $env:SLINKYWINKY_R212_GUI_GAME_DIR=$game
+          $env:SLINKYWINKY_R213_PR2_JAVA_SOURCE=Join-Path $root 'java'
+          $env:SLINKYWINKY_R213_PR2_JNI_DIR=$native
+          $env:SLINKYWINKY_R405_FOUR_GL11_JNI_DIR=$native
+          $log=Join-Path $root 'r420-real-forge189-world-gl11-source.log'
+          Write-Host "R420_SAME_COMMIT_SOURCE=$env:GITHUB_SHA"
+          Write-Host "R420_ISOLATED_GAME_DIR=$game"
+          & gradle --no-daemon -p experimental/forge_gui189 runClient --stacktrace *>&1 |
+            Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) {
+            throw "R420 real Minecraft 1.8.9 runClient failed ($LASTEXITCODE)"
+          }
+          & python tests/verify_r420_real_world_gl11_source_click.py --log $log
+          if ($LASTEXITCODE -ne 0) {throw 'R420 paired native world GL11 source receipt rejected'}
+          Write-Host 'R420_GL11_PAIRED_SOURCE_WORLD_JNI_OWNER_ACCEPTED'
+      - name: Upload real Minecraft trace including failure evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r420-forge189-world-gl11-source-evidence
+          path: r420-real-forge189-world-gl11-source.log
+          if-no-files-found: warn
+          retention-days: 7
