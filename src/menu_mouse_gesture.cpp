@@ -131,6 +131,7 @@ bool MenuMouseGesture::equivalent_frame(
        frame.appearance.accent_rgb!=original.appearance.accent_rgb ||
        frame.appearance.scale!=original.appearance.scale ||
        frame.visible.size()!=original.visible.size() ||
+       frame.native_owner_paint!=original.native_owner_paint ||
        frame.parameters.size()!=original.parameters.size() ||
        frame.profile_cards.size()!=original.profile_cards.size())
         return false;
