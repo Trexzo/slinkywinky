@@ -43,10 +43,17 @@ if ($found -ne $expected) {
     throw ('R414 Mesa SHA256 mismatch expected='+$expected+' found='+$found)
 }
 Write-Host ('R414_MESA_PINNED_SHA256_PASS '+$found)
-$sevenZip = (Get-Command '7z.exe' -ErrorAction SilentlyContinue)
-if ($null -eq $sevenZip) {throw 'R414 7-Zip extraction tool unavailable'}
+$sevenZipCommand = Get-Command '7z.exe' -ErrorAction SilentlyContinue
+$sevenZip = if ($null -ne $sevenZipCommand) {
+    $sevenZipCommand.Source
+} else {
+    'C:\Program Files\7-Zip\7z.exe'
+}
+if (!(Test-Path -LiteralPath $sevenZip)) {
+    throw 'R414 required 7-Zip extraction tool unavailable'
+}
 New-Item -ItemType Directory -Path $unpacked -Force | Out-Null
-& $sevenZip.Source x $archive ('-o'+$unpacked) -y | Out-Null
+& $sevenZip x $archive ('-o'+$unpacked) -y | Out-Null
 if ($LASTEXITCODE -ne 0) {throw 'R414 Mesa 7z extraction failed'}
 $mesaDll = Join-Path $unpacked 'x64'
 foreach ($dll in @('opengl32.dll','libgallium_wgl.dll')) {
