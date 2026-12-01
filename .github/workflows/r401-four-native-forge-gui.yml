@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: r405-real-forge-gui-${{ github.ref }}
+  group: r406-four-native-source-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -55,22 +55,22 @@ jobs:
           grep -Fq 'SLINKYWINKY_R405_FOUR_GL11_TEST' "$gradle"
           grep -Fq 'slinkywinky.r405FourNativeGl11' "$proof"
           grep -Fq 'fourAutoProof && (manualProof || gl11Proof || mouseAutoProof)' "$gradle"
-          echo R405_JAVA8_FOUR_NATIVE_GUI_SOURCE_ADMISSION_PASS
-      - name: Compile real Forge 1.8.9 GUI without native mock mode
+          echo R406_FOUR_NATIVE_JAVA8_SOURCE_GATE_PASS
+      - name: Compile real Forge 1.8.9 GUI without a native mock
         shell: bash
         run: |
           set -euo pipefail
           gradle --no-daemon -p experimental/forge_gui189 compileJava --stacktrace
-          find experimental/forge_gui189/build -type f -name '*.class' > r405-compiled-classes.txt
-          grep -Eq '/R212ForgeGuiInputProof[.]class$' r405-compiled-classes.txt
-          grep -Eq '/R212ForgeGuiInputProof[$]R401FourNativeScreen[.]class$' r405-compiled-classes.txt
-          grep -Eq '/R213NativeSprintBridge[.]class$' r405-compiled-classes.txt
-          grep -Eq '/R405NativeFourGl11[.]class$' r405-compiled-classes.txt
-          grep -Eq '/R405NativeFourGl11[$]Request[.]class$' r405-compiled-classes.txt
-          grep -Eq '/R405NativeFourGl11[$]View[.]class$' r405-compiled-classes.txt
-          echo R405_REAL_FORGE189_FOUR_NATIVE_GL11_GUIScreen_JAVA8_COMPILE_PASS
+          find experimental/forge_gui189/build -type f -name '*.class' > r406-compiled-classes.txt
+          grep -Eq '/R212ForgeGuiInputProof[.]class$' r406-compiled-classes.txt
+          grep -Eq '/R212ForgeGuiInputProof[$]R401FourNativeScreen[.]class$' r406-compiled-classes.txt
+          grep -Eq '/R213NativeSprintBridge[.]class$' r406-compiled-classes.txt
+          grep -Eq '/R405NativeFourGl11[.]class$' r406-compiled-classes.txt
+          grep -Eq '/R405NativeFourGl11[$]Request[.]class$' r406-compiled-classes.txt
+          grep -Eq '/R405NativeFourGl11[$]View[.]class$' r406-compiled-classes.txt
+          echo R406_REAL_FORGE189_FOUR_NATIVE_GL11_GUIScreen_JAVA8_COMPILE_PASS
 
-  r405-windows-x64-real-gl11-jni-build:
+  r406-windows-real-wgl-jni-roundtrip:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -80,26 +80,19 @@ jobs:
           distribution: temurin
           java-version: '8'
       - name: Configure separate real native GUI bridge
-        run: cmake -S . -B build-r405 -A x64 -DSLINKYWINKY_BUILD_JNI=ON
-      - name: Compile R405 JNI and R406 actual WGL+Java8 runtime acceptance
-        run: cmake --build build-r405 --config Release --parallel 2 --target slinkywinky_r405_four_gui_overlay slinkywinky_r406_real_wgl_jni_tests
-      - name: Run real WGL source-paired native owner receipt roundtrip
+        run: cmake -S . -B build-r406 -A x64 -DSLINKYWINKY_BUILD_JNI=ON
+      - name: Compile isolated R405 DLL and R406 actual JNI acceptance
+        run: cmake --build build-r406 --config Release --parallel 2 --target slinkywinky_r405_four_gui_overlay slinkywinky_r406_real_wgl_jni_tests
+      - name: Execute actual Windows WGL + Java 8 JNI source/ACK sequence
         shell: pwsh
         run: |
-          ctest --test-dir build-r405 -C Release --output-on-failure -R '^r406_real_wgl_four_module_jni_roundtrip
-        shell: pwsh
-        run: |
-          $path='build-r405/Release/slinkywinky_r405_four_gui_overlay.dll'
-          if (!(Test-Path -LiteralPath $path)) { throw 'R405 JNI GL11 DLL absent' }
-          Get-FileHash -LiteralPath $path -Algorithm SHA256
-          Write-Host 'R405_WIN_X64_FOUR_NATIVE_SOURCE_GL11_JNI_BUILD_PASS'
-
-          if ($LASTEXITCODE -ne 0) { throw 'R406 actual JNI eight-switch roundtrip failed' }
+          ctest --test-dir build-r406 -C Release --output-on-failure -R '^r406_real_wgl_four_module_jni_roundtrip$'
+          if ($LASTEXITCODE -ne 0) { throw 'R406 eight-switch JNI test failed' }
           Write-Host 'R406_REAL_WGL_JAVA8_JNI_PAIRED_SOURCE_EIGHT_CLICK_PASS'
-      - name: Check isolated four-native GL11 DLL
+      - name: Verify isolated DLL exists and publish its digest
         shell: pwsh
         run: |
-          $path='build-r405/Release/slinkywinky_r405_four_gui_overlay.dll'
-          if (!(Test-Path -LiteralPath $path)) { throw 'R405 JNI GL11 DLL absent' }
-          Get-FileHash -LiteralPath $path -Algorithm SHA256
-          Write-Host 'R405_WIN_X64_FOUR_NATIVE_SOURCE_GL11_JNI_BUILD_PASS'
+          $dll='build-r406/Release/slinkywinky_r405_four_gui_overlay.dll'
+          if (!(Test-Path -LiteralPath $dll)) { throw 'R405 DLL absent' }
+          Get-FileHash -LiteralPath $dll -Algorithm SHA256
+          Write-Host 'R406_WIN_X64_FOUR_NATIVE_SOURCE_GL11_JNI_BUILD_PASS'
