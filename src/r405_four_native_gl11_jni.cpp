@@ -37,6 +37,7 @@ struct Session {
     std::uint64_t held_source_sequence=0;
     std::uint64_t held_ms=0;
     std::size_t held_index=67u;
+    MenuTab held_tab=MenuTab::Count;
     HGLRC held_gl=nullptr;
     HDC held_dc=nullptr;
     std::uint64_t pending_id=0;
@@ -104,6 +105,7 @@ void release_held() noexcept {
     owner_session->held_source_sequence=0;
     owner_session->held_ms=0;
     owner_session->held_index=67u;
+    owner_session->held_tab=MenuTab::Count;
     owner_session->held_gl=nullptr;
     owner_session->held_dc=nullptr;
 }
@@ -145,8 +147,12 @@ Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativePaint(
                 return JNI_FALSE;
             owner_session->configured=true;
         }
-        // Every visible module must use this ONE owner snapshot. The
-        // overlay may refuse a tab where no native controls are visible.
+        // R407: native Move/Visual switches always consume one exact
+        // authoritative epoch; other tabs are visual PREVIEW ONLY.
+        const auto tab=owner_session->menu.tab();
+        if(tab!=MenuTab::Move && tab!=MenuTab::Visual)
+            return owner_session->menu.draw(
+                gl,dc,width,height) ? JNI_TRUE:JNI_FALSE;
         return owner_session->menu.draw_all_from_native_feed(
             gl,dc,width,height,owner_session->feed,
             owner_session->source_sequence) ? JNI_TRUE:JNI_FALSE;
@@ -190,8 +196,9 @@ Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeSourcePoint(
     HGLRC gl=nullptr;HDC dc=nullptr;
     if(!surface(width,height,gl,dc))return nullptr;
     const auto index=exact_index(env,canonical);
-    if(index==67u || owner_session->menu.focused_row()!=
-                     std::optional<std::size_t>(index))return nullptr;
+    // A visible, source-verified native switch is a valid physical
+    // target without requiring previous keyboard selection.
+    if(index==67u)return nullptr;
     const auto* frame=painted(gl,dc,width,height);
     if(!frame)return nullptr;
     const auto panel=menu_panel_geometry(
@@ -227,14 +234,23 @@ Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeMouseDown(
     const auto* frame=painted(gl,dc,width,height);
     const auto hit=frame ? hit_test_menu(
         *frame,MenuPanelMode::CompactOverlay,px,py):std::nullopt;
-    if(!hit || hit->kind!=MenuHitKind::Toggle ||
-       !matched(*frame,px,py,hit->catalog_index) ||
-       owner_session->menu.focused_row()!=
-           std::optional<std::size_t>(hit->catalog_index) ||
+    if(!hit)return JNI_FALSE;
+    const auto source=owner_session->feed.latest();
+    if(!source || source->source_sequence!=owner_session->source_sequence ||
+       !make_module_arraylist_display(*source))return JNI_FALSE;
+    const bool nativeToggle=hit->kind==MenuHitKind::Toggle &&
+        matched(*frame,px,py,hit->catalog_index) &&
+        owner_session->menu.focus_painted_native_toggle(
+            owner_session->feed,gl,dc,width,height,px,py,
+            owner_session->source_sequence);
+    const bool sourceTab=hit->kind==MenuHitKind::Tab &&
+        hit->tab!=MenuTab::Unload && hit->tab!=MenuTab::Count;
+    if((!nativeToggle && !sourceTab) ||
        !owner_session->mouse.press(*frame,MenuPanelMode::CompactOverlay,
             px,py,static_cast<std::uint64_t>(ms),true))
         return JNI_FALSE;
-    owner_session->held_index=hit->catalog_index;
+    owner_session->held_index=nativeToggle?hit->catalog_index:67u;
+    owner_session->held_tab=sourceTab?hit->tab:MenuTab::Count;
     owner_session->held_source_sequence=owner_session->source_sequence;
     owner_session->held_ms=static_cast<std::uint64_t>(ms);
     owner_session->held_gl=gl;
