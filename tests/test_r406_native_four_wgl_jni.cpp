@@ -235,6 +235,25 @@ int main() {
                     env,nullptr,W,H,position[0],position[1],
                     static_cast<jlong>(clock++))==JNI_FALSE);
                 if(pass==0 && i==0) {
+                    // R412: the R411 Java focus-loss callback uses this exact
+                    // native revoke. Test the real WGL+JNI gesture owner, not
+                    // a copied preview flag or a mocked mouse state.
+                    const auto before=jvm.read<5>(
+                        Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeView(
+                            env,nullptr));
+                    CHECK(Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeMouseCancel(
+                        env,nullptr)==JNI_TRUE);
+                    CHECK(!Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeMouseUp(
+                        env,nullptr,W,H,position[0],position[1],
+                        static_cast<jlong>(clock++)));
+                    const auto after=jvm.read<5>(
+                        Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeView(
+                            env,nullptr));
+                    CHECK(after[0]==before[0] && after[1]==before[1] &&
+                          after[2]==before[2] && after[4]==before[4]);
+                    CHECK(Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeMouseDown(
+                        env,nullptr,W,H,position[0],position[1],
+                        static_cast<jlong>(clock++))==JNI_TRUE);
                     // A mismatched release is denied and revokes the hold.
                     CHECK(!Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeMouseUp(
                         env,nullptr,W,H,0,0,static_cast<jlong>(clock++)));
@@ -287,7 +306,8 @@ int main() {
                  <<" requests=8 names=4 source_epochs=9"
                  <<" mismatch_release_denied=1 orphan_up_denied=1"
                  <<" replay_ack_denied=1 unready_active_denied=1"
-                 <<" final_requested_mask=0 tab_pointer=3 direct_row_focus=1\\n";
+                 <<" final_requested_mask=0 tab_pointer=3 direct_row_focus=1"
+                 <<" focus_loss_native_cancel=1 stale_after_cancel_denied=1\\n";
         return 0;
     } catch(const std::exception& e) {
         std::cerr<<e.what()<<"\\n";
