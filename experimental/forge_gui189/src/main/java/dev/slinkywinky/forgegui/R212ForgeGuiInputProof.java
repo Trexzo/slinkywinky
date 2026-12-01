@@ -346,6 +346,11 @@ public final class R212ForgeGuiInputProof {
         private int actions;
         private boolean sourceHeld;
         private long sourceClock;
+        // R411: foreground revocation is independent of JNI/GUI toggle state.
+        // Scripted title-screen tests report synthetic focus events explicitly;
+        // live input must sample the real LWJGL window instead.
+        private boolean foregroundObserved=true;
+        private int focusLossCancelCount;
 
         R401FourNativeScreen(R212ForgeGuiInputProof host,GuiScreen prior) {
             this.host=host;this.prior=prior;
@@ -415,6 +420,26 @@ public final class R212ForgeGuiInputProof {
         private int rawY(int y) {
             return (int)((long)y*mc.displayHeight/height);
         }
+        // R411: native Down and Java-held state form one focus-owned pair.
+        // An inactive interval destroys both; stale Up cannot mint a request.
+        private void observeSourceForeground(boolean active) {
+            requireOwner();
+            if(nativeGl11==null)return;
+            if(!active) {
+                final boolean wasHeld=sourceHeld;
+                nativeGl11.cancelMouse();
+                sourceHeld=false;
+                foregroundObserved=false;
+                if(wasHeld)++focusLossCancelCount;
+            } else if(!foregroundObserved) {
+                foregroundObserved=true;
+            }
+        }
+        private boolean sourceForeground() {
+            if(!Boolean.getBoolean(FOUR_AUTO))
+                observeSourceForeground(Display.isActive());
+            return foregroundObserved;
+        }
         @Override protected void mouseClicked(int x,int y,int button)
                 throws IOException {
             if(nativeGl11==null) {
@@ -424,7 +449,7 @@ public final class R212ForgeGuiInputProof {
             requireOwner();
             // The Minecraft-owned callback alone delivers these edges.
             // Source-background clicks must NOT fall through to controls.
-            if(button==0 && !sourceHeld &&
+            if(button==0 && !sourceHeld && sourceForeground() &&
                nativeGl11.mouseDown(mc.displayWidth,mc.displayHeight,
                                     rawX(x),rawY(y),nextSourceTime()))
                 sourceHeld=true;
@@ -435,6 +460,10 @@ public final class R212ForgeGuiInputProof {
                 return;
             }
             requireOwner();
+            if(!sourceForeground()) {
+                observeSourceForeground(false);
+                return; // lost foreground: native and Java edge revoked
+            }
             if(!sourceHeld)return; // orphan Up denied
             sourceHeld=false;
             if(button!=0) {
@@ -451,6 +480,8 @@ public final class R212ForgeGuiInputProof {
         }
         @Override public void drawScreen(int mouseX,int mouseY,float partial) {
             requireOwner();
+            if(nativeGl11!=null && !Boolean.getBoolean(FOUR_AUTO))
+                observeSourceForeground(Display.isActive());
             drawDefaultBackground();
             if(nativeGl11!=null &&
                !nativeGl11.paint(mc.displayWidth,mc.displayHeight))
@@ -498,6 +529,34 @@ public final class R212ForgeGuiInputProof {
             final int y=(int)(((long)p[1]*height+mc.displayHeight/2)/
                               mc.displayHeight);
             try {
+                // R411 real Java GuiScreen callback fixture: hold a genuine
+                // painted source Down, revoke foreground, then prove neither
+                // an orphan Up nor an inactive Down can reach the JNI owner.
+                // This simulates focus notification, NOT an OS focus test.
+                if(actions==0 && focusLossCancelCount==0) {
+                    final R405NativeFourGl11.View before=nativeGl11.view();
+                    mouseClicked(x,y,0);
+                    if(!sourceHeld)
+                        throw new IllegalStateException("R411 held Down absent");
+                    observeSourceForeground(false);
+                    if(sourceHeld || focusLossCancelCount!=1)
+                        throw new IllegalStateException("R411 focus did not revoke held Down");
+                    mouseReleased(x,y,0); // stale Up after focus loss
+                    mouseClicked(x,y,0); // input while inactive
+                    if(sourceHeld || actions!=0 || host.lastRequestId!=0)
+                        throw new IllegalStateException("R411 inactive input accepted");
+                    observeSourceForeground(true);
+                    mouseReleased(x,y,0); // orphan Up after refocus
+                    final R405NativeFourGl11.View after=nativeGl11.view();
+                    if(sourceHeld || actions!=0 || host.lastRequestId!=0 ||
+                       after.sequence!=before.sequence ||
+                       after.requestedMask!=before.requestedMask)
+                        throw new IllegalStateException("R411 replay changed native owner");
+                    System.out.println(
+                        "R411_SOURCE_FOCUS_LOSS_STALE_RELEASE_REFUSED_PASS " +
+                        "held_cancel=1 inactive_down_denied=1 stale_up_denied=2 " +
+                        "native_ack_added=0");
+                }
                 mouseClicked(x,y,0);
                 if(!sourceHeld)
                     throw new IllegalStateException("R405 source Down not owned");
