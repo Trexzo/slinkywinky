@@ -169,6 +169,14 @@ bool WglRetainedMenuPreview::draw_from_native_feed(
     return draw_authoritative(context,dc,width,height,
         std::nullopt,&feed,canonical,expected_source_sequence);
 }
+bool WglRetainedMenuPreview::draw_all_from_native_feed(
+    HGLRC context,HDC dc,unsigned width,unsigned height,
+    const ModuleArrayListFeed& feed,
+    std::uint64_t expected_source_sequence) {
+    if(expected_source_sequence==0)return false;
+    return draw_authoritative(context,dc,width,height,
+        std::nullopt,&feed,{},expected_source_sequence);
+}
 bool WglRetainedMenuPreview::draw_authoritative(
     HGLRC context,HDC dc,unsigned width,unsigned height,
     std::optional<bool> acknowledged_sprint,
@@ -205,8 +213,11 @@ bool WglRetainedMenuPreview::draw_authoritative(
             // R399: only the already admitted and source-sequenced owner
             // state can change the painted switch. Local hit bounds remain
             // the unchanged first-party retained MenuRenderFrame snapshot.
-            rendered=host.draw(menu_,&profile_,MenuGL11Mode::CompactOverlay,
-                &navigation_,*native_feed,canonical,expected_source_sequence);
+            rendered=canonical.empty() ?
+                host.draw(menu_,&profile_,MenuGL11Mode::CompactOverlay,
+                    &navigation_,*native_feed,expected_source_sequence) :
+                host.draw(menu_,&profile_,MenuGL11Mode::CompactOverlay,
+                    &navigation_,*native_feed,canonical,expected_source_sequence);
         } else {
             rendered=host.draw(menu_,&profile_,MenuGL11Mode::CompactOverlay,
                                &navigation_,acknowledged_sprint);
@@ -229,9 +240,14 @@ bool WglRetainedMenuPreview::draw_authoritative(
     auto rendered_frame=pointer_frames_.next(
         menu_,&profile_,&navigation_);
     if(!rendered_frame)return refuse_paint();
-    if(native_feed && !apply_native_owner_paint_receipt(
-        *rendered_frame,*native_feed,canonical,expected_source_sequence))
-        return refuse_paint();
+    if(native_feed) {
+        const bool admitted=canonical.empty() ?
+            apply_all_native_owner_paint_receipts(
+                *rendered_frame,*native_feed,expected_source_sequence) :
+            apply_native_owner_paint_receipt(
+                *rendered_frame,*native_feed,canonical,expected_source_sequence);
+        if(!admitted)return refuse_paint();
+    }
     // R399.2: only AFTER a successful matching GL11 paint, the exact
     // authoritative source receipt is copied into the input hit snapshot.
     // A native preview checkbox or stale source frame cannot authorize a
