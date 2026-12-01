@@ -857,6 +857,13 @@ public final class R212ForgeGuiInputProof {
                 worldGl11.verifyWorldFeedIsolation();
                 System.out.println("R419_REPLAY_FOREIGN_GENERATION_AND_FORGED_ACTIVE_DENIED_PASS "+
                     "id="+requestId+" sequence="+v.sequence);
+                if(r420Enabled()) {
+                    worldGl11.verifySourceInputRefusals(
+                        mc.displayWidth,mc.displayHeight);
+                    System.out.println(
+                        "R420_ORPHAN_RELEASE_AND_OFF_SURFACE_PRESS_DENIED_PASS "+
+                        "id="+requestId+" sequence="+v.sequence);
+                }
             }
             System.out.println("R419_REAL_IN_WORLD_GL11_SNAPSHOT_PASS "+
                 "id="+requestId+" phase="+(accepted?"after":"before")+
