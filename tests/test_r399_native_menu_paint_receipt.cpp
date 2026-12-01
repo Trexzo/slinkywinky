@@ -17,6 +17,12 @@ using namespace slinkywinky;
 
 static void roundtrip(std::string_view name,MenuTab tab) {
     MenuState menu;
+    // R400: the owned R399 click is an actual COMPACT GL11 surface.
+    // The preexisting default wide-card appearance has 68px bodies and
+    // clips the eighth focused Move module in a 420px compact viewport.
+    // A clipped source card correctly returns no hit; don't fabricate
+    // acceptance from a geometry-insensitive test fixture.
+    menu.set_compact(true);
     MenuProfileBridge profile(menu);
     MenuNavigation nav(menu,profile);
     CHECK(nav.select_tab(tab));
@@ -83,8 +89,14 @@ static void roundtrip(std::string_view name,MenuTab tab) {
         panel->scale*(card.y+menu_card_inner_padding+10.0f)));
     const auto nativeHit=hit_test_menu(
         *frame,MenuPanelMode::CompactOverlay,px,py);
-    CHECK(nativeHit && nativeHit->kind==MenuHitKind::Toggle &&
-          nativeHit->catalog_index==index);
+    if(!nativeHit || nativeHit->kind!=MenuHitKind::Toggle ||
+       nativeHit->catalog_index!=index)
+        throw std::runtime_error(
+            "R400 compact native toggle not source-hittable: "+
+            std::string(name)+" row="+std::to_string(visibleIndex)+
+            " y="+std::to_string(py)+
+            " kind="+std::to_string(nativeHit?
+                static_cast<int>(nativeHit->kind):-1));
     MenuMouseGesture mouse;
     CHECK(mouse.press(*frame,MenuPanelMode::CompactOverlay,
                       px,py,1000u,true));
