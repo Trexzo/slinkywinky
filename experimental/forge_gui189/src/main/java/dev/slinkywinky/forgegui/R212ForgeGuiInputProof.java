@@ -131,9 +131,10 @@ public final class R212ForgeGuiInputProof {
             throw new IllegalStateException("R212 wrong Minecraft GUI owner");
         ++ticks;
         if(r421UnloadRequested) {
-            // The final R421 lifecycle step is processed by the same
-            // Minecraft client thread, after the actual vanilla unload.
-            r421RetireAfterWorldUnload(mc);
+            // Do not null the Minecraft player/world from the END of a
+            // vanilla runTick(): Minecraft 1.8.9 still dereferences both
+            // after Forge ClientTickEvent.END. The R421 render-END callback
+            // owns the safe teardown boundary instead.
             return;
         }
         if(Boolean.getBoolean(FOUR_AUTO)) {
@@ -639,14 +640,10 @@ public final class R212ForgeGuiInputProof {
                 // Capture identity BEFORE real client-world teardown; a
                 // stale Port must fail once vanilla disconnects the player.
                 r421StalePort=port;
-                mc.loadWorld((WorldClient)null);
-                if(mc.theWorld!=null || mc.thePlayer!=null)
-                    throw new IllegalStateException(
-                        "R421 vanilla world/player unload not complete");
                 r421UnloadRequested=true;
                 System.out.println(
-                    "R421_REAL_SINGLEPLAYER_WORLD_UNLOADED_PASS "+
-                    "old_generation=1 client_world=null player=null");
+                    "R421_REAL_WORLD_UNLOAD_QUEUED_AFTER_CLIENT_TICK_PASS "+
+                    "generation=1 render_boundary=pending");
                 return;
             }
             r416Close(mc);
@@ -656,6 +653,33 @@ public final class R212ForgeGuiInputProof {
             throw new IllegalStateException("R416 invalid world trial phase");
         }
         ++r416WorldPhase;
+    }
+
+    @SubscribeEvent
+    public void r421RenderCycleEnd(TickEvent.RenderTickEvent event) {
+        if(!r421UnloadRequested || finished ||
+           event.phase!=TickEvent.Phase.END)return;
+        final Minecraft mc=Minecraft.getMinecraft();
+        if(!r421Enabled() || Thread.currentThread()!=clientOwner ||
+           !mc.isCallingFromMinecraftThread() ||
+           mc.theWorld!=r416World || mc.thePlayer!=r416Player ||
+           !mc.isSingleplayer() || r421StalePort==null)
+            throw new IllegalStateException(
+                "R421 unload attempted outside live client render owner");
+        // R421.1: never unload from ClientTickEvent.END. The vanilla
+        // runTick() stack still uses player/world after it fires END and
+        // crashed at Minecraft.runTick:2005 on the first attempt.
+        // RenderTickEvent.END occurs after runTick and frame rendering.
+        mc.loadWorld((WorldClient)null);
+        mc.displayGuiScreen(new GuiMainMenu());
+        if(mc.theWorld!=null || mc.thePlayer!=null ||
+           !(mc.currentScreen instanceof GuiMainMenu))
+            throw new IllegalStateException(
+                "R421 vanilla world/player unload not complete");
+        System.out.println(
+            "R421_REAL_SINGLEPLAYER_WORLD_UNLOADED_PASS "+
+            "old_generation=1 client_world=null player=null");
+        r421RetireAfterWorldUnload(mc);
     }
 
     private void r421RetireAfterWorldUnload(Minecraft mc) {
