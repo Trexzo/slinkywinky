@@ -61,7 +61,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cmake --build build --config Release --parallel 2 --target             slinkywinky_r399_native_menu_paint_tests             slinkywinky_r246_owner_adapter_tests             slinkywinky_gui_module_control_tests             slinkywinky_r263_module_capability_tests
+          cmake --build build --config Release --parallel 2 --target             slinkywinky_r399_native_menu_paint_tests             slinkywinky_r402_multi_native_paint_tests             slinkywinky_r246_owner_adapter_tests             slinkywinky_gui_module_control_tests             slinkywinky_r263_module_capability_tests
           if [[ "${RUNNER_OS}" == "Windows" ]]; then
             # This compiles the ACTUAL amended WGL renderer + JNI overlay.
             cmake --build build --config Release --parallel 2 --target               slinkywinky_r214_gui_overlay
