@@ -72,6 +72,10 @@ public final class R212ForgeGuiInputProof {
         return r416Enabled() &&
             Boolean.getBoolean("slinkywinky.r418InWorldGuiTrial");
     }
+    private static boolean r419Enabled() {
+        return r418Enabled() &&
+            Boolean.getBoolean("slinkywinky.r419WorldNativeGl11");
+    }
     private static String[] currentFourSequence() {
         return r416Enabled()?R416_SEQUENCE:R401_SEQUENCE;
     }
@@ -646,7 +650,12 @@ public final class R212ForgeGuiInputProof {
         if(mc.currentScreen!=screen)
             throw new IllegalStateException("R418 native world GuiScreen absent");
         try {
+            // R419: invoke the REAL world GuiScreen renderer on the
+            // Minecraft client/GL11 thread, before and after a JNI ACK.
+            // These are scripted in-process calls, not physical input.
+            screen.fixturePaint();
             screen.fixtureClick();
+            screen.fixturePaint();
             if(!screen.acknowledged())
                 throw new IllegalStateException("R418 native world GuiScreen did not ACK");
         } finally {
@@ -687,6 +696,7 @@ public final class R212ForgeGuiInputProof {
         private final boolean target;
         private Thread owner;
         private GuiButton control;
+        private R419WorldNativeGl11 worldGl11;
         private boolean accepted;
         R418WorldControlScreen(R212ForgeGuiInputProof host,
                 Object world,Object player,long id,boolean target) {
@@ -699,6 +709,10 @@ public final class R212ForgeGuiInputProof {
             control=new GuiButton(418,width/2-115,height/2-12,230,24,
                 "Anti Debuff | native world control");
             buttonList.add(control);
+            if(r419Enabled())
+                worldGl11=new R419WorldNativeGl11(
+                    host.nativeSprint.retainedLocalWorldSession(),
+                    requestId,1L);
         }
         private void requireOwner() {
             if(!r418Enabled() || Thread.currentThread()!=owner ||
@@ -723,12 +737,64 @@ public final class R212ForgeGuiInputProof {
                !"Anti Debuff".equals(ack.module))
                 throw new IllegalStateException(
                     "R418 Minecraft source callback native ACK mismatch");
+            if(worldGl11!=null) {
+                final R419WorldNativeGl11.View rendered=
+                    worldGl11.publishAfterAcknowledgement(ack);
+                if(rendered.sequence!=requestId+1L ||
+                   rendered.generation!=1L ||
+                   rendered.requested("Anti Debuff")!=target ||
+                   rendered.active("Anti Debuff")!=target)
+                    throw new IllegalStateException(
+                        "R419 native GL11 world ACK publication drift");
+            }
             accepted=true;
             control.displayString="Anti Debuff | "+(ack.requested?"ON":"OFF");
             System.out.println("R418_REAL_MINECRAFT_IN_WORLD_GUIScreen_NATIVE_ACK "+
                 "id="+ack.id+" canonical="+ack.module+
                 " requested="+ack.requested+" active="+ack.active+
                 " generation="+ack.generation+" source=vanilla_gui");
+        }
+        // Render GL11 from the in-world GuiScreen's actual drawing method,
+        // never from a preview value or external game/OS mouse injection.
+        @Override public void drawScreen(
+                int mouseX,int mouseY,float partialTicks) {
+            requireOwner();
+            drawDefaultBackground();
+            if(worldGl11!=null) {
+                final R419WorldNativeGl11.View v=
+                    worldGl11.paint(mc.displayWidth,mc.displayHeight);
+                final boolean expected=accepted?target:!target;
+                if(v.sequence!=requestId+(accepted?1L:0L) ||
+                   v.generation!=1L ||
+                   v.requested("Anti Debuff")!=expected ||
+                   v.active("Anti Debuff")!=expected)
+                    throw new IllegalStateException(
+                        "R419 real in-world GL11 source state mismatch");
+            }
+            super.drawScreen(mouseX,mouseY,partialTicks);
+        }
+        void fixturePaint() {
+            requireOwner();
+            if(worldGl11==null)return; // R418 remains unchanged
+            drawScreen(width/2,height/2,0.0F);
+            final R419WorldNativeGl11.View v=worldGl11.view();
+            final boolean expected=accepted?target:!target;
+            if(v.sequence!=requestId+(accepted?1L:0L) ||
+               v.generation!=1L || v.frames<1L ||
+               v.requested("Anti Debuff")!=expected ||
+               v.active("Anti Debuff")!=expected)
+                throw new IllegalStateException(
+                    "R419 painted world switch differs from native JNI owner");
+            System.out.println("R419_REAL_IN_WORLD_GL11_SNAPSHOT_PASS "+
+                "id="+requestId+" phase="+(accepted?"after":"before")+
+                " requested="+expected+" active="+expected+
+                " generation=1 source=jni_world_snapshot");
+        }
+        @Override public void onGuiClosed() {
+            if(worldGl11!=null) {
+                worldGl11.close();worldGl11=null;
+            }
+            super.onGuiClosed();
         }
         void fixtureClick() {
             requireOwner();
