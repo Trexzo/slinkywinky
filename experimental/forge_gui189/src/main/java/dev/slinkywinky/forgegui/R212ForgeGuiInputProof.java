@@ -2,6 +2,14 @@ package dev.slinkywinky.forgegui;
 
 import java.io.File;
 import java.io.IOException;
+import dev.slinkywinky.AntiDebuffFieldActions;
+import dev.slinkywinky.NativeAntiDebuffFieldBridge;
+import dev.slinkywinky.SourceRuntimePreview;
+import dev.slinkywinky.SprintObservationProbe;
+import net.minecraft.potion.Potion;
+import net.minecraft.potion.PotionEffect;
+import net.minecraft.world.WorldSettings;
+import net.minecraft.world.WorldType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiMainMenu;
@@ -45,6 +53,24 @@ public final class R212ForgeGuiInputProof {
         "No Jump Delay","No Slow","Sprint","Anti Debuff",
         "No Jump Delay","No Slow","Sprint","Anti Debuff"
     };
+    // R416 is a separate CI-only source GUI -> same JNI owner ->
+    // local singleplayer native event 18 field trial. R401 is unchanged.
+    private static final String R416_WORLD =
+        "slinkywinky.r416GuiWorldAntiDebuffTrial";
+    private static final String[] R416_SEQUENCE={"Anti Debuff"};
+    private SourceRuntimePreview r416Source;
+    private NativeAntiDebuffFieldBridge r416Handoff;
+    private SourceRuntimePreview.Receipt r416LastReceipt;
+    private long r416SourceTick=1L,r416Clock=41600L;
+    private int r416WorldPhase;
+    private Object r416World,r416Player;
+    private static boolean r416Enabled() {
+        return Boolean.getBoolean(R416_WORLD) &&
+            "true".equals(System.getenv("GITHUB_ACTIONS"));
+    }
+    private static String[] currentFourSequence() {
+        return r416Enabled()?R416_SEQUENCE:R401_SEQUENCE;
+    }
     private static boolean sourceMouseMode() {
         return Boolean.getBoolean("slinkywinky.r215SourceMouseAuto") ||
                Boolean.getBoolean("slinkywinky.r215SourceMouseManual");
@@ -64,9 +90,13 @@ public final class R212ForgeGuiInputProof {
             File tmp=new File(System.getProperty("java.io.tmpdir")).getCanonicalFile();
             String path=game.getPath().replace('\\','/');
             String temp=tmp.getPath().replace('\\','/');
-            return path.startsWith(temp+"/slinkywinky-r212-gui-") &&
-                   !path.equals(temp) && mc.theWorld==null &&
-                   mc.thePlayer==null;
+            final boolean gameIsolated=game.getParentFile().equals(tmp) &&
+                path.startsWith(temp+"/slinkywinky-r212-gui-");
+            return gameIsolated && (
+                (mc.theWorld==null && mc.thePlayer==null) ||
+                (r416Enabled() && mc.isSingleplayer() &&
+                 mc.theWorld!=null && mc.theWorld.isRemote &&
+                 mc.thePlayer!=null));
         } catch(IOException badPath) {
             return false;
         }
@@ -245,10 +275,10 @@ public final class R212ForgeGuiInputProof {
            Minecraft.getMinecraft().currentScreen!=r401Screen ||
            Thread.currentThread()!=clientOwner ||
            !Boolean.getBoolean("slinkywinky.r405FourNativeGl11") ||
-           r401Actions>=R401_SEQUENCE.length)
+           r401Actions>=currentFourSequence().length)
             throw new IllegalStateException("R405 unowned native mouse release");
-        final String expectedName=R401_SEQUENCE[r401Actions];
-        final boolean expectedEnabled=r401Actions<4;
+        final String expectedName=currentFourSequence()[r401Actions];
+        final boolean expectedEnabled=r416Enabled() || r401Actions<4;
         if(!expectedName.equals(request.canonical) ||
            request.id!=lastRequestId+1 ||
            request.observedSequence!=request.id ||
@@ -274,7 +304,10 @@ public final class R212ForgeGuiInputProof {
         if(!Boolean.getBoolean(OPT_IN) ||
            !Boolean.getBoolean("slinkywinky.r213NativeSprintBridge") ||
            Boolean.getBoolean("slinkywinky.r214NativeGuiOverlay") ||
-           sourceMouseMode() || Boolean.getBoolean(MANUAL_TEST))
+           sourceMouseMode() || Boolean.getBoolean(MANUAL_TEST) ||
+           (Boolean.getBoolean(R416_WORLD) &&
+             (!r416Enabled() ||
+              !Boolean.getBoolean("slinkywinky.r405FourNativeGl11"))))
             throw new IllegalStateException("R401 isolated native-owner gate missing");
         if(stage==0 && ticks>=8 && mc.currentScreen instanceof GuiMainMenu) {
             savedScreen=mc.currentScreen;
@@ -291,10 +324,11 @@ public final class R212ForgeGuiInputProof {
         } else if(stage==1 && ticks>=12+
             (Boolean.getBoolean("slinkywinky.r405FourNativeGl11")?
                 4:2)*r401Actions) {
-            if(mc.currentScreen!=r401Screen || r401Actions>=R401_SEQUENCE.length)
+            if(mc.currentScreen!=r401Screen ||
+               r401Actions>=currentFourSequence().length)
                 throw new IllegalStateException("R401 lost source-owned screen");
-            final String canonical=R401_SEQUENCE[r401Actions];
-            final boolean expected=r401Actions<4;
+            final String canonical=currentFourSequence()[r401Actions];
+            final boolean expected=r416Enabled() || r401Actions<4;
             if(Boolean.getBoolean("slinkywinky.r405FourNativeGl11"))
                 r401Screen.fixtureNativePaintedToggle(canonical);
             else
@@ -305,7 +339,35 @@ public final class R212ForgeGuiInputProof {
                !r401Screen.nativeStateMatches(canonical,expected,lastRequestId))
                 throw new IllegalStateException("R401/R405 native owner receipt mismatch");
             ++r401Actions;
-            if(r401Actions==R401_SEQUENCE.length)stage=2;
+            if(r401Actions==currentFourSequence().length)stage=2;
+        } else if(r416Enabled() && stage==2 && ticks>=18) {
+            // The very same SprintObservationProbe JNI owner survives
+            // closing the GL11 UI and opening the real local world.
+            final R213NativeSprintBridge.Ack selection=
+                nativeSprint.snapshot("Anti Debuff");
+            if(selection.id!=1L || !selection.requested ||
+               selection.active || selection.generation!=0L ||
+               r401Screen.actionCount()!=1 || lastRequestId!=1)
+                throw new IllegalStateException("R416 GUI owner selection not preserved");
+            for(R213NativeSprintBridge.Ack other:nativeSprint.expandedSnapshot())
+                if(!"Anti Debuff".equals(other.module) && other.requested)
+                    throw new IllegalStateException("R416 unrelated GUI module enabled");
+            r401Screen.fixtureVanillaEscape();
+            if(mc.currentScreen!=savedScreen)
+                throw new IllegalStateException("R416 vanilla screen not restored");
+            r401Screen=null;
+            // Do not close the selected native session here.
+            System.out.println("R416_SAME_JNI_OWNER_GUI_SELECTED_PASS "+
+                "id=1 canonical=Anti Debuff selected=true active=false");
+            stage=3;
+            mc.launchIntegratedServer("R416-local-only",
+                "R416 GUI-to-native singleplayer field acceptance",
+                new WorldSettings(416L,WorldSettings.GameType.CREATIVE,
+                    false,false,WorldType.FLAT));
+            System.out.println("R416_ISOLATED_SINGLEPLAYER_REQUESTED");
+        } else if(r416Enabled() && stage==3 && mc.theWorld!=null &&
+                  mc.thePlayer!=null) {
+            r416WorldTick(mc);
         } else if(stage==2 && ticks>=30) {
             for(R213NativeSprintBridge.Ack a:nativeSprint.expandedSnapshot())
                 if(a.requested || a.active || a.generation!=0)
