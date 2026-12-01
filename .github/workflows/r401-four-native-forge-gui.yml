@@ -1,4 +1,4 @@
-name: R405 real Forge 1.8.9 four-native GL11 GUI acceptance
+name: R406 real Forge 1.8.9 four-native GL11 and JNI runtime acceptance
 
 on:
   push:
@@ -9,6 +9,7 @@ on:
       - 'experimental/forge_gui189/src/main/java/dev/slinkywinky/forgegui/R213NativeSprintBridge.java'
       - 'experimental/forge_gui189/src/main/java/dev/slinkywinky/forgegui/R405NativeFourGl11.java'
       - 'src/r405_four_native_gl11_jni.cpp'
+      - 'tests/test_r406_native_four_wgl_jni.cpp'
       - 'CMakeLists.txt'
       - 'experimental/forge_gui189/build.gradle'
       - '.github/workflows/r401-four-native-forge-gui.yml'
@@ -80,8 +81,21 @@ jobs:
           java-version: '8'
       - name: Configure separate real native GUI bridge
         run: cmake -S . -B build-r405 -A x64 -DSLINKYWINKY_BUILD_JNI=ON
-      - name: Compile real Windows GL11 source-owner JNI bridge
-        run: cmake --build build-r405 --config Release --parallel 2 --target slinkywinky_r405_four_gui_overlay
+      - name: Compile R405 JNI and R406 actual WGL+Java8 runtime acceptance
+        run: cmake --build build-r405 --config Release --parallel 2 --target slinkywinky_r405_four_gui_overlay slinkywinky_r406_real_wgl_jni_tests
+      - name: Run real WGL source-paired native owner receipt roundtrip
+        shell: pwsh
+        run: |
+          ctest --test-dir build-r405 -C Release --output-on-failure -R '^r406_real_wgl_four_module_jni_roundtrip
+        shell: pwsh
+        run: |
+          $path='build-r405/Release/slinkywinky_r405_four_gui_overlay.dll'
+          if (!(Test-Path -LiteralPath $path)) { throw 'R405 JNI GL11 DLL absent' }
+          Get-FileHash -LiteralPath $path -Algorithm SHA256
+          Write-Host 'R405_WIN_X64_FOUR_NATIVE_SOURCE_GL11_JNI_BUILD_PASS'
+
+          if ($LASTEXITCODE -ne 0) { throw 'R406 actual JNI eight-switch roundtrip failed' }
+          Write-Host 'R406_REAL_WGL_JAVA8_JNI_PAIRED_SOURCE_EIGHT_CLICK_PASS'
       - name: Check isolated four-native GL11 DLL
         shell: pwsh
         run: |
