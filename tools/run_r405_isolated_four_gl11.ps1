@@ -71,10 +71,17 @@ Write-Output 'R405_REAL_FORGE_189_TEST_START'
 if ($LASTEXITCODE -ne 0) {
     throw ('R405 Forge test run failed. See ' + $log)
 }
-$passMarker = 'R405_REAL_FORGE189_GL11_PAIRED_FOUR_NATIVE_SWITCH_PASS'
-$exitMarker = 'R401_ISOLATED_CLIENT_CLEAN_SHUTDOWN'
-$text = Get-Content -LiteralPath $log -Raw
-if (!$text.Contains($passMarker) -or !$text.Contains($exitMarker)) {
-    throw ('R405 did not prove paired GUI ACK and clean restored shutdown. See ' + $log)
+# R410: use the same strict, 8-request, source-shaped real Forge trace
+# validator as CI. Two success strings alone cannot prove click ordering,
+# canonical identities, requested-state transitions or complete cleanup.
+$verifier = Join-Path $root 'tests\verify_r409_real_forge_four_gl11.py'
+if (!(Test-Path -LiteralPath $verifier)) {
+    throw 'R410 local acceptance parser missing'
 }
-Write-Output ('R405_ISOLATED_GL11_E2E_PASS log=' + $log)
+& python -B $verifier --selftest
+if ($LASTEXITCODE -ne 0) { throw 'R410 parser negative controls failed' }
+& python -B $verifier --log $log
+if ($LASTEXITCODE -ne 0) {
+    throw ('R410 actual GUI source-owner proof rejected. See ' + $log)
+}
+Write-Output ('R410_ISOLATED_ACTUAL_FORGE189_GL11_E2E_PASS log=' + $log)
