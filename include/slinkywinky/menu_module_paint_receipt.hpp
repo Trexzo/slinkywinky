@@ -98,9 +98,10 @@ inline bool apply_all_native_owner_paint_receipts(
                 selected=&state;
             }
         }
-        // A visible GUI row without a corresponding native owner snapshot
-        // is not an implemented control for this render epoch.
-        if(!selected)continue;
+        // R402.1: opted-in whole-owner paint requires a state for every
+        // visible native capability. Otherwise a legacy profile-preview
+        // switch could appear interactive without any owner receipt.
+        if(!selected)return false;
         if(selected->world_generation!=source->world_generation ||
            (selected->active_in_world &&
             (!selected->requested_enabled || !source->world_ready)))
