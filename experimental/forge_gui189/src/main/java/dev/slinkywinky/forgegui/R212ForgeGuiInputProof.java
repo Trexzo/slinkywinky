@@ -551,6 +551,35 @@ public final class R212ForgeGuiInputProof {
             r416AssertDeniedUnchanged(port,r416SourceReceipt(),true,
                 "R390 module is not selected");
             System.out.println("R418_IN_WORLD_GUI_DISABLED_ACTION_DENIED_PASS");
+            // Deny the reused world GUI request id and a foreign module
+            // before JNI mutation. The true next request id=3 remains free.
+            boolean reusedDenied=false,foreignDenied=false;
+            try {
+                nativeSprint.requestWorld(
+                    2L,"Anti Debuff",true,1L);
+            } catch(IllegalStateException expected) {
+                reusedDenied=expected.getMessage()!=null &&
+                    expected.getMessage().contains(
+                        "R418 rejected foreign or out-of-order");
+            }
+            try {
+                nativeSprint.requestWorld(
+                    3L,"Sprint",true,1L);
+            } catch(IllegalStateException expected) {
+                foreignDenied=expected.getMessage()!=null &&
+                    expected.getMessage().contains(
+                        "R418 rejected foreign or out-of-order");
+            }
+            final SprintObservationProbe.ControlState stillOff=
+                shared.moduleState(SprintObservationProbe.ANTI_DEBUFF);
+            if(!reusedDenied || !foreignDenied ||
+               stillOff.requestedEnabled || stillOff.activeInWorld ||
+               stillOff.worldGeneration!=1L)
+                throw new IllegalStateException(
+                    "R418 rejected GUI input altered native owner state");
+            System.out.println(
+                "R418_DUPLICATE_OR_FOREIGN_WORLD_REQUESTS_DENIED_PASS "+
+                "reused_id=2 foreign=Sprint native_state=OFF");
             break;
         }
         case 5: {
@@ -627,6 +656,19 @@ public final class R212ForgeGuiInputProof {
         }
         if(mc.currentScreen!=null)
             throw new IllegalStateException("R418 vanilla world screen not restored");
+        // A prior GuiScreen object must not retain authority to mint a
+        // second mouse click once Minecraft has closed that screen.
+        boolean closedScreenDenied=false;
+        try {screen.fixtureClick();}
+        catch(IllegalStateException refused) {
+            closedScreenDenied=refused.getMessage()!=null &&
+                refused.getMessage().contains(
+                    "R418 stale/foreign in-world source GUI input");
+        }
+        if(!closedScreenDenied)
+            throw new IllegalStateException(
+                "R418 stale closed screen accepted a second mouse click");
+        System.out.println("R418_CLOSED_WORLD_GUI_STALE_MOUSE_DENIED_PASS id="+id);
         final SprintObservationProbe.ControlState state=
             nativeSprint.retainedLocalWorldSession().moduleState(
                 SprintObservationProbe.ANTI_DEBUFF);
