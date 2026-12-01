@@ -9,6 +9,7 @@
 #include <jni.h>
 #include <array>
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <iostream>
 #include <stdexcept>
