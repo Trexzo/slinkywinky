@@ -55,8 +55,8 @@ jobs:
         run: |
           set -euo pipefail
           gradle --no-daemon -p experimental/forge_gui189 compileJava --stacktrace
-          compiled=experimental/forge_gui189/build/classes/main/dev/slinkywinky/forgegui
-          test -f "$compiled/R212ForgeGuiInputProof.class"
-          test -f "$compiled/R212ForgeGuiInputProof$$R401FourNativeScreen.class"
-          test -f "$compiled/R213NativeSprintBridge.class"
+          find experimental/forge_gui189/build -type f -name '*.class' > r401-compiled-classes.txt
+          grep -Eq '/R212ForgeGuiInputProof[.]class$' r401-compiled-classes.txt
+          grep -Eq '/R212ForgeGuiInputProof[$]R401FourNativeScreen[.]class$' r401-compiled-classes.txt
+          grep -Eq '/R213NativeSprintBridge[.]class$' r401-compiled-classes.txt
           echo R401_REAL_FORGE189_FOUR_NATIVE_GUISCREEN_JAVA8_COMPILE_PASS
