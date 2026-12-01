@@ -38,6 +38,9 @@ struct Session {
     // or module-action entitlement. The R405 title screen remains gen=0.
     std::uint64_t world_generation=0;
     bool world_read_only=false;
+    // R420: the world GL11 session is read-only until its own exact
+    // CI-only source-input admission; the old title JNI stays blocked.
+    bool world_source_control=false;
     std::uint64_t held_source_sequence=0;
     std::uint64_t held_ms=0;
     std::size_t held_index=67u;
@@ -487,6 +490,7 @@ Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePublishWorld(
         JNIEnv*,jclass,jlong sequence,jlong generation,
         jint requested,jint active) {
     if(!owned() || !owner_session->world_read_only ||
+       owner_session->world_source_control ||
        owner_session->pending_id ||
        owner_session->held_source_sequence ||
        !world_masks_valid(sequence,generation,requested,active) ||
@@ -548,5 +552,195 @@ Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeCloseWorld(
     owner_session->feed.retire();
     owner_session.reset();
     return closed?JNI_TRUE:JNI_FALSE;
+}
+// R420: the original-style GL11 world menu, NOT a vanilla GuiButton,
+// authenticates a paired source-stamped click against its actual WGL paint.
+// The receipt remains an untrusted request until the SAME R418 Java/JNI
+// module manager separately acknowledges it. No C++ gameplay field writes.
+extern "C" JNIEXPORT jboolean JNICALL
+Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeEnableWorldSourceInput(
+        JNIEnv*,jclass) {
+    if(!owned() || !owner_session->world_read_only ||
+       owner_session->world_source_control ||
+       owner_session->configured || owner_session->pending_id ||
+       owner_session->world_generation!=1u ||
+       owner_session->held_source_sequence)
+        return JNI_FALSE;
+    owner_session->world_source_control=true;
+    return JNI_TRUE;
+}
+extern "C" JNIEXPORT jintArray JNICALL
+Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldSourcePoint(
+        JNIEnv* env,jclass,jint width,jint height) {
+    if(!owned() || !owner_session->world_read_only ||
+       !owner_session->world_source_control ||
+       owner_session->pending_id || owner_session->held_source_sequence)
+        return nullptr;
+    HGLRC gl=nullptr;HDC dc=nullptr;
+    if(!surface(width,height,gl,dc))return nullptr;
+    const auto* frame=painted(gl,dc,width,height);
+    if(!frame || frame->tab!=MenuTab::Visual)
+        return nullptr;
+    const auto panel=menu_panel_geometry(
+        width,height,frame->appearance.wide,
+        MenuPanelMode::CompactOverlay);
+    if(!panel)return nullptr;
+    constexpr std::size_t index=27u;
+    for(std::size_t i=0;i<frame->visible.size();++i) {
+        if(frame->visible[i].catalog_index!=index)continue;
+        const auto card=menu_module_card_rect(
+            *frame,panel->logical_width(),i);
+        if(card.y+card.height>
+           panel->logical_height()-menu_panel_padding)return nullptr;
+        const int px=static_cast<int>(std::lround(
+            panel->left+panel->scale*(card.x+card.width-
+            menu_card_inner_padding-menu_switch_width+20.0f)));
+        const int py=static_cast<int>(std::lround(
+            panel->top+panel->scale*(card.y+menu_card_inner_padding+10.0f)));
+        if(!matched(*frame,px,py,index))return nullptr;
+        const jint values[2]={px,py};
+        auto* output=env->NewIntArray(2);
+        if(output)env->SetIntArrayRegion(output,0,2,values);
+        return output;
+    }
+    return nullptr;
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldMouseDown(
+        JNIEnv*,jclass,jint width,jint height,jint px,jint py,jlong ms) {
+    if(!owned() || !owner_session->world_read_only ||
+       !owner_session->world_source_control ||
+       owner_session->pending_id || owner_session->held_source_sequence ||
+       ms<=0)return JNI_FALSE;
+    HGLRC gl=nullptr;HDC dc=nullptr;
+    if(!surface(width,height,gl,dc))return JNI_FALSE;
+    const auto* frame=painted(gl,dc,width,height);
+    if(!frame || frame->tab!=MenuTab::Visual ||
+       !matched(*frame,px,py,27u))return JNI_FALSE;
+    const auto source=owner_session->feed.latest();
+    if(!source || !source->world_ready ||
+       source->world_generation!=owner_session->world_generation ||
+       source->source_sequence!=owner_session->source_sequence ||
+       !make_module_arraylist_display(*source))return JNI_FALSE;
+    if(!owner_session->menu.focus_painted_native_toggle(
+            owner_session->feed,gl,dc,width,height,px,py,
+            owner_session->source_sequence) ||
+       !owner_session->mouse.press(
+           *frame,MenuPanelMode::CompactOverlay,px,py,
+           static_cast<std::uint64_t>(ms),true))
+        return JNI_FALSE;
+    owner_session->held_index=27u;
+    owner_session->held_tab=MenuTab::Visual;
+    owner_session->held_source_sequence=owner_session->source_sequence;
+    owner_session->held_ms=static_cast<std::uint64_t>(ms);
+    owner_session->held_gl=gl;
+    owner_session->held_dc=dc;
+    return JNI_TRUE;
+}
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldMouseUp(
+        JNIEnv* env,jclass,jint width,jint height,jint px,jint py,jlong ms) {
+    if(!owned() || !owner_session->world_read_only ||
+       !owner_session->world_source_control ||
+       !owner_session->held_source_sequence ||
+       owner_session->held_index!=27u ||
+       owner_session->held_tab!=MenuTab::Visual)return nullptr;
+    HGLRC gl=nullptr;HDC dc=nullptr;
+    if(!surface(width,height,gl,dc) || gl!=owner_session->held_gl ||
+       dc!=owner_session->held_dc || ms<=0 ||
+       static_cast<std::uint64_t>(ms)<=owner_session->held_ms) {
+        release_held();return nullptr;
+    }
+    const auto* frame=painted(gl,dc,width,height);
+    if(!frame || frame->tab!=MenuTab::Visual ||
+       owner_session->held_source_sequence!=owner_session->source_sequence ||
+       !matched(*frame,px,py,27u)) {
+        release_held();return nullptr;
+    }
+    const auto hit=owner_session->mouse.release(
+        *frame,MenuPanelMode::CompactOverlay,px,py,
+        static_cast<std::uint64_t>(ms),true);
+    const auto sourceSeq=owner_session->held_source_sequence;
+    release_held();
+    if(!hit || hit->kind!=MenuHitKind::Toggle ||
+       hit->catalog_index!=27u)return nullptr;
+    try {
+        if(!owner_session->menu.queue_painted_native_hit(
+                owner_session->handoff,owner_session->feed,
+                gl,dc,width,height,*hit,sourceSeq))
+            return nullptr;
+        const auto requested=owner_session->handoff.take_on_module_owner();
+        if(!requested ||
+           requested->observed_source_sequence!=sourceSeq ||
+           requested->world_generation!=owner_session->world_generation ||
+           requested->canonical_name!="Anti Debuff")
+            return nullptr;
+        owner_session->pending_id=requested->id;
+        owner_session->pending_index=27u;
+        owner_session->pending_target=requested->enable;
+        return tuple(env,{
+            static_cast<jlong>(requested->id),
+            requested->enable?1L:0L,
+            static_cast<jlong>(requested->observed_source_sequence),
+            static_cast<jlong>(requested->world_generation),
+            27L
+        });
+    } catch(...) {return nullptr;}
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldAck(
+        JNIEnv*,jclass,jlong sourceId,jlong sourceSequence,
+        jlong generation,jboolean requested,jboolean active) {
+    if(!owned() || !owner_session->world_read_only ||
+       !owner_session->world_source_control ||
+       sourceId<=0 || sourceSequence<2 || generation<=0 ||
+       owner_session->pending_id!=static_cast<std::uint64_t>(sourceId) ||
+       owner_session->pending_index!=27u ||
+       owner_session->pending_target!=(requested==JNI_TRUE) ||
+       requested!=active ||
+       static_cast<std::uint64_t>(sourceSequence)!=
+           owner_session->source_sequence ||
+       static_cast<std::uint64_t>(generation)!=
+           owner_session->world_generation ||
+       owner_session->source_sequence==
+           std::numeric_limits<std::uint64_t>::max())
+        return JNI_FALSE;
+    try {
+        const auto previous=owner_session->feed.latest();
+        if(!previous || !previous->world_ready ||
+           previous->source_sequence!=owner_session->source_sequence ||
+           previous->world_generation!=owner_session->world_generation ||
+           previous->modules.size()!=kNativeOwnerProbeNames.size())
+            return JNI_FALSE;
+        auto next=*previous;
+        const auto slot=std::find_if(
+            next.modules.begin(),next.modules.end(),
+            [](const ModuleArrayListState& row){
+                return row.canonical_name=="Anti Debuff";
+            });
+        if(slot==next.modules.end() ||
+           slot->requested_enabled==(requested==JNI_TRUE))
+            return JNI_FALSE;
+        slot->requested_enabled=requested==JNI_TRUE;
+        slot->active_in_world=active==JNI_TRUE;
+        next.source_sequence++;
+        if(!owner_session->handoff.acknowledge_on_module_owner(
+                static_cast<std::uint64_t>(sourceId),next,
+                owner_session->feed))
+            return JNI_FALSE;
+        owner_session->source_sequence=next.source_sequence;
+        owner_session->pending_id=0;
+        owner_session->pending_index=67u;
+        return JNI_TRUE;
+    } catch(...) {return JNI_FALSE;}
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldCancel(
+        JNIEnv*,jclass) {
+    if(!owned() || !owner_session->world_read_only ||
+       !owner_session->world_source_control ||
+       owner_session->pending_id)return JNI_FALSE;
+    release_held();
+    return JNI_TRUE;
 }
 #endif
