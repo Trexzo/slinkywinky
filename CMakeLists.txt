@@ -654,6 +654,14 @@ if(BUILD_TESTING)
     PRIVATE slinkywinky_core)
   add_test(NAME r263_module_control_capabilities_67_66
     COMMAND slinkywinky_r263_module_capability_tests)
+  # R399: the exact source-painted GL11 switch state is derived from the
+  # independently published native owner's four canonical module receipts.
+  add_executable(slinkywinky_r399_native_menu_paint_tests
+    tests/test_r399_native_menu_paint_receipt.cpp)
+  target_link_libraries(slinkywinky_r399_native_menu_paint_tests
+    PRIVATE slinkywinky_core)
+  add_test(NAME r399_four_native_switch_source_paint_receipt
+    COMMAND slinkywinky_r399_native_menu_paint_tests)
   # R265: render-neutral, versioned 67-row roster with source provenance,
   # preserving the actual three native-owner states and unknown slots.
   add_executable(slinkywinky_r265_runtime_roster_tests
