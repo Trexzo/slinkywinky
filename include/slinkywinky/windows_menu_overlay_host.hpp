@@ -44,6 +44,12 @@ public:
               MenuGL11Mode mode,const MenuNavigation* navigation,
               const ModuleArrayListFeed& source,std::string_view canonical,
               std::uint64_t expected_source_sequence);
+    // R402: single native publication epoch renders up to four requested
+    // switches across the actual visible tab, without local preview writes.
+    bool draw(const MenuState& menu,const MenuProfileBridge* profile,
+              MenuGL11Mode mode,const MenuNavigation* navigation,
+              const ModuleArrayListFeed& source,
+              std::uint64_t expected_source_sequence);
     // R208: render ONLY a validated owner-published module-state feed.
     // No ClickGUI preview flags and no synthetic active toggles.
     bool draw_active_modules(const ModuleArrayListFeed& feed);
