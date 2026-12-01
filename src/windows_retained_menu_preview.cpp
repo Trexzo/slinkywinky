@@ -115,6 +115,13 @@ std::optional<float> color_hsl_ratio_at(
 WglRetainedMenuPreview::WglRetainedMenuPreview()
     : profile_(menu_),navigation_(menu_,profile_),
       owner_(std::this_thread::get_id()) {}
+bool WglRetainedMenuPreview::configure_compact_before_first_draw(
+        bool compact) noexcept {
+    if(!owner_thread() || active_ || drawn_frames_!=0 ||
+       menu_.modal_input_owned())return false;
+    menu_.set_compact(compact);
+    return true;
+}
 bool WglRetainedMenuPreview::owner_thread() const noexcept {
     return owner_==std::this_thread::get_id();
 }
