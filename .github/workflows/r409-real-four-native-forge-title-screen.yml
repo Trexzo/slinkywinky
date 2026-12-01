@@ -60,7 +60,10 @@ jobs:
               throw "R409 actual native source missing: $needed"
             }
           }
-          $game=Join-Path $env:RUNNER_TEMP ("slinkywinky-r212-gui-r409-"+$env:GITHUB_RUN_ID)
+          # Java 8's java.io.tmpdir is rooted in the OS TEMP location,
+          # not necessarily GitHub's separate RUNNER_TEMP directory.
+          $tempRoot=[System.IO.Path]::GetFullPath($env:TEMP)
+          $game=Join-Path $tempRoot ("slinkywinky-r212-gui-r409-"+$env:GITHUB_RUN_ID)
           New-Item -ItemType Directory -Force -Path $game | Out-Null
           $env:SLINKYWINKY_R401_FOUR_GUI_AUTO_TEST='1'
           $env:SLINKYWINKY_R405_FOUR_GL11_TEST='1'
@@ -85,7 +88,7 @@ jobs:
           name: r409-actual-forge189-source-gl11-receipts
           path: |
             r409-real-minecraft-189-four-source.log
-            ${{ runner.temp }}/slinkywinky-r212-gui-r409-${{ github.run_id }}/logs/
-            ${{ runner.temp }}/slinkywinky-r212-gui-r409-${{ github.run_id }}/crash-reports/
+            r409-isolated-game-logs/
+            r409-isolated-game-crash-reports/
           if-no-files-found: warn
           retention-days: 7
