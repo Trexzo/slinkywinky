@@ -278,6 +278,26 @@ bool WglRetainedMenuPreview::queue_focused_runtime_toggle(
     return handoff.request_focused_toggle(
         menu_,navigation_,source,expected_source_sequence);
 }
+// R404: the preexisting navigation-only queue is retained for legacy
+// isolated trials; this stricter path binds a real paired mouse release
+// to the actual retained GL11 source state before entering the owner queue.
+bool WglRetainedMenuPreview::queue_painted_native_hit(
+        GuiModuleControlHandoff& handoff,
+        const ModuleArrayListFeed& source,HGLRC context,HDC dc,
+        unsigned width,unsigned height,const MenuHit& released,
+        std::uint64_t expected_source_sequence) {
+    if(!owner_thread() || !active_ || !last_drawn_frame_ ||
+       expected_source_sequence==0 ||
+       menu_.modal_input_owned() || pointer_gesture_.pending() ||
+       !context || !dc || context!=context_ || dc!=dc_ ||
+       width!=width_ || height!=height_ ||
+       wglGetCurrentContext()!=context || wglGetCurrentDC()!=dc ||
+       !exact_current_viewport(width,height))
+        return false;
+    return handoff.request_painted_native_toggle(
+        menu_,navigation_,source,*last_drawn_frame_,released,
+        expected_source_sequence);
+}
 bool WglRetainedMenuPreview::apply(MenuNavAction action) {
     // Refuse while a popup owns input, before discarding painted hit
     // geometry. A rejected background command cannot poison popup clicks.
