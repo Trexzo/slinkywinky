@@ -654,6 +654,17 @@ if(BUILD_TESTING)
     PRIVATE slinkywinky_core)
   add_test(NAME r263_module_control_capabilities_67_66
     COMMAND slinkywinky_r263_module_capability_tests)
+  # R413: always-on, merged-branch regression. The optional historical
+  # R267 exact-PR2 integration test is NOT built in ordinary CI, so enforce
+  # the immutable R211 native vector length and identity here as well.
+  add_executable(slinkywinky_r413_combined_owner_abi_tests
+    tests/test_r413_combined_owner_abi.cpp)
+  target_link_libraries(slinkywinky_r413_combined_owner_abi_tests
+    PRIVATE slinkywinky_core)
+  target_compile_features(slinkywinky_r413_combined_owner_abi_tests
+    PRIVATE cxx_std_17)
+  add_test(NAME r413_combined_legacy_three_plus_three_abi
+    COMMAND slinkywinky_r413_combined_owner_abi_tests)
   # R399: the exact source-painted GL11 switch state is derived from the
   # independently published native owner's four canonical module receipts.
   add_executable(slinkywinky_r399_native_menu_paint_tests
