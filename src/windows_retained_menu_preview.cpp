@@ -305,6 +305,63 @@ bool WglRetainedMenuPreview::queue_painted_native_hit(
         menu_,navigation_,source,*last_drawn_frame_,released,
         expected_source_sequence);
 }
+// R407: native pointer source determines focus, not the pre-click keyboard
+// selection. A visible, immutable, source-owned switch may be selected on
+// physical Down; all other source rows and UI controls remain unaffected.
+// This doesn't dispatch a toggle: the paired Up still needs R404 admission.
+bool WglRetainedMenuPreview::focus_painted_native_toggle(
+        const ModuleArrayListFeed& source,HGLRC context,HDC dc,
+        unsigned width,unsigned height,int client_x,int client_y,
+        std::uint64_t expected_source_sequence) {
+    if(!owner_thread() || !active_ || !last_drawn_frame_ ||
+       expected_source_sequence==0 ||
+       menu_.modal_input_owned() || pointer_gesture_.pending() ||
+       !context || !dc || context!=context_ || dc!=dc_ ||
+       width!=width_ || height!=height_ ||
+       wglGetCurrentContext()!=context || wglGetCurrentDC()!=dc ||
+       !exact_current_viewport(width,height))
+        return false;
+    const auto hit=hit_test_menu(
+        *last_drawn_frame_,MenuPanelMode::CompactOverlay,
+        client_x,client_y);
+    if(!hit || hit->kind!=MenuHitKind::Toggle ||
+       hit->tab!=menu_.tab())return false;
+    const auto& catalog=official_module_catalog();
+    if(hit->catalog_index>=catalog.size() ||
+       module_control_capability(
+           catalog[hit->catalog_index].name)!=
+           ModuleControlCapability::NativeOwnerProbe)
+        return false;
+    const auto latest=source.latest();
+    if(!latest ||
+       latest->source_sequence!=expected_source_sequence ||
+       !make_module_arraylist_display(*latest))return false;
+    const MenuNativeOwnerPaint* receipt=nullptr;
+    for(const auto& row:last_drawn_frame_->native_owner_paint) {
+        if(row.source_sequence!=expected_source_sequence ||
+           row.world_generation!=latest->world_generation)return false;
+        if(row.catalog_index==hit->catalog_index) {
+            if(receipt)return false;
+            receipt=&row;
+        }
+    }
+    if(!receipt)return false;
+    const auto matching=std::find_if(
+        latest->modules.begin(),latest->modules.end(),
+        [&catalog,&hit](const ModuleArrayListState& state) {
+            return state.canonical_name==
+                catalog[hit->catalog_index].name;
+        });
+    if(matching==latest->modules.end() ||
+       matching->requested_enabled!=receipt->requested_enabled ||
+       matching->world_generation!=receipt->world_generation)
+        return false;
+    // Focus is a scalar, not a layout mutation. The MenuMouseGesture still
+    // independently requires identical press/release source frames.
+    return navigation_.focus_visible_row(hit->catalog_index) &&
+        navigation_.visible_focus()==
+            std::optional<std::size_t>(hit->catalog_index);
+}
 bool WglRetainedMenuPreview::apply(MenuNavAction action) {
     // Refuse while a popup owns input, before discarding painted hit
     // geometry. A rejected background command cannot poison popup clicks.
