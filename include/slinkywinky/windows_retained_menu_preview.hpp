@@ -38,6 +38,10 @@ class GuiModuleControlHandoff;
 class WglRetainedMenuPreview final {
 public:
     WglRetainedMenuPreview();
+    // R405: isolated JNI source-only compact row geometry must be selected
+    // BEFORE the first WGL frame, never while a click or render is active.
+    // The existing R214 Sprint-preview default remains unchanged.
+    bool configure_compact_before_first_draw(bool compact) noexcept;
     // R185: rejected same-owner WGL paints revoke prior hit geometry and
     // cancel held preview gestures. Foreign-thread calls never mutate owner.
     bool draw(HGLRC context,HDC dc,unsigned width,unsigned height);
