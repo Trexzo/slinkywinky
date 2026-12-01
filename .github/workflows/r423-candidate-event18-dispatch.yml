@@ -1,0 +1,33 @@
+name: R423 candidate event18 dispatcher static verifier
+on:
+  push:
+    branches:
+      - reconstruction/r423-candidate-dispatch-static
+      - integration/r395-gui-gameplay-staging
+    paths:
+      - '.github/workflows/r423-candidate-event18-dispatch.yml'
+      - 'tools/verify_r423_candidate_dispatcher.py'
+      - 'docs/R423_CANDIDATE_EVENT18_DISPATCHER.md'
+  pull_request:
+    paths:
+      - '.github/workflows/r423-candidate-event18-dispatch.yml'
+      - 'tools/verify_r423_candidate_dispatcher.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  negative-controls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Static parser tampering regressions
+        run: python3 tools/verify_r423_candidate_dispatcher.py --selftest
+      - name: Refuse redistribution of the user-owned candidate DLL
+        shell: bash
+        run: |
+          if [ -f "decrypted files/slinky.dll" ] || [ -f "slinky.dll" ]; then
+            echo "R423 candidate DLL must not be published"
+            exit 1
+          fi
+          echo "R423_NO_CANDIDATE_BINARY_REDISTRIBUTION_PASS"
