@@ -157,18 +157,23 @@ private:
             const NativeOwner& native,std::uint64_t sequence,bool world_ready) {
         if(sequence==0)return std::nullopt;
         const auto original=native.control_states();
-        if(!original || original->size()!=3u)return std::nullopt;
+        // R398: native R211's three-row wire ABI is immutable even when
+        // the GUI capability catalogue grows additional JNI probes.
+        constexpr auto& names=kLegacyThreeOwnerNames;
+        static_assert(names.size()==3u,
+            "Legacy R211/R246 source snapshot ABI must stay three states");
+        if(!original || original->size()!=names.size())return std::nullopt;
         const std::uint64_t generation=native.generation();
         if(world_ready && generation==0u)return std::nullopt;
         // R263: same canonical order/availability contract as the GUI.
         // An offline-policy or preview-only name can never be silently
         // admitted through this three-module native owner.
-        constexpr auto& names=kNativeOwnerProbeNames;
+
         ModuleArrayListSnapshot copy;
         copy.source_sequence=sequence;
         copy.world_generation=generation;
         copy.world_ready=world_ready;
-        copy.modules.reserve(3u);
+        copy.modules.reserve(names.size());
         for(std::size_t i=0;i<names.size();++i) {
             const auto& state=(*original)[i];
             if(std::string_view(state.canonical_name)!=names[i] ||
