@@ -19,6 +19,8 @@ on:
       - 'src/windows_retained_menu_preview.cpp'
       - 'src/r214_forge_gui_overlay_jni.cpp'
       - 'tests/test_r399_native_menu_paint_receipt.cpp'
+      - 'tests/test_r402_multi_native_paint.cpp'
+      - 'CMakeLists.txt'
       - 'tests/test_r263_module_control_capabilities.cpp'
       - '.github/workflows/r399-native-control-acceptance.yml'
   workflow_dispatch:
@@ -68,5 +70,5 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ctest --test-dir build -C Release --output-on-failure             -R '^(r399_four_native_switch_source_paint_receipt|r246_native_three_module_owner_snapshot_and_gui_ack|r210_gui_module_request_ack_owner_lifecycle|r263_module_control_capabilities_67_66)$'
-          echo 'R399_FOUR_NATIVE_SWITCH_SOURCE_AND_LEGACY_ABI_CTEST_PASS'
+          ctest --test-dir build -C Release --output-on-failure             -R '^(r399_four_native_switch_source_paint_receipt|r402_four_native_switches_one_source_epoch|r246_native_three_module_owner_snapshot_and_gui_ack|r210_gui_module_request_ack_owner_lifecycle|r263_module_control_capabilities_67_66)$'
+          echo 'R402_FOUR_NATIVE_SWITCH_BATCH_AND_LEGACY_ABI_CTEST_PASS'
