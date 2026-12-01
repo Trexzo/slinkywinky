@@ -105,8 +105,25 @@ static void roundtrip(std::string_view name,MenuTab tab) {
     CHECK(release && release->kind==MenuHitKind::Toggle &&
           release->catalog_index==index);
 
+    // R404: a real source-shaped release must match its exact painted
+    // canonical native owner and the still-current authoritative epoch.
     GuiModuleControlHandoff handoff;
-    CHECK(handoff.request_focused_toggle(menu,nav,feed,123u));
+    auto noReceipt=*frame;
+    noReceipt.native_owner_paint.clear();
+    CHECK(!handoff.request_painted_native_toggle(
+        menu,nav,feed,noReceipt,*release,123u));
+    auto forged=*release;
+    forged.catalog_index=(index+1u)%official_module_catalog().size();
+    CHECK(!handoff.request_painted_native_toggle(
+        menu,nav,feed,*frame,forged,123u));
+    CHECK(!handoff.request_painted_native_toggle(
+        menu,nav,feed,*frame,*release,122u));
+    auto fakeWorld=*frame;
+    fakeWorld.native_owner_paint.front().world_generation=9u;
+    CHECK(!handoff.request_painted_native_toggle(
+        menu,nav,feed,fakeWorld,*release,123u));
+    CHECK(handoff.request_painted_native_toggle(
+        menu,nav,feed,*frame,*release,123u));
     CHECK(handoff.view().request &&
           handoff.view().request->canonical_name==name &&
           !handoff.view().request->enable);
