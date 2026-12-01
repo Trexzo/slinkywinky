@@ -410,8 +410,9 @@ Java_dev_slinkywinky_forgegui_R214NativeMenuOverlay_nativeMouseUp(
     const auto sequence=session->mouse_source_sequence;
     cancel_source();
     try {
-        if(!session->menu.queue_focused_runtime_toggle(
-            session->handoff,session->feed,gl,dc,width,height,sequence))
+        if(!session->menu.queue_painted_native_hit(
+            session->handoff,session->feed,gl,dc,width,height,
+            *released,sequence))
             return nullptr;
         const auto request=session->handoff.take_on_module_owner();
         if(!request || request->canonical_name!="Sprint" ||
