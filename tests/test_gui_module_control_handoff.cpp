@@ -1,4 +1,5 @@
 #include "slinkywinky/gui_module_control_handoff.hpp"
+#include "slinkywinky/module_control_capabilities.hpp"
 #include "slinkywinky/menu.hpp"
 #include "slinkywinky/menu_navigation.hpp"
 #include "slinkywinky/menu_profile.hpp"
@@ -67,6 +68,69 @@ static void r245_three_module_request_fixture(const char* name,
     CHECK(admit_on_worker(disable,feed,source,true));
     CHECK(make_module_arraylist_display(*feed.latest())->active_names.empty());
     CHECK(menu.preview_enabled(catalog_index)); // preview stays inert
+}
+
+
+static void r397_anti_debuff_native_gui_request_fixture() {
+    // Real recovered Visual-tab focus / GUI handoff, not a fabricated
+    // presentation flag. Minecraft field writes are not part of this test.
+    MenuState menu;
+    MenuProfileBridge profile(menu);
+    MenuNavigation nav(menu,profile);
+    CHECK(nav.select_tab(MenuTab::Visual));
+    const auto& original=official_module_catalog();
+    std::size_t visualIndex=original.size();
+    for(std::size_t i=0;i<original.size();++i)
+        if(std::string_view(original[i].name)=="Anti Debuff") {
+            visualIndex=i;
+            CHECK(original[i].tab==MenuTab::Visual);
+            break;
+        }
+    CHECK(visualIndex<original.size());
+    for(std::size_t steps=0;steps<original.size() &&
+        (!nav.visible_focus() || *nav.visible_focus()!=visualIndex);++steps)
+        CHECK(nav.apply(MenuNavAction::NextRow));
+    CHECK(nav.visible_focus() && *nav.visible_focus()==visualIndex);
+    CHECK(module_control_capability("Anti Debuff")==
+          ModuleControlCapability::NativeOwnerProbe);
+    ModuleArrayListSnapshot source;
+    source.source_sequence=370u;
+    source.world_generation=37u;
+    source.world_ready=true;
+    source.modules={{"Anti Debuff",false,false,37u}};
+    ModuleArrayListFeed feed;
+    CHECK(feed.publish(source));
+
+    GuiModuleControlHandoff enable;
+    CHECK(enable.request_focused_toggle(menu,nav,feed,370u));
+    CHECK(enable.view().request &&
+          enable.view().request->canonical_name=="Anti Debuff" &&
+          enable.view().request->enable &&
+          enable.view().request->observed_source_sequence==370u);
+    CHECK(make_module_arraylist_display(*feed.latest())->active_names.empty());
+    // GUI thread alone cannot fabricate the owner acknowledgement.
+    CHECK(!enable.acknowledge_on_module_owner(
+        enable.view().request->id,source,feed));
+    source.source_sequence=371u;
+    source.modules[0].requested_enabled=true;
+    source.modules[0].active_in_world=true;
+    CHECK(admit_on_worker(enable,feed,source,true));
+    const auto display=make_module_arraylist_display(*feed.latest());
+    CHECK(display && display->active_names.size()==1u &&
+          display->active_names.front()=="Anti Debuff");
+    CHECK(enable.view().phase==GuiModuleControlPhase::Acknowledged);
+
+    GuiModuleControlHandoff disable;
+    CHECK(disable.request_focused_toggle(menu,nav,feed,371u));
+    CHECK(disable.view().request &&
+          disable.view().request->canonical_name=="Anti Debuff" &&
+          !disable.view().request->enable);
+    source.source_sequence=372u;
+    source.modules[0].requested_enabled=false;
+    source.modules[0].active_in_world=false;
+    CHECK(admit_on_worker(disable,feed,source,true));
+    CHECK(make_module_arraylist_display(*feed.latest())->active_names.empty());
+    CHECK(disable.view().phase==GuiModuleControlPhase::Acknowledged);
 }
 
 int main() {
@@ -214,5 +278,7 @@ int main() {
         unsupported,unsupportedNav,unsupportedFeed));
     CHECK(unsupportedControl.view().phase==GuiModuleControlPhase::Idle);
     std::cout<<"R245_THREE_MODULE_SOURCE_GUI_REQUEST_AND_ACK_PASS\n";
+    r397_anti_debuff_native_gui_request_fixture();
+    std::cout<<"R397_ANTI_DEBUFF_REAL_GUI_REQUEST_ACK_PASS\\n";
     std::cout<<"R245_OTHER_MODULES_REMAIN_PREVIEW_ONLY_PASS\n";
 }
