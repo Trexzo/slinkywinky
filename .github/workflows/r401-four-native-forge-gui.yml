@@ -1,4 +1,4 @@
-name: R401 real Forge 1.8.9 four-native GUI compile and safeguards
+name: R405 real Forge 1.8.9 four-native GL11 GUI compile and safeguards
 
 on:
   push:
@@ -7,6 +7,9 @@ on:
     paths:
       - 'experimental/forge_gui189/src/main/java/dev/slinkywinky/forgegui/R212ForgeGuiInputProof.java'
       - 'experimental/forge_gui189/src/main/java/dev/slinkywinky/forgegui/R213NativeSprintBridge.java'
+      - 'experimental/forge_gui189/src/main/java/dev/slinkywinky/forgegui/R405NativeFourGl11.java'
+      - 'src/r405_four_native_gl11_jni.cpp'
+      - 'CMakeLists.txt'
       - 'experimental/forge_gui189/build.gradle'
       - '.github/workflows/r401-four-native-forge-gui.yml'
   workflow_dispatch:
@@ -48,6 +51,10 @@ jobs:
           grep -Fq 'loaded=clazz.newInstance()' "$owner"
           grep -Fq 'nativeModuleControlState' java/dev/slinkywinky/SprintObservationProbe.java
           grep -Fq 'SLINKYWINKY_R401_FOUR_GUI_AUTO_TEST' "$gradle"
+          grep -Fq 'SLINKYWINKY_R405_FOUR_GL11_TEST' "$gradle"
+          grep -Fq 'slinkywinky.r405FourNativeGl11' "$proof"
+          grep -Fq 'R405_REAL_FORGE189_GL11_PAIRED_FOUR_NATIVE_SWITCH_PASS' "$proof"
+          grep -Fq 'r405PaintedSourceRequest' "$proof"
           grep -Fq 'fourAutoProof && (manualProof || gl11Proof || mouseAutoProof)' "$gradle"
           echo R401_FOUR_NATIVE_GUIScreen_TEMP_ONLY_SOURCE_GATES_PASS
       - name: Compile real Forge 1.8.9 GUI without native mock mode
@@ -58,5 +65,37 @@ jobs:
           find experimental/forge_gui189/build -type f -name '*.class' > r401-compiled-classes.txt
           grep -Eq '/R212ForgeGuiInputProof[.]class$' r401-compiled-classes.txt
           grep -Eq '/R212ForgeGuiInputProof[$]R401FourNativeScreen[.]class$' r401-compiled-classes.txt
-          grep -Eq '/R213NativeSprintBridge[.]class$' r401-compiled-classes.txt
+          grep -Eq '/R213NativeSprintBridge[.]class
           echo R401_REAL_FORGE189_FOUR_NATIVE_GUISCREEN_JAVA8_COMPILE_PASS
+ r401-compiled-classes.txt
+          grep -Eq '/R405NativeFourGl11[.]class
+          echo R401_REAL_FORGE189_FOUR_NATIVE_GUISCREEN_JAVA8_COMPILE_PASS
+ r401-compiled-classes.txt
+          grep -Eq '/R405NativeFourGl11[$]Request[.]class
+          echo R401_REAL_FORGE189_FOUR_NATIVE_GUISCREEN_JAVA8_COMPILE_PASS
+ r401-compiled-classes.txt
+          grep -Eq '/R405NativeFourGl11[$]View[.]class
+          echo R401_REAL_FORGE189_FOUR_NATIVE_GUISCREEN_JAVA8_COMPILE_PASS
+ r401-compiled-classes.txt
+          echo R401_REAL_FORGE189_FOUR_NATIVE_GUISCREEN_JAVA8_COMPILE_PASS
+
+  r405-windows-x64-real-gl11-jni-build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Configure separate real native GUI bridge
+        run: cmake -S . -B build-r405 -A x64 -DSLINKYWINKY_BUILD_JNI=ON
+      - name: Compile real Windows GL11 source-owner JNI bridge
+        run: cmake --build build-r405 --config Release --parallel 2 --target slinkywinky_r405_four_gui_overlay
+      - name: Check isolated four-native GL11 DLL
+        shell: pwsh
+        run: |
+          $path='build-r405/Release/slinkywinky_r405_four_gui_overlay.dll'
+          if (!(Test-Path -LiteralPath $path)) { throw 'R405 JNI GL11 DLL absent' }
+          Get-FileHash -LiteralPath $path -Algorithm SHA256
+          Write-Host 'R405_WIN_X64_FOUR_NATIVE_SOURCE_GL11_JNI_BUILD_PASS'
