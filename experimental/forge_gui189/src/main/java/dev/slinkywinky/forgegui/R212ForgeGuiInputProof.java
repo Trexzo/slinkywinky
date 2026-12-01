@@ -785,10 +785,16 @@ public final class R212ForgeGuiInputProof {
                v.active("Anti Debuff")!=expected)
                 throw new IllegalStateException(
                     "R419 painted world switch differs from native JNI owner");
+            if(!accepted) {
+                worldGl11.verifyWorldFeedIsolation();
+                System.out.println("R419_REPLAY_FOREIGN_GENERATION_AND_FORGED_ACTIVE_DENIED_PASS "+
+                    "id="+requestId+" sequence="+v.sequence);
+            }
             System.out.println("R419_REAL_IN_WORLD_GL11_SNAPSHOT_PASS "+
                 "id="+requestId+" phase="+(accepted?"after":"before")+
                 " requested="+expected+" active="+expected+
-                " generation=1 source=jni_world_snapshot");
+                " generation=1 sequence="+v.sequence+
+                " source=jni_world_snapshot");
         }
         @Override public void onGuiClosed() {
             if(worldGl11!=null) {
