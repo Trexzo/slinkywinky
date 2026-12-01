@@ -1,6 +1,7 @@
 #include "slinkywinky/menu_settings_vertical.hpp"
 #include "slinkywinky/menu_setting_layout.hpp"
 #include "slinkywinky/menu_hit_test.hpp"
+#include "slinkywinky/module_control_capabilities.hpp"
 #include "slinkywinky/menu_profile.hpp"
 #include "slinkywinky/menu_visual_geometry.hpp"
 #include "slinkywinky/menu_expander_geometry.hpp"
@@ -420,8 +421,21 @@ std::optional<MenuHit> hit_test_menu(
             return std::nullopt; // headings and body are never actions
         }
         if(y>=rect.y+body)continue;
-        const bool implemented=
-            index<catalog.size() && module_has_profile_setting(index);
+        // R399: beyond the original eight local profile switches, only
+        // a source-fed, separately admitted native owner receipt may make a
+        // reconstructed module switch hittable. The ordinary preview frame
+        // has no receipts, so it remains inert and cannot dispatch actions.
+        const bool nativeOwned=frame.native_owner_paint.size()<=4u &&
+            index<catalog.size() &&
+            module_control_capability(catalog[index].name)==
+                ModuleControlCapability::NativeOwnerProbe &&
+            std::any_of(frame.native_owner_paint.begin(),
+                frame.native_owner_paint.end(),
+                [index](const MenuNativeOwnerPaint& state){
+                    return state.catalog_index==index;
+                });
+        const bool implemented=index<catalog.size() &&
+            (module_has_profile_setting(index) || nativeOwned);
         const float toggleX=rect.x+rect.width-
                             menu_card_inner_padding-menu_switch_width;
         const float toggleY=rect.y+menu_card_inner_padding;
