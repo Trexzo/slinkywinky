@@ -18,8 +18,11 @@ set(action_smoke "${PROJECT_ROOT}/tests/java/dev/slinkywinky/OwnedModuleActionsS
 set(debuff_actions "${PROJECT_ROOT}/java/dev/slinkywinky/AntiDebuffFieldActions.java")
 set(debuff_handoff "${PROJECT_ROOT}/java/dev/slinkywinky/NativeAntiDebuffFieldBridge.java")
 set(source_native "${PROJECT_ROOT}/java/dev/slinkywinky/SourceRuntimePreview.java")
+# R397: real Forge-GUI Java owner adapter, compiled without Forge dependencies
+# against the same first-party JNI smoke artifact.
+set(r397_gui_owner "${PROJECT_ROOT}/experimental/forge_gui189/src/main/java/dev/slinkywinky/forgegui/R213NativeSprintBridge.java")
 foreach(source "${wrapper}" "${smoke}" "${action_owner}" "${action_smoke}"
-       "${debuff_actions}" "${debuff_handoff}" "${source_native}")
+       "${debuff_actions}" "${debuff_handoff}" "${source_native}" "${r397_gui_owner}")
   if(NOT EXISTS "${source}")
     message(FATAL_ERROR "R204 missing Java source: ${source}")
   endif()
@@ -27,7 +30,7 @@ endforeach()
 execute_process(
   COMMAND "${JAVA_COMPILER}" -source 8 -target 8 -d "${stage}"
           "${wrapper}" "${smoke}" "${action_owner}" "${action_smoke}"
-          "${debuff_actions}" "${debuff_handoff}" "${source_native}"
+          "${debuff_actions}" "${debuff_handoff}" "${source_native}" "${r397_gui_owner}"
   RESULT_VARIABLE javac_result
   OUTPUT_VARIABLE javac_stdout
   ERROR_VARIABLE javac_stderr
@@ -45,7 +48,8 @@ execute_process(
 if(NOT java_result EQUAL 0 OR
    NOT java_stdout MATCHES "R204_JAVA8_NATIVE_SPRINT_OBSERVATION_ROUNDTRIP_PASS" OR
    NOT java_stdout MATCHES "R389_JAVA8_FOUR_MODULE_NATIVE_OWNER_PASS" OR
-   NOT java_stdout MATCHES "R393_JAVA8_NATIVE_SOURCE_RECEIPT_TO_FIELDS_PASS")
+   NOT java_stdout MATCHES "R393_JAVA8_NATIVE_SOURCE_RECEIPT_TO_FIELDS_PASS" OR
+   NOT java_stdout MATCHES "R397_JAVA8_FOUR_NATIVE_GUI_OWNER_ACK_PASS")
   message(FATAL_ERROR "R204 read-only JNI test failed (${java_result}): ${java_stdout}\n${java_stderr}")
 endif()
 message(STATUS "${java_stdout}")
