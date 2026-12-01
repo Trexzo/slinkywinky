@@ -218,14 +218,17 @@ std::optional<MenuHit> MenuMouseGesture::release(
     // another row or empty panel space. Never dereference an absent
     // released hit or dispatch the unrelated row's action.
     const MenuHit committed=numeric_hit(previous)?previous:*released;
-    // Ignore the second click of a rapid double click on the same action.
-    // Allow a different target (e.g. a different row) without delay.
-    if(last_committed_ && same_hit(committed,*last_committed_) &&
+    // Suppress repeated actions only within the same render session
+    // and panel mode. A newly attached preview has independent input state.
+    if(last_committed_ && frame.epoch==last_committed_epoch_ &&
+       mode==last_committed_mode_ && same_hit(committed,*last_committed_) &&
        monotonic_ms>=last_committed_ms_ &&
        monotonic_ms-last_committed_ms_<=double_click_ms_)
         return std::nullopt;
     last_committed_=committed;
     last_committed_ms_=monotonic_ms;
+    last_committed_epoch_=frame.epoch;
+    last_committed_mode_=mode;
     return committed;
 }
 } // namespace slinkywinky

@@ -46,6 +46,8 @@ private:
     std::optional<Press> active_;
     std::optional<MenuHit> last_committed_;
     std::uint64_t last_committed_ms_=0;
+    std::uint64_t last_committed_epoch_=0;
+    MenuPanelMode last_committed_mode_=MenuPanelMode::StandalonePreview;
     std::uint64_t double_click_ms_=500;
 };
 

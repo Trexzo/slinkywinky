@@ -176,6 +176,29 @@ void all_modes(MenuPanelMode mode) {
     CHECK(gate.set_double_click_window(900)); // OS setting changed mid-press
     CHECK(!gate.pending());
     CHECK(!gate.release(*changed,mode,body.x,body.y,6240,true));
+
+    // R424: double-click history must not cross a render-session boundary.
+    CHECK(gate.press(*changed,mode,body.x,body.y,7000,true));
+    CHECK(gate.release(*changed,mode,body.x,body.y,7020,true));
+    CHECK(gate.press(*changed,mode,body.x,body.y,7040,true));
+    CHECK(!gate.release(*changed,mode,body.x,body.y,7060,true));
+    CHECK(frames.detach());
+    CHECK(frames.attach(101,676,630));
+    const auto reopened=frames.next(model,&profile,&nav);
+    CHECK(reopened && reopened->epoch!=changed->epoch);
+    CHECK(gate.press(*reopened,mode,body.x,body.y,7080,true));
+    CHECK(gate.release(*reopened,mode,body.x,body.y,7100,true));
+    CHECK(gate.press(*reopened,mode,body.x,body.y,7120,true));
+    CHECK(!gate.release(*reopened,mode,body.x,body.y,7140,true));
+    const auto differentMode=mode==MenuPanelMode::StandalonePreview?
+        MenuPanelMode::BoundedOverlay:MenuPanelMode::StandalonePreview;
+    const auto differentPanel=menu_panel_geometry(676,630,false,differentMode);
+    CHECK(differentPanel);
+    const auto differentBody=physical(*differentPanel,60.f,menu_first_row_y+20.f);
+    CHECK(gate.press(*reopened,differentMode,differentBody.x,differentBody.y,7160,true));
+    CHECK(gate.release(*reopened,differentMode,differentBody.x,differentBody.y,7180,true));
+    CHECK(gate.press(*reopened,differentMode,differentBody.x,differentBody.y,7200,true));
+    CHECK(!gate.release(*reopened,differentMode,differentBody.x,differentBody.y,7220,true));
     CHECK(frames.detach());
 }
 }
