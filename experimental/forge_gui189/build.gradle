@@ -59,6 +59,12 @@ def r420WorldSourceProof = System.getenv('SLINKYWINKY_R420_GL11_SOURCE_MOUSE_TES
 if (r420WorldSourceProof && (!r419WorldGl11Proof ||
         System.getenv('GITHUB_ACTIONS') != 'true'))
     throw new GradleException('R420 requires the isolated R419 world GL11 admission')
+// R421: intentional vanilla singleplayer world unload and source-owner
+// retirement. Never activate in an ordinary mod client or remote world.
+def r421WorldUnloadProof = System.getenv('SLINKYWINKY_R421_WORLD_UNLOAD_TEST') == '1'
+if (r421WorldUnloadProof && (!r420WorldSourceProof ||
+        System.getenv('GITHUB_ACTIONS') != 'true'))
+    throw new GradleException('R421 requires the fully isolated R420 world source input')
 if (r416WorldProof && (
         System.getenv('GITHUB_ACTIONS') != 'true' ||
         !fourAutoProof || !fourGl11Proof ||
@@ -128,6 +134,7 @@ if (autoProof || manualProof) {
             systemProperty 'slinkywinky.r418InWorldGuiTrial',r418WorldProof.toString()
             systemProperty 'slinkywinky.r419WorldNativeGl11',r419WorldGl11Proof.toString()
             systemProperty 'slinkywinky.r420SourceWorldInput',r420WorldSourceProof.toString()
+            systemProperty 'slinkywinky.r421WorldUnloadingTrial',r421WorldUnloadProof.toString()
             if (nativeProof) systemProperty 'java.library.path',
                 nativeDllDir + (gl11Proof ? File.pathSeparator + gl11DllDir : '') +
                 (fourGl11Proof ? File.pathSeparator + fourGl11DllDir : '')
