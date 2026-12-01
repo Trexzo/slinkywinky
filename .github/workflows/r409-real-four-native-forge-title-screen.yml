@@ -7,6 +7,18 @@ on:
     paths:
       - '.github/workflows/r409-real-four-native-forge-title-screen.yml'
       - 'tests/verify_r409_real_forge_four_gl11.py'
+      # R411: run the real client whenever source GUI, JNI owner, native
+      # frame/gesture handling or their CMake build graph changes.
+      - 'experimental/forge_gui189/**'
+      - 'java/dev/slinkywinky/SprintObservationProbe.java'
+      - 'src/r405_four_native_gl11_jni.cpp'
+      - 'src/windows_retained_menu_preview.cpp'
+      - 'src/gui_module_control_handoff.cpp'
+      - 'src/module_arraylist.cpp'
+      - 'include/slinkywinky/*menu*'
+      - 'include/slinkywinky/module_*'
+      - 'tests/test_r406_native_four_wgl_jni.cpp'
+      - 'CMakeLists.txt'
   workflow_dispatch:
 
 permissions:
