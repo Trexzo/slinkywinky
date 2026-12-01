@@ -269,8 +269,10 @@ Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeMouseUp(
     }
     const auto* frame=painted(gl,dc,width,height);
     const auto index=owner_session->held_index;
-    if(!frame || !matched(*frame,px,py,index) ||
-       owner_session->held_source_sequence!=owner_session->source_sequence) {
+    const auto targetTab=owner_session->held_tab;
+    if(!frame ||
+       owner_session->held_source_sequence!=owner_session->source_sequence ||
+       (index!=67u && !matched(*frame,px,py,index))) {
         release_held();return nullptr;
     }
     const auto released=owner_session->mouse.release(
@@ -278,7 +280,24 @@ Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeMouseUp(
         static_cast<std::uint64_t>(ms),true);
     const auto sourceSeq=owner_session->held_source_sequence;
     release_held();
-    if(!released || released->kind!=MenuHitKind::Toggle ||
+    if(!released)return nullptr;
+    if(index==67u) {
+        // Only a paired tab mouse release can change the GUI tab.
+        // This NEVER creates a module-owner control request.
+        if(released->kind!=MenuHitKind::Tab ||
+           released->tab!=targetTab)return nullptr;
+        const int from=static_cast<int>(owner_session->menu.tab());
+        const int target=static_cast<int>(targetTab);
+        if(from<0 || from>=6 || target<0 || target>=6)return nullptr;
+        const int forward=(target-from+6)%6;
+        const int reverse=(from-target+6)%6;
+        const auto action=forward<=reverse?
+            MenuNavAction::NextTab:MenuNavAction::PreviousTab;
+        for(int i=0;i<std::min(forward,reverse);i++)
+            if(!owner_session->menu.apply(action))return nullptr;
+        return nullptr;
+    }
+    if(released->kind!=MenuHitKind::Toggle ||
        released->catalog_index!=index)return nullptr;
     try {
         if(!owner_session->menu.queue_painted_native_hit(
