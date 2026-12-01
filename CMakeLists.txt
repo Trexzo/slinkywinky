@@ -662,6 +662,14 @@ if(BUILD_TESTING)
     PRIVATE slinkywinky_core)
   add_test(NAME r399_four_native_switch_source_paint_receipt
     COMMAND slinkywinky_r399_native_menu_paint_tests)
+  # R402: source-sequenced, whole-feed paint for 3 Move and 1 Visual
+  # first-party native controls. No GUI profile writes or game input hooks.
+  add_executable(slinkywinky_r402_multi_native_paint_tests
+    tests/test_r402_multi_native_paint.cpp)
+  target_link_libraries(slinkywinky_r402_multi_native_paint_tests
+    PRIVATE slinkywinky_core)
+  add_test(NAME r402_four_native_switches_one_source_epoch
+    COMMAND slinkywinky_r402_multi_native_paint_tests)
   # R265: render-neutral, versioned 67-row roster with source provenance,
   # preserving the actual three native-owner states and unknown slots.
   add_executable(slinkywinky_r265_runtime_roster_tests
