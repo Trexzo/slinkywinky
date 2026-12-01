@@ -46,8 +46,8 @@ def validate(log):
         raise ValueError("R409 GUI lifecycle markers out of order")
     if "R212GuiOffline" not in log or "slinkyguiinputproof" not in log:
         raise ValueError("R409 wrong Minecraft account or test mod")
-    if "BUILD SUCCESSFUL" not in log:
-        raise ValueError("R409 ForgeGradle runClient not successfully completed")
+    if log.count("BUILD SUCCESSFUL")!=1 or log.index("BUILD SUCCESSFUL")<shutdown:
+        raise ValueError("R409 ForgeGradle must complete after clean GUI shutdown")
     receipts=list(ACK_RE.finditer(log))
     if len(receipts)!=8 or log.count(ACK)!=8:
         raise ValueError("R409 must contain exactly 8 source-owner JNI acknowledgements")
@@ -122,10 +122,6 @@ def selftest():
         ok.replace(STOP,"FMLSecurityManager$ExitTrappedException\n"+STOP),
         ok.replace(STOP+"\nBUILD SUCCESSFUL","BUILD SUCCESSFUL\n"+STOP),
     ]
-    # The BUILD SUCCESSFUL line can appear earlier only in a forged fixture;
-    # normal Gradle output prints it after the game completes. That mutation
-    # isn't inherently invalid without a separate end marker, so exclude it.
-    cases.pop(19)
     for i,bad in enumerate(cases):
         try:
             validate(bad)
