@@ -43,6 +43,15 @@ static std::size_t testTab(
     CHECK(frames.attach(1u,676u,630u));
     auto frame=frames.next(menu,&profile,&nav);
     CHECK(frame && frame->tab==tab && frame->native_owner_paint.empty());
+    if(tab==MenuTab::Move) {
+        ModuleArrayListFeed partial;
+        auto missing=nativeStates(expectedSequence);
+        missing.modules.erase(missing.modules.begin()+1); // No Slow
+        CHECK(partial.publish(missing));
+        CHECK(!apply_all_native_owner_paint_receipts(
+            *frame,partial,expectedSequence));
+        CHECK(frame->native_owner_paint.empty());
+    }
     CHECK(!apply_all_native_owner_paint_receipts(
         *frame,feed,expectedSequence-1u));
     CHECK(apply_all_native_owner_paint_receipts(
@@ -118,5 +127,6 @@ int main() {
     bad.modules.push_back(bad.modules.front());
     CHECK(!invalid.publish(bad) && invalid.retired());
     std::cout<<"R402_MULTIPLE_NATIVE_SWITCHES_ONE_SOURCE_EPOCH_PASS"
-             <<" move=3 visual=1 local_preview=0 stale_epoch_denied=1\n";
+             <<" move=3 visual=1 local_preview=0 stale_epoch_denied=1"
+             <<" missing_native_state_denied=1\n";
 }
