@@ -1,4 +1,4 @@
-name: R405 real Forge 1.8.9 four-native GL11 GUI compile and safeguards
+name: R405 real Forge 1.8.9 four-native GL11 GUI acceptance
 
 on:
   push:
@@ -18,11 +18,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: r401-real-forge-gui-${{ github.ref }}
+  group: r405-real-forge-gui-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  forge-189-real-four-native-gui-compile:
+  forge-189-four-native-java8-compile:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -43,41 +43,31 @@ jobs:
           owner=experimental/forge_gui189/src/main/java/dev/slinkywinky/forgegui/R213NativeSprintBridge.java
           gradle=experimental/forge_gui189/build.gradle
           grep -Fq 'slinkywinky.r401FourNativeGuiAutoProof' "$proof"
-          grep -Fq 'R401_REAL_FORGE189_FOUR_GUI_BUTTONS_NATIVE_JNI_ACK_PASS' "$proof"
+          grep -Fq 'R405_REAL_FORGE189_GL11_PAIRED_FOUR_NATIVE_SWITCH_PASS' "$proof"
+          grep -Fq 'r405PaintedSourceRequest' "$proof"
           grep -Fq 'nativeSprint.request' "$proof"
           grep -Fq 'mc.theWorld!=null' "$proof"
           grep -Fq 'R212GuiOffline' "$proof"
-          grep -Fq 'R401_SEQUENCE' "$proof"
           grep -Fq 'loaded=clazz.newInstance()' "$owner"
           grep -Fq 'nativeModuleControlState' java/dev/slinkywinky/SprintObservationProbe.java
           grep -Fq 'SLINKYWINKY_R401_FOUR_GUI_AUTO_TEST' "$gradle"
           grep -Fq 'SLINKYWINKY_R405_FOUR_GL11_TEST' "$gradle"
           grep -Fq 'slinkywinky.r405FourNativeGl11' "$proof"
-          grep -Fq 'R405_REAL_FORGE189_GL11_PAIRED_FOUR_NATIVE_SWITCH_PASS' "$proof"
-          grep -Fq 'r405PaintedSourceRequest' "$proof"
           grep -Fq 'fourAutoProof && (manualProof || gl11Proof || mouseAutoProof)' "$gradle"
-          echo R401_FOUR_NATIVE_GUIScreen_TEMP_ONLY_SOURCE_GATES_PASS
+          echo R405_JAVA8_FOUR_NATIVE_GUI_SOURCE_ADMISSION_PASS
       - name: Compile real Forge 1.8.9 GUI without native mock mode
         shell: bash
         run: |
           set -euo pipefail
           gradle --no-daemon -p experimental/forge_gui189 compileJava --stacktrace
-          find experimental/forge_gui189/build -type f -name '*.class' > r401-compiled-classes.txt
-          grep -Eq '/R212ForgeGuiInputProof[.]class$' r401-compiled-classes.txt
-          grep -Eq '/R212ForgeGuiInputProof[$]R401FourNativeScreen[.]class$' r401-compiled-classes.txt
-          grep -Eq '/R213NativeSprintBridge[.]class
-          echo R401_REAL_FORGE189_FOUR_NATIVE_GUISCREEN_JAVA8_COMPILE_PASS
- r401-compiled-classes.txt
-          grep -Eq '/R405NativeFourGl11[.]class
-          echo R401_REAL_FORGE189_FOUR_NATIVE_GUISCREEN_JAVA8_COMPILE_PASS
- r401-compiled-classes.txt
-          grep -Eq '/R405NativeFourGl11[$]Request[.]class
-          echo R401_REAL_FORGE189_FOUR_NATIVE_GUISCREEN_JAVA8_COMPILE_PASS
- r401-compiled-classes.txt
-          grep -Eq '/R405NativeFourGl11[$]View[.]class
-          echo R401_REAL_FORGE189_FOUR_NATIVE_GUISCREEN_JAVA8_COMPILE_PASS
- r401-compiled-classes.txt
-          echo R401_REAL_FORGE189_FOUR_NATIVE_GUISCREEN_JAVA8_COMPILE_PASS
+          find experimental/forge_gui189/build -type f -name '*.class' > r405-compiled-classes.txt
+          grep -Eq '/R212ForgeGuiInputProof[.]class$' r405-compiled-classes.txt
+          grep -Eq '/R212ForgeGuiInputProof[$]R401FourNativeScreen[.]class$' r405-compiled-classes.txt
+          grep -Eq '/R213NativeSprintBridge[.]class$' r405-compiled-classes.txt
+          grep -Eq '/R405NativeFourGl11[.]class$' r405-compiled-classes.txt
+          grep -Eq '/R405NativeFourGl11[$]Request[.]class$' r405-compiled-classes.txt
+          grep -Eq '/R405NativeFourGl11[$]View[.]class$' r405-compiled-classes.txt
+          echo R405_REAL_FORGE189_FOUR_NATIVE_GL11_GUIScreen_JAVA8_COMPILE_PASS
 
   r405-windows-x64-real-gl11-jni-build:
     runs-on: windows-latest
