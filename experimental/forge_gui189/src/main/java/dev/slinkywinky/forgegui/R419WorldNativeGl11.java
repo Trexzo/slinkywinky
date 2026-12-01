@@ -133,6 +133,27 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
             throw new IllegalStateException("R419 GL11 real world paint refused");
         return verifyView(ownerCopy(nativeOwner,generation),true);
     }
+    // R419: reject replay, wrong generation, and an impossible "active
+    // but not requested" source row, without touching the actual JNI owner.
+    public void verifyWorldFeedIsolation() {
+        checkOwner();
+        final State copy=ownerCopy(nativeOwner,generation);
+        final View before=verifyView(copy,false);
+        if(nativePublishWorld(sequence,generation,
+                copy.requestedMask,copy.activeMask) ||
+           nativePublishWorld(sequence+1L,generation+1L,
+                copy.requestedMask,copy.activeMask) ||
+           nativePublishWorld(sequence+1L,generation,0,1<<3))
+            throw new IllegalStateException(
+                "R419 stale/forged world snapshot was accepted");
+        final View after=verifyView(copy,false);
+        if(after.sequence!=before.sequence ||
+           after.frames!=before.frames ||
+           after.requestedMask!=before.requestedMask ||
+           after.activeMask!=before.activeMask)
+            throw new IllegalStateException(
+                "R419 rejected world receipt mutated rendered owner");
+    }
     /** Read-only publication AFTER an R418 native world request ACK. */
     public View publishAfterAcknowledgement(
             R213NativeSprintBridge.Ack acknowledged) {
