@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - integration/openslinky-fd9c592-reference
+      - integration/r395-gui-gameplay-staging
     paths:
       - 'reference_compat/include/slinkywinky/sprint_observation_preview.hpp'
       - 'reference_compat/src/sprint_observation_jni.cpp'
@@ -20,6 +21,9 @@ on:
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
       - 'experimental/forge189/build.gradle'
       - '.github/workflows/r391-real-forge-native-anti-debuff.yml'
+      - 'include/slinkywinky/combined_module_owner_adapter.hpp'
+      - 'tests/test_r413_combined_owner_abi.cpp'
+      - 'CMakeLists.txt'
   workflow_dispatch:
 
 permissions:
@@ -69,6 +73,11 @@ jobs:
           set -euo pipefail
           ctest --test-dir build-r391-reference -R '^r388_native_anti_debuff_authoritative_owner$' --output-on-failure
           ctest --test-dir build-r391 -R '^r204_java8_native_sprint_observation_roundtrip$' --output-on-failure
+          if [ "$GITHUB_REF_NAME" = "integration/r395-gui-gameplay-staging" ]; then
+            cmake --build build-r391 --target slinkywinky_r413_combined_owner_abi_tests --parallel 2
+            ctest --test-dir build-r391 -R '^r413_combined_legacy_three_plus_three_abi$' --output-on-failure
+            echo R415_LEGACY_OWNER_ABI_INTEGRATED_BRANCH_PASS
+          fi
 
       - name: Run real singleplayer Forge Minecraft with same-commit JNI
         shell: bash
@@ -114,6 +123,9 @@ jobs:
           print("R391_PROOF=SOURCE_EVENT18_JNI_TO_NATIVE_ACK_TO_REAL_FIELDS")
           print("R391_ORIGINAL_EVENT18=SIMULATED_NOT_AUTHENTICATED")
           print("R391_STANDALONE_INJECTOR=NOT_TESTED")
+          if os.environ.get("GITHUB_REF_NAME")=="integration/r395-gui-gameplay-staging":
+              print("R415_INTEGRATED_HEAD_NATIVE_OWNER_TO_REAL_WORLD_FIELDS_PASS")
+              print("R415_GUI_IN_WORLD=NOT_YET_CONNECTED")
           PY
 
       - name: Source-scoped acceptance receipt
@@ -128,6 +140,8 @@ jobs:
             echo "SOURCE_EVENT18_RECEIPT=NATIVE_JNI_FIRSTPARTY"
             echo "ORIGINAL_EVENT18=SIMULATED_NOT_VERIFIED"
             echo "PRODUCTION_STANDALONE_INJECTOR=NOT_TESTED"
+            echo "INTEGRATION_BRANCH=${GITHUB_REF_NAME}"
+            echo "R415_IN_WORLD_CLICKGUI=NOT_CONNECTED"
           } > r391-native-acceptance-receipt.txt
 
       - name: Upload source receipt only
