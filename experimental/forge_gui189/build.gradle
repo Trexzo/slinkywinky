@@ -53,6 +53,12 @@ def r419WorldGl11Proof = System.getenv('SLINKYWINKY_R419_WORLD_GL11_TEST') == '1
 if (r419WorldGl11Proof && (!r418WorldProof || !fourGl11Proof ||
         System.getenv('GITHUB_ACTIONS') != 'true'))
     throw new GradleException('R419 world GL11 requires both prior native JNI receipts')
+// R420: no native source-input entitlement without an explicitly
+// source-painted and JNI-acknowledged real-world GL11 test.
+def r420WorldSourceProof = System.getenv('SLINKYWINKY_R420_GL11_SOURCE_MOUSE_TEST') == '1'
+if (r420WorldSourceProof && (!r419WorldGl11Proof ||
+        System.getenv('GITHUB_ACTIONS') != 'true'))
+    throw new GradleException('R420 requires the isolated R419 world GL11 admission')
 if (r416WorldProof && (
         System.getenv('GITHUB_ACTIONS') != 'true' ||
         !fourAutoProof || !fourGl11Proof ||
@@ -121,6 +127,7 @@ if (autoProof || manualProof) {
             systemProperty 'slinkywinky.r416GuiWorldAntiDebuffTrial',r416WorldProof.toString()
             systemProperty 'slinkywinky.r418InWorldGuiTrial',r418WorldProof.toString()
             systemProperty 'slinkywinky.r419WorldNativeGl11',r419WorldGl11Proof.toString()
+            systemProperty 'slinkywinky.r420SourceWorldInput',r420WorldSourceProof.toString()
             if (nativeProof) systemProperty 'java.library.path',
                 nativeDllDir + (gl11Proof ? File.pathSeparator + gl11DllDir : '') +
                 (fourGl11Proof ? File.pathSeparator + fourGl11DllDir : '')
