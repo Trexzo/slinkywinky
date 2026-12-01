@@ -29,11 +29,16 @@ def mouseManualProof = System.getenv('SLINKYWINKY_R215_MANUAL_MOUSE') == '1'
 // R401 is disabled in every normal build. It requires the exact JNI owner,
 // temporary Minecraft title-screen directory, and explicit source opt-in.
 def fourAutoProof = System.getenv('SLINKYWINKY_R401_FOUR_GUI_AUTO_TEST') == '1'
+// R405 is a separate, test-only C++ GL11 DLL with no production injector.
+def fourGl11Proof = System.getenv('SLINKYWINKY_R405_FOUR_GL11_TEST') == '1'
+if (fourGl11Proof && !fourAutoProof)
+    throw new GradleException('R405 requires explicit R401 isolated four-GUI automation')
 def gl11Proof = System.getenv('SLINKYWINKY_R214_GL11_TEST') == '1' || mouseAutoProof || mouseManualProof
 def nativeProof = System.getenv('SLINKYWINKY_R213_NATIVE_TEST') == '1' || gl11Proof || fourAutoProof
 def autoProof = System.getenv('SLINKYWINKY_R212_GUI_AUTO_TEST') == '1' || (nativeProof && !mouseManualProof)
 def nativeDllDir = null
 def gl11DllDir = null
+def fourGl11DllDir = null
 if (nativeProof) {
     def javaRoot = System.getenv('SLINKYWINKY_R213_PR2_JAVA_SOURCE')
     def dllRoot = System.getenv('SLINKYWINKY_R213_PR2_JNI_DIR')
@@ -47,6 +52,12 @@ if (gl11Proof) {
     gl11DllDir = System.getenv('SLINKYWINKY_R214_GL11_JNI_DIR')
     if (!gl11DllDir || !new File(gl11DllDir, 'slinkywinky_r214_gui_overlay.dll').isFile())
         throw new GradleException('R214 requires Chat 1 native GL11 bridge DLL, not a mock')
+}
+if (fourGl11Proof) {
+    fourGl11DllDir = System.getenv('SLINKYWINKY_R405_FOUR_GL11_JNI_DIR')
+    if (!fourGl11DllDir || !new File(fourGl11DllDir,
+            'slinkywinky_r405_four_gui_overlay.dll').isFile())
+        throw new GradleException('R405 requires separate real four-control GL11 DLL')
 }
 def manualProof = System.getenv('SLINKYWINKY_R212_GUI_MANUAL_TEST') == '1' || mouseManualProof
 if (fourAutoProof && (manualProof || gl11Proof || mouseAutoProof))
@@ -71,8 +82,10 @@ if (autoProof || manualProof) {
             systemProperty 'slinkywinky.r215SourceMouseAuto',mouseAutoProof.toString()
             systemProperty 'slinkywinky.r215SourceMouseManual',mouseManualProof.toString()
             systemProperty 'slinkywinky.r401FourNativeGuiAutoProof',fourAutoProof.toString()
+            systemProperty 'slinkywinky.r405FourNativeGl11',fourGl11Proof.toString()
             if (nativeProof) systemProperty 'java.library.path',
-                nativeDllDir + (gl11Proof ? File.pathSeparator + gl11DllDir : '')
+                nativeDllDir + (gl11Proof ? File.pathSeparator + gl11DllDir : '') +
+                (fourGl11Proof ? File.pathSeparator + fourGl11DllDir : '')
             systemProperty 'java.awt.headless','false'
         }
     }
