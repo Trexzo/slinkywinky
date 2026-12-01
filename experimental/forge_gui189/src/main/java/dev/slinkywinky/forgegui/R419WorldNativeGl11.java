@@ -217,6 +217,28 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
                 "R420 source-painted world switch absent");
         return point;
     }
+    public void verifySourceInputRefusals(int width,int height) {
+        checkOwner();
+        if(!sourceControlEnabled)
+            throw new IllegalStateException("R420 source input not enabled");
+        final View before=view();
+        final int[] pixel=fixturePoint(width,height);
+        // Release without paired down and a press outside the actual
+        // GL11-painted switch MUST produce no native source request.
+        if(nativeWorldMouseUp(width,height,pixel[0],pixel[1],
+                              ++pointerClock)!=null ||
+           nativeWorldMouseDown(width,height,-1,-1,++pointerClock))
+            throw new IllegalStateException(
+                "R420 orphan release or off-surface press admitted");
+        final View after=view();
+        if(before.sequence!=after.sequence ||
+           before.generation!=after.generation ||
+           before.requestedMask!=after.requestedMask ||
+           before.activeMask!=after.activeMask ||
+           before.frames!=after.frames)
+            throw new IllegalStateException(
+                "R420 rejected mouse changed native GL11 owner");
+    }
     public void mouseDown(int width,int height,int x,int y) {
         checkOwner();
         if(!sourceControlEnabled ||
