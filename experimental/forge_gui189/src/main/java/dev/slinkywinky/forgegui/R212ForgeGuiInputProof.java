@@ -399,6 +399,139 @@ public final class R212ForgeGuiInputProof {
         }
     }
 
+    // R416: real local Forge player field action, but the original Slinky
+    // event-18 hook is intentionally NOT claimed. SourceRuntimePreview
+    // emits a synthetic event-18 receipt in the same disposable process.
+    private SourceRuntimePreview.Receipt r416SourceReceipt() {
+        if(r416Source==null)
+            throw new IllegalStateException("R416 source event owner absent");
+        final SourceRuntimePreview.Receipt result=r416Source.observe(
+            501,502,1,r416SourceTick++,
+            SourceRuntimePreview.LAG_RANGE_TICK,
+            new int[]{1,0,0,0,0,0,0,0,0,0,0,0},
+            new double[]{0,10,0,0,0,150});
+        if(result==null)
+            throw new IllegalStateException("R416 synthetic e18 source refused");
+        return result;
+    }
+    private AntiDebuffFieldActions.Result r416Apply(
+            R416LocalAntiDebuffPort port,
+            SourceRuntimePreview.Receipt receipt,boolean permitted) {
+        final int[] context={18,1,1,1,port.blindnessEffectPresent()?1:0};
+        return r416Handoff.applyNativeSourceReceipt(
+            receipt,new long[]{r416Clock++,1L},
+            new int[]{3,0,0,0,0,0,0,0},
+            new double[6],new float[2],new float[3],
+            new int[]{1,0,0,0,-1},new float[]{1,1,1},
+            context,port,permitted);
+    }
+    private void r416Seed(Minecraft mc,int duration,float portal,float previous) {
+        mc.thePlayer.removePotionEffect(Potion.blindness.getId());
+        mc.thePlayer.addPotionEffect(
+            new PotionEffect(Potion.blindness.getId(),duration,0));
+        mc.thePlayer.timeInPortal=portal;
+        mc.thePlayer.prevTimeInPortal=previous;
+    }
+    private void r416WorldTick(Minecraft mc) {
+        if(!r416Enabled() || stage!=3 || nativeSprint==null ||
+           !mc.isCallingFromMinecraftThread() || !mc.isSingleplayer() ||
+           mc.theWorld==null || !mc.theWorld.isRemote || mc.thePlayer==null)
+            throw new IllegalStateException("R416 world gate or thread refused");
+        if(r416World==null) {
+            r416World=mc.theWorld;
+            r416Player=mc.thePlayer;
+            System.out.println("R416_REAL_SINGLEPLAYER_WORLD_READY");
+        }
+        if(mc.theWorld!=r416World || mc.thePlayer!=r416Player)
+            throw new IllegalStateException("R416 stale Minecraft world/player");
+        final SprintObservationProbe shared=
+            nativeSprint.retainedLocalWorldSession();
+        final R416LocalAntiDebuffPort port=
+            new R416LocalAntiDebuffPort(mc);
+        switch(r416WorldPhase) {
+        case 0: {
+            final SprintObservationProbe.ControlState before=
+                shared.moduleState(SprintObservationProbe.ANTI_DEBUFF);
+            if(!before.requestedEnabled || before.activeInWorld ||
+               before.worldGeneration!=0)
+                throw new IllegalStateException(
+                    "R416 GL11 GUI selection not retained by JNI world owner");
+            r416Source=new SourceRuntimePreview();
+            r416Handoff=new NativeAntiDebuffFieldBridge(shared);
+            shared.setAntiDebuffSettings(true,true);
+            r416Seed(mc,100,0.625F,0.375F);
+            r416LastReceipt=r416SourceReceipt();
+            final AntiDebuffFieldActions.Result result=
+                r416Apply(port,r416LastReceipt,true);
+            final SprintObservationProbe.ControlState after=
+                shared.moduleState(SprintObservationProbe.ANTI_DEBUFF);
+            if(!result.admitted || !result.blindnessDurationCleared ||
+               !result.portalFieldsCleared ||
+               port.blindnessDuration()!=0 ||
+               port.timeInPortal()!=0.0F ||
+               port.prevTimeInPortal()!=0.0F ||
+               !after.requestedEnabled || !after.activeInWorld ||
+               after.worldGeneration!=1L)
+                throw new IllegalStateException(
+                    "R416 same JNI GUI-selected native real-world action failed");
+            System.out.println(
+                "R416_SAME_JNI_OWNER_REAL_FIELDS_PASS "+
+                "gui_id=1 native_generation=1 event18=SIMULATED "+
+                "blindness=0 portal=0 previous_portal=0");
+            break;
+        }
+        case 1: {
+            r416Seed(mc,80,0.5F,0.25F);
+            boolean refused=false;
+            try {r416Apply(port,r416LastReceipt,true);}
+            catch(IllegalStateException expected){refused=true;}
+            if(!refused || port.blindnessDuration()!=80 ||
+               port.timeInPortal()!=0.5F ||
+               port.prevTimeInPortal()!=0.25F)
+                throw new IllegalStateException("R416 replay mutated real fields");
+            System.out.println("R416_REPLAYED_SOURCE_RECEIPT_DENIED_PASS");
+            break;
+        }
+        case 2: {
+            boolean refused=false;
+            try {r416Apply(port,r416SourceReceipt(),false);}
+            catch(IllegalStateException expected){refused=true;}
+            if(!refused || port.blindnessDuration()!=80 ||
+               port.timeInPortal()!=0.5F ||
+               port.prevTimeInPortal()!=0.25F)
+                throw new IllegalStateException("R416 denied world mutated fields");
+            System.out.println("R416_UNPERMITTED_WORLD_ACTION_DENIED_PASS");
+            break;
+        }
+        case 3: {
+            shared.setModuleEnabled(SprintObservationProbe.ANTI_DEBUFF,false);
+            if(shared.moduleState(SprintObservationProbe.ANTI_DEBUFF)
+                    .requestedEnabled)
+                throw new IllegalStateException("R416 native disable rejected");
+            boolean refused=false;
+            try {r416Apply(port,r416SourceReceipt(),true);}
+            catch(IllegalStateException expected){refused=true;}
+            if(!refused || port.blindnessDuration()!=80 ||
+               port.timeInPortal()!=0.5F ||
+               port.prevTimeInPortal()!=0.25F)
+                throw new IllegalStateException("R416 disabled JNI mutated fields");
+            System.out.println("R416_DISABLED_NATIVE_OWNER_DENIED_PASS");
+            r416Handoff.close();r416Handoff=null;
+            r416Source.close();r416Source=null;
+            nativeSprint.close();nativeSprint=null;
+            finished=true;
+            System.out.println("R416_GUI_TO_REAL_WORLD_CLEAN_SHUTDOWN_PASS "+
+                "same_jni_owner=true original_event18=SIMULATED "+
+                "original_injector=NOT_TESTED");
+            mc.shutdown();
+            return;
+        }
+        default:
+            throw new IllegalStateException("R416 invalid world trial phase");
+        }
+        ++r416WorldPhase;
+    }
+
     private static final class R401FourNativeScreen extends GuiScreen {
         private final R212ForgeGuiInputProof host;
         private final GuiScreen prior;
