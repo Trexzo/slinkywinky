@@ -1,0 +1,72 @@
+name: R399 native four-switch source-feed and ABI acceptance
+
+on:
+  push:
+    branches:
+      - integration/r395-gui-gameplay-staging
+    paths:
+      - 'include/slinkywinky/module_control_capabilities.hpp'
+      - 'include/slinkywinky/native_module_snapshot_adapter.hpp'
+      - 'include/slinkywinky/menu_module_paint_receipt.hpp'
+      - 'include/slinkywinky/menu_render.hpp'
+      - 'include/slinkywinky/gui_module_control_handoff.hpp'
+      - 'include/slinkywinky/windows_menu_overlay_host.hpp'
+      - 'include/slinkywinky/windows_retained_menu_preview.hpp'
+      - 'src/menu_hit_test.cpp'
+      - 'src/menu_mouse_gesture.cpp'
+      - 'src/windows_menu_gl11.cpp'
+      - 'src/windows_menu_overlay_host.cpp'
+      - 'src/windows_retained_menu_preview.cpp'
+      - 'src/r214_forge_gui_overlay_jni.cpp'
+      - 'tests/test_r399_native_menu_paint_receipt.cpp'
+      - 'tests/test_r263_module_control_capabilities.cpp'
+      - '.github/workflows/r399-native-control-acceptance.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r399-native-acceptance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  focused-r399-abi-and-paint:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Windows native JNI headers
+        if: runner.os == 'Windows'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Configure precise native regression build
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${RUNNER_OS}" == "Windows" ]]; then
+            cmake -S . -B build -A x64 -DSLINKYWINKY_BUILD_JNI=ON
+          else
+            cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          fi
+      - name: Build exact legacy and expanded native ownership targets
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake --build build --config Release --parallel 2 --target             slinkywinky_r399_native_menu_paint_tests             slinkywinky_r246_owner_adapter_tests             slinkywinky_gui_module_control_tests             slinkywinky_r263_module_capability_tests
+          if [[ "${RUNNER_OS}" == "Windows" ]]; then
+            # This compiles the ACTUAL amended WGL renderer + JNI overlay.
+            cmake --build build --config Release --parallel 2 --target               slinkywinky_r214_gui_overlay
+          fi
+      - name: Run 3-state ABI and 4-control painted mouse gates
+        shell: bash
+        run: |
+          set -euo pipefail
+          ctest --test-dir build -C Release --output-on-failure             -R '^(r399_four_native_switch_source_paint_receipt|r246_native_three_module_owner_snapshot_and_gui_ack|r210_gui_module_request_ack_owner_lifecycle|r263_module_control_capabilities_67_66)$'
+          echo 'R399_FOUR_NATIVE_SWITCH_SOURCE_AND_LEGACY_ABI_CTEST_PASS'
