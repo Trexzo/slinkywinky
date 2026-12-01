@@ -7,6 +7,8 @@
 #include <windows.h>
 #include "slinkywinky/menu_render.hpp"
 #include "slinkywinky/windows_menu_gl11.hpp"
+#include "slinkywinky/module_arraylist.hpp"
+#include <string_view>
 #include <cstdint>
 #include <thread>
 
@@ -36,6 +38,12 @@ public:
     bool draw(const MenuState& menu,const MenuProfileBridge* profile,
               MenuGL11Mode mode,const MenuNavigation* navigation,
               std::optional<bool> acknowledged_sprint);
+    // R399: owner-published, exact-source-sequence GL11 switch state.
+    // The local GUI preview and source hit geometry never change.
+    bool draw(const MenuState& menu,const MenuProfileBridge* profile,
+              MenuGL11Mode mode,const MenuNavigation* navigation,
+              const ModuleArrayListFeed& source,std::string_view canonical,
+              std::uint64_t expected_source_sequence);
     // R208: render ONLY a validated owner-published module-state feed.
     // No ClickGUI preview flags and no synthetic active toggles.
     bool draw_active_modules(const ModuleArrayListFeed& feed);
