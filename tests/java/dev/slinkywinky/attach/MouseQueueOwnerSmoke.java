@@ -227,7 +227,11 @@ public final class MouseQueueOwnerSmoke {
         check(MouseQueueOwner.bind(Mouse.class,Mouse.class.getClassLoader(),true),
               "Expiry bind failed");
         focus();
-        check(arm(7,sink),"Expiry arm failed");
+        // R396: prior flood lease consumed epoch 7. A new lease must
+        // advance monotonically even after verified unbind; the intentionally
+        // STALE heartbeat below tests the separate timeout boundary.
+        check(!arm(7,sink),"Previous epoch replay accepted");
+        check(arm(8,sink),"Expiry arm failed");
         final long started=System.nanoTime();
         while(System.nanoTime()-started<300000000L)Thread.sleep(10L);
         check(!MouseQueueOwner.next(),"Expired heartbeat leaked event");
