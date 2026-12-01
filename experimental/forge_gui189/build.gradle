@@ -21,16 +21,63 @@ minecraft {
     makeObfSourceJar = false
 }
 compileJava.options.encoding = 'UTF-8'
+// R416: the shared first-party Java types are now referenced directly by
+// the GUI-to-world fixture. Compile their Java 8 bytecode in ALL build modes
+// so ordinary Forge compileJava stays valid. No JNI DLL is loaded unless the
+// existing explicit native opt-in and TEMP-only test gates are both set.
+// Keep executable smoke mains out of the preview mod artifact.
+sourceSets.main.java.srcDir('../../java')
+sourceSets.main.java.exclude('**/NativeSmoke.java','**/HostSmoke.java')
 
 // The acceptance profile can only be enabled by an explicit process env;
 // normal builds and normal Forge mod loading remain inert.
 def mouseAutoProof = System.getenv('SLINKYWINKY_R215_SOURCE_MOUSE_TEST') == '1'
 def mouseManualProof = System.getenv('SLINKYWINKY_R215_MANUAL_MOUSE') == '1'
+// R401 is disabled in every normal build. It requires the exact JNI owner,
+// temporary Minecraft title-screen directory, and explicit source opt-in.
+def fourAutoProof = System.getenv('SLINKYWINKY_R401_FOUR_GUI_AUTO_TEST') == '1'
+// R405 is a separate, test-only C++ GL11 DLL with no production injector.
+def fourGl11Proof = System.getenv('SLINKYWINKY_R405_FOUR_GL11_TEST') == '1'
+// R416: cannot be enabled by an ordinary local Forge build. Real GL11
+// source-owned GUI and both JNI DLLs must be active in a disposable CI VM.
+def r416WorldProof = System.getenv('SLINKYWINKY_R416_GUI_WORLD_ANTIDEBUFF_TEST') == '1'
+// R418 requires the successful R416 guarded same-owner test as a base,
+// plus a separately requested in-world Minecraft GuiScreen input trial.
+def r418WorldProof = System.getenv('SLINKYWINKY_R418_IN_WORLD_GUI_TEST') == '1'
+if (r418WorldProof && (
+        !r416WorldProof || System.getenv('GITHUB_ACTIONS') != 'true'))
+    throw new GradleException('R418 requires R416 and exclusive GitHub CI')
+// R419: add only a read-only source-fed GL11 display in the exact world
+// accepted by R418. Without this separate CI opt-in it is never loaded.
+def r419WorldGl11Proof = System.getenv('SLINKYWINKY_R419_WORLD_GL11_TEST') == '1'
+if (r419WorldGl11Proof && (!r418WorldProof || !fourGl11Proof ||
+        System.getenv('GITHUB_ACTIONS') != 'true'))
+    throw new GradleException('R419 world GL11 requires both prior native JNI receipts')
+// R420: no native source-input entitlement without an explicitly
+// source-painted and JNI-acknowledged real-world GL11 test.
+def r420WorldSourceProof = System.getenv('SLINKYWINKY_R420_GL11_SOURCE_MOUSE_TEST') == '1'
+if (r420WorldSourceProof && (!r419WorldGl11Proof ||
+        System.getenv('GITHUB_ACTIONS') != 'true'))
+    throw new GradleException('R420 requires the isolated R419 world GL11 admission')
+// R421: intentional vanilla singleplayer world unload and source-owner
+// retirement. Never activate in an ordinary mod client or remote world.
+def r421WorldUnloadProof = System.getenv('SLINKYWINKY_R421_WORLD_UNLOAD_TEST') == '1'
+if (r421WorldUnloadProof && (!r420WorldSourceProof ||
+        System.getenv('GITHUB_ACTIONS') != 'true'))
+    throw new GradleException('R421 requires the fully isolated R420 world source input')
+if (r416WorldProof && (
+        System.getenv('GITHUB_ACTIONS') != 'true' ||
+        !fourAutoProof || !fourGl11Proof ||
+        System.getenv('SLINKYWINKY_R213_NATIVE_TEST') != '1'))
+    throw new GradleException('R416 requires exclusive CI-only real JNI/GL11 admission')
+if (fourGl11Proof && !fourAutoProof)
+    throw new GradleException('R405 requires explicit R401 isolated four-GUI automation')
 def gl11Proof = System.getenv('SLINKYWINKY_R214_GL11_TEST') == '1' || mouseAutoProof || mouseManualProof
-def nativeProof = System.getenv('SLINKYWINKY_R213_NATIVE_TEST') == '1' || gl11Proof
+def nativeProof = System.getenv('SLINKYWINKY_R213_NATIVE_TEST') == '1' || gl11Proof || fourAutoProof
 def autoProof = System.getenv('SLINKYWINKY_R212_GUI_AUTO_TEST') == '1' || (nativeProof && !mouseManualProof)
 def nativeDllDir = null
 def gl11DllDir = null
+def fourGl11DllDir = null
 if (nativeProof) {
     def javaRoot = System.getenv('SLINKYWINKY_R213_PR2_JAVA_SOURCE')
     def dllRoot = System.getenv('SLINKYWINKY_R213_PR2_JNI_DIR')
@@ -45,16 +92,32 @@ if (gl11Proof) {
     if (!gl11DllDir || !new File(gl11DllDir, 'slinkywinky_r214_gui_overlay.dll').isFile())
         throw new GradleException('R214 requires Chat 1 native GL11 bridge DLL, not a mock')
 }
+if (fourGl11Proof) {
+    fourGl11DllDir = System.getenv('SLINKYWINKY_R405_FOUR_GL11_JNI_DIR')
+    if (!fourGl11DllDir || !new File(fourGl11DllDir,
+            'slinkywinky_r405_four_gui_overlay.dll').isFile())
+        throw new GradleException('R405 requires separate real four-control GL11 DLL')
+}
 def manualProof = System.getenv('SLINKYWINKY_R212_GUI_MANUAL_TEST') == '1' || mouseManualProof
+if (fourAutoProof && (manualProof || gl11Proof || mouseAutoProof))
+    throw new GradleException('R401 four-GUI-native proof cannot share manual/GL11/mouse modes')
 if (mouseAutoProof && mouseManualProof)
     throw new GradleException('R215 requires either scripted or manual input, not both')
 if (autoProof && manualProof)
     throw new GradleException('Choose only one R212 GUI proof mode')
 if (autoProof || manualProof) {
+    // R409: Windows CI may use D:\\a\\_temp instead of a folder literally
+    // named "Temp". Verify the SAME Java runtime's canonical temp directory
+    // as the game-side R212 gate, not a fragile substring in the path.
     def isolated = System.getenv('SLINKYWINKY_R212_GUI_GAME_DIR')
-    if (!isolated || !isolated.replace('\\','/').toLowerCase().contains('/temp/slinkywinky-r212-gui-'))
-        throw new GradleException('R212 requires a uniquely named TEMP-only game directory')
-    minecraft.runDir = isolated
+    if (!isolated)
+        throw new GradleException('R212 explicit isolated game directory absent')
+    def approvedTemp = new File(System.getProperty('java.io.tmpdir')).canonicalFile
+    def isolatedPath = new File(isolated).canonicalFile
+    if (isolatedPath.parentFile != approvedTemp ||
+        !(isolatedPath.name ==~ /slinkywinky-r212-gui-[A-Za-z0-9._-]{8,}/))
+        throw new GradleException('R212 requires a uniquely named Java TEMP-only direct child')
+    minecraft.runDir = isolatedPath.absolutePath
     afterEvaluate {
         runClient {
             args '--username','R212GuiOffline'
@@ -65,8 +128,16 @@ if (autoProof || manualProof) {
             systemProperty 'slinkywinky.r214NativeGuiOverlay',gl11Proof.toString()
             systemProperty 'slinkywinky.r215SourceMouseAuto',mouseAutoProof.toString()
             systemProperty 'slinkywinky.r215SourceMouseManual',mouseManualProof.toString()
+            systemProperty 'slinkywinky.r401FourNativeGuiAutoProof',fourAutoProof.toString()
+            systemProperty 'slinkywinky.r405FourNativeGl11',fourGl11Proof.toString()
+            systemProperty 'slinkywinky.r416GuiWorldAntiDebuffTrial',r416WorldProof.toString()
+            systemProperty 'slinkywinky.r418InWorldGuiTrial',r418WorldProof.toString()
+            systemProperty 'slinkywinky.r419WorldNativeGl11',r419WorldGl11Proof.toString()
+            systemProperty 'slinkywinky.r420SourceWorldInput',r420WorldSourceProof.toString()
+            systemProperty 'slinkywinky.r421WorldUnloadingTrial',r421WorldUnloadProof.toString()
             if (nativeProof) systemProperty 'java.library.path',
-                nativeDllDir + (gl11Proof ? File.pathSeparator + gl11DllDir : '')
+                nativeDllDir + (gl11Proof ? File.pathSeparator + gl11DllDir : '') +
+                (fourGl11Proof ? File.pathSeparator + fourGl11DllDir : '')
             systemProperty 'java.awt.headless','false'
         }
     }

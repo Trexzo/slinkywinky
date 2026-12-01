@@ -8,6 +8,13 @@ buildscript {
     }
 }
 apply plugin: 'net.minecraftforge.gradle.forge'
+repositories {
+    mavenCentral()
+}
+dependencies {
+    // R340: execute the real Netty EmbeddedChannel traffic identity tests.
+    testCompile 'junit:junit:4.13.2'
+}
 
 // This is an intentionally separate, read-only integration experiment.
 sourceCompatibility = targetCompatibility = '1.8'
@@ -33,3 +40,97 @@ sourceSets {
     }
 }
 compileJava.options.encoding = 'UTF-8'
+
+// R381: never enabled by an ordinary build, ForgeGradle test, or user
+// launch. An explicit CI-only Gradle property scopes a genuine 1.8.9
+// development-client acceptance to a fresh direct child of JVM TEMP.
+// ForgeGradle 2.1's runClient is a JavaExec task (Gradle 2.14.1).
+if (project.hasProperty('r381NoHurtCamCi')) {
+    if (System.getenv('GITHUB_ACTIONS') != 'true')
+        throw new GradleException('R381 real-client trial is CI-only')
+    def tempRoot = new File(System.getProperty('java.io.tmpdir'))
+        .canonicalFile
+    def trialRoot = new File(tempRoot,
+        'slinkywinky-r379-independent-forge-R381CI')
+    if (trialRoot.exists())
+        throw new GradleException('R381 refuses reused game directory')
+    minecraft.runDir = trialRoot.absolutePath
+    project.afterEvaluate {
+        def client = tasks.getByName('runClient')
+        client.jvmArgs(
+            '-Dslinkywinky.r379NoHurtCamForgeTrial=true',
+            '-Dslinkywinky.r381ExitAfterProof=true',
+            '-Xmx1536m'
+        )
+        client.args('--username', 'R379Offline',
+                    '--accessToken', '0')
+    }
+}
+
+
+// R386: independently gated actual-game Anti Debuff field test.
+// Never changes ordinary ForgePreview behavior, standalone injection,
+// or the R381 No Hurt Cam acceptance profile.
+if (project.hasProperty('r386AntiDebuffCi')) {
+    if (System.getenv('GITHUB_ACTIONS') != 'true' ||
+        project.hasProperty('r381NoHurtCamCi'))
+        throw new GradleException('R386 requires exclusive CI-only admission')
+    def tempRoot = new File(System.getProperty('java.io.tmpdir'))
+        .canonicalFile
+    def trialRoot = new File(tempRoot,
+        'slinkywinky-r386-independent-forge-R386CI')
+    if (trialRoot.exists())
+        throw new GradleException('R386 refuses reused game directory')
+    minecraft.runDir = trialRoot.absolutePath
+    project.afterEvaluate {
+        def client = tasks.getByName('runClient')
+        client.jvmArgs(
+            '-Dslinkywinky.r386AntiDebuffForgeTrial=true',
+            '-Dslinkywinky.r386ExitAfterProof=true',
+            '-Xmx1536m'
+        )
+        client.args('--username', 'R386Offline',
+                    '--accessToken', '0')
+    }
+}
+
+// R391: same-commit JNI native library + actual Forge field adapter test.
+// A dedicated CI workflow must build the library; this block cannot enable
+// any ordinary Forge launch, user profile, or unrelated Gradle task.
+if (project.hasProperty('r391NativeAntiDebuffCi')) {
+    if (System.getenv('GITHUB_ACTIONS') != 'true' ||
+        project.hasProperty('r386AntiDebuffCi') ||
+        project.hasProperty('r381NoHurtCamCi'))
+        throw new GradleException('R391 requires exclusive CI-only admission')
+    def tempRoot = new File(System.getProperty('java.io.tmpdir'))
+        .canonicalFile
+    def trialRoot = new File(tempRoot,
+        'slinkywinky-r391-independent-forge-R391CI')
+    if (trialRoot.exists())
+        throw new GradleException('R391 refuses reused game directory')
+    def repositoryRoot = project.projectDir.parentFile.parentFile.canonicalFile
+    def nativeDir = new File(repositoryRoot, 'build-r391')
+    if (!new File(nativeDir, 'libslinkywinky_jni.so').isFile())
+        throw new GradleException('R391 same-commit native JNI build absent')
+    minecraft.runDir = trialRoot.absolutePath
+    project.afterEvaluate {
+        def client = tasks.getByName('runClient')
+        client.jvmArgs(
+            '-Djava.library.path=' + nativeDir.absolutePath,
+            '-Dslinkywinky.r391NativeAntiDebuffForgeTrial=true',
+            '-Dslinkywinky.r391ExitAfterProof=true',
+            '-Xmx1536m'
+        )
+        client.args('--username', 'R391Offline',
+                    '--accessToken', '0')
+    }
+}
+
+ // R214 test-only Java8 agent. This manifest attribute has NO effect during
+ // ordinary Forge mod loading; it must be explicitly passed as -javaagent
+ // in an isolated TEMP-only launch with the matching JVM property.
+jar {
+    manifest {
+        attributes 'Premain-Class': 'dev.slinkywinky.forge.R214NoSlowAgent'
+    }
+}

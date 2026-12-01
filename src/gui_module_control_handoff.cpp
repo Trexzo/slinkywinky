@@ -2,6 +2,8 @@
 #include "slinkywinky/module_control_capabilities.hpp"
 #include "slinkywinky/menu.hpp"
 #include "slinkywinky/menu_navigation.hpp"
+#include "slinkywinky/menu_hit_test.hpp"
+#include "slinkywinky/menu_render.hpp"
 #include <algorithm>
 #include <limits>
 #include <string_view>
@@ -38,7 +40,8 @@ bool GuiModuleControlHandoff::request_focused_toggle(
     const std::string_view selected=catalog[*focus].name;
     // R263: capability is distinct from native registration and from
     // actual acknowledged gameplay activation. This does not widen the
-    // three native owner/JNI and three OFFLINE-only policy request gates.
+    // four JNI-backed native and three OFFLINE-only policy request gates.
+    // The pinned R246 wire snapshot remains three rows, not four.
     if(!module_control_request_supported(module_control_capability(selected)))
         return false;
     // A snapshot may be read off the module owner, but cannot be forged
@@ -70,6 +73,80 @@ bool GuiModuleControlHandoff::request_focused_toggle(
     view_.phase=GuiModuleControlPhase::Pending;
     return true;
 }
+// R404: source-row and native-state identity for a GUI-owner verified
+// click. Any unpainted, preview-only, stale, conflicting or retargeted
+// request must fail before entering the owner handoff queue.
+bool GuiModuleControlHandoff::request_painted_native_toggle(
+        const MenuState& menu,const MenuNavigation& navigation,
+        const ModuleArrayListFeed& source,
+        const MenuRenderFrame& frame,const MenuHit& released,
+        std::uint64_t expected_source_sequence) {
+    if(std::this_thread::get_id()!=gui_owner_ ||
+       !navigation.owns_menu(menu) ||
+       expected_source_sequence==0 ||
+       released.kind!=MenuHitKind::Toggle ||
+       released.tab!=frame.tab || frame.tab!=menu.tab() ||
+       frame.is_placeholder || frame.visible.size()>8u ||
+       frame.native_owner_paint.empty() ||
+       frame.native_owner_paint.size()>kNativeOwnerProbeNames.size() ||
+       menu.modal_input_owned() || menu.numeric_drag_preview())
+        return false;
+    const auto& catalog=official_module_catalog();
+    const auto focus=navigation.visible_focus();
+    if(!focus || *focus!=released.catalog_index ||
+       *focus>=catalog.size() ||
+       catalog[*focus].tab!=frame.tab ||
+       module_control_capability(catalog[*focus].name)!=
+           ModuleControlCapability::NativeOwnerProbe)
+        return false;
+    const auto item=std::find_if(
+        frame.visible.begin(),frame.visible.end(),
+        [&released](const MenuItem& row){
+            return row.catalog_index==released.catalog_index;
+        });
+    if(item==frame.visible.end() ||
+       item->title!=catalog[*focus].name)return false;
+    const auto current=source.latest();
+    if(!current || current->source_sequence!=expected_source_sequence ||
+       !make_module_arraylist_display(*current))return false;
+    const MenuNativeOwnerPaint* receipt=nullptr;
+    for(const auto& entry:frame.native_owner_paint) {
+        if(entry.source_sequence!=expected_source_sequence ||
+           entry.world_generation!=current->world_generation ||
+           entry.catalog_index>=catalog.size() ||
+           catalog[entry.catalog_index].tab!=frame.tab ||
+           module_control_capability(catalog[entry.catalog_index].name)!=
+               ModuleControlCapability::NativeOwnerProbe)
+            return false;
+        if(entry.catalog_index==*focus) {
+            if(receipt)return false;
+            receipt=&entry;
+        }
+    }
+    if(!receipt)return false;
+    const ModuleArrayListState* native=nullptr;
+    for(const auto& row:current->modules) {
+        if(row.canonical_name!=catalog[*focus].name)continue;
+        if(native)return false;
+        native=&row;
+    }
+    if(!native ||
+       native->requested_enabled!=receipt->requested_enabled ||
+       native->world_generation!=receipt->world_generation)
+        return false;
+    // R404: the preflight alone does not grant authority. The unchanged
+    // GUI-owner queue re-reads the immutable source with the same sequence.
+    if(!request_focused_toggle(
+        menu,navigation,source,expected_source_sequence))
+        return false;
+    const auto queued=view();
+    return queued.request &&
+        queued.request->canonical_name==catalog[*focus].name &&
+        queued.request->observed_source_sequence==expected_source_sequence &&
+        queued.request->world_generation==receipt->world_generation &&
+        queued.request->enable!=receipt->requested_enabled;
+}
+
 std::optional<GuiModuleControlRequest>
 GuiModuleControlHandoff::take_on_module_owner() {
     std::lock_guard<std::mutex> guard(mutex_);

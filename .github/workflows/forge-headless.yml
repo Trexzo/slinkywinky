@@ -2,6 +2,16 @@ name: Experimental headless Minecraft 1.8.9 startup
 
 on:
   workflow_dispatch:
+  # R287: include push events for workflow-only changes on the PR
+  # integration branch. No game launch for ordinary C++/Java commits.
+  push:
+    paths:
+      - '.github/workflows/forge-headless.yml'
+  # R286: one-time PR launch when this verification gate is edited.
+  # Avoid running expensive Xorg + full Minecraft on ordinary commits.
+  pull_request:
+    paths:
+      - '.github/workflows/forge-headless.yml'
 
 jobs:
   headless-client-startup:
@@ -29,9 +39,21 @@ jobs:
           set -euo pipefail
           sudo Xorg :99 -config "$GITHUB_WORKSPACE/ci/xorg-dummy.conf" -noreset -nolisten tcp -logfile "$GITHUB_WORKSPACE/xorg-99.log" > /dev/null 2>&1 &
           sleep 5
+          # LWJGL 2 XRandR.java uses a STRICT ^(\\d+)x(\\d+)$
+          # active-modeline parser and requires at least one * current mode.
+          # Xorg's previous 1280x720_60.00 label made current[] empty,
+          # triggering ArrayIndexOutOfBoundsException in findPrimary().
           DISPLAY=:99 xrandr --query | tee xrandr.log
+          output=$(awk '$2 == "connected" { print $1; exit }' xrandr.log)
+          test -n "$output"
+          DISPLAY=:99 xrandr --output "$output" --primary
+          DISPLAY=:99 xrandr --query | tee xrandr.log
+          grep -Eq ' connected primary 1280x720[+]' xrandr.log
+          # Do not accept only a screen size in the header: the active
+          # mode line must use the exact LWJGL2-compatible name 1280x720.
+          awk '/^[[:space:]]+1280x720[[:space:]]/ && /[*]/ { found=1 }
+               END { exit !found }' xrandr.log
           DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 glxinfo -B | tee glxinfo.log
-          grep -q '1280x720' xrandr.log
       - name: Launch Forge 1.8.9 in read-only preview
         shell: bash
         run: |
@@ -41,7 +63,8 @@ jobs:
           tail -n 120 forge-client.log || true
           echo "Forge client exit status: $status"
           if [ "$status" -eq 124 ] && grep -Fq '[SlinkyWinkyPreview] initialized - read-only' forge-client.log; then
-            echo 'PASS: Forge reached mod initialization and stayed running until controlled timeout'
+            echo 'R286_HEADLESS_FORGE_189_INITIALIZED_NO_ROSTER_RECEIPT_PASS'
+            echo 'PASS: Forge reached read-only mod initialization; no F9/game roster was exercised'
             exit 0
           fi
           echo 'FAIL: no sustained, confirmed mod startup' >&2

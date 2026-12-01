@@ -1,0 +1,153 @@
+name: R391 real Forge 1.8.9 native JNI Anti Debuff acceptance
+
+on:
+  push:
+    branches:
+      - integration/openslinky-fd9c592-reference
+      - integration/r395-gui-gameplay-staging
+    paths:
+      - 'reference_compat/include/slinkywinky/sprint_observation_preview.hpp'
+      - 'reference_compat/src/sprint_observation_jni.cpp'
+      - 'reference_compat/tests/test_r388_anti_debuff_owner.cpp'
+      - 'reference_compat/CMakeLists.txt'
+      - 'java/dev/slinkywinky/AntiDebuffFieldActions.java'
+      - 'java/dev/slinkywinky/NativeAntiDebuffFieldBridge.java'
+      - 'java/dev/slinkywinky/SprintObservationProbe.java'
+      - 'java/dev/slinkywinky/SourceRuntimePreview.java'
+      - 'tests/java/dev/slinkywinky/SprintObservationProbeSmoke.java'
+      - 'tests/run_r204_sprint_observation_jni.cmake'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR391NativeAntiDebuffWorldTrial.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeAntiDebuffFieldPort.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
+      - 'experimental/forge189/build.gradle'
+      - '.github/workflows/r391-real-forge-native-anti-debuff.yml'
+      - 'include/slinkywinky/combined_module_owner_adapter.hpp'
+      - 'tests/test_r413_combined_owner_abi.cpp'
+      - 'CMakeLists.txt'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r391-real-native-field-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  same-commit-native-to-real-field:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout the exact module-integration source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Java 8 JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+
+      - name: Gradle 2.14.1 / ForgeGradle 2.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '2.14.1'
+          cache-disabled: true
+
+      - name: Prepare isolated graphics and JNI C++ build
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb x11-xserver-utils libgl1-mesa-dri libgl1 libxrandr2 libxcursor1 libxi6 libxtst6 libopenal1
+          cmake -S . -B build-r391 -DBUILD_TESTING=ON -DSLINKYWINKY_BUILD_JNI=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-r391 --target slinkywinky_jni --parallel 2
+          test -s build-r391/libslinkywinky_jni.so
+          cmake -S reference_compat -B build-r391-reference -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-r391-reference --target slinkywinky_r388_anti_debuff_owner_test --parallel 2
+
+      - name: Native fourth-module and Java 8 JNI acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          ctest --test-dir build-r391-reference -R '^r388_native_anti_debuff_authoritative_owner$' --output-on-failure
+          ctest --test-dir build-r391 -R '^r204_java8_native_sprint_observation_roundtrip$' --output-on-failure
+          if [ "$GITHUB_REF_NAME" = "integration/r395-gui-gameplay-staging" ]; then
+            cmake --build build-r391 --target slinkywinky_r413_combined_owner_abi_tests --parallel 2
+            ctest --test-dir build-r391 -R '^r413_combined_legacy_three_plus_three_abi$' --output-on-failure
+            echo R415_LEGACY_OWNER_ABI_INTEGRATED_BRANCH_PASS
+          fi
+
+      - name: Run real singleplayer Forge Minecraft with same-commit JNI
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          MESA_GL_VERSION_OVERRIDE: "2.1"
+          JAVA_TOOL_OPTIONS: "-Djava.awt.headless=false"
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/r391-native-real-game.log"
+          timeout --signal=TERM 650s xvfb-run -a \
+            -s '-screen 0 1280x720x24 +extension GLX +render -noreset' \
+            gradle --no-daemon -p experimental/forge189 \
+              -Pr391NativeAntiDebuffCi runClient --stacktrace \
+            2>&1 | tee "$log"
+          export R391_LOG="$log"
+          python3 - <<'PY'
+          import os, pathlib, re
+          data=pathlib.Path(os.environ["R391_LOG"]).read_text(
+              encoding="utf-8",errors="replace")
+          required=[
+              "R391_NATIVE_TEMP_GATE_PASS",
+              "R391_NATIVE_WORLD_REQUESTED",
+              "R391_NATIVE_WORLD_READY",
+              "R391_NATIVE_JNI_SESSION_READY",
+              "R391_REAL_NATIVE_BOTH_WRITES_PASS",
+              "R391_REAL_NATIVE_BLINDNESS_ONLY_PASS",
+              "R391_REAL_NATIVE_NAUSEA_ONLY_PASS",
+              "R391_REAL_NATIVE_REFUSALS_PASS event18=SIMULATED nativeJNI=REAL sourceJNIE18=REAL originalInjector=NOT_TESTED",
+              "R391_NATIVE_CLEAN_EXIT_PASS",
+          ]
+          last=-1
+          for marker in required:
+              positions=list(re.finditer(re.escape(marker),data))
+              if len(positions)!=1 or positions[0].start()<=last:
+                  raise SystemExit("R391 missing, duplicate, or unordered receipt: "+marker)
+              last=positions[0].start()
+          if "R391_NATIVE_FIELD_TRIAL_FAIL" in data:
+              raise SystemExit("R391 actual-game native field trial reported failure")
+          if "BUILD SUCCESSFUL" not in data:
+              raise SystemExit("R391 ForgeGradle client failed or never exited")
+          print("R391_REAL_FORGE_189_NATIVE_OWNER_FIELD_ACCEPTANCE_PASS")
+          print("R391_PROOF=SOURCE_EVENT18_JNI_TO_NATIVE_ACK_TO_REAL_FIELDS")
+          print("R391_ORIGINAL_EVENT18=SIMULATED_NOT_AUTHENTICATED")
+          print("R391_STANDALONE_INJECTOR=NOT_TESTED")
+          if os.environ.get("GITHUB_REF_NAME")=="integration/r395-gui-gameplay-staging":
+              print("R415_INTEGRATED_HEAD_NATIVE_OWNER_TO_REAL_WORLD_FIELDS_PASS")
+              print("R415_GUI_IN_WORLD=NOT_YET_CONNECTED")
+          PY
+
+      - name: Source-scoped acceptance receipt
+        if: success()
+        shell: bash
+        run: |
+          {
+            echo "R391_REAL_FORGE_189_NATIVE_OWNER_FIELD_ACCEPTANCE_PASS"
+            echo "SOURCE_COMMIT=${GITHUB_SHA}"
+            echo "GAME=MINECRAFT_1_8_9_FORGEGRADLE_TEMP_LOCAL"
+            echo "JNI_LIBRARY=COMPILED_FROM_SAME_CHECKED_OUT_SOURCE"
+            echo "SOURCE_EVENT18_RECEIPT=NATIVE_JNI_FIRSTPARTY"
+            echo "ORIGINAL_EVENT18=SIMULATED_NOT_VERIFIED"
+            echo "PRODUCTION_STANDALONE_INJECTOR=NOT_TESTED"
+            echo "INTEGRATION_BRANCH=${GITHUB_REF_NAME}"
+            echo "R415_IN_WORLD_CLICKGUI=NOT_CONNECTED"
+          } > r391-native-acceptance-receipt.txt
+
+      - name: Upload source receipt only
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r391-native-actual-field-acceptance
+          path: r391-native-acceptance-receipt.txt
+          retention-days: 7

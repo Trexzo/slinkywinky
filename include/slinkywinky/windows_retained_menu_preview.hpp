@@ -10,6 +10,7 @@
 #include "slinkywinky/menu_keyboard_router.hpp"
 #include "slinkywinky/menu_input_handoff_ledger.hpp"
 #include "slinkywinky/menu_render.hpp"
+#include "slinkywinky/module_arraylist.hpp"
 #include "slinkywinky/menu_source_hover_target.hpp"
 #include "slinkywinky/windows_menu_overlay_host.hpp"
 #include "slinkywinky/original_window_focus_trace.hpp"
@@ -37,6 +38,10 @@ class GuiModuleControlHandoff;
 class WglRetainedMenuPreview final {
 public:
     WglRetainedMenuPreview();
+    // R405: isolated JNI source-only compact row geometry must be selected
+    // BEFORE the first WGL frame, never while a click or render is active.
+    // The existing R214 Sprint-preview default remains unchanged.
+    bool configure_compact_before_first_draw(bool compact) noexcept;
     // R185: rejected same-owner WGL paints revoke prior hit geometry and
     // cancel held preview gestures. Foreign-thread calls never mutate owner.
     bool draw(HGLRC context,HDC dc,unsigned width,unsigned height);
@@ -44,6 +49,17 @@ public:
     // UI. Never writes to the local menu/profile or hit-test snapshot.
     bool draw(HGLRC context,HDC dc,unsigned width,unsigned height,
               std::optional<bool> acknowledged_sprint);
+    // R399: owner-feed paint for any of the four admitted native controls.
+    // Only the rendered switch value changes; input geometry stays source.
+    bool draw_from_native_feed(
+        HGLRC context,HDC dc,unsigned width,unsigned height,
+        const ModuleArrayListFeed& feed,std::string_view canonical,
+        std::uint64_t expected_source_sequence);
+    // R402: apply the same source epoch to all visible native-owner switches.
+    bool draw_all_from_native_feed(
+        HGLRC context,HDC dc,unsigned width,unsigned height,
+        const ModuleArrayListFeed& feed,
+        std::uint64_t expected_source_sequence);
     bool apply(MenuNavAction action);
     // R210: opt-in source-focused request only, after a separately admitted
     // exclusive GUI gesture; never called by passive original input hooks.
@@ -51,6 +67,20 @@ public:
         const ModuleArrayListFeed& source,HGLRC context,HDC dc,
         unsigned width,unsigned height,
         std::uint64_t expected_source_sequence=0);
+    // R404: paired mouse release has already been accepted against THIS
+    // immutable GL11 frame; bind the exact released module identity.
+    bool queue_painted_native_hit(
+        GuiModuleControlHandoff& handoff,
+        const ModuleArrayListFeed& source,HGLRC context,HDC dc,
+        unsigned width,unsigned height,const MenuHit& released,
+        std::uint64_t expected_source_sequence);
+    // R407: physical Minecraft GUI pointer may select a visible native
+    // switch directly, but ONLY from the actual source-stamped WGL frame.
+    // Focus changes alone preserve hit geometry; no preview or game write.
+    bool focus_painted_native_toggle(
+        const ModuleArrayListFeed& source,HGLRC context,HDC dc,
+        unsigned width,unsigned height,int client_x,int client_y,
+        std::uint64_t expected_source_sequence);
     // R200: source-owned compact overlay scroll before color widget hit.
     // Local preview navigation only; no OS wheel or live Minecraft hook.
     bool scroll_visible(int delta,std::size_t visible_limit) noexcept;
@@ -177,6 +207,11 @@ public:
     WglRetainedMenuPreview(const WglRetainedMenuPreview&)=delete;
     WglRetainedMenuPreview& operator=(const WglRetainedMenuPreview&)=delete;
 private:
+    bool draw_authoritative(
+        HGLRC context,HDC dc,unsigned width,unsigned height,
+        std::optional<bool> acknowledged_sprint,
+        const ModuleArrayListFeed* native_feed,
+        std::string_view canonical,std::uint64_t expected_source_sequence);
     MenuState menu_;
     MenuProfileBridge profile_;
     MenuNavigation navigation_;

@@ -7,6 +7,8 @@ on:
     paths:
       - '.github/workflows/original-189-audit.yml'
       - 'tests/official_189_render_audit.py'
+      - 'tests/original_189_source_fields_audit.py'
+      - 'tests/test_original_189_source_fields.py'
       - 'tests/java/dev/slinkywinky/attach/R260OutgoingAttackCallsiteAudit.java'
       - 'tests/java/dev/slinkywinky/attach/R260OutgoingAttackCallsiteSmoke.java'
       - 'tests/original_189_live_render_acceptance.py'
@@ -63,6 +65,8 @@ on:
     paths:
       - '.github/workflows/original-189-audit.yml'
       - 'tests/official_189_render_audit.py'
+      - 'tests/original_189_source_fields_audit.py'
+      - 'tests/test_original_189_source_fields.py'
       - 'tests/java/dev/slinkywinky/attach/R260OutgoingAttackCallsiteAudit.java'
       - 'tests/java/dev/slinkywinky/attach/R260OutgoingAttackCallsiteSmoke.java'
       - 'tests/original_189_live_render_acceptance.py'
@@ -137,6 +141,11 @@ jobs:
         run: |
           python -c "import ast,pathlib;ast.parse(pathlib.Path('tests/official_189_render_audit.py').read_text(encoding='utf-8'))"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: R357 original source-field decoder negative controls (NO game files)
+        shell: pwsh
+        run: |
+          python -B -m unittest discover -s tests -p "test_original_189_source_fields.py" -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Verify R81 original-game acceptance receipts offline (NO Attach)
         shell: pwsh
         run: |
@@ -152,7 +161,7 @@ jobs:
       - name: Download verified Mojang 1.8.9 original and audit memory-only renderer weave
         shell: pwsh
         run: |
-          python tests/official_189_render_audit.py `
+          python -B tests/official_189_render_audit.py `
             --java8 "$env:JAVA_HOME/bin/java.exe" `
             --audit-jar "build-original-189/Release/slinkywinky_render_audit.jar" `
             --instrument-jar "build-original-189/Release/slinkywinky_instrument.jar"

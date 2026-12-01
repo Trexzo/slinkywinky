@@ -13,6 +13,26 @@ namespace slinkywinky {
 class MenuProfileBridge;
 class MenuNavigation;
 
+// R399: bounded, render-only receipt from an independently published native
+// owner. Distinct from preview_enabled: never grants a gameplay action.
+struct MenuNativeOwnerPaint {
+    std::size_t catalog_index=0;
+    std::uint64_t source_sequence=0;
+    std::uint64_t world_generation=0;
+    bool requested_enabled=false;
+};
+inline bool operator==(const MenuNativeOwnerPaint& a,
+                       const MenuNativeOwnerPaint& b) noexcept {
+    return a.catalog_index==b.catalog_index &&
+           a.source_sequence==b.source_sequence &&
+           a.world_generation==b.world_generation &&
+           a.requested_enabled==b.requested_enabled;
+}
+inline bool operator!=(const MenuNativeOwnerPaint& a,
+                       const MenuNativeOwnerPaint& b) noexcept {
+    return !(a==b);
+}
+
 struct MenuRenderParameter {
     std::size_t catalog_index=0;
     std::string caption; // immutable, first-party ASCII formatted primary setting
@@ -90,6 +110,9 @@ struct MenuRenderFrame {
         recovered_range_overrides{}; // R133: independent dual-handle preview
     std::size_t piercing_selected=0;
     std::vector<MenuItem> visible;
+    // R399: may contain up to four canonical JNI-backed native controls.
+    // Always empty for ordinary preview/local profile rendering.
+    std::vector<MenuNativeOwnerPaint> native_owner_paint;
     std::vector<MenuRenderParameter> parameters; // expanded visible rows only
     std::vector<MenuProfileCard> profile_cards; // inert, bounded render snapshot
     std::string profile_name_draft;

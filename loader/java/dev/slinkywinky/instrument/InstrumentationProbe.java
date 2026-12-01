@@ -9,6 +9,9 @@ import java.util.Arrays;
 import java.lang.reflect.Method;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import dev.slinkywinky.SourceRuntimePreview;
+import dev.slinkywinky.SourcePacketReadOnlyQueue;
+import java.lang.ref.WeakReference;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
@@ -54,6 +57,31 @@ public final class InstrumentationProbe {
     // They record validated read-only frames, never entity identities or locations.
     private static int acceptedFrames, worldPlayerFrames, rayTargetFrames, generationChanges;
     private static long lastAcceptedGeneration = -1L;
+    // R359: set only after claiming original agent owner, never a global flag.
+    private static volatile boolean r358SourceReadOnly;
+    private static final String R358_ORIGINAL_AVE_SHA256 =
+        "430a17aa1911bcd0251aa4dcecb013b6c5b251bb5d0122c7305de0e36dc33e82";
+    private static SourceRuntimePreview r358Source;
+    private static SourceAttackTickFence r360AttackFence;
+    private static SourceClickAttackFence r362ClickFence;
+    private static volatile boolean r362ExactClickMode,r362CallbackFault;
+    private static Thread r362OwnerThread;
+    private static int r358Executed,r358CandidateTargets,r360AttackCallbacks;
+    private static long r362ClickReturns,r362AcceptedClicks;
+    // R366: exact original NetworkManager packet bridge. Explicit opt-in
+    // and NO source packet hold/replay, only read-only proposals.
+    private static final String R365_ORIGINAL_EK_SHA256 =
+        "0b898cf41a16e432dd4e873ed3bfbaf2536c149d44269910f31dca5f242d9436";
+    private static volatile boolean r366PacketMode,r366PacketFault;
+    private static volatile Vanilla189OutboundPrimitiveQueue r366Outbound;
+    private static volatile WeakReference<Object> r368ActiveNetworkManager;
+    private static volatile Class<?> installedNetworkClass;
+    private static volatile byte[] networkOriginalClassFingerprint;
+    private static Class<?> r366PacketBase,r366MovementBase;
+    private static Class<?> r369AttackBase,r369ActionBase,r369ActionEnum;
+    private static long r369AttackPackets,r369StopSprintPackets;
+    private static long r370AttackReleases,r370SprintReleases,r370PositionsRecorded;
+    private static long r366WorldGeneration,r366Packets,r366NativeEvent3,r366HoldProposals;
 
     private static byte[] sha256(byte[] bytes) {
         try { return MessageDigest.getInstance("SHA-256").digest(bytes); }
@@ -83,6 +111,67 @@ public final class InstrumentationProbe {
         throw new IllegalArgumentException("Unsupported diagnostic tick limit");
     }
 
+    /**
+     * R366 observational original NetworkManager ek.a(Lff;)V ENTRY.
+     * The packet argument is used transiently to copy primitive metadata;
+     * this callback NEVER retains a Packet, Channel, World or JNI reference.
+     * Network sends always continue through the original method unmodified.
+     */
+    public static void onOriginalOutboundPacket(Object manager,Object packet){
+        if(!active||!r366PacketMode)return;
+        try{
+            final Class<?> bound=installedNetworkClass;
+            if(bound==null||manager==null||manager.getClass()!=bound)
+                throw new IllegalStateException("R366 unknown network owner");
+            final WeakReference<Object> owner=r368ActiveNetworkManager;
+            // A second original ek may still send while a world changes.
+            // Ignore it: never associate a stale channel with active JNI e3.
+            if(owner==null||owner.get()!=manager)return;
+            final Vanilla189OutboundPrimitiveQueue ingress=r366Outbound;
+            if(ingress!=null&&!ingress.observe(packet,System.nanoTime()))
+                r366PacketFault=true;
+        }catch(Throwable fail){
+            // Never propagate into NetworkManager/sendPacket.
+            r366PacketFault=true;
+        }
+    }
+
+    /**
+     * R362 normal RETURN from SHA-pinned original ave.aw()V / clickMouse.
+     * Never throws into the game, never cancels a real click and never alters
+     * an on-wire packet. Errors abort the finite diagnostic on next tick.
+     */
+    public static void onOriginalClickReturn(){
+        if(!active||!r362ExactClickMode)return;
+        if(r362OwnerThread==null||r362ClickFence==null||r358Source==null)return;
+        try{
+            if(Thread.currentThread()!=r362OwnerThread)
+                throw new IllegalStateException("R362 click callback on foreign game thread");
+            final ObservedState.AttackClockFrame evidence=
+                ObservedState.captureOnOriginalClickReturn();
+            ++r362ClickReturns;
+            if(evidence!=null&&r362ClickFence.onClick(
+                evidence.generation,evidence.clock)){
+                final long n=ticks.get();
+                if(n<=0)throw new IllegalStateException("No admitted original game tick");
+                final SourceRuntimePreview.Receipt attack=r358Source.observe(
+                    evidence.worldToken,evidence.playerToken,evidence.generation,n,
+                    SourceRuntimePreview.LAG_RANGE_ATTACK,
+                    new int[]{1,1},new double[0]);
+                if(attack.sourceEvent!=15||attack.at(2)!=1||attack.at(3)!=1)
+                    throw new IllegalStateException("R362 native e15 click receipt denied");
+                ++r362AcceptedClicks;
+                if(r362AcceptedClicks==1)
+                    System.out.println(PREFIX+
+                        "R362_REAL_ORIGINAL_CLICK_TO_NATIVE_E15 normalReturn=1 "+
+                        "timestampMatched=1 gameWrites=0 packetWrites=0");
+            }
+        }catch(Throwable failure){
+            r362CallbackFault=true;
+            System.err.println(PREFIX+"R362_CLICK_CALLBACK_ABORT "+failure);
+        }
+    }
+
     /** Runs on the actual target thread. Never changes Minecraft state. */
     public static void onGameTick() {
         if (!active) return;
@@ -90,6 +179,10 @@ public final class InstrumentationProbe {
         boolean nativeOk = false;
         ObservedState.Frame observed=null;
         try {
+            if(r362CallbackFault)
+                throw new IllegalStateException("R362 prior click callback failed closed");
+            if(r366PacketFault)
+                throw new IllegalStateException("R366 packet entry stream incomplete");
             observed=ObservedState.sample();
             if(nativeContext==0) {
                 nativeContext=nativeOpenObservation(); // Runs on exact admitted game thread.
@@ -109,6 +202,127 @@ public final class InstrumentationProbe {
             nativeOk=nativeContext!=0 && nativeObserveFrame(nativeContext,
                 observed.timeMs,observed.generation,observed.flags,
                 observed.xyz,observed.angles)==1;
+            if(nativeOk&&r358SourceReadOnly){
+                if(r358Source==null)r358Source=new SourceRuntimePreview();
+                final Vanilla189SourceEvidence.Sample remote=observed.source;
+                final boolean worldPlayer=(observed.flags&3)==3;
+                if(r362ExactClickMode){
+                    // R362 precise original vanilla clickMouse normal-return
+                    // replaces R360's tick-only candidate in this CLI mode.
+                    if(r362ClickFence==null)r362ClickFence=new SourceClickAttackFence();
+                    r362OwnerThread=Thread.currentThread();
+                    r362ClickFence.prime(
+                        worldPlayer?observed.generation:0,
+                        worldPlayer?observed.combatClock:null);
+                }else{
+                    if(r360AttackFence==null)
+                        r360AttackFence=new SourceAttackTickFence();
+                    // Legacy original prelaunch property mode retains R360
+                    // tick-only inference; it never duplicates R362 e15.
+                    final boolean phaseCandidate=r360AttackFence.observe(
+                        worldPlayer?observed.generation:0,
+                        worldPlayer?observed.combatClock:null);
+                    if(phaseCandidate){
+                        final SourceRuntimePreview.Receipt attack=r358Source.observe(
+                            observed.worldToken,observed.playerToken,observed.generation,n,
+                            SourceRuntimePreview.LAG_RANGE_ATTACK,
+                            new int[]{1,1},new double[0]);
+                        if(attack.sourceEvent!=15||attack.at(2)!=1||attack.at(3)!=1)
+                            throw new IllegalStateException("R360 native e15 phase receipt denied");
+                        ++r360AttackCallbacks;
+                    }
+                }
+                final int[] bits={worldPlayer?1:0,0,
+                    worldPlayer&&remote!=null?1:0,0,0,0,0,0,0,0,0,0};
+                final double[] vals={0,10,0,0,0,150};
+                if(worldPlayer&&remote!=null){
+                    final double dx=observed.xyz[0]-observed.xyz[3];
+                    final double dy=observed.xyz[1]-observed.xyz[4];
+                    final double dz=observed.xyz[2]-observed.xyz[5];
+                    final double distance=dx*dx+dy*dy+dz*dz;
+                    if(!Double.isFinite(distance)||distance>900000000000000d)
+                        throw new IllegalStateException("R358 invalid player/target distance");
+                    vals[0]=distance;
+                    vals[2]=remote.x;vals[3]=remote.y;vals[4]=remote.z;
+                    ++r358CandidateTargets;
+                }
+                // Opaque tokens + actual sampler generation, no Java refs.
+                final SourceRuntimePreview.Receipt nativeTick=r358Source.observe(
+                    observed.worldToken,observed.playerToken,observed.generation,n,
+                    SourceRuntimePreview.LAG_RANGE_TICK,bits,vals);
+                if(nativeTick.sourceEvent!=18||nativeTick.at(2)!=1)
+                    throw new IllegalStateException("R358 native source e18 did not execute");
+                ++r358Executed;
+                if(r358Executed==1)
+                    System.out.println(PREFIX+
+                        "R358_REAL_ORIGINAL_CLIENT_SOURCE_NATIVE_E18 generation="+
+                        observed.generation+" candidateTarget="+
+                        (remote==null?0:1)+" packetWrites=0 gameWrites=0");
+                if(r366PacketMode){
+                    // R365 primitive-only, 256-cap, client-thread FIFO.
+                    // Never schedule JNI on a foreign NetworkManager thread.
+                    final Object originalManager=worldPlayer?
+                        ObservedState.currentOriginalNetworkManager():null;
+                    if(originalManager==null){
+                        r368ActiveNetworkManager=null;
+                        if(r366Outbound!=null){
+                            r366Outbound.close();r366Outbound=null;
+                        }
+                        r366WorldGeneration=0;
+                    }else{
+                        final WeakReference<Object> bound=r368ActiveNetworkManager;
+                        if(r366Outbound==null||
+                           r366WorldGeneration!=observed.generation||
+                           bound==null||bound.get()!=originalManager){
+                            r368ActiveNetworkManager=null;
+                            if(r366Outbound!=null)r366Outbound.close();
+                            r366Outbound=new Vanilla189OutboundPrimitiveQueue(
+                                r366PacketBase,r366MovementBase,
+                                r369AttackBase,r369ActionBase,r369ActionEnum);
+                            r366WorldGeneration=observed.generation;
+                            r368ActiveNetworkManager=
+                                new WeakReference<Object>(originalManager);
+                        }
+                        if(!r366Outbound.healthy())
+                            throw new IllegalStateException("R366 original packet queue poisoned");
+                        final SourcePacketReadOnlyQueue.Batch observations=
+                            r366Outbound.drain(32);
+                        for(SourcePacketReadOnlyQueue.Observation row:observations.rows){
+                            if(row.kind==SourcePacketReadOnlyQueue.ATTACK)++r369AttackPackets;
+                            if(row.kind==SourcePacketReadOnlyQueue.STOP_SPRINT)
+                                ++r369StopSprintPackets;
+                            final long age=System.nanoTime()-row.nanoTime;
+                            if(age<0||age>100000000L)
+                                throw new IllegalStateException("R366 stale original packet evidence");
+                            final int k=row.kind==SourcePacketReadOnlyQueue.MOVEMENT?1:
+                                (row.kind==SourcePacketReadOnlyQueue.ATTACK?2:
+                                 (row.kind==SourcePacketReadOnlyQueue.STOP_SPRINT?3:0));
+                            final SourceRuntimePreview.Receipt proposal=r358Source.observe(
+                                observed.worldToken,observed.playerToken,observed.generation,n,
+                                SourceRuntimePreview.LAG_RANGE_PACKET,
+                                new int[]{k,row.sequence,row.moving?1:0,1},
+                                new double[]{age/1000000L,row.x,row.y,row.z});
+                            if(proposal.sourceEvent!=3||proposal.at(2)!=1||
+                               proposal.generation!=observed.generation||
+                               proposal.tick!=n)
+                                throw new IllegalStateException("R370 native e3 source owner mismatch");
+                            final Vanilla189LagPacketReceiptVerifier.Status verdict=
+                                Vanilla189LagPacketReceiptVerifier.verify(
+                                    k,row.moving,proposal.at(3),proposal.at(4),
+                                    proposal.at(5),proposal.at(6));
+                            ++r366NativeEvent3;
+                            if(verdict.hypotheticalHold)++r366HoldProposals;
+                            if(verdict.attackRelease)++r370AttackReleases;
+                            if(verdict.sprintRelease)++r370SprintReleases;
+                            if(verdict.positionRecorded)++r370PositionsRecorded;
+                        }
+                        r366Packets+=observations.rows.size();
+                    }
+                }
+            }
+            // R396: source event8 observation belongs to the SAME admitted
+            // original-client tick try block. It must not close that block
+            // ahead of its fail-closed catch and lifecycle cleanup.
             if(nativeOk) {
                 if(event8Observation==null)
                     event8Observation=new R258Event8ReadOnlyObservation();
@@ -122,6 +336,8 @@ public final class InstrumentationProbe {
             }
         }
         catch (Throwable failure) {
+            // A source JNI refusal must terminate the observation rather
+            // than preserving the nativeOk bit from the earlier JNI frame.
             nativeOk=false;
             System.err.println(PREFIX + "NATIVE_GAME_THREAD_PROBE_FAIL " + failure);
         }
@@ -162,6 +378,55 @@ public final class InstrumentationProbe {
         if ((n >= tickLimit || requestedStop || !nativeOk) &&
             cleanupStarted.compareAndSet(false, true)) {
             active = false;
+            // Retire both native and original player-clock owners on
+            // exactly the Minecraft game thread, before class restoration.
+            boolean sourceClosed=true;
+            r368ActiveNetworkManager=null;
+            if(r366Outbound!=null){
+                try{r366Outbound.close();}
+                catch(Throwable failure){
+                    sourceClosed=false;
+                    System.err.println(PREFIX+"R366_PACKET_PRIMITIVE_CLOSE_FAIL "+failure);
+                } finally{r366Outbound=null;r366WorldGeneration=0;}
+            }
+            if(r362ClickFence!=null){
+                try{r362ClickFence.close();}
+                catch(Throwable failure){
+                    sourceClosed=false;
+                    System.err.println(PREFIX+"R362_CLICK_FENCE_CLOSE_FAIL "+failure);
+                } finally{r362ClickFence=null;}
+            }
+            if(r360AttackFence!=null){
+                try{r360AttackFence.close();}
+                catch(Throwable failure){
+                    sourceClosed=false;
+                    System.err.println(PREFIX+"R360_ATTACK_FENCE_CLOSE_FAIL "+failure);
+                } finally{r360AttackFence=null;}
+            }
+            if(r358Source!=null){
+                try {r358Source.close();}
+                catch(Throwable failure){
+                    sourceClosed=false;
+                    System.err.println(PREFIX+"R358_NATIVE_SOURCE_CLOSE_FAIL "+failure);
+                } finally {r358Source=null;}
+            }
+            if(r358SourceReadOnly)
+                System.out.println(PREFIX+"R358_NATIVE_SOURCE_SUMMARY executed="+
+                    r358Executed+" candidateTargets="+r358CandidateTargets+
+                    " attackPhaseCandidates="+r360AttackCallbacks+
+                    " clickReturns="+r362ClickReturns+
+                    " clickEvidenceNativeE15="+r362AcceptedClicks+
+                    " nativeClosed="+(sourceClosed?1:0)+" gameWrites=0");
+            if(r366PacketMode)
+                System.out.println(PREFIX+"R366_ORIGINAL_NETWORK_SOURCE_SUMMARY "+
+                    "packetRows="+r366Packets+" nativeEvent3="+r366NativeEvent3+
+                    " hypotheticalHold="+r366HoldProposals+
+                    " originalC02="+r369AttackPackets+
+                    " originalStopSprint="+r369StopSprintPackets+
+                    " nativeAttackReleases="+r370AttackReleases+
+                    " nativeSprintReleases="+r370SprintReleases+
+                    " nativePositionsRecorded="+r370PositionsRecorded+
+                    " packetWrites=0 packetCancelled=0");
             // Destroy on the same client thread that created this C++ context.
             long closing=nativeContext;
             nativeContext=0;
@@ -171,7 +436,7 @@ public final class InstrumentationProbe {
             } catch(Throwable problem) {
                 System.err.println(PREFIX+"NATIVE_SESSION_CLOSE_FAIL "+problem);
             }
-            nativeSessionCloseOk=closed;
+            nativeSessionCloseOk=closed&&sourceClosed;
             // Summarize native-accepted observations before the Java sampler
             // releases all references. A UI cannot mistake this for combat proof.
             System.out.println(PREFIX+"NATIVE_OBSERVATION_SUMMARY accepted="+acceptedFrames+
@@ -189,6 +454,10 @@ public final class InstrumentationProbe {
             // Drop Java world, player and reflection references on the exact client
             // thread before the asynchronous class restoration worker begins.
             ObservedState.release();
+            r366PacketMode=false;r366PacketFault=false;
+            r362ExactClickMode=false;r362CallbackFault=false;
+            r362OwnerThread=null;
+            r358SourceReadOnly=false;
             System.out.println(PREFIX+"OBSERVATION_RELEASE_PASS");
             if(closed) System.out.println(PREFIX+"NATIVE_SESSION_CLOSE_PASS");
             else System.err.println(PREFIX+"NATIVE_SESSION_CLOSE_REJECTED");
@@ -206,40 +475,64 @@ public final class InstrumentationProbe {
                 @Override public void run() {
                     boolean restored = false;
                     final byte[] expected = originalClassFingerprint;
+                    final Class<?> networkTarget=installedNetworkClass;
+                    final byte[] networkExpected=networkOriginalClassFingerprint;
                     final AtomicInteger observed = new AtomicInteger();
                     final AtomicBoolean sameBytes = new AtomicBoolean();
+                    final AtomicInteger networkObserved=new AtomicInteger();
+                    final AtomicBoolean sameNetworkBytes=new AtomicBoolean();
                     ClassFileTransformer verifier = new ClassFileTransformer() {
                         @Override public byte[] transform(ClassLoader loader, String name,
                                 Class<?> type, ProtectionDomain protection, byte[] bytes) {
                             if (type == target) {
                                 observed.incrementAndGet();
                                 sameBytes.set(Arrays.equals(expected, sha256(bytes)));
+                            }else if(networkTarget!=null&&type==networkTarget){
+                                networkObserved.incrementAndGet();
+                                sameNetworkBytes.set(
+                                    Arrays.equals(networkExpected,sha256(bytes)));
                             }
                             return null;
                         }
                     };
                     try {
-                        if (expected == null) throw new IllegalStateException("Missing baseline fingerprint");
+                        if (expected == null ||
+                           (networkTarget!=null&&networkExpected==null))
+                            throw new IllegalStateException("Missing original class fingerprint(s)");
                         instrumentation.addTransformer(verifier, true);
                         try {
                             // The hook transformer was removed after installation.
                             // This second retransform restores its unmodified input.
-                            instrumentation.retransformClasses(target);
+                            if(networkTarget==null)
+                                instrumentation.retransformClasses(target);
+                            else
+                                instrumentation.retransformClasses(target,networkTarget);
                         } finally {
                             instrumentation.removeTransformer(verifier);
                         }
-                        if (observed.get() != 1 || !sameBytes.get())
-                            throw new IllegalStateException("Original class fingerprint mismatch");
+                        if (observed.get() != 1 || !sameBytes.get()||
+                            (networkTarget!=null&&
+                             (networkObserved.get()!=1||!sameNetworkBytes.get())))
+                            throw new IllegalStateException(
+                                "Original Minecraft and/or NetworkManager restore fingerprint mismatch");
                         if(!nativeSessionCloseOk) throw new IllegalStateException("Native client-thread context was not released");
                         restored = true;
                         System.out.println(PREFIX + "CLASS_BYTECODE_RESTORE_PASS sha256=" +
                             hex(expected));
+                        if(networkTarget!=null)
+                            System.out.println(PREFIX+
+                                "R366_ORIGINAL_NETWORK_MANAGER_RESTORE_PASS sha256="+
+                                hex(networkExpected));
                         System.out.println(PREFIX + "GAME_THREAD_HOOK_CLEANUP_PASS");
                     } catch (Throwable problem) {
                         System.err.println(PREFIX + "GAME_THREAD_HOOK_CLEANUP_FAIL " + problem);
                     } finally {
                         if (restored) {
                             originalClassFingerprint = null;
+                            networkOriginalClassFingerprint=null;
+                            installedNetworkClass=null;
+                            r366PacketBase=r366MovementBase=null;
+                            r369AttackBase=r369ActionBase=r369ActionEnum=null;
                             installedVia = null;
                             installedClass = null;
                             hookInstalled.set(false);
@@ -486,10 +779,13 @@ public final class InstrumentationProbe {
         // event. Never recursively Java Attach into a live instrumented JVM.
         final boolean continuous = "hook-continuous".equals(mode) ||
                                    "minecraft-continuous".equals(mode);
+        final boolean packetMode="minecraft-network-source-readonly".equals(mode);
+        final boolean clickMode="minecraft-click-source-readonly".equals(mode)||packetMode;
+        final boolean sourceMode="minecraft-source-readonly".equals(mode)||clickMode;
         final boolean test = "probe".equals(mode) || "hook-probe".equals(mode) ||
                              "hook-continuous".equals(mode);
         final boolean hook = "hook-probe".equals(mode) ||
-                             "minecraft-hook".equals(mode) || continuous;
+                             "minecraft-hook".equals(mode) || continuous || sourceMode;
         if (!test && !"minecraft".equals(mode) && !hook)
             throw new IllegalArgumentException("Unsupported instrument mode");
         if (!instrumentation.isRetransformClassesSupported())
@@ -502,21 +798,66 @@ public final class InstrumentationProbe {
             throw new IllegalStateException("Target class not loaded or unmodifiable");
         final AtomicInteger seen = new AtomicInteger();
         final AtomicInteger modified = new AtomicInteger();
+        final AtomicInteger modifiedNetwork = new AtomicInteger();
         ClassFileTransformer transformer = new ClassFileTransformer() {
             @Override public byte[] transform(ClassLoader loader, String name, Class<?> type,
                                                ProtectionDomain protection, byte[] bytes) {
+                if(type!=null&&packetMode&&type==installedNetworkClass){
+                    // Exactly one original, SHA-pinned NetworkManager method
+                    // in the SAME original vanilla classloader. No other
+                    // method is modified and no send is intercepted.
+                    final byte[] digest=sha256(bytes);
+                    if(!R365_ORIGINAL_EK_SHA256.equals(hex(digest)))
+                        throw new IllegalStateException(
+                            "R366 original Mojang 1.8.9 ek.class hash mismatch");
+                    final ClassReader packetReader=new ClassReader(bytes);
+                    final ClassWriter packetWriter=
+                        new ClassWriter(packetReader,ClassWriter.COMPUTE_MAXS);
+                    final AtomicInteger packetMethods=new AtomicInteger();
+                    final AtomicInteger packetEntryHooks=new AtomicInteger();
+                    packetReader.accept(new ClassVisitor(Opcodes.ASM5,packetWriter){
+                        @Override public MethodVisitor visitMethod(int access,String method,
+                                String descriptor,String signature,String[] exceptions){
+                            MethodVisitor downstream=super.visitMethod(access,method,
+                                descriptor,signature,exceptions);
+                            if(Vanilla189OutboundEntryWeaver.matches(method,descriptor,access)){
+                                packetMethods.incrementAndGet();
+                                return Vanilla189OutboundEntryWeaver.wrap(
+                                    downstream,packetEntryHooks);
+                            }
+                            return downstream;
+                        }
+                    },0);
+                    if(packetMethods.get()!=1||packetEntryHooks.get()!=1)
+                        throw new IllegalStateException(
+                            "R366 exact original outbound packet method unavailable");
+                    networkOriginalClassFingerprint=digest;
+                    modifiedNetwork.incrementAndGet();
+                    return packetWriter.toByteArray();
+                }
                 if (type == null || !recognized(type.getName(), test)) return null;
                 seen.incrementAndGet();
                 if (!hook) return null;
+                if(r358SourceReadOnly &&
+                   (!"ave".equals(type.getName())||
+                    !R358_ORIGINAL_AVE_SHA256.equals(hex(sha256(bytes)))))
+                    throw new IllegalStateException("R358 original Mojang 1.8.9 class hash mismatch");
                 originalClassFingerprint = sha256(bytes);
                 ClassReader reader = new ClassReader(bytes);
                 ClassWriter writer = new ClassWriter(reader, ClassWriter.COMPUTE_MAXS);
                 final AtomicInteger exact = new AtomicInteger();
+                final AtomicInteger clickMethods = new AtomicInteger();
+                final AtomicInteger clickReturns = new AtomicInteger();
                 ClassVisitor visitor = new ClassVisitor(Opcodes.ASM5, writer) {
                     @Override public MethodVisitor visitMethod(int access, String method,
                             String descriptor, String signature, String[] exceptions) {
                         MethodVisitor downstream =
                             super.visitMethod(access, method, descriptor, signature, exceptions);
+                        if(r362ExactClickMode &&
+                           Vanilla189ClickExitWeaver.matches(method,descriptor,access)){
+                            clickMethods.incrementAndGet();
+                            return Vanilla189ClickExitWeaver.wrap(downstream,clickReturns);
+                        }
                         if (isTickMethod(method,test,"ave".equals(type.getName())) && "()V".equals(descriptor) &&
                             (access & (Opcodes.ACC_STATIC | Opcodes.ACC_ABSTRACT)) == 0) {
                             exact.incrementAndGet();
@@ -535,6 +876,10 @@ public final class InstrumentationProbe {
                 reader.accept(visitor, 0);
                 if (exact.get() != 1)
                     throw new IllegalStateException("Exact tick mapping unavailable: " + exact.get());
+                if (r362ExactClickMode &&
+                    (clickMethods.get()!=1||clickReturns.get()<1))
+                    throw new IllegalStateException(
+                        "R362 exact original ave.aw()V click return mapping unavailable");
                 modified.incrementAndGet();
                 return writer.toByteArray();
             }
@@ -546,6 +891,10 @@ public final class InstrumentationProbe {
         if (!hookInstalled.compareAndSet(false, true))
             throw new IllegalStateException("Minecraft instrumentation already active");
         if (hook) {
+            r358SourceReadOnly=sourceMode||
+                Boolean.getBoolean("slinkywinky.r358OriginalSourceTickReadOnly");
+            r362ExactClickMode=clickMode;
+            r366PacketMode=packetMode;
             try {
                 if (delimiter < 0 || delimiter == options.length() - 1)
                     throw new IllegalArgumentException("Missing exact JNI library path");
@@ -564,17 +913,68 @@ public final class InstrumentationProbe {
                 tickLimit = requestedLimit;
                 if (nativeZeroActionTick() != 1)
                     throw new IllegalStateException("Disabled C++ decision returned action/error");
+                if(r358SourceReadOnly)
+                    SourceRuntimePreview.admitPreloadedLibrary();
                 System.out.println(PREFIX + "NATIVE_CXX_PREFLIGHT_PASS");
                 try { ObservedState.admit(target); }
                 catch (ReflectiveOperationException mappingFailure) {
                     throw new IllegalStateException("Unknown Minecraft observation mapping", mappingFailure);
                 }
                 System.out.println(PREFIX + "OBSERVATION_MAPPING_ADMITTED");
+                if(r358SourceReadOnly){
+                    if(test||!"ave".equals(target.getName()))
+                        throw new IllegalStateException("R358 only admits original vanilla Minecraft");
+                    ObservedState.enableOriginalSourceReadOnly(true);
+                }
                 verifyCallbackVisibility(target);
-            } catch (RuntimeException | LinkageError failure) {
+                if(packetMode){
+                    // Both classes must be loaded already, modifiable,
+                    // and resolved from the SAME original vanilla loader.
+                    Class<?> network=null;
+                    for(Class<?> c:instrumentation.getAllLoadedClasses()){
+                        if("ek".equals(c.getName())&&
+                           c.getClassLoader()==target.getClassLoader()){
+                            if(network!=null)
+                                throw new IllegalStateException("Duplicate original NetworkManager");
+                            network=c;
+                        }
+                    }
+                    if(network==null||!instrumentation.isModifiableClass(network))
+                        throw new IllegalStateException("Original ek NetworkManager not already loaded");
+                    ClassLoader loader=network.getClassLoader();
+                    Class<?> packet=Class.forName("ff",false,loader);
+                    Class<?> movement=Class.forName("ip",false,loader);
+                    Class<?> useEntity=Class.forName("in",false,loader);
+                    Class<?> entityAction=Class.forName("is",false,loader);
+                    Class<?> actionEnum=Class.forName("is$a",false,loader);
+                    // Validate exact original primitive and combat packet
+                    // names/types BEFORE modifying either original class.
+                    Vanilla189OutboundPacketSampler preflight=
+                        new Vanilla189OutboundPacketSampler(packet,movement,
+                            useEntity,entityAction,actionEnum);
+                    preflight.close();
+                    ObservedState.enableOriginalNetworkBinding(network);
+                    installedNetworkClass=network;
+                    r366PacketBase=packet;r366MovementBase=movement;
+                    r369AttackBase=useEntity;r369ActionBase=entityAction;
+                    r369ActionEnum=actionEnum;
+                }
+            } catch (RuntimeException | LinkageError | ReflectiveOperationException failure) {
                 ObservedState.release();
+                r358SourceReadOnly=false;
+                r362ExactClickMode=false;
+                r366PacketMode=false;
+                installedNetworkClass=null;
+                r368ActiveNetworkManager=null;
+                r366PacketBase=r366MovementBase=null;
+                r369AttackBase=r369ActionBase=r369ActionEnum=null;
                 hookInstalled.set(false); // No transformer was installed.
-                throw failure;
+                if(failure instanceof RuntimeException)
+                    throw (RuntimeException)failure;
+                if(failure instanceof Error)
+                    throw (Error)failure;
+                throw new IllegalStateException(
+                    "R366 checked reflective preflight rejected",failure);
             }
         }
         if (hook) {
@@ -589,6 +989,15 @@ public final class InstrumentationProbe {
             rayTargetFrames=0;
             generationChanges=0;
             lastAcceptedGeneration=-1L;
+            r358Source=null;r360AttackFence=null;r362ClickFence=null;
+            r362OwnerThread=null;r362CallbackFault=false;
+            r366Outbound=null;r366PacketFault=false;r366WorldGeneration=0;
+            r368ActiveNetworkManager=null;
+            r366Packets=r366NativeEvent3=r366HoldProposals=0;
+            r369AttackPackets=r369StopSprintPackets=0;
+            r370AttackReleases=r370SprintReleases=r370PositionsRecorded=0;
+            r358Executed=r358CandidateTargets=r360AttackCallbacks=0;
+            r362ClickReturns=r362AcceptedClicks=0;
             installedVia = instrumentation;
             installedClass = target;
             active = true;
@@ -599,11 +1008,24 @@ public final class InstrumentationProbe {
             instrumentation.addTransformer(transformer, true);
             transformerInstalled = true;
             retransformStarted = true;
-            instrumentation.retransformClasses(target);
-            if (seen.get() != 1 || (hook && modified.get() != 1))
-                throw new IllegalStateException("Expected exactly one transformed target");
+            if(packetMode){
+                if(installedNetworkClass==null)
+                    throw new IllegalStateException("Original NetworkManager admission missing");
+                instrumentation.retransformClasses(target,installedNetworkClass);
+            }else{
+                instrumentation.retransformClasses(target);
+            }
+            if (seen.get() != 1 || (hook && modified.get() != 1)||
+                (packetMode&&
+                 (modifiedNetwork.get()!=1||networkOriginalClassFingerprint==null)))
+                throw new IllegalStateException("Expected exact original transformed target(s)");
             System.out.println(PREFIX + (hook ? "GAME_THREAD_HOOK_INSTALLED" :
                 "INSTRUMENT_RETRANSFORM_PASS") + " class=" + target.getName());
+            if(packetMode)
+                System.out.println(PREFIX+
+                    "R366_ORIGINAL_EK_PACKET_OBSERVER_INSTALLED "+
+                    "sha256="+R365_ORIGINAL_EK_SHA256+
+                    " method=a(Lff;)V packetWrites=0");
             System.out.flush();
         } catch (Throwable problem) {
             active = false;

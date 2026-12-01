@@ -78,10 +78,11 @@ std::size_t MenuState::tab_count(MenuTab tab) const noexcept {
         [tab](const MenuModule& item){return item.tab==tab;}));
 }
 bool MenuState::select(MenuTab tab) noexcept {
-    // R229: popup owner forbids background tab changes, preserving
-    // the current dropdown, query sidecar, and source-page identity.
-    if(tab==MenuTab::Count || tab==MenuTab::Unload ||
+    // R395: retain preview state and exclusive GUI modal ownership.
+    if(static_cast<unsigned>(tab)>static_cast<unsigned>(MenuTab::Profiles) ||
+       tab==MenuTab::Count || tab==MenuTab::Unload ||
        modal_input_owned())return false;
+    dropdown_preview_.reset();
     focused_text_widget_.reset();
     numeric_hover_.reset();
     numeric_drag_preview_.reset();

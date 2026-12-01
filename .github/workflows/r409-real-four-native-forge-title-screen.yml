@@ -1,0 +1,116 @@
+name: R409 actual Forge 1.8.9 four-native GL11 title-screen acceptance
+
+on:
+  push:
+    branches:
+      - integration/r395-gui-gameplay-staging
+    paths:
+      - '.github/workflows/r409-real-four-native-forge-title-screen.yml'
+      - 'tests/verify_r409_real_forge_four_gl11.py'
+      # R411: run the real client whenever source GUI, JNI owner, native
+      # frame/gesture handling or their CMake build graph changes.
+      - 'experimental/forge_gui189/**'
+      - 'java/dev/slinkywinky/SprintObservationProbe.java'
+      - 'src/r405_four_native_gl11_jni.cpp'
+      - 'src/windows_retained_menu_preview.cpp'
+      - 'src/gui_module_control_handoff.cpp'
+      - 'src/module_arraylist.cpp'
+      - 'include/slinkywinky/*menu*'
+      - 'include/slinkywinky/module_*'
+      - 'tests/test_r406_native_four_wgl_jni.cpp'
+      - 'CMakeLists.txt'
+      - 'tools/Prepare-R414-IsolatedMesaJava.ps1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r409-four-native-real-client-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  receipt-validator-negative-controls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reject synthetic, missing, duplicate and reordered proof
+        run: python3 tests/verify_r409_real_forge_four_gl11.py --selftest
+
+  actual-windows-forge-189-jnigl11:
+    runs-on: windows-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - name: Real Minecraft 1.8.9-compatible Java 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Real legacy ForgeGradle 2.14.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '2.14.1'
+          cache-disabled: true
+      - name: Python 3 for strict actual-client lifecycle proof
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Configure original-source JNI and isolated four-native GL11 DLL
+        run: cmake -S . -B build-r409 -A x64 -DSLINKYWINKY_BUILD_JNI=ON
+      - name: Build both actual Java8 JNI owner and separate GL11 source DLL
+        run: cmake --build build-r409 --config Release --parallel 2 --target slinkywinky_jni slinkywinky_r405_four_gui_overlay
+      - name: Launch REAL Minecraft 1.8.9 in isolated offline-title-screen GUI
+        shell: pwsh
+        timeout-minutes: 14
+        run: |
+          $ErrorActionPreference='Stop'
+          $root=$env:GITHUB_WORKSPACE
+          $dll=Join-Path $root 'build-r409\Release'
+          foreach ($needed in @('slinkywinky_jni.dll','slinkywinky_r405_four_gui_overlay.dll')) {
+            if (!(Test-Path -LiteralPath (Join-Path $dll $needed))) {
+              throw "R409 actual native source missing: $needed"
+            }
+          }
+          # Java 8's java.io.tmpdir is rooted in the OS TEMP location,
+          # not necessarily GitHub's separate RUNNER_TEMP directory.
+          $tempRoot=[System.IO.Path]::GetFullPath($env:TEMP)
+          $game=Join-Path $tempRoot ("slinkywinky-r212-gui-r409-"+$env:GITHUB_RUN_ID)
+          New-Item -ItemType Directory -Force -Path $game | Out-Null
+          # R414: GDI Generic GL 1.1 cannot create the real Forge splash
+          # textures. Use a digest-pinned Mesa 3D llvmpipe copy NEXT TO a
+          # disposable Java 8 binary in runner TEMP, never system-wide.
+          # The script fails closed on non-CI hosts or SHA256 mismatch.
+          & (Join-Path $root 'tools/Prepare-R414-IsolatedMesaJava.ps1') `
+            -SourceJavaHome $env:JAVA_HOME -RunnerScratch $env:RUNNER_TEMP
+          if (!(Test-Path -LiteralPath (Join-Path $env:JAVA_HOME 'bin/opengl32.dll'))) {
+            throw 'R414 isolated Mesa Java8 runtime missing before Forge launch'
+          }
+          $env:SLINKYWINKY_R401_FOUR_GUI_AUTO_TEST='1'
+          $env:SLINKYWINKY_R405_FOUR_GL11_TEST='1'
+          $env:SLINKYWINKY_R213_NATIVE_TEST='1'
+          $env:SLINKYWINKY_R212_GUI_GAME_DIR=$game
+          $env:SLINKYWINKY_R213_PR2_JAVA_SOURCE=Join-Path $root 'java'
+          $env:SLINKYWINKY_R213_PR2_JNI_DIR=$dll
+          $env:SLINKYWINKY_R405_FOUR_GL11_JNI_DIR=$dll
+          $log=Join-Path $root 'r409-real-minecraft-189-four-source.log'
+          Write-Host "R409_ACTUAL_FORGE189_START same_commit=$env:GITHUB_SHA"
+          Write-Host "R409_ISOLATED_GAME_DIR=$game"
+          & gradle --no-daemon -p experimental/forge_gui189 runClient --stacktrace *>&1 |
+            Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) { throw "R409 actual Forge runClient failed: exit=$LASTEXITCODE" }
+          & python tests/verify_r409_real_forge_four_gl11.py --log $log
+          if ($LASTEXITCODE -ne 0) { throw 'R409 actual Forge JNI source receipt rejected' }
+          Write-Host 'R409_ACTUAL_MINECRAFT_189_GUI_GL11_FOUR_NATIVE_E2E_PASS'
+      - name: Preserve actual client logs on success and failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r409-actual-forge189-source-gl11-receipts
+          path: |
+            r409-real-minecraft-189-four-source.log
+            r409-isolated-game-logs/
+            r409-isolated-game-crash-reports/
+          if-no-files-found: warn
+          retention-days: 7

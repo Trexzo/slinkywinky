@@ -48,17 +48,24 @@ int main() {
         CHECK(index<caps.size());
         ++caps[index];
     }
-    CHECK(registered==66u && supported==6u);
+    CHECK(registered==66u && supported==7u);
     CHECK(caps[static_cast<std::size_t>(unknown)]==0u);
     CHECK(caps[static_cast<std::size_t>(descriptor)]==1u);
-    CHECK(caps[static_cast<std::size_t>(preview)]==60u);
+    CHECK(caps[static_cast<std::size_t>(preview)]==59u);
     CHECK(caps[static_cast<std::size_t>(offline)]==3u);
-    CHECK(caps[static_cast<std::size_t>(native)]==3u);
-    // Original R211 JNI/native owner probes are not automatically usable
+    CHECK(caps[static_cast<std::size_t>(native)]==4u);
+    // R397 JNI/native owner probes are not automatically usable
     // in the standalone production client; only source-authorized requests.
+    CHECK(kNativeOwnerProbeNames.size()==4u &&
+          kLegacyThreeOwnerNames.size()==3u);
     CHECK(kNativeOwnerProbeNames[0]=="No Jump Delay" &&
           kNativeOwnerProbeNames[1]=="No Slow" &&
-          kNativeOwnerProbeNames[2]=="Sprint");
+          kNativeOwnerProbeNames[2]=="Sprint" &&
+          kNativeOwnerProbeNames[3]=="Anti Debuff");
+    for(std::size_t i=0;i<kLegacyThreeOwnerNames.size();++i)
+        CHECK(kLegacyThreeOwnerNames[i]==kNativeOwnerProbeNames[i]);
+    CHECK(kNativeOwnerProbeNames.back()=="Anti Debuff" &&
+          kLegacyThreeOwnerNames.back()=="Sprint");
     for(const auto name:kNativeOwnerProbeNames)
         CHECK(module_control_capability(name)==native);
     CHECK(kOfflinePolicyNames[0]=="No Hit Delay" &&
@@ -71,5 +78,6 @@ int main() {
             CHECK(!row.native_registered &&
                   !module_control_request_supported(row.capability));
     std::cout<<"R263_GUI_67_DESCRIPTORS_66_REGISTRATIONS_CAPABILITY_PASS\n";
-    std::cout<<"R263_3_NATIVE_PROBES_3_OFFLINE_POLICIES_60_PREVIEW_ONLY_PASS\n";
+    std::cout<<"R397_4_NATIVE_PROBES_3_OFFLINE_POLICIES_59_PREVIEW_ONLY_PASS\n";
+    std::cout<<"R398_LEGACY_THREE_OWNER_ABI_EXACTLY_PRESERVED_PASS\n";
 }

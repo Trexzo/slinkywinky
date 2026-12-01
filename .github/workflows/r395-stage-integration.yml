@@ -1,0 +1,168 @@
+name: R395 staged GUI plus gameplay semantic integration
+
+on:
+  push:
+    branches:
+      - integration/openslinky-fd9c592-reference
+    paths:
+      - 'tools/r395_semantic_merge.py'
+      - '.github/workflows/r395-stage-integration.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: r395-staging-review-only-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  reconcile-and-test-in-disposable-worktree:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - name: Checkout gameplay branch unchanged
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Obtain exact independent GUI source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin refs/heads/reconstruction/r1-core-fidelity:refs/remotes/origin/reconstruction/r1-core-fidelity
+          gui="$(git rev-parse refs/remotes/origin/reconstruction/r1-core-fidelity)"
+          test "$gui" = "792967ef990f6798d79a12f7a7abd32340cf85b7"
+          git diff --quiet
+          git diff --cached --quiet
+          test -z "$(git ls-remote --heads origin refs/heads/integration/r395-gui-gameplay-staging)"
+          echo "R395_PINNED_GUI_SHA_PASS=$gui"
+
+      - name: Merge in TEMP, verify source SHA and reconcile all eight hunks
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="${RUNNER_TEMP}/r395-merge-worktree"
+          test ! -e "$stage"
+          git worktree add --detach "$stage" HEAD
+          gui=792967ef990f6798d79a12f7a7abd32340cf85b7
+          gameplay="$(git rev-parse HEAD)"
+          echo "$gameplay" > "${RUNNER_TEMP}/r395-original-gameplay-parent"
+          set +e
+          git -C "$stage" -c user.name='R395 disposable merge' \
+            -c user.email='r395-disposable@localhost.invalid' \
+            merge --no-ff --no-commit "$gui"
+          merge_rc=$?
+          set -e
+          test "$merge_rc" = 1
+          export R395_STAGE="$stage"
+          python3 - <<'PY'
+          import hashlib, importlib.util, os, subprocess
+          spec=importlib.util.spec_from_file_location(
+              "r395",os.path.join(os.environ["R395_STAGE"],"tools/r395_semantic_merge.py"))
+          module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+          root=os.environ["R395_STAGE"]
+          unresolved=subprocess.check_output(
+              ["git","-C",root,"diff","--name-only","--diff-filter=U","-z"])
+          paths={p.decode() for p in unresolved.split(b"\0") if p}
+          if paths!=set(module.COUNTS):
+              raise SystemExit("R395 unexpected Git merge conflicts: "+repr(paths))
+          for path,(our_sha,gui_sha) in module.SOURCES.items():
+              for stage,sha in ((2,our_sha),(3,gui_sha)):
+                  data=subprocess.check_output(
+                      ["git","-C",root,"show",":"+str(stage)+":"+path])
+                  if hashlib.sha256(data).hexdigest()!=sha:
+                      raise SystemExit("R395 source blob SHA changed: "+path)
+          print("R395_ALL_EIGHT_SOURCE_STAGE_SHA256_PASS")
+          PY
+          python3 "$stage/tools/r395_semantic_merge.py" --root "$stage"
+          # R395.3: PR2 preview import is an explicit atomic restore, NOT a
+          # user input gesture. Its staged copy can carry PR1 modal flags;
+          # clear only copied transient modal owners before normal select().
+          python3 - <<'PY'
+          import os, pathlib
+          path=pathlib.Path(os.environ["R395_STAGE"])/"src/menu_preview_document.cpp"
+          text=path.read_text()
+          old="        if(!staged.select(staged.selected_))return false;"
+          new="""        // Clear only TRANSIENT modal claims in the disposable staged copy.
+          // Normal user-driven select() still refuses modal background input.
+          staged.dropdown_preview_.reset();
+          staged.unload_confirmation_preview_=false;
+          staged.profile_action_preview_.reset();
+          staged.profile_name_focused_=false;
+          staged.profile_bind_capture_index_.reset();
+          staged.bind_capture_index_.reset();
+          staged.focused_text_widget_.reset();
+          if(!staged.select(staged.selected_))return false;"""
+          if text.count(old)!=1:
+              raise SystemExit("R395 unexpected atomic preview restore source")
+          path.write_text(text.replace(old,new))
+          print("R395_STAGED_PREVIEW_MODAL_TRANSACTION_PATCH_PASS")
+          PY
+          python3 -m py_compile "$stage/tests/official_189_render_audit.py"
+          git -C "$stage" add --all
+          test -z "$(git -C "$stage" diff --name-only --diff-filter=U)"
+          # Java agent manifest main sections can require a trailing blank
+          # separator. Preserve those pre-existing bytes while still rejecting
+          # whitespace errors everywhere else (space-before-EOL, indentation).
+          git -C "$stage" -c core.whitespace=-blank-at-eof diff --cached --check
+          git -C "$stage" -c user.name='R395 staging integration' \
+             -c user.email='r395-staging@localhost.invalid' \
+             commit -m 'R395 staging only: reconcile PR1 GUI with PR2 gameplay and preserve both parents'
+          test "$(git -C "$stage" rev-parse HEAD^1)" = "$gameplay"
+          test "$(git -C "$stage" rev-parse HEAD^2)" = "$gui"
+          git -C "$stage" show --no-patch --format='%H %P'
+          echo "R395_TWO_PARENT_SOURCE_PRESERVING_MERGE_COMMIT_PASS"
+
+      - name: Configure and test the actual merged native C++ suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S "${RUNNER_TEMP}/r395-merge-worktree" \
+            -B "${RUNNER_TEMP}/r395-build" \
+            -DBUILD_TESTING=ON -DSLINKYWINKY_BUILD_JNI=OFF \
+            -DSLINKYWINKY_BUILD_ATTACH=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build "${RUNNER_TEMP}/r395-build" --parallel 2
+          ctest --test-dir "${RUNNER_TEMP}/r395-build" \
+            --output-on-failure --timeout 90
+          echo "R395_MERGED_NATIVE_CPP_CTEST_PASS"
+
+      - name: Publish ONLY a new staging branch if build and tests pass
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="${RUNNER_TEMP}/r395-merge-worktree"
+          test -z "$(git ls-remote --heads origin refs/heads/integration/r395-gui-gameplay-staging)"
+          merged="$(git -C "$stage" rev-parse HEAD)"
+          git -C "$stage" push origin \
+            "$merged:refs/heads/integration/r395-gui-gameplay-staging"
+          git ls-remote --exit-code origin \
+            refs/heads/integration/r395-gui-gameplay-staging |
+            grep -q "^$merged[[:space:]]"
+          echo "R395_STAGING_ONLY_PUSH_PASS commit=$merged"
+          echo "R395_NO_EXISTING_PR_BRANCH_MOVED"
+
+      - name: Record reviewed merge parent receipt
+        if: always()
+        shell: bash
+        run: |
+          stage="${RUNNER_TEMP}/r395-merge-worktree"
+          if test -d "$stage"; then
+            {
+              echo "R395_HEAD=$(git -C "$stage" rev-parse HEAD)"
+              git -C "$stage" show --no-patch --format='R395_PARENTS=%P'
+              echo 'R395_SCOPE=SEPARATE_STAGING_BRANCH_ONLY'
+              echo 'R395_ORIGINAL_PR1_PR2_UNMODIFIED=true'
+              echo 'R395_ORIGINAL_CLIENT_FULL_PARITY=NOT_VERIFIED'
+            } > "${RUNNER_TEMP}/r395-merge-receipt.txt"
+          fi
+
+      - name: Upload source-preserving merge receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r395-review-merge-receipt
+          path: ${{ runner.temp }}/r395-merge-receipt.txt
+          retention-days: 14
+          if-no-files-found: warn

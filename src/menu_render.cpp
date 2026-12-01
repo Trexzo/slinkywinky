@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <iomanip>
 #include <limits>
+#include <locale>
 #include <sstream>
 #include <utility>
 
@@ -116,6 +117,7 @@ std::optional<MenuRenderFrame> MenuRenderSession::next(
             // Captions are made only from the first-party typed configuration.
             // Rendering later never needs access to mutable profile state.
             std::ostringstream caption;
+            caption.imbue(std::locale::classic());
             caption<<parameter->name<<": "<<std::fixed
                    <<std::setprecision(parameter->integral?0:2)
                    <<parameter->value;
@@ -140,7 +142,7 @@ std::optional<MenuRenderFrame> MenuRenderSession::next(
         frame.profile_icon_hover=menu.profile_icon_hover();
         frame.profile_bind_capture_index=menu.profile_bind_capture_index();
     }
-    if(frame.tab==MenuTab::Count || frame.tab==MenuTab::Unload)
+    if(static_cast<unsigned>(frame.tab)>static_cast<unsigned>(MenuTab::Profiles))
         return std::nullopt;
     sequence_++;
     return frame;

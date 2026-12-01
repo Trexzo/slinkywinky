@@ -81,7 +81,10 @@ public:
             }
             bool accepted=false;
             const std::string_view name(request->canonical_name);
-            if(module_control_name_in(name,kNativeOwnerProbeNames)) {
+            // The R211 owner still exports only the original THREE states.
+            // Anti Debuff's fourth JNI GUI control belongs to a distinct
+            // R397 owner and must never be dispatched via this older ABI.
+            if(module_control_name_in(name,kLegacyThreeOwnerNames)) {
                 // Template call has the actual PR2's R211 request signature.
                 accepted=native.request_module({name,request->enable});
             } else if(module_control_name_in(name,kOfflinePolicyNames)) {
@@ -191,8 +194,16 @@ private:
         if(!sequence)return std::nullopt;
         const auto native_states=native.control_states();
         const auto offline=policy.snapshot(sequence);
-        if(!native_states || native_states->size()!=3u ||
-           !offline || offline->modules.size()!=3u ||
+        // R413: the four-name GUI capability list cannot index the
+        // immutable three-state R211/R246 source owner vector. Validate
+        // both wire lengths before indexing either source.
+        static_assert(kLegacyThreeOwnerNames.size()==3u,
+            "The R211 native owner wire ABI has exactly three states");
+        static_assert(kOfflinePolicyNames.size()==3u,
+            "The R254 offline policy owner wire ABI has three states");
+        if(!native_states ||
+           native_states->size()!=kLegacyThreeOwnerNames.size() ||
+           !offline || offline->modules.size()!=kOfflinePolicyNames.size() ||
            offline->world_ready!=world_ready)return std::nullopt;
         const std::uint64_t gen=native.generation();
         if(!gen || gen!=offline->world_generation ||
@@ -201,10 +212,11 @@ private:
         merged.source_sequence=sequence;
         merged.world_generation=gen;
         merged.world_ready=world_ready;
-        merged.modules.reserve(6u);
-        for(std::size_t i=0;i<kNativeOwnerProbeNames.size();++i) {
+        merged.modules.reserve(
+            kLegacyThreeOwnerNames.size()+kOfflinePolicyNames.size());
+        for(std::size_t i=0;i<kLegacyThreeOwnerNames.size();++i) {
             const auto& row=(*native_states)[i];
-            if(std::string_view(row.canonical_name)!=kNativeOwnerProbeNames[i] ||
+            if(std::string_view(row.canonical_name)!=kLegacyThreeOwnerNames[i] ||
                row.world_generation!=gen ||
                (row.active_in_world && (!row.requested_enabled || !world_ready)))
                 return std::nullopt;

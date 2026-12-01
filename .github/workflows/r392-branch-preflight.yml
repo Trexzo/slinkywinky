@@ -1,0 +1,77 @@
+name: R392 divergent ClickGUI / module integration preflight
+
+on:
+  push:
+    branches:
+      - integration/openslinky-fd9c592-reference
+    paths:
+      - 'tools/r392_branch_preflight.py'
+      - '.github/workflows/r392-branch-preflight.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r392-integration-preflight-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  read-only-three-way-analysis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout gameplay history without modifying a source ref
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Fetch current GUI branch read-only
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin \
+            refs/heads/reconstruction/r1-core-fidelity:refs/remotes/origin/reconstruction/r1-core-fidelity
+          git rev-parse --verify HEAD
+          git rev-parse --verify refs/remotes/origin/reconstruction/r1-core-fidelity
+
+      - name: Record actual Git three-way conflict paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/r392_branch_preflight.py \
+            --gui refs/remotes/origin/reconstruction/r1-core-fidelity \
+            --gameplay HEAD \
+            --output r392-gui-gameplay-integration.json
+          python3 - <<'PY'
+          import json, pathlib
+          p=json.loads(pathlib.Path("r392-gui-gameplay-integration.json").read_text())
+          summary=[
+            "## R392 source-preserving merge preflight",
+            "",
+            "- GUI SHA: `"+p["gui_sha"]+"`",
+            "- Gameplay SHA: `"+p["gameplay_sha"]+"`",
+            "- Common ancestor: `"+p["merge_base"]+"`",
+            "- Independent GUI commits: "+str(p["gui_unique_commits"]),
+            "- Independent gameplay commits: "+str(p["gameplay_unique_commits"]),
+            "- Paths changed on both branches: "+str(len(p["changed_on_both_branches"])),
+            "- Actual merge-conflict paths: "+str(p["conflict_count"]),
+            "- Merge result: **"+p["merge_status"]+"**",
+            "",
+            "No branch ref, index or working-tree source was merged or modified.",
+          ]
+          for filename in p["conflict_paths"]:
+            summary.append("- `"+filename+"`")
+          print("\n".join(summary))
+          import os
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
+            f.write("\n".join(summary)+"\n")
+          PY
+
+      - name: Upload source-preserving integration analysis
+        uses: actions/upload-artifact@v4
+        with:
+          name: r392-gui-module-merge-preflight
+          path: r392-gui-gameplay-integration.json
+          retention-days: 14

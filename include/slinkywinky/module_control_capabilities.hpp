@@ -18,19 +18,27 @@ enum class ModuleControlCapability : std::uint8_t {
     DescriptorOnly = 1,   // candidate descriptor but no native registration
     PreviewOnly = 2,      // registered, but no GUI owner request implementation
     OfflinePolicy = 3,    // R254, independent offline-only owner model
-    NativeOwnerProbe = 4  // R211 three native owner/JNI decision probes
+    NativeOwnerProbe = 4  // R397 four native owner/JNI decision probes
 };
 
-// Canonical R211/R254 control names in actual native manager order.
-inline constexpr std::array<std::string_view,3> kNativeOwnerProbeNames{{
+// R397: four native owner controls verified by real SprintObservationProbe
+// JNI snapshots. This is NOT a claim of original in-game module parity.
+inline constexpr std::array<std::string_view,4> kNativeOwnerProbeNames{{
+    "No Jump Delay", "No Slow", "Sprint", "Anti Debuff"
+}};
+// R398: the existing R211/R246 native state ABI returns EXACTLY three
+// ordered states. Never index that vector using the expanded GUI catalogue.
+// This is a separate immutable legacy wire contract, not a feature flag.
+inline constexpr std::array<std::string_view,3> kLegacyThreeOwnerNames{{
     "No Jump Delay", "No Slow", "Sprint"
 }};
 inline constexpr std::array<std::string_view,3> kOfflinePolicyNames{{
     "No Hit Delay", "Safe Walk", "Fast Place"
 }};
+template<std::size_t N>
 inline bool module_control_name_in(
         std::string_view name,
-        const std::array<std::string_view,3>& group) noexcept {
+        const std::array<std::string_view,N>& group) noexcept {
     for(const auto candidate : group)
         if(name == candidate) return true;
     return false;

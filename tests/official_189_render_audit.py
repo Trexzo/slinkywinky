@@ -117,6 +117,10 @@ def main():
         if last_error is not None:
             raise RuntimeError("Both official Mojang download endpoints failed") from last_error
         print("R71_ORIGINAL_MOJANG_SHA1_AND_SIZE_PASS", flush=True)
+        # R357: validate original 1.8.9 private class/field layout before
+        # source-world Forge reflection is ever treated as candidate parity.
+        from original_189_source_fields_audit import audit_official_source_fields
+        audit_official_source_fields(destination)
         # R259: inspect actual SHA-1 and size-pinned Mojang 1.8.9
         # classfile descriptors and inheritance without class loading.
         import re
@@ -137,6 +141,21 @@ def main():
                                proof.stdout[-1800:] + proof.stderr[-600:])
         print("R259_ORIGINAL_189_PK_AW_AND_PR_BG_EXACT_ABI_PASS", flush=True)
         cp = str(audit) + os.pathsep + str(instrument)
+        network_audit = subprocess.run(
+            [str(java), "-cp", cp,
+             "dev.slinkywinky.attach.OriginalNetworkEntryAudit",
+             str(destination.resolve())],
+            check=False, capture_output=True, text=True, timeout=40
+        )
+        if (network_audit.returncode != 0
+                or network_audit.stdout.count(
+                    "R367_REAL_ORIGINAL_EK_PACKET_ASM_MEMORY_ONLY_PASS ") != 1
+                or "R367_NO_CLASS_EXPORT_NO_GAME_PROCESS_NO_PACKET_IO"
+                    not in network_audit.stdout):
+            raise RuntimeError("R367 original NetworkManager ASM weaver rejected: " +
+                               network_audit.stdout[-1200:] +
+                               network_audit.stderr[-1200:])
+        print(network_audit.stdout.strip(),flush=True)
         result = subprocess.run(
             [str(java), "-cp", cp,
              "dev.slinkywinky.attach.RenderCallsiteAudit",

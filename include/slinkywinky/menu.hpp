@@ -200,10 +200,18 @@ struct MenuItem {
 
 // Deterministic, input-independent model for a future native game renderer.
 // The preview_enabled bits are UI demo flags, NEVER gameplay module state.
+struct MenuPreviewDocument;
 class MenuState {
 public:
+    // Explicit offline preview import; never applies ClientSettings or module flags.
+    bool restore_local_preview(const MenuPreviewDocument& document) noexcept;
     // R200: removes the separate popup sidecar without enlarging this
     // original-JNI-facing model or its containing WGL retained object.
+    MenuState() = default;
+    MenuState(const MenuState&) = default;
+    MenuState& operator=(const MenuState&) = default;
+    MenuState(MenuState&&) noexcept = default;
+    MenuState& operator=(MenuState&&) noexcept = default;
     ~MenuState() noexcept;
     MenuTab tab() const noexcept {return selected_;}
     std::size_t scroll() const noexcept {return scroll_;}

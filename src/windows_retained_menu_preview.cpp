@@ -3,6 +3,7 @@
 #endif
 #include "slinkywinky/windows_retained_menu_preview.hpp"
 #include "slinkywinky/gui_module_control_handoff.hpp"
+#include "slinkywinky/menu_module_paint_receipt.hpp"
 #include "slinkywinky/menu_numeric_geometry.hpp"
 #include "slinkywinky/menu_dropdown_geometry.hpp"
 #include "slinkywinky/menu_color_modal_geometry.hpp"
@@ -114,6 +115,13 @@ std::optional<float> color_hsl_ratio_at(
 WglRetainedMenuPreview::WglRetainedMenuPreview()
     : profile_(menu_),navigation_(menu_,profile_),
       owner_(std::this_thread::get_id()) {}
+bool WglRetainedMenuPreview::configure_compact_before_first_draw(
+        bool compact) noexcept {
+    if(!owner_thread() || active_ || drawn_frames_!=0 ||
+       menu_.modal_input_owned())return false;
+    menu_.set_compact(compact);
+    return true;
+}
 bool WglRetainedMenuPreview::owner_thread() const noexcept {
     return owner_==std::this_thread::get_id();
 }
@@ -157,6 +165,30 @@ bool WglRetainedMenuPreview::draw(
 bool WglRetainedMenuPreview::draw(
     HGLRC context,HDC dc,unsigned width,unsigned height,
     std::optional<bool> acknowledged_sprint) {
+    return draw_authoritative(context,dc,width,height,
+        acknowledged_sprint,nullptr,{},0);
+}
+bool WglRetainedMenuPreview::draw_from_native_feed(
+    HGLRC context,HDC dc,unsigned width,unsigned height,
+    const ModuleArrayListFeed& feed,std::string_view canonical,
+    std::uint64_t expected_source_sequence) {
+    if(expected_source_sequence==0 || canonical.empty())return false;
+    return draw_authoritative(context,dc,width,height,
+        std::nullopt,&feed,canonical,expected_source_sequence);
+}
+bool WglRetainedMenuPreview::draw_all_from_native_feed(
+    HGLRC context,HDC dc,unsigned width,unsigned height,
+    const ModuleArrayListFeed& feed,
+    std::uint64_t expected_source_sequence) {
+    if(expected_source_sequence==0)return false;
+    return draw_authoritative(context,dc,width,height,
+        std::nullopt,&feed,{},expected_source_sequence);
+}
+bool WglRetainedMenuPreview::draw_authoritative(
+    HGLRC context,HDC dc,unsigned width,unsigned height,
+    std::optional<bool> acknowledged_sprint,
+    const ModuleArrayListFeed* native_feed,
+    std::string_view canonical,std::uint64_t expected_source_sequence) {
     // R185: foreign render callers must never mutate the pinned owner.
     if(!owner_thread())return false;
     // A refusal on the correct thread invalidates both the prior painted
@@ -184,8 +216,19 @@ bool WglRetainedMenuPreview::draw(
     if(!host.open(context,dc,width,height))return refuse_paint();
     bool rendered=false;
     try {
-        rendered=host.draw(menu_,&profile_,MenuGL11Mode::CompactOverlay,
-                           &navigation_,acknowledged_sprint);
+        if(native_feed) {
+            // R399: only the already admitted and source-sequenced owner
+            // state can change the painted switch. Local hit bounds remain
+            // the unchanged first-party retained MenuRenderFrame snapshot.
+            rendered=canonical.empty() ?
+                host.draw(menu_,&profile_,MenuGL11Mode::CompactOverlay,
+                    &navigation_,*native_feed,expected_source_sequence) :
+                host.draw(menu_,&profile_,MenuGL11Mode::CompactOverlay,
+                    &navigation_,*native_feed,canonical,expected_source_sequence);
+        } else {
+            rendered=host.draw(menu_,&profile_,MenuGL11Mode::CompactOverlay,
+                               &navigation_,acknowledged_sprint);
+        }
     } catch(...) {rendered=false;}
     const bool closed=host.close(); // same admitted graphics owner
     if(!rendered || !closed)return refuse_paint();
@@ -201,9 +244,21 @@ bool WglRetainedMenuPreview::draw(
     }
     // R180: snapshot ONLY after a successful real GL11 frame. A newly
     // navigated (but not yet drawn) menu cannot expose a source hover target.
-    const auto rendered_frame=pointer_frames_.next(
+    auto rendered_frame=pointer_frames_.next(
         menu_,&profile_,&navigation_);
     if(!rendered_frame)return refuse_paint();
+    if(native_feed) {
+        const bool admitted=canonical.empty() ?
+            apply_all_native_owner_paint_receipts(
+                *rendered_frame,*native_feed,expected_source_sequence) :
+            apply_native_owner_paint_receipt(
+                *rendered_frame,*native_feed,canonical,expected_source_sequence);
+        if(!admitted)return refuse_paint();
+    }
+    // R399.2: only AFTER a successful matching GL11 paint, the exact
+    // authoritative source receipt is copied into the input hit snapshot.
+    // A native preview checkbox or stale source frame cannot authorize a
+    // physical mouse target. Gesture equality cancels on owner-state drift.
     if(was_active) {
         if(source_visible_draws_==
            std::numeric_limits<std::uint64_t>::max())return refuse_paint();
@@ -229,6 +284,83 @@ bool WglRetainedMenuPreview::queue_focused_runtime_toggle(
     // preview flags, activate game modules, or acknowledge itself.
     return handoff.request_focused_toggle(
         menu_,navigation_,source,expected_source_sequence);
+}
+// R404: the preexisting navigation-only queue is retained for legacy
+// isolated trials; this stricter path binds a real paired mouse release
+// to the actual retained GL11 source state before entering the owner queue.
+bool WglRetainedMenuPreview::queue_painted_native_hit(
+        GuiModuleControlHandoff& handoff,
+        const ModuleArrayListFeed& source,HGLRC context,HDC dc,
+        unsigned width,unsigned height,const MenuHit& released,
+        std::uint64_t expected_source_sequence) {
+    if(!owner_thread() || !active_ || !last_drawn_frame_ ||
+       expected_source_sequence==0 ||
+       menu_.modal_input_owned() || pointer_gesture_.pending() ||
+       !context || !dc || context!=context_ || dc!=dc_ ||
+       width!=width_ || height!=height_ ||
+       wglGetCurrentContext()!=context || wglGetCurrentDC()!=dc ||
+       !exact_current_viewport(width,height))
+        return false;
+    return handoff.request_painted_native_toggle(
+        menu_,navigation_,source,*last_drawn_frame_,released,
+        expected_source_sequence);
+}
+// R407: native pointer source determines focus, not the pre-click keyboard
+// selection. A visible, immutable, source-owned switch may be selected on
+// physical Down; all other source rows and UI controls remain unaffected.
+// This doesn't dispatch a toggle: the paired Up still needs R404 admission.
+bool WglRetainedMenuPreview::focus_painted_native_toggle(
+        const ModuleArrayListFeed& source,HGLRC context,HDC dc,
+        unsigned width,unsigned height,int client_x,int client_y,
+        std::uint64_t expected_source_sequence) {
+    if(!owner_thread() || !active_ || !last_drawn_frame_ ||
+       expected_source_sequence==0 ||
+       menu_.modal_input_owned() || pointer_gesture_.pending() ||
+       !context || !dc || context!=context_ || dc!=dc_ ||
+       width!=width_ || height!=height_ ||
+       wglGetCurrentContext()!=context || wglGetCurrentDC()!=dc ||
+       !exact_current_viewport(width,height))
+        return false;
+    const auto hit=hit_test_menu(
+        *last_drawn_frame_,MenuPanelMode::CompactOverlay,
+        client_x,client_y);
+    if(!hit || hit->kind!=MenuHitKind::Toggle ||
+       hit->tab!=menu_.tab())return false;
+    const auto& catalog=official_module_catalog();
+    if(hit->catalog_index>=catalog.size() ||
+       module_control_capability(
+           catalog[hit->catalog_index].name)!=
+           ModuleControlCapability::NativeOwnerProbe)
+        return false;
+    const auto latest=source.latest();
+    if(!latest ||
+       latest->source_sequence!=expected_source_sequence ||
+       !make_module_arraylist_display(*latest))return false;
+    const MenuNativeOwnerPaint* receipt=nullptr;
+    for(const auto& row:last_drawn_frame_->native_owner_paint) {
+        if(row.source_sequence!=expected_source_sequence ||
+           row.world_generation!=latest->world_generation)return false;
+        if(row.catalog_index==hit->catalog_index) {
+            if(receipt)return false;
+            receipt=&row;
+        }
+    }
+    if(!receipt)return false;
+    const auto matching=std::find_if(
+        latest->modules.begin(),latest->modules.end(),
+        [&catalog,&hit](const ModuleArrayListState& state) {
+            return state.canonical_name==
+                catalog[hit->catalog_index].name;
+        });
+    if(matching==latest->modules.end() ||
+       matching->requested_enabled!=receipt->requested_enabled ||
+       matching->world_generation!=receipt->world_generation)
+        return false;
+    // Focus is a scalar, not a layout mutation. The MenuMouseGesture still
+    // independently requires identical press/release source frames.
+    return navigation_.focus_visible_row(hit->catalog_index) &&
+        navigation_.visible_focus()==
+            std::optional<std::size_t>(hit->catalog_index);
 }
 bool WglRetainedMenuPreview::apply(MenuNavAction action) {
     // Refuse while a popup owns input, before discarding painted hit

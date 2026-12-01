@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(slinkywinky VERSION 0.1.0 LANGUAGES CXX)
 
-add_library(slinkywinky_core STATIC src/core.cpp src/runtime.cpp src/combat.cpp src/movement.cpp src/settings.cpp src/session.cpp src/observation.cpp src/hud.cpp src/hud_snapshot.cpp src/module_arraylist.cpp src/gui_module_control_handoff.cpp src/menu.cpp src/menu_profile.cpp src/menu_prefs.cpp src/menu_render.cpp src/menu_navigation.cpp src/menu_keyboard_router.cpp src/menu_hit_test.cpp src/menu_mouse_gesture.cpp src/menu_bitmap_font.cpp src/recovered_settings.cpp
+add_library(slinkywinky_core STATIC src/core.cpp src/runtime.cpp src/combat.cpp src/movement.cpp src/settings.cpp src/session.cpp src/observation.cpp src/hud.cpp src/hud_snapshot.cpp src/module_arraylist.cpp src/gui_module_control_handoff.cpp src/menu.cpp src/menu_profile.cpp src/menu_prefs.cpp src/menu_preview_document.cpp src/menu_render.cpp src/menu_navigation.cpp src/menu_keyboard_router.cpp src/menu_hit_test.cpp src/menu_mouse_gesture.cpp src/menu_bitmap_font.cpp src/recovered_settings.cpp
   src/piercing_preview_prefs.cpp)
 find_package(Threads REQUIRED)
 target_link_libraries(slinkywinky_core PUBLIC Threads::Threads)
@@ -20,8 +20,346 @@ target_include_directories(slinkywinky_bridge PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
 set_target_properties(slinkywinky_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 add_executable(slinkywinky_offline_demo examples/offline_demo.cpp)
 target_link_libraries(slinkywinky_offline_demo PRIVATE slinkywinky_core)
+add_executable(slinkywinky_preview_document examples/preview_document_cli.cpp)
+target_link_libraries(slinkywinky_preview_document PRIVATE slinkywinky_core)
 include(CTest)
 if(BUILD_TESTING)
+  # R334: original EventReplay.apply() disable callback lifecycle receipts.
+  add_executable(slinkywinky_r334_source_toggle_tests reference_compat/tests/test_r334_source_toggle_cleanup.cpp)
+  target_link_libraries(slinkywinky_r334_source_toggle_tests PRIVATE slinkywinky_core)
+  target_include_directories(slinkywinky_r334_source_toggle_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_r334_source_toggle_tests PRIVATE cxx_std_17)
+  add_test(NAME r334_source_toggle_cleanup_lifecycle COMMAND slinkywinky_r334_source_toggle_tests)
+  # R333: copy-only original-source movement prediction and GL-free render proposals.
+  add_executable(slinkywinky_r333_source_prediction_tests reference_compat/tests/test_r333_source_geometry_prediction.cpp)
+  target_link_libraries(slinkywinky_r333_source_prediction_tests PRIVATE slinkywinky_core)
+  target_include_directories(slinkywinky_r333_source_prediction_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_r333_source_prediction_tests PRIVATE cxx_std_17)
+  add_test(NAME r333_source_geometry_prediction_bridge COMMAND slinkywinky_r333_source_prediction_tests)
+  # R332: packet + frame + GUI queue callbacks in existing source event replay.
+  add_executable(slinkywinky_r332_source_packet_tests reference_compat/tests/test_r332_packet_frame_flush_bridge.cpp)
+  target_link_libraries(slinkywinky_r332_source_packet_tests PRIVATE slinkywinky_core)
+  target_include_directories(slinkywinky_r332_source_packet_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_r332_source_packet_tests PRIVATE cxx_std_17)
+  add_test(NAME r332_source_packet_frame_flush_bridge COMMAND slinkywinky_r332_source_packet_tests)
+  # R330: existing ModuleExecutionBridge now owns four candidate tick policies.
+  add_executable(slinkywinky_r330_source_event_tests reference_compat/tests/test_r330_source_tick_bridge.cpp)
+  target_link_libraries(slinkywinky_r330_source_event_tests PRIVATE slinkywinky_core)
+  target_include_directories(slinkywinky_r330_source_event_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_r330_source_event_tests PRIVATE cxx_std_17)
+  add_test(NAME r330_four_source_tick_event_bindings COMMAND slinkywinky_r330_source_event_tests)
+  # R329: candidate-source Backtrack, Lag Range, Timer Range and Inv Walk.
+  add_executable(slinkywinky_r329_missing_models_tests reference_compat/tests/test_r329_missing_models.cpp)
+  target_include_directories(slinkywinky_r329_missing_models_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_r329_missing_models_tests PRIVATE cxx_std_17)
+  add_test(NAME r329_four_remaining_partial_models COMMAND slinkywinky_r329_missing_models_tests)
+  # R328 source-informed Criticals and Knockback Displace, offline only.
+  add_executable(slinkywinky_r328_combat_tests reference_compat/tests/test_r328_candidate_combat.cpp)
+  target_include_directories(slinkywinky_r328_combat_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_r328_combat_tests PRIVATE cxx_std_17)
+  add_test(NAME r328_two_candidate_combat_models COMMAND slinkywinky_r328_combat_tests)
+  # R327: candidate-source packet/sprint policies, value-only (no network/game IO).
+  add_executable(slinkywinky_r327_policy_tests reference_compat/tests/test_r327_source_policies.cpp)
+  target_include_directories(slinkywinky_r327_policy_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_r327_policy_tests PRIVATE cxx_std_17)
+  add_test(NAME r327_four_source_policy_models COMMAND slinkywinky_r327_policy_tests)
+  add_executable(slinkywinky_r326_utf8_tests tests/test_menu_utf8.cpp)
+  target_include_directories(slinkywinky_r326_utf8_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  target_compile_features(slinkywinky_r326_utf8_tests PRIVATE cxx_std_17)
+  add_test(NAME r326_utf8_scalar_and_display COMMAND slinkywinky_r326_utf8_tests)
+  add_executable(slinkywinky_r325_glyph_metrics_tests tests/test_menu_glyph_metrics.cpp)
+  target_include_directories(slinkywinky_r325_glyph_metrics_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  target_compile_features(slinkywinky_r325_glyph_metrics_tests PRIVATE cxx_std_17)
+  add_test(NAME r325_glyph_metrics COMMAND slinkywinky_r325_glyph_metrics_tests)
+  add_executable(slinkywinky_r324_preview_document_tests tests/test_r324_preview_document.cpp)
+  target_link_libraries(slinkywinky_r324_preview_document_tests PRIVATE slinkywinky_core)
+  add_test(NAME r324_offline_preview_document COMMAND slinkywinky_r324_preview_document_tests)
+  add_test(NAME r324_preview_document_cli
+    COMMAND ${CMAKE_COMMAND}
+      -DTOOL=$<TARGET_FILE:slinkywinky_preview_document>
+      -DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r324_preview_document_cli.cmake)
+  # R317: GUI-only preferences, bounded reads and atomic replacement.
+  add_executable(slinkywinky_r317_preferences_tests tests/test_r317_preferences_persistence.cpp)
+  target_link_libraries(slinkywinky_r317_preferences_tests PRIVATE slinkywinky_core)
+  add_test(NAME r317_gui_preferences_persistence COMMAND slinkywinky_r317_preferences_tests)
+  # R316: independent translation unit per controller; no runtime linkage.
+  file(GLOB R316_CONTROLLER_HEADERS CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include/slinkywinky/*_controller.hpp")
+  set(R316_CONTROLLER_UNITS "")
+  foreach(R316_HEADER IN LISTS R316_CONTROLLER_HEADERS)
+    get_filename_component(R316_NAME "${R316_HEADER}" NAME)
+    get_filename_component(R316_STEM "${R316_HEADER}" NAME_WE)
+    set(R316_UNIT "${CMAKE_CURRENT_BINARY_DIR}/r316_headers/${R316_STEM}.cpp")
+    file(GENERATE OUTPUT "${R316_UNIT}" CONTENT "#include \"slinkywinky/${R316_NAME}\"\n")
+    list(APPEND R316_CONTROLLER_UNITS "${R316_UNIT}")
+  endforeach()
+  add_library(slinkywinky_r316_header_compile OBJECT ${R316_CONTROLLER_UNITS})
+  target_include_directories(slinkywinky_r316_header_compile PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include")
+  target_compile_features(slinkywinky_r316_header_compile PRIVATE cxx_std_17)
+  # R315: synthetic resource ownership and cleanup.
+  add_executable(slinkywinky_r315_resource_tests reference_compat/tests/test_r315_resource_lifecycle.cpp)
+  target_include_directories(slinkywinky_r315_resource_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_r315_resource_tests PRIVATE cxx_std_17)
+  add_test(NAME r315_resource_lifecycle COMMAND slinkywinky_r315_resource_tests)
+  # R314: value-only inventory reference fixtures.
+  add_executable(slinkywinky_r314_inventory_tests reference_compat/tests/test_r314_inventory_models.cpp)
+  target_include_directories(slinkywinky_r314_inventory_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_r314_inventory_tests PRIVATE cxx_std_17)
+  add_test(NAME r314_five_inventory_models COMMAND slinkywinky_r314_inventory_tests)
+  # R313: offline visual and GUI state models.
+  add_executable(slinkywinky_r313_visual_tests reference_compat/tests/test_r313_visual_models.cpp)
+  target_include_directories(slinkywinky_r313_visual_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_r313_visual_tests PRIVATE cxx_std_17)
+  add_test(NAME r313_four_visual_models COMMAND slinkywinky_r313_visual_tests)
+  # R312: combined offline state and presentation fixtures.
+  add_executable(slinkywinky_r312_presentation_tests reference_compat/tests/test_r312_presentation_state.cpp)
+  target_include_directories(slinkywinky_r312_presentation_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_r312_presentation_tests PRIVATE cxx_std_17)
+  add_test(NAME r312_four_offline_controllers COMMAND slinkywinky_r312_presentation_tests)
+  # R310: offline Notifications state/lifecycle only.
+  add_executable(slinkywinky_notifications_source_tests
+    reference_compat/tests/test_notifications_controller.cpp)
+  target_include_directories(slinkywinky_notifications_source_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_notifications_source_tests PRIVATE cxx_std_17)
+  add_test(NAME r310_notifications_offline_queue
+    COMMAND slinkywinky_notifications_source_tests)
+  # R299: Player ESP source event-18 selection, descending Java float sort.
+  add_executable(slinkywinky_player_esp_source_tests
+    reference_compat/tests/test_player_esp_controller.cpp)
+  target_include_directories(slinkywinky_player_esp_source_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_player_esp_source_tests PRIVATE cxx_std_17)
+  add_test(NAME r299_player_esp_source_rows_sort_health
+    COMMAND slinkywinky_player_esp_source_tests)
+  # R298: original Item ESP event-18 collection + order-sensitive count merge.
+  add_executable(slinkywinky_item_esp_source_tests
+    reference_compat/tests/test_item_esp_controller.cpp)
+  target_include_directories(slinkywinky_item_esp_source_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_item_esp_source_tests PRIVATE cxx_std_17)
+  add_test(NAME r298_item_esp_source_sample_and_merge
+    COMMAND slinkywinky_item_esp_source_tests)
+  # R297: recovered Chest ESP collection and draw-plan, fake world only.
+  add_executable(slinkywinky_chest_esp_source_tests
+    reference_compat/tests/test_chest_esp_controller.cpp)
+  target_include_directories(slinkywinky_chest_esp_source_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_chest_esp_source_tests PRIVATE cxx_std_17)
+  add_test(NAME r297_chest_esp_source_collector_and_plan
+    COMMAND slinkywinky_chest_esp_source_tests)
+  # R295: Chams original Java filter+GL begin/end, fake Graphics only.
+  add_executable(slinkywinky_chams_source_tests
+    reference_compat/tests/test_chams_controller.cpp)
+  target_include_directories(slinkywinky_chams_source_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_chams_source_tests PRIVATE cxx_std_17)
+  add_test(NAME r295_chams_source_gl_and_relationship_policy
+    COMMAND slinkywinky_chams_source_tests)
+  # R281: owner-bound Java-style receipt -> existing native event0 decisions.
+  add_executable(slinkywinky_roster_event0_tests
+    reference_compat/tests/test_roster_readonly_event0.cpp)
+  target_link_libraries(slinkywinky_roster_event0_tests PRIVATE slinkywinky_core)
+  target_include_directories(slinkywinky_roster_event0_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_roster_event0_tests PRIVATE cxx_std_17)
+  add_test(NAME r281_readonly_owner_uuid_event0_proposals
+    COMMAND slinkywinky_roster_event0_tests)
+  # R276: host-free Java 8 owner-bound roster receipts.
+  find_package(Java COMPONENTS Runtime Development QUIET)
+  if(Java_FOUND)
+    add_test(NAME r276_java8_readonly_roster_owner_receipt COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r276_roster_readonly.cmake)
+    set_tests_properties(r276_java8_readonly_roster_owner_receipt PROPERTIES TIMEOUT 35)
+    # R279: real R277 Port compiles against isolated Java 8 API stubs.
+    add_test(NAME r279_java8_forge_roster_stub_source COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r279_forge_roster_stub.cmake)
+    set_tests_properties(r279_java8_forge_roster_stub_source PROPERTIES TIMEOUT 35)
+    # R285: realpath TEMP root + exact dummy identity, roster only.
+    add_test(NAME r285_java8_independent_roster_temp_gate COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r285_roster_temp_gate.cmake)
+    set_tests_properties(r285_java8_independent_roster_temp_gate
+      PROPERTIES TIMEOUT 30)
+  endif()
+  # R273: Piercing source query override with separate ranking preview.
+  add_executable(slinkywinky_piercing_event_bridge_tests
+    reference_compat/tests/test_piercing_event_bridge.cpp)
+  target_link_libraries(slinkywinky_piercing_event_bridge_tests PRIVATE slinkywinky_core)
+  target_include_directories(slinkywinky_piercing_event_bridge_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_piercing_event_bridge_tests PRIVATE cxx_std_17)
+  add_test(NAME r273_piercing_event8_separate_rank_preview
+    COMMAND slinkywinky_piercing_event_bridge_tests)
+  # R272: recovered Piercing decision policy (no game ray writes).
+  add_executable(slinkywinky_piercing_source_tests
+    reference_compat/tests/test_piercing_controller.cpp)
+  target_include_directories(slinkywinky_piercing_source_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_piercing_source_tests PRIVATE cxx_std_17)
+  add_test(NAME r272_piercing_source_rank
+    COMMAND slinkywinky_piercing_source_tests)
+  # R271: Anti Bot and Teams on the same validated offline event0.
+  add_executable(slinkywinky_antibot_event_bridge_tests
+    reference_compat/tests/test_anti_bot_event_bridge.cpp)
+  target_link_libraries(slinkywinky_antibot_event_bridge_tests PRIVATE slinkywinky_core)
+  target_include_directories(slinkywinky_antibot_event_bridge_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_antibot_event_bridge_tests PRIVATE cxx_std_17)
+  add_test(NAME r271_antibot_teams_event0_bit_isolation
+    COMMAND slinkywinky_antibot_event_bridge_tests)
+  # R270: recovered Anti Bot per-UUID history and relationship flag policy.
+  add_executable(slinkywinky_antibot_tests
+    reference_compat/tests/test_anti_bot_controller.cpp)
+  target_include_directories(slinkywinky_antibot_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_antibot_tests PRIVATE cxx_std_17)
+  add_test(NAME r270_antibot_source_history_policy
+    COMMAND slinkywinky_antibot_tests)
+  # R267: Teams source event0 joins offline Clutch/Block In/Safe Walk.
+  add_executable(slinkywinky_teams_bridge_tests
+    reference_compat/tests/test_teams_event_bridge.cpp)
+  target_link_libraries(slinkywinky_teams_bridge_tests PRIVATE slinkywinky_core)
+  target_include_directories(slinkywinky_teams_bridge_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_teams_bridge_tests PRIVATE cxx_std_17)
+  add_test(NAME r267_teams_source_event0_bridge
+    COMMAND slinkywinky_teams_bridge_tests)
+  # R266: source-derived Teams UTF-16 color parsing, offline only.
+  add_executable(slinkywinky_teams_tests
+    reference_compat/tests/test_teams_controller.cpp)
+  target_include_directories(slinkywinky_teams_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_teams_tests PRIVATE cxx_std_17)
+  add_test(NAME r266_teams_color_source_parity
+    COMMAND slinkywinky_teams_tests)
+  # R265: Hitboxes, Reach and Ghost Hand share source event8 offline.
+  add_executable(slinkywinky_hitboxes_event_bridge_tests
+    reference_compat/tests/test_hitboxes_event_bridge.cpp)
+  target_link_libraries(slinkywinky_hitboxes_event_bridge_tests PRIVATE slinkywinky_core)
+  target_include_directories(slinkywinky_hitboxes_event_bridge_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_hitboxes_event_bridge_tests PRIVATE cxx_std_17)
+  add_test(NAME r265_hitboxes_reach_ghost_event8
+    COMMAND slinkywinky_hitboxes_event_bridge_tests)
+  # R264: exact float-to-double Hitboxes event8 expansion proposal.
+  add_executable(slinkywinky_hitboxes_tests
+    reference_compat/tests/test_hitboxes_controller.cpp)
+  target_include_directories(slinkywinky_hitboxes_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_hitboxes_tests PRIVATE cxx_std_17)
+  add_test(NAME r264_hitboxes_event8_expansion
+    COMMAND slinkywinky_hitboxes_tests)
+  # R263: owner-bound Weapons tick cache in Auto Weapon event25 dispatch.
+  add_executable(slinkywinky_auto_weapon_cached_bridge_tests
+    reference_compat/tests/test_auto_weapon_cached_bridge.cpp)
+  target_link_libraries(slinkywinky_auto_weapon_cached_bridge_tests PRIVATE slinkywinky_core)
+  target_include_directories(slinkywinky_auto_weapon_cached_bridge_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_auto_weapon_cached_bridge_tests PRIVATE cxx_std_17)
+  add_test(NAME r263_auto_weapon_cached_source_event25
+    COMMAND slinkywinky_auto_weapon_cached_bridge_tests)
+  # R262: original WeaponsModule.Cache tick semantics with owner fence.
+  add_executable(slinkywinky_weapons_tick_cache_tests
+    reference_compat/tests/test_weapons_tick_cache.cpp)
+  target_include_directories(slinkywinky_weapons_tick_cache_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_weapons_tick_cache_tests PRIVATE cxx_std_17)
+  add_test(NAME r262_weapons_source_tick_cache
+    COMMAND slinkywinky_weapons_tick_cache_tests)
+  # R261: source-derived Auto Weapon and Weapons event25/26 offline binding.
+  add_executable(slinkywinky_auto_weapon_bridge_tests
+    reference_compat/tests/test_auto_weapon_weapons_bridge.cpp)
+  target_link_libraries(slinkywinky_auto_weapon_bridge_tests PRIVATE slinkywinky_core)
+  target_include_directories(slinkywinky_auto_weapon_bridge_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_auto_weapon_bridge_tests PRIVATE cxx_std_17)
+  add_test(NAME r261_offline_auto_weapon_weapons_event25_event26
+    COMMAND slinkywinky_auto_weapon_bridge_tests)
+  # R260: source Weapons slot selection feeds read-only Auto Weapon.
+  add_executable(slinkywinky_weapons_tests
+    reference_compat/tests/test_weapons_controller.cpp)
+  target_include_directories(slinkywinky_weapons_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_weapons_tests PRIVATE cxx_std_17)
+  add_test(NAME r260_weapons_policy_auto_weapon_interop
+    COMMAND slinkywinky_weapons_tests)
+  # R259: source-derived Auto Weapon event25, read-only.
+  add_executable(slinkywinky_auto_weapon_tests
+    reference_compat/tests/test_auto_weapon_controller.cpp)
+  target_include_directories(slinkywinky_auto_weapon_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_auto_weapon_tests PRIVATE cxx_std_17)
+  add_test(NAME r259_auto_weapon_event25_delay
+    COMMAND slinkywinky_auto_weapon_tests)
+  # R257: recovered No Hurt Cam field restoration, offline only.
+  add_executable(slinkywinky_no_hurt_cam_tests
+    reference_compat/tests/test_no_hurt_cam_controller.cpp)
+  target_include_directories(slinkywinky_no_hurt_cam_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_no_hurt_cam_tests PRIVATE cxx_std_17)
+  add_test(NAME r257_no_hurt_cam_recovery_safety
+    COMMAND slinkywinky_no_hurt_cam_tests)
+  # R256: Ghost Hand source event8 + Reach shared query, offline only.
+  add_executable(slinkywinky_ghost_hand_bridge_tests
+    reference_compat/tests/test_ghost_hand_event_bridge.cpp)
+  target_link_libraries(slinkywinky_ghost_hand_bridge_tests PRIVATE slinkywinky_core)
+  target_include_directories(slinkywinky_ghost_hand_bridge_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_ghost_hand_bridge_tests PRIVATE cxx_std_17)
+  add_test(NAME r256_offline_ghost_hand_shared_reach_event8
+    COMMAND slinkywinky_ghost_hand_bridge_tests)
+  # R255: reconstructed Ghost Hand interaction predicate (offline-only).
+  add_executable(slinkywinky_ghost_hand_tests
+    reference_compat/tests/test_ghost_hand_controller.cpp)
+  target_include_directories(slinkywinky_ghost_hand_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_ghost_hand_tests PRIVATE cxx_std_17)
+  add_test(NAME r255_ghost_hand_source_filter
+    COMMAND slinkywinky_ghost_hand_tests)
+  # R254: Free Look source event13 bridge, tested offline on Win/Linux.
+  add_executable(slinkywinky_free_look_bridge_tests
+    reference_compat/tests/test_free_look_event_bridge.cpp)
+  target_link_libraries(slinkywinky_free_look_bridge_tests PRIVATE slinkywinky_core)
+  target_include_directories(slinkywinky_free_look_bridge_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_free_look_bridge_tests PRIVATE cxx_std_17)
+  add_test(NAME r254_offline_free_look_event13_bridge
+    COMMAND slinkywinky_free_look_bridge_tests)
+  # R253: reconstructed Free Look camera lifecycle (offline-only proposals).
+  add_executable(slinkywinky_free_look_tests
+    reference_compat/tests/test_free_look_controller.cpp)
+  target_include_directories(slinkywinky_free_look_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_free_look_tests PRIVATE cxx_std_17)
+  add_test(NAME r253_offline_source_free_look_lifecycle
+    COMMAND slinkywinky_free_look_tests)
+  # R247 recovered Clutch click schedule, offline-only proposal and negative controls.
+  add_executable(slinkywinky_clutch_click_gate_tests
+    reference_compat/tests/test_clutch_click_gate.cpp)
+  target_include_directories(slinkywinky_clutch_click_gate_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_clutch_click_gate_tests PRIVATE cxx_std_17)
+  add_test(NAME r247_offline_clutch_click_source_gate
+    COMMAND slinkywinky_clutch_click_gate_tests)
   # R190: completely isolated paired keyboard/mouse handoff and recovery
   # model. No OS hooks, no Minecraft input dispatch, no live ownership.
   add_executable(slinkywinky_menu_input_handoff_ledger_tests
@@ -82,6 +420,16 @@ if(BUILD_TESTING)
     # R160: any premature live keyboard/mouse queue activation fails CI.
     add_test(NAME r160_no_unverified_live_input_hook
       COMMAND "${Python3_EXECUTABLE}" -u "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_r119_live_input_guard.py")
+    # R224: bounded TEMP-only original Forge player-tick / read-only JNI
+    # Strafe receipts. CI tests fake receipts only; no Minecraft launch.
+    add_test(NAME r224_real_world_strafe_receipt_negative_controls
+      COMMAND "${Python3_EXECUTABLE}" -u
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/r224_in_world_strafe_receipt.py"
+        --selftest)
+    add_test(NAME r289_roster_native_receipt_negative_controls
+      COMMAND "${Python3_EXECUTABLE}" -u
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/r289_roster_world_receipt.py"
+        --selftest)
     # R212: validate the live Forge GUI receipt's exact lifecycle and
     # negative controls without launching game processes in normal CI.
     add_test(NAME r212_forge189_gui_receipt_negative_controls
@@ -306,6 +654,33 @@ if(BUILD_TESTING)
     PRIVATE slinkywinky_core)
   add_test(NAME r263_module_control_capabilities_67_66
     COMMAND slinkywinky_r263_module_capability_tests)
+  # R413: always-on, merged-branch regression. The optional historical
+  # R267 exact-PR2 integration test is NOT built in ordinary CI, so enforce
+  # the immutable R211 native vector length and identity here as well.
+  add_executable(slinkywinky_r413_combined_owner_abi_tests
+    tests/test_r413_combined_owner_abi.cpp)
+  target_link_libraries(slinkywinky_r413_combined_owner_abi_tests
+    PRIVATE slinkywinky_core)
+  target_compile_features(slinkywinky_r413_combined_owner_abi_tests
+    PRIVATE cxx_std_17)
+  add_test(NAME r413_combined_legacy_three_plus_three_abi
+    COMMAND slinkywinky_r413_combined_owner_abi_tests)
+  # R399: the exact source-painted GL11 switch state is derived from the
+  # independently published native owner's four canonical module receipts.
+  add_executable(slinkywinky_r399_native_menu_paint_tests
+    tests/test_r399_native_menu_paint_receipt.cpp)
+  target_link_libraries(slinkywinky_r399_native_menu_paint_tests
+    PRIVATE slinkywinky_core)
+  add_test(NAME r399_four_native_switch_source_paint_receipt
+    COMMAND slinkywinky_r399_native_menu_paint_tests)
+  # R402: source-sequenced, whole-feed paint for 3 Move and 1 Visual
+  # first-party native controls. No GUI profile writes or game input hooks.
+  add_executable(slinkywinky_r402_multi_native_paint_tests
+    tests/test_r402_multi_native_paint.cpp)
+  target_link_libraries(slinkywinky_r402_multi_native_paint_tests
+    PRIVATE slinkywinky_core)
+  add_test(NAME r402_four_native_switches_one_source_epoch
+    COMMAND slinkywinky_r402_multi_native_paint_tests)
   # R265: render-neutral, versioned 67-row roster with source provenance,
   # preserving the actual three native-owner states and unknown slots.
   add_executable(slinkywinky_r265_runtime_roster_tests
@@ -545,12 +920,293 @@ endif()
 option(SLINKYWINKY_BUILD_JNI "Build optional JVM integration smoke bridge" OFF)
 if(SLINKYWINKY_BUILD_JNI)
   find_package(JNI REQUIRED)
-  add_library(slinkywinky_jni SHARED src/jni_bridge.cpp src/bridge.cpp)
+  add_library(slinkywinky_jni SHARED src/jni_bridge.cpp src/bridge.cpp
+    reference_compat/src/sprint_observation_jni.cpp
+    reference_compat/src/clutch_world_observation_jni.cpp
+    reference_compat/src/relationship_roster_jni.cpp
+    reference_compat/src/esp_world_snapshot_jni.cpp
+    reference_compat/src/source_runtime_preview_jni.cpp)
   target_compile_definitions(slinkywinky_jni PRIVATE SLINKYWINKY_BRIDGE_BUILD)
   target_link_libraries(slinkywinky_jni PRIVATE slinkywinky_core)
-  target_include_directories(slinkywinky_jni PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${JNI_INCLUDE_DIRS})
+  target_include_directories(slinkywinky_jni PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include ${JNI_INCLUDE_DIRS})
   if(BUILD_TESTING)
     find_package(Java COMPONENTS Runtime Development REQUIRED)
+    # R382: recover actual Java8 Anti Debuff event-18 blindness and
+    # nausea writes without claiming an authenticated live dispatcher.
+    add_test(NAME r382_java8_anti_debuff_original_field_actions COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r382_anti_debuff_java8_field_actions.cmake)
+    set_tests_properties(r382_java8_anti_debuff_original_field_actions PROPERTIES TIMEOUT 30)
+    # R378: source-shaped pre-camera render START/END lifecycle, bounded
+    # TEMP-only field action and wrong-owner/unpaired-render recovery.
+    add_test(NAME r378_java8_no_hurt_cam_render_phase_source_lease COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r378_no_hurt_cam_render_phase.cmake)
+    set_tests_properties(r378_java8_no_hurt_cam_render_phase_source_lease PROPERTIES TIMEOUT 30)
+    # R374: actual Java8 field-port writes and original-value restoration,
+    # with explicit pre-render owner permissions and no Minecraft process.
+    add_test(NAME r374_java8_no_hurt_cam_owned_field_restoration COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r374_no_hurt_cam_fields.cmake)
+    set_tests_properties(r374_java8_no_hurt_cam_owned_field_restoration PROPERTIES TIMEOUT 30)
+    # R370: verify exact JNI e3 kind-specific release/position receipt invariants.
+    add_test(NAME r370_java8_original_native_e3_receipt_contract COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r370_native_event3_receipt.cmake)
+    set_tests_properties(r370_java8_original_native_e3_receipt_contract PROPERTIES TIMEOUT 30)
+    # R369: exact original C02/C0B primitive combat category -> real native e3.
+    add_test(NAME r369_java8_original_combat_packets_native_e3 COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -DLIBRARY_DIR=$<TARGET_FILE_DIR:slinkywinky_jni>
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r369_original_combat_packets_jni.cmake)
+    set_tests_properties(r369_java8_original_combat_packets_native_e3 PROPERTIES TIMEOUT 40)
+    # R368: original source NetHandler -> active NetworkManager weak identity.
+    add_test(NAME r368_java8_original_network_manager_weak_identity COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r368_original_network_identity.cmake)
+    set_tests_properties(r368_java8_original_network_manager_weak_identity PROPERTIES TIMEOUT 30)
+    # R365: exact original ff/ip primitive copies through real Java8 JNI e3.
+    add_test(NAME r365_java8_original_packet_primitive_native_e3 COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -DLIBRARY_DIR=$<TARGET_FILE_DIR:slinkywinky_jni>
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r365_original_packet_primitive_jni.cmake)
+    set_tests_properties(r365_java8_original_packet_primitive_native_e3 PROPERTIES TIMEOUT 40)
+    # R362: actual Java8 click-return source e15 -> native C++ e18.
+    add_test(NAME r362_java8_native_original_click_e15_e18 COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -DLIBRARY_DIR=$<TARGET_FILE_DIR:slinkywinky_jni>
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r362_click_native_lag_jni.cmake)
+    set_tests_properties(r362_java8_native_original_click_e15_e18 PROPERTIES TIMEOUT 40)
+    # R362: one-shot actual click-return evidence, original combat clock.
+    add_test(NAME r362_java8_original_click_return_handoff COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r362_source_click_fence.cmake)
+    set_tests_properties(r362_java8_original_click_return_handoff PROPERTIES TIMEOUT 30)
+    # R360: exact original 1.8.9 combat clock + one-shot e15 tick proxy.
+    add_test(NAME r360_java8_original_combat_clock_oneshot_attack COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r360_original_combat_clock.cmake)
+    set_tests_properties(r360_java8_original_combat_clock_oneshot_attack PROPERTIES TIMEOUT 30)
+    # R358: original obfuscated evidence -> real Java8 JNI e18 source controller.
+    add_test(NAME r358_java8_original_source_lag_jni_roundtrip COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -DLIBRARY_DIR=$<TARGET_FILE_DIR:slinkywinky_jni>
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r358_original_source_native_lag_jni.cmake)
+    set_tests_properties(r358_java8_original_source_lag_jni_roundtrip PROPERTIES TIMEOUT 40)
+    # R358: real original Java8 agent source-candidate evidence.
+    add_test(NAME r358_java8_vanilla189_original_source_evidence COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r358_vanilla189_source_evidence.cmake)
+    set_tests_properties(r358_java8_vanilla189_original_source_evidence PROPERTIES TIMEOUT 30)
+    # R356: real native Lag Range e18/e3 source-position parity test.
+    add_test(NAME r356_java8_native_lag_range_source_position COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -DLIBRARY_DIR=$<TARGET_FILE_DIR:slinkywinky_jni>
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r356_lag_range_source_position_jni.cmake)
+    set_tests_properties(r356_java8_native_lag_range_source_position PROPERTIES TIMEOUT 40)
+    # R355: original candidate 1.8.9 private-name and type parity.
+    add_test(NAME r355_java8_source_mc189_private_field_mappings COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r355_source_mc189_field_mappings.cmake)
+    set_tests_properties(r355_java8_source_mc189_private_field_mappings PROPERTIES TIMEOUT 30)
+    # R354: read-only actual Forge attack event, bounded Java8 handoff.
+    add_test(NAME r354_java8_forge_attack_event_fence COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r354_forge_attack_event_fence.cmake)
+    set_tests_properties(r354_java8_forge_attack_event_fence PROPERTIES TIMEOUT 30)
+    # R353: native Lag Range source e15 before e18 JNI, source-derived tick.
+    add_test(NAME r353_java8_native_lag_range_attack_phase COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -DLIBRARY_DIR=$<TARGET_FILE_DIR:slinkywinky_jni>
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r353_lag_range_attack_jni.cmake)
+    set_tests_properties(r353_java8_native_lag_range_attack_phase PROPERTIES TIMEOUT 40)
+    # R349: source-pinned Backtrack eligibility, pure Java 8.
+    add_test(NAME r349_java8_source_backtrack_reach_geometry COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r349_source_reach_evidence.cmake)
+    set_tests_properties(r349_java8_source_backtrack_reach_geometry PROPERTIES TIMEOUT 30)
+    # R348: in-world-shaped, native packet proposal telemetry with no I/O.
+    add_test(NAME r348_java8_live_shaped_native_packet_telemetry COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -DLIBRARY_DIR=$<TARGET_FILE_DIR:slinkywinky_jni>
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r348_native_packet_telemetry_jni.cmake)
+    set_tests_properties(r348_java8_live_shaped_native_packet_telemetry PROPERTIES TIMEOUT 40)
+    # R347: original JNI e2/e3 source packet verdicts -> primitive FIFO.
+    add_test(NAME r347_java8_native_packet_verdict_netty_fifo COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -DLIBRARY_DIR=$<TARGET_FILE_DIR:slinkywinky_jni>
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r347_native_packet_verdict_jni.cmake)
+    set_tests_properties(r347_java8_native_packet_verdict_netty_fifo PROPERTIES TIMEOUT 40)
+    # R346: cross-thread immutable JNI-to-Netty policy-candidate mailbox.
+    add_test(NAME r346_java8_native_netty_policy_mailbox COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -DLIBRARY_DIR=$<TARGET_FILE_DIR:slinkywinky_jni>
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r346_source_policy_mailbox_jni.cmake)
+    set_tests_properties(r346_java8_native_netty_policy_mailbox PROPERTIES TIMEOUT 40)
+    # R343: 32 bounded nearby remote-player histories per real Java8/JNI tick.
+    add_test(NAME r343_java8_remote_history_batch_jni COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -DLIBRARY_DIR=$<TARGET_FILE_DIR:slinkywinky_jni>
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r343_player_history_batch_jni.cmake)
+    set_tests_properties(r343_java8_remote_history_batch_jni PROPERTIES TIMEOUT 40)
+    # R342: client-applied remote serverPos history and native e6 ownership.
+    add_test(NAME r342_java8_serverpos_historical_e6_jni COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -DLIBRARY_DIR=$<TARGET_FILE_DIR:slinkywinky_jni>
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r342_history_jni.cmake)
+    set_tests_properties(r342_java8_serverpos_historical_e6_jni PROPERTIES TIMEOUT 40)
+    # R341: Java8 -> JNI -> both source event6 geometry callbacks.
+    add_test(NAME r341_java8_source_event6_native_boxes COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -DLIBRARY_DIR=$<TARGET_FILE_DIR:slinkywinky_jni>
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r341_source_box_jni.cmake)
+    set_tests_properties(r341_java8_source_event6_native_boxes PROPERTIES TIMEOUT 40)
+    # R339: bounded Netty event-loop queue -> actual client-thread JNI replay.
+    add_test(NAME r339_java8_netty_packet_source_jni COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -DLIBRARY_DIR=$<TARGET_FILE_DIR:slinkywinky_jni>
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r339_source_packet_jni.cmake)
+    set_tests_properties(r339_java8_netty_packet_source_jni PROPERTIES TIMEOUT 40)
+    # R338: actual Java8/JNI Timer Range frame with world-render ownership.
+    add_test(NAME r338_java8_world_render_source_jni COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -DLIBRARY_DIR=$<TARGET_FILE_DIR:slinkywinky_jni>
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r338_source_render_jni.cmake)
+    set_tests_properties(r338_java8_world_render_source_jni PROPERTIES TIMEOUT 40)
+    # R337: Java 8 world/player owner -> actual JNI source tick replay.
+    add_test(NAME r337_java8_world_source_owner_jni COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -DLIBRARY_DIR=$<TARGET_FILE_DIR:slinkywinky_jni>
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r337_source_world_jni.cmake)
+    set_tests_properties(r337_java8_world_source_owner_jni PROPERTIES TIMEOUT 40)
+    # R335: Java8 -> real JNI -> four source-informed native controllers.
+    add_test(NAME r335_java8_native_four_source_callbacks COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -DLIBRARY_DIR=$<TARGET_FILE_DIR:slinkywinky_jni>
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r335_source_runtime_jni.cmake)
+    set_tests_properties(r335_java8_native_four_source_callbacks PROPERTIES TIMEOUT 40)
+    # R301: Java8 R300 receipt -> real C++ Chest/Item/Player ESP controllers.
+    add_test(NAME r301_java8_real_native_three_esp_controllers COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -DLIBRARY_DIR=$<TARGET_FILE_DIR:slinkywinky_jni>
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r301_esp_native_jni.cmake)
+    set_tests_properties(r301_java8_real_native_three_esp_controllers
+      PROPERTIES TIMEOUT 40)
+    # R303: the R301 test now also verifies the real native Chest draw plan,
+    # its camera-relative centers, stale world/replay and foreign thread fences.
+    # R282: Java8 roster receipt -> real JNI -> R281 C++ event0 proposals.
+    add_test(NAME r282_java8_native_antibot_roster_roundtrip COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -DLIBRARY_DIR=$<TARGET_FILE_DIR:slinkywinky_jni>
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r282_roster_native_jni.cmake)
+    set_tests_properties(r282_java8_native_antibot_roster_roundtrip
+      PROPERTIES TIMEOUT 40)
+    # R239: Java8 -> JNI -> the existing R235 native source Clutch planner.
+    # This is a read-only synthetic-world smoke, not Minecraft acceptance.
+    add_test(NAME r239_java8_native_clutch_source_planner COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -DLIBRARY_DIR=$<TARGET_FILE_DIR:slinkywinky_jni>
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r239_clutch_native_observation.cmake)
+    # R204: actual Java 8 -> first-party native read-only policy roundtrip.
+    # This test never loads Minecraft or calls a game input setter.
+    add_test(NAME r204_java8_native_sprint_observation_roundtrip COMMAND ${CMAKE_COMMAND}
+      -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
+      -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -DJAVA_COMPILER=${Java_JAVAC_EXECUTABLE}
+      -DJAVA_EXECUTABLE=${Java_JAVA_EXECUTABLE}
+      -DLIBRARY_DIR=$<TARGET_FILE_DIR:slinkywinky_jni>
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r204_sprint_observation_jni.cmake)
     add_test(NAME jni_java_roundtrip COMMAND ${CMAKE_COMMAND}
       -DPROJECT_ROOT=${CMAKE_CURRENT_SOURCE_DIR}
       -DBUILD_ROOT=${CMAKE_CURRENT_BINARY_DIR}
@@ -815,6 +1471,29 @@ if(WIN32)
       target_compile_features(slinkywinky_r214_gui_overlay PRIVATE cxx_std_17)
       target_link_libraries(slinkywinky_r214_gui_overlay PRIVATE
         slinkywinky_menu_gl11 slinkywinky_core opengl32 gdi32 user32)
+      # R405: independent, opt-in four-control source-rendered GUI bridge.
+      # Never part of the production native loader / original injector.
+      add_library(slinkywinky_r405_four_gui_overlay SHARED
+        src/r405_four_native_gl11_jni.cpp)
+      target_include_directories(slinkywinky_r405_four_gui_overlay PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include ${JNI_INCLUDE_DIRS})
+      target_compile_features(slinkywinky_r405_four_gui_overlay PRIVATE cxx_std_17)
+      target_link_libraries(slinkywinky_r405_four_gui_overlay PRIVATE
+        slinkywinky_menu_gl11 slinkywinky_core opengl32 gdi32 user32)
+      # R406: disposable Win32 WGL context + actual Java8 JNI VM. Exercise
+      # exported R405 functions, source-painted mouse, and 8 owner ACKs.
+      # Never part of injected Minecraft or runtime release artifacts.
+      add_executable(slinkywinky_r406_real_wgl_jni_tests
+        tests/test_r406_native_four_wgl_jni.cpp)
+      target_include_directories(slinkywinky_r406_real_wgl_jni_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include ${JNI_INCLUDE_DIRS})
+      target_compile_features(slinkywinky_r406_real_wgl_jni_tests PRIVATE cxx_std_17)
+      target_link_libraries(slinkywinky_r406_real_wgl_jni_tests PRIVATE
+        slinkywinky_r405_four_gui_overlay opengl32 gdi32 user32)
+      add_test(NAME r406_real_wgl_four_module_jni_roundtrip
+        COMMAND slinkywinky_r406_real_wgl_jni_tests)
+      set_tests_properties(r406_real_wgl_four_module_jni_roundtrip
+        PROPERTIES TIMEOUT 60)
     endif()
   endif()
   if(BUILD_TESTING)
@@ -896,6 +1575,18 @@ if(SLINKYWINKY_BUILD_ATTACH)
   set_property(SOURCE src/windows_loader.cpp APPEND PROPERTY OBJECT_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java"
     "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/ObservedState.java"
+    "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189SourceEvidence.java"
+    "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189CombatClock.java"
+    "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/SourceClickAttackFence.java"
+    "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189ClickExitWeaver.java"
+    "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189OutboundPacketSampler.java"
+    "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189OutboundPrimitiveQueue.java"
+    "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189OutboundEntryWeaver.java"
+    "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189ActiveNetworkBinding.java"
+    "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189LagPacketReceiptVerifier.java"
+    "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/SourcePacketReadOnlyQueue.java"
+    "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/SourceAttackTickFence.java"
+    "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/SourceRuntimePreview.java"
     "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/R258Event8ReadOnlyObservation.java"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/R258Event8ObservationSmoke.java"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/slinkywinky/r258_readonly_event8_observation.hpp"
@@ -1037,6 +1728,18 @@ if(SLINKYWINKY_BUILD_ATTACH)
       -d "$<TARGET_FILE_DIR:slinkywinky_loader>/instrument-classes"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/ObservedState.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189SourceEvidence.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189CombatClock.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/SourceClickAttackFence.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189ClickExitWeaver.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189OutboundPacketSampler.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189OutboundPrimitiveQueue.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189OutboundEntryWeaver.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189ActiveNetworkBinding.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189LagPacketReceiptVerifier.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/SourcePacketReadOnlyQueue.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/SourceAttackTickFence.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/SourceRuntimePreview.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/R258Event8ReadOnlyObservation.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/RendererLivePreflight.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/RenderFrameGate.java"
@@ -1087,6 +1790,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
       -d "$<TARGET_FILE_DIR:slinkywinky_loader>/render-audit-classes"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/RenderCallsiteAudit.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/OriginalNetworkEntryAudit.java"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/KeyboardInputCallsiteAudit.java"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/R260OutgoingAttackCallsiteAudit.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/OriginalInputOwnershipAudit.java"
@@ -1119,9 +1823,13 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/net/minecraft/launchwrapper/LaunchClassLoader.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/ClassLoaderSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/ObservationSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/R362SyntheticClickTarget.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/Vanilla189ClickExitWeaverSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/Vanilla189OutboundEntryWeaverSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/R258Event8ObservationSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/R259CombatMappingSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/NativeObservationSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/SourcePreloadedNativeSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/NativeHudIpcSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/Vanilla189MappingSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/RenderCallsiteAudit.java"

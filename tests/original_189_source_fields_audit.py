@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+"""R357: verify source-candidate obfuscated fields in hash-pinned Mojang 1.8.9.
+
+Read-only classfile metadata only. Never exports or writes original JAR bytes.
+"""
+import hashlib
+import pathlib
+import struct
+import zipfile
+
+MOJANG_189_SHA1 = "3870888a6c3d349d3771a3e9d16c9bf5e076b908"
+MOJANG_189_SIZE = 8461484
+# Original candidate ptr_to_str_sv / ptr_to_str_bll, variant=1.
+# Only these NAME+TYPE facts are admitted, not source module behavior.
+EXPECTED = {
+    "pk": {"W": "I"},                    # Entity ticksExisted original JNI variant 1
+    "pr": {"bl": "I"},                   # EntityLivingBase lastAttackerTime
+    "bex": {"c": "D", "d": "D", "e": "D"}, # EntityOtherPlayerMP xyz
+    "ip": {"g": "Z", "a": "D", "b": "D", "c": "D"}, # original C03PacketPlayer
+    "bcy": {"c": "Lek;"},              # original NetHandlerPlayClient.netManager
+    "is": {"b": "Lis$a;"},               # 1.8.9 C0B EntityAction's enum field
+}
+
+
+def class_members(raw):
+    """Minimal bounds-checked JVM ClassFile metadata decoder; no bytecode."""
+    data = memoryview(raw)
+    offset = 0
+
+    def take(n):
+        nonlocal offset
+        if n < 0 or offset + n > len(data):
+            raise ValueError("Truncated or oversized Java class metadata")
+        out = data[offset:offset + n]
+        offset += n
+        return out
+
+    def u1():
+        return take(1)[0]
+
+    def u2():
+        return struct.unpack(">H", take(2))[0]
+
+    def u4():
+        return struct.unpack(">I", take(4))[0]
+
+    if u4() != 0xCAFEBABE:
+        raise ValueError("Not a classfile")
+    u2()  # minor
+    major = u2()
+    if major < 45 or major > 52:
+        raise ValueError("Unexpected classfile version")
+    count = u2()
+    if count < 5 or count > 65535:
+        raise ValueError("Bad class constant pool")
+    cp = [None] * count
+    i = 1
+    while i < count:
+        tag = u1()
+        if tag == 1:  # CONSTANT_Utf8 (modified UTF8; names are ASCII)
+            size = u2()
+            cp[i] = ("utf8", bytes(take(size)).decode("utf-8", "replace"))
+        elif tag in (3, 4):  # Integer, Float
+            take(4)
+        elif tag in (5, 6):  # Long, Double; occupies two slots
+            take(8)
+            i += 1
+        elif tag == 7:  # Class
+            cp[i] = ("class", u2())
+        elif tag in (8, 16, 19, 20):  # String/MethodType/Module/Package
+            take(2)
+        elif tag in (9, 10, 11, 12, 17, 18):
+            take(4)
+        elif tag == 15:
+            take(3)
+        else:
+            raise ValueError("Unsupported JVM constant pool tag")
+        i += 1
+
+    def utf8(index):
+        if index <= 0 or index >= count or cp[index] is None or cp[index][0] != "utf8":
+            raise ValueError("Untrusted class UTF8 index")
+        return cp[index][1]
+
+    u2()  # flags
+    owner = u2()
+    u2()  # super
+    if owner <= 0 or owner >= count or cp[owner] is None or cp[owner][0] != "class":
+        raise ValueError("Invalid this_class")
+    class_name = utf8(cp[owner][1])
+    for _ in range(u2()):  # interfaces
+        u2()
+    fields = {}
+    for _ in range(u2()):
+        u2()  # access flags
+        name = utf8(u2())
+        descriptor = utf8(u2())
+        if name in fields:
+            raise ValueError("Duplicate Java class field")
+        fields[name] = descriptor
+        for _ in range(u2()):  # field attributes
+            u2()  # name index
+            take(u4())
+    # The original private-field audit parsed only field_info. R361 also
+    # verifies the exact vanilla clickMouse method inside the same validated
+    # ClassFile. Parse all method_info entries with attribute bounds checks.
+    methods = {}
+    for _ in range(u2()):
+        flags = u2()
+        name = utf8(u2())
+        descriptor = utf8(u2())
+        code = False
+        for _ in range(u2()):
+            attribute_name = utf8(u2())
+            payload = bytes(take(u4()))
+            if attribute_name == "Code":
+                if code or len(payload) < 12:
+                    raise ValueError("Invalid/duplicate JVM Code attribute")
+                bytecode_length = struct.unpack_from(">I", payload, 4)[0]
+                if bytecode_length == 0 or 8 + bytecode_length + 4 > len(payload):
+                    raise ValueError("Truncated JVM Code body")
+                code = True
+        key = (name, descriptor)
+        if key in methods:
+            raise ValueError("Duplicate original JVM method")
+        methods[key] = (flags, code)
+    for _ in range(u2()):  # class attributes
+        u2()
+        take(u4())
+    if offset != len(data):
+        raise ValueError("Unexpected trailing class bytes")
+    return class_name, fields, methods
+
+
+def class_fields(raw):
+    name, fields, _ = class_members(raw)
+    return name, fields
+
+
+def audit_original_combat_packets(read_class):
+    """Private JNI 1.8.9 source event3: C02=in, C0B=is, enum=is$a."""
+    for expected in ("in", "is", "is$a"):
+        owner, _, _=class_members(read_class(expected+".class"))
+        if owner!=expected:
+            raise ValueError("Untrusted original combat packet class: "+expected)
+    owner, fields, _=class_members(read_class("is.class"))
+    if fields.get("b")!="Lis$a;":
+        raise ValueError("Untrusted C0BPacketEntityAction enum field mapping")
+
+
+def audit_original_attack_method(read_class):
+    """Original JNI table variant 1: Minecraft=ave, clickMouse=aw()V."""
+    name, _, methods = class_members(read_class("ave.class"))
+    if name != "ave":
+        raise ValueError("Wrong original Minecraft owner for clickMouse")
+    # Require both original vanilla tick and source candidate clickMouse
+    # shapes. Mere source mapping names are insufficient.
+    for method in ("s", "aw"):
+        member = methods.get((method, "()V"))
+        if member is None or member[0] & (0x0008 | 0x0100 | 0x0400) or not member[1]:
+            raise ValueError("Missing or non-instance original ave." + method + "()V")
+
+
+def audit_original_active_manager(read_class):
+    """Minecraft.getNetHandler -> NetHandlerPlayClient.netManager, variant=1."""
+    name, _, methods=class_members(read_class("ave.class"))
+    if name!="ave":
+        raise ValueError("Wrong original Minecraft owner")
+    entry=methods.get(("u", "()Lbcy;"))
+    if entry is None or entry[0] & (0x0008 | 0x0100 | 0x0400) or not entry[1]:
+        raise ValueError("Original getNetHandler method mapping mismatch")
+    handler,fields,_=class_members(read_class("bcy.class"))
+    if handler!="bcy" or fields.get("c")!="Lek;":
+        raise ValueError("Original NetHandlerPlayClient.netManager mismatch")
+    network,_,_=class_members(read_class("ek.class"))
+    if network!="ek":
+        raise ValueError("Original NetworkManager owner mismatch")
+
+
+def audit_original_network_send(read_class):
+    """Private JNI variant=1: NetworkManager ek.a(Lff;)V, Packet=ff."""
+    raw=read_class("ek.class")
+    name, _, methods = class_members(raw)
+    if name != "ek":
+        raise ValueError("Unexpected original 1.8.9 NetworkManager owner")
+    entry = methods.get(("a", "(Lff;)V"))
+    if entry is None or entry[0] & (0x0008 | 0x0100 | 0x0400) or not entry[1]:
+        raise ValueError("Original NetworkManager sendPacket entrypoint mismatch")
+    packet_name, _, _ = class_members(read_class("ff.class"))
+    if packet_name != "ff":
+        raise ValueError("Original 1.8.9 Packet owner mismatch")
+    # SHA-256 of only an already identity-checked, official-file-bounded
+    # class. Never prints or exports actual class bytes.
+    return hashlib.sha256(raw).hexdigest()
+
+
+def audit_entries(read_class):
+    """Read only two exact owner classes, reject missing/wrong field types."""
+    for owner, required in EXPECTED.items():
+        name, fields = class_fields(read_class(owner + ".class"))
+        if name != owner:
+            raise ValueError("Unexpected source class owner: " + owner)
+        for field, descriptor in required.items():
+            if fields.get(field) != descriptor:
+                raise ValueError(
+                    "Original Mojang private field mismatch: " + owner + "." + field
+                )
+
+
+def audit_official_source_fields(client_jar):
+    path = pathlib.Path(client_jar)
+    if path.stat().st_size != MOJANG_189_SIZE:
+        raise ValueError("Wrong official game JAR length")
+    sha = hashlib.sha1()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(65536), b""):
+            sha.update(chunk)
+    if sha.hexdigest() != MOJANG_189_SHA1:
+        raise ValueError("Wrong original Mojang 1.8.9 SHA-1")
+    with zipfile.ZipFile(path, "r") as game:
+        audit_entries(game.read)
+        audit_original_attack_method(game.read)
+        network_sha256=audit_original_network_send(game.read)
+        audit_original_active_manager(game.read)
+        audit_original_combat_packets(game.read)
+    print("R369_ORIGINAL_189_COMBAT_PACKET_STATIC_PASS "
+          "attack=in action=is actionField=is.b:Lis$a; sourceStopOrdinal=4")
+    print("R368_ORIGINAL_189_ACTIVE_NETWORK_MANAGER_STATIC_PASS "
+          "owner=ave method=u()Lbcy; handler=bcy.c:Lek;")
+    print("R365_ORIGINAL_189_NETWORK_MANAGER_CLASS_SHA256="+network_sha256)
+    print("R365_ORIGINAL_189_MOVEMENT_PACKET_FIELDS_STATIC_PASS "
+          "owner=ip moving=g:Z position=a,b,c:D")
+    print("R364_ORIGINAL_189_NETWORK_SEND_METHOD_STATIC_PASS "
+          "owner=ek method=a descriptor=(Lff;)V packetClass=ff")
+    print("R361_ORIGINAL_189_ATTACK_METHOD_STATIC_PASS "
+          "owner=ave method=aw descriptor=()V originalTick=s()V")
+    print("R357_ORIGINAL_189_PRIVATE_FIELDS_STATIC_PASS "
+          "Entity=pk.W:I EntityLivingBase=pr.bl:I OtherPlayerMP=bex.cde:D")
+    print("R357_NO_GAME_PROCESS_NO_JAR_OR_CLASS_EXPORT")

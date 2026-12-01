@@ -13,20 +13,53 @@ import java.lang.reflect.Modifier;
 public final class ObservedState {
     public static final class Frame {
         public final long timeMs, generation;
+        public final long worldToken,playerToken; // source JNI primitives
         public final int flags; // world=1, player=2, ray-selected entity=4
         public final double[] xyz; // player eye XYZ, selected entity XYZ
         public final float[] angles; // yaw, pitch
+        /** Immutable original 1.8.9 source candidate, when explicitly enabled. */
+        public final Vanilla189SourceEvidence.Sample source;
+        public final Vanilla189CombatClock.Sample combatClock;
         public final boolean sprintKnown,sprinting,lastAttackerTimeKnown;
         public final int lastAttackerTime;
-        Frame(long t, long g, int f, double[] p, float[] a) {
-            this(t,g,f,p,a,false,false,false,0);
+
+        Frame(long t,long g,long worldId,long playerId,int f,double[] p,float[] a,
+              Vanilla189SourceEvidence.Sample source,
+              Vanilla189CombatClock.Sample clock){
+            this(t,g,worldId,playerId,f,p,a,source,clock,false,false,false,0);
+        }
+        Frame(long t,long g,int f,double[] p,float[] a) {
+            this(t,g,0,0,f,p,a,null,null,false,false,false,0);
         }
         Frame(long t,long g,int f,double[] p,float[] a,
               boolean sprintAvailable,boolean sprint,
               boolean timeAvailable,int lastTime) {
-            timeMs=t; generation=g; flags=f; xyz=p; angles=a;
+            this(t,g,0,0,f,p,a,null,null,sprintAvailable,sprint,timeAvailable,lastTime);
+        }
+        Frame(long t,long g,long worldId,long playerId,int f,double[] p,float[] a,
+              Vanilla189SourceEvidence.Sample source,
+              Vanilla189CombatClock.Sample clock,
+              boolean sprintAvailable,boolean sprint,
+              boolean timeAvailable,int lastTime){
+            timeMs=t;generation=g;worldToken=worldId;playerToken=playerId;
+            flags=f;xyz=p;angles=a;
+            this.source=source;this.combatClock=clock;
             sprintKnown=sprintAvailable;sprinting=sprint;
             lastAttackerTimeKnown=timeAvailable;lastAttackerTime=lastTime;
+        }
+    }
+
+    /**
+     * R362 callback evidence: only primitive values from the same world/player
+     * already admitted by the most recent source client tick.
+     */
+    public static final class AttackClockFrame {
+        public final long generation,worldToken,playerToken;
+        public final Vanilla189CombatClock.Sample clock;
+        private AttackClockFrame(long generation,long worldId,long playerId,
+                                 Vanilla189CombatClock.Sample clock){
+            this.generation=generation;this.worldToken=worldId;
+            this.playerToken=playerId;this.clock=clock;
         }
     }
 
@@ -35,7 +68,41 @@ public final class ObservedState {
     private static Field worldField, playerField, rayField;
     private static Object oldWorld, oldPlayer;
     private static long generation=1;
+    // Never reset this serial on release: new attach cannot alias old source
+    // session IDs. Opaque native tokens, not raw object identityHashCodes.
+    private static long sourceIdentitySerial=1;
+    private static long originalWorldToken,originalPlayerToken;
     private static boolean vanillaObfuscated;
+    private static boolean sourceReadOnly;
+    private static Vanilla189ActiveNetworkBinding originalNetworkBinding;
+
+    /** SHA-pinned NetworkManager mapping admission; no manager is retained. */
+    public static synchronized void enableOriginalNetworkBinding(Class<?> network)
+            throws ReflectiveOperationException {
+        if(!sourceReadOnly||!vanillaObfuscated||mcClass==null||network==null||
+           network.getClassLoader()!=mcClass.getClassLoader())
+            throw new IllegalStateException("R368 original game network mapping not admitted");
+        Class<?> handler=Class.forName("bcy",false,mcClass.getClassLoader());
+        originalNetworkBinding=new Vanilla189ActiveNetworkBinding(
+            mcClass,handler,network);
+    }
+    /** Called only by the admitted original Minecraft game-thread tick. */
+    public static synchronized Object currentOriginalNetworkManager()
+            throws ReflectiveOperationException {
+        if(originalNetworkBinding==null)return null;
+        final Object mc=getter.invoke(null);
+        if(mc==null)return null;
+        Object actualWorld=worldField.get(mc),actualPlayer=playerField.get(mc);
+        if(actualWorld==null||actualPlayer==null||
+           actualWorld!=oldWorld||actualPlayer!=oldPlayer)return null;
+        return originalNetworkBinding.read(mc); // ephemeral, caller must weakly reference
+    }
+
+    public static synchronized void enableOriginalSourceReadOnly(boolean enable){
+        if(enable&&(!vanillaObfuscated||mcClass==null))
+            throw new IllegalStateException("R358 requires original vanilla 1.8.9");
+        sourceReadOnly=enable;
+    }
 
     private static final class PositionFields {
         final Field x,y,z;
@@ -232,7 +299,12 @@ public final class ObservedState {
         int attackerTime=0;
         double[] xyz=new double[6];
         float[] camera=new float[2];
+        Vanilla189SourceEvidence.Sample originalSource=null;
+        Vanilla189CombatClock.Sample originalClock=null;
         if(world!=null && player!=null) {
+            // R360: original clock is not conditional on ray-selected target.
+            if(sourceReadOnly)
+                originalClock=Vanilla189CombatClock.read(player);
             PlayerFields bound=playerBinding(player);
             if(bound.sprintMethod!=null){
                 Object value=bound.sprintMethod.invoke(player);
@@ -262,6 +334,8 @@ public final class ObservedState {
             if(ray!=null) {
                 Object target=rayEntityBinding(ray).get(ray);
                 if(target!=null) {
+                    if(sourceReadOnly)
+                        originalSource=Vanilla189SourceEvidence.read(player,target);
                     TargetFields targetFields=targetBinding(target);
                     xyz[3]=numeric(targetFields.position.x,target);
                     xyz[4]=numeric(targetFields.position.y,target);
@@ -274,14 +348,45 @@ public final class ObservedState {
             if(!Double.isFinite(value))
                 throw new IllegalStateException("Nonfinite derived coordinates");
 
-        // Commit the session identity only after a fully valid frame was sampled.
-        if(oldWorld!=world || oldPlayer!=player) {
-            generation++;
-            oldWorld=world;
-            oldPlayer=player;
+        // Allocate only after fully validating all original observations.
+        // Never allow token reuse on disconnect, world/player swap or reattach.
+        if(oldWorld!=world||oldPlayer!=player||
+           originalWorldToken==0||originalPlayerToken==0){
+            if(generation==Long.MAX_VALUE||
+               sourceIdentitySerial>Long.MAX_VALUE-2)
+                throw new IllegalStateException("R371 original identity epoch exhausted");
+            final boolean changed=oldWorld!=world||oldPlayer!=player;
+            final long newWorld=++sourceIdentitySerial;
+            final long newPlayer=++sourceIdentitySerial;
+            if(changed)++generation;
+            oldWorld=world;oldPlayer=player;
+            originalWorldToken=newWorld;originalPlayerToken=newPlayer;
         }
-        return new Frame(System.nanoTime()/1000000L,generation,flags,xyz,camera,
+        return new Frame(System.nanoTime()/1000000L,generation,
+                         originalWorldToken,originalPlayerToken,
+                         flags,xyz,camera,originalSource,originalClock,
                          sprintAvailable,sprint,attackerTimeAvailable,attackerTime);
+    }
+
+    /** Read original combat clock at a normal vanilla clickMouse RETURN.
+     * Reject stale/world-replaced frames without advancing any generation.
+     */
+    public static synchronized AttackClockFrame captureOnOriginalClickReturn()
+            throws ReflectiveOperationException {
+        if(!sourceReadOnly||!vanillaObfuscated||mcClass==null)return null;
+        final Object mc=getter.invoke(null);
+        if(mc==null)return null;
+        final Object observedWorld=worldField.get(mc);
+        final Object observedPlayer=playerField.get(mc);
+        if(observedWorld==null||observedPlayer==null||
+           observedWorld!=oldWorld||observedPlayer!=oldPlayer)
+            return null;
+        final Vanilla189CombatClock.Sample clock=
+            Vanilla189CombatClock.read(observedPlayer);
+        if(originalWorldToken<=0||originalPlayerToken<=0)
+            throw new IllegalStateException("R371 click has no source JNI epoch");
+        return new AttackClockFrame(generation,originalWorldToken,
+            originalPlayerToken,clock);
     }
 
     /** Clear all strong world/player, reflection, and classloader references. */
@@ -294,7 +399,14 @@ public final class ObservedState {
         oldWorld=null;
         oldPlayer=null;
         vanillaObfuscated=false;
+        sourceReadOnly=false;
+        Vanilla189SourceEvidence.release();
+        Vanilla189CombatClock.release();
+        if(originalNetworkBinding!=null)originalNetworkBinding.close();
+        originalNetworkBinding=null;
         generation=1;
+        originalWorldToken=originalPlayerToken=0;
+        // sourceIdentitySerial intentionally remains monotonic.
         cachedPlayer=null;
         cachedTarget=null;
         cachedRayClass=null;

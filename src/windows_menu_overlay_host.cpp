@@ -4,6 +4,7 @@
 #endif
 #include "slinkywinky/windows_menu_overlay_host.hpp"
 #include "slinkywinky/menu_navigation.hpp"
+#include "slinkywinky/menu_module_paint_receipt.hpp"
 #include <GL/gl.h>
 #include <limits>
 
@@ -99,6 +100,49 @@ bool WglMenuOverlayHost::draw(const MenuState& menu,
     const auto picker=menu.color_popup_model();
     return draw_menu_gl11(*frame,context_,dc_,mode,focus,
                           picker?&*picker:nullptr);
+}
+
+// R399: the exact same GL11 renderer consumes an immutable owner-feed
+// acknowledgement, not MenuState::preview_enabled nor a GUI-local checkbox.
+bool WglMenuOverlayHost::draw(
+        const MenuState& menu,const MenuProfileBridge* profile,
+        MenuGL11Mode mode,const MenuNavigation* navigation,
+        const ModuleArrayListFeed& feed,std::string_view canonical,
+        std::uint64_t expected_source_sequence) {
+    if(!current() || mode!=MenuGL11Mode::CompactOverlay)return false;
+    GLint viewport[4]{};
+    glGetIntegerv(GL_VIEWPORT,viewport);
+    if(viewport[0]!=0 || viewport[1]!=0 ||
+       viewport[2]!=static_cast<GLint>(width_) ||
+       viewport[3]!=static_cast<GLint>(height_))return false;
+    // R399: read source before consuming a numbered render sequence;
+    // fail-closed on missing, stale or unregistered module state.
+    const auto source=feed.latest();
+    if(!source || source->source_sequence!=expected_source_sequence ||
+       !make_module_arraylist_display(*source))return false;
+    auto frame=session_.next(menu,profile,navigation);
+    if(!frame)return false;
+    const bool source_painted=canonical.empty() ?
+        apply_all_native_owner_paint_receipts(
+            *frame,feed,expected_source_sequence) :
+        apply_native_owner_paint_receipt(
+            *frame,feed,canonical,expected_source_sequence);
+    if(!source_painted)return false;
+    const auto focus=navigation?navigation->visible_focus():
+                              std::optional<std::size_t>{};
+    const auto picker=menu.color_popup_model();
+    return draw_menu_gl11(*frame,context_,dc_,mode,focus,
+                          picker?&*picker:nullptr);
+}
+
+// R402: source epoch is identical for all visible native-owned switches.
+bool WglMenuOverlayHost::draw(
+        const MenuState& menu,const MenuProfileBridge* profile,
+        MenuGL11Mode mode,const MenuNavigation* navigation,
+        const ModuleArrayListFeed& feed,
+        std::uint64_t expected_source_sequence) {
+    return draw(menu,profile,mode,navigation,feed,std::string_view{},
+                expected_source_sequence);
 }
 
 bool WglMenuOverlayHost::draw_active_modules(const ModuleArrayListFeed& feed) {

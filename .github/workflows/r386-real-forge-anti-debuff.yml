@@ -1,0 +1,118 @@
+name: R386 real Forge 1.8.9 Anti Debuff field acceptance
+
+on:
+  push:
+    branches:
+      - integration/openslinky-fd9c592-reference
+    paths:
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeAntiDebuffWorldTrial.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeAntiDebuffFieldPort.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
+      - 'experimental/forge189/build.gradle'
+      - 'java/dev/slinkywinky/AntiDebuffFieldActions.java'
+      - '.github/workflows/r386-real-forge-anti-debuff.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r386-forge-local-world-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  isolated-real-anti-debuff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - name: Checkout exact source revision
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Java 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+
+      - name: Gradle 2.14.1 / ForgeGradle 2.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '2.14.1'
+          cache-disabled: true
+
+      - name: Prepare isolated X11 GL2 context
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb x11-xserver-utils libgl1-mesa-dri libgl1 libxrandr2 libxcursor1 libxi6 libxtst6 libopenal1
+          command -v xrandr
+          xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' \
+            bash -c 'xrandr --query; xrandr --query | grep -q " connected "'
+          echo "R386_VIRTUAL_XRANDR_DISPLAY_MODES_PASS"
+
+      - name: Launch actual Minecraft 1.8.9 singleplayer trial
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          MESA_GL_VERSION_OVERRIDE: "2.1"
+          JAVA_TOOL_OPTIONS: "-Djava.awt.headless=false"
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/r386-real-game.log"
+          timeout --signal=TERM 600s xvfb-run -a \
+            -s '-screen 0 1280x720x24 +extension GLX +render -noreset' \
+            gradle --no-daemon -p experimental/forge189 \
+            -Pr386AntiDebuffCi runClient --stacktrace \
+            2>&1 | tee "$log"
+          export R386_LOG="$log"
+          python3 - <<'PY'
+          import os, pathlib, re
+          data=pathlib.Path(os.environ["R386_LOG"]).read_text(
+              encoding="utf-8",errors="replace")
+          required=[
+              "R386_ANTI_DEBUFF_TEMP_GATE_PASS",
+              "R386_LOCAL_WORLD_REQUESTED",
+              "R386_LOCAL_WORLD_READY",
+              "R386_REAL_BOTH_FIELD_WRITES_PASS",
+              "R386_REAL_BLINDNESS_ONLY_PASS",
+              "R386_REAL_NAUSEA_ONLY_PASS",
+              "R386_REAL_REFUSAL_AND_RETIRE_PASS phases=4 sourceEvent18=SIMULATED nativeInjector=NOT_TESTED",
+              "R386_DEV_CLIENT_CLEAN_EXIT_AFTER_PROOF_PASS",
+          ]
+          last=-1
+          for marker in required:
+              locations=list(re.finditer(re.escape(marker),data))
+              if len(locations)!=1 or locations[0].start()<=last:
+                  raise SystemExit("R386 game proof missing, duplicated or out of order: "+marker)
+              last=locations[0].start()
+          if "R386_ANTI_DEBUFF_TRIAL_FAIL" in data:
+              raise SystemExit("R386 trial failed during actual-game field mutation")
+          print("R386_REAL_FORGE_189_ANTI_DEBUFF_FIELD_ACCEPTANCE_PASS")
+          print("R386_FIELD_PHASES=4")
+          print("R386_SOURCE_EVENT18_DISPATCH=NOT_AUTHENTICATED")
+          print("R386_SCOPE=FORGEGRADLE_DEV_GAME_NOT_STANDALONE_INJECTOR")
+          PY
+
+      - name: Record source-only acceptance marker
+        if: success()
+        shell: bash
+        run: |
+          {
+            echo R386_REAL_FORGE_189_ANTI_DEBUFF_FIELD_ACCEPTANCE_PASS
+            echo "SOURCE_COMMIT=${GITHUB_SHA}"
+            echo 'FIELD_PHASES=4'
+            echo 'EVENT18=SIMULATED_NOT_ORIGINAL_VERIFIED'
+            echo 'SCOPE=ISOLATED_FORGEGRADLE_SINGLEPLAYER_DEVELOPMENT'
+            echo 'PRODUCTION_STANDALONE_INJECTOR=NOT_TESTED'
+          } > r386-acceptance-receipt.txt
+
+      - name: Upload pass receipt only
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r386-forge-real-field-acceptance
+          path: r386-acceptance-receipt.txt
+          retention-days: 7

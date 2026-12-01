@@ -2,7 +2,16 @@ package dev.slinkywinky.forgegui;
 
 import java.io.File;
 import java.io.IOException;
+import dev.slinkywinky.AntiDebuffFieldActions;
+import dev.slinkywinky.NativeAntiDebuffFieldBridge;
+import dev.slinkywinky.SourceRuntimePreview;
+import dev.slinkywinky.SprintObservationProbe;
+import net.minecraft.potion.Potion;
+import net.minecraft.potion.PotionEffect;
+import net.minecraft.world.WorldSettings;
+import net.minecraft.world.WorldType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.gui.GuiScreen;
@@ -35,6 +44,54 @@ public final class R212ForgeGuiInputProof {
     private boolean requestedSprint;
     private R213NativeSprintBridge nativeSprint;
     private R214NativeMenuOverlay nativeGl11;
+    // R401: separate, explicitly opted-in, title-screen-only four-module
+    // GUI proof. The older Sprint GL11 flow remains untouched.
+    private static final String FOUR_AUTO=
+        "slinkywinky.r401FourNativeGuiAutoProof";
+    private R401FourNativeScreen r401Screen;
+    private int r401Actions;
+    private static final String[] R401_SEQUENCE={
+        "No Jump Delay","No Slow","Sprint","Anti Debuff",
+        "No Jump Delay","No Slow","Sprint","Anti Debuff"
+    };
+    // R416 is a separate CI-only source GUI -> same JNI owner ->
+    // local singleplayer native event 18 field trial. R401 is unchanged.
+    private static final String R416_WORLD =
+        "slinkywinky.r416GuiWorldAntiDebuffTrial";
+    private static final String[] R416_SEQUENCE={"Anti Debuff"};
+    private SourceRuntimePreview r416Source;
+    private NativeAntiDebuffFieldBridge r416Handoff;
+    private SourceRuntimePreview.Receipt r416LastReceipt;
+    private long r416SourceTick=1L,r416Clock=41600L;
+    private int r416WorldPhase;
+    private Object r416World,r416Player;
+    // R421: deliberately retain one read-only old-world Port for the
+    // post-unload negative check. No world/player references cross threads.
+    private boolean r421UnloadRequested;
+    private R416LocalAntiDebuffPort r421StalePort;
+    private static boolean r416Enabled() {
+        return Boolean.getBoolean(R416_WORLD) &&
+            "true".equals(System.getenv("GITHUB_ACTIONS"));
+    }
+    private static boolean r418Enabled() {
+        return r416Enabled() &&
+            Boolean.getBoolean("slinkywinky.r418InWorldGuiTrial");
+    }
+    private static boolean r419Enabled() {
+        return r418Enabled() &&
+            Boolean.getBoolean("slinkywinky.r419WorldNativeGl11");
+    }
+    private static boolean r420Enabled() {
+        return r419Enabled() &&
+            Boolean.getBoolean("slinkywinky.r420SourceWorldInput");
+    }
+    private static boolean r421Enabled() {
+        return r420Enabled() &&
+            Boolean.getBoolean("slinkywinky.r421WorldUnloadingTrial");
+    }
+    private static String[] currentFourSequence() {
+        return r416Enabled()?R416_SEQUENCE:R401_SEQUENCE;
+    }
     private static boolean sourceMouseMode() {
         return Boolean.getBoolean("slinkywinky.r215SourceMouseAuto") ||
                Boolean.getBoolean("slinkywinky.r215SourceMouseManual");
@@ -54,9 +111,13 @@ public final class R212ForgeGuiInputProof {
             File tmp=new File(System.getProperty("java.io.tmpdir")).getCanonicalFile();
             String path=game.getPath().replace('\\','/');
             String temp=tmp.getPath().replace('\\','/');
-            return path.startsWith(temp+"/slinkywinky-r212-gui-") &&
-                   !path.equals(temp) && mc.theWorld==null &&
-                   mc.thePlayer==null;
+            final boolean gameIsolated=game.getParentFile().equals(tmp) &&
+                path.startsWith(temp+"/slinkywinky-r212-gui-");
+            return gameIsolated && (
+                (mc.theWorld==null && mc.thePlayer==null) ||
+                (r416Enabled() && mc.isSingleplayer() &&
+                 mc.theWorld!=null && mc.theWorld.isRemote &&
+                 mc.thePlayer!=null));
         } catch(IOException badPath) {
             return false;
         }
@@ -69,6 +130,17 @@ public final class R212ForgeGuiInputProof {
         if(clientOwner!=Thread.currentThread())
             throw new IllegalStateException("R212 wrong Minecraft GUI owner");
         ++ticks;
+        if(r421UnloadRequested) {
+            // Do not null the Minecraft player/world from the END of a
+            // vanilla runTick(): Minecraft 1.8.9 still dereferences both
+            // after Forge ClientTickEvent.END. The R421 render-END callback
+            // owns the safe teardown boundary instead.
+            return;
+        }
+        if(Boolean.getBoolean(FOUR_AUTO)) {
+            r401FourNativeTick(mc);
+            return;
+        }
         final boolean automatic=Boolean.getBoolean(AUTO_TEST);
         if(automatic) {
             if(stage==0 && ticks>=8 && mc.currentScreen instanceof GuiMainMenu) {
@@ -220,6 +292,1027 @@ public final class R212ForgeGuiInputProof {
                 screen.observeFocus(Display.isActive());
             }
         }
+    }
+
+    // R401: a REAL Minecraft-owned GuiScreen (not the recovered Slinky
+    // standalone injector). All native actions remain requested-only and
+    // inactive because this exact isolated client has no loaded world.
+    private void r405PaintedSourceRequest(
+            R405NativeFourGl11.Request request) {
+        if(request==null || r401Screen==null ||
+           Minecraft.getMinecraft().currentScreen!=r401Screen ||
+           Thread.currentThread()!=clientOwner ||
+           !Boolean.getBoolean("slinkywinky.r405FourNativeGl11") ||
+           r401Actions>=currentFourSequence().length)
+            throw new IllegalStateException("R405 unowned native mouse release");
+        final String expectedName=currentFourSequence()[r401Actions];
+        final boolean expectedEnabled=r416Enabled() || r401Actions<4;
+        if(!expectedName.equals(request.canonical) ||
+           request.id!=lastRequestId+1 ||
+           request.observedSequence!=request.id ||
+           request.generation!=0 ||
+           request.enable!=expectedEnabled)
+            throw new IllegalStateException(
+                "R405 native painted identity/ordering mismatch");
+        final R213NativeSprintBridge.Ack before=
+            nativeSprint.snapshot(request.canonical);
+        if(before.requested==request.enable || before.active)
+            throw new IllegalStateException("R405 preview/owner state drift");
+        final R213NativeSprintBridge.Ack acknowledged=
+            nativeSprint.request(request.id,request.canonical,request.enable);
+        r401Screen.acceptR405Ack(request,acknowledged);
+        lastRequestId=acknowledged.id;
+        System.out.println("R405_REAL_MINECRAFT_GUIScreen_GL11_NATIVE_ACK "+
+            "id="+acknowledged.id+" canonical="+acknowledged.module+
+            " requested="+acknowledged.requested+
+            " active="+acknowledged.active+" source=painted");
+    }
+
+    private void r401FourNativeTick(Minecraft mc) {
+        if(!Boolean.getBoolean(OPT_IN) ||
+           !Boolean.getBoolean("slinkywinky.r213NativeSprintBridge") ||
+           Boolean.getBoolean("slinkywinky.r214NativeGuiOverlay") ||
+           sourceMouseMode() || Boolean.getBoolean(MANUAL_TEST) ||
+           (Boolean.getBoolean(R416_WORLD) &&
+             (!r416Enabled() ||
+              !Boolean.getBoolean("slinkywinky.r405FourNativeGl11"))))
+            throw new IllegalStateException("R401 isolated native-owner gate missing");
+        if(stage==0 && ticks>=8 && mc.currentScreen instanceof GuiMainMenu) {
+            savedScreen=mc.currentScreen;
+            nativeSprint=new R213NativeSprintBridge();
+            for(R213NativeSprintBridge.Ack a:nativeSprint.expandedSnapshot())
+                if(a.id!=0 || a.generation!=0 || a.requested || a.active)
+                    throw new IllegalStateException("R401 false initial native state");
+            r401Screen=new R401FourNativeScreen(this,savedScreen);
+            mc.displayGuiScreen(r401Screen);
+            if(mc.currentScreen!=r401Screen)
+                throw new IllegalStateException("R401 Minecraft GuiScreen absent");
+            stage=1;
+            System.out.println("R401_REAL_FORGE189_FOUR_NATIVE_GUIScreen_OPEN");
+        } else if(stage==1 && ticks>=12+
+            (Boolean.getBoolean("slinkywinky.r405FourNativeGl11")?
+                4:2)*r401Actions) {
+            if(mc.currentScreen!=r401Screen ||
+               r401Actions>=currentFourSequence().length)
+                throw new IllegalStateException("R401 lost source-owned screen");
+            final String canonical=currentFourSequence()[r401Actions];
+            final boolean expected=r416Enabled() || r401Actions<4;
+            if(Boolean.getBoolean("slinkywinky.r405FourNativeGl11"))
+                r401Screen.fixtureNativePaintedToggle(canonical);
+            else
+                r401Screen.fixtureVanillaButtonClick(canonical);
+            if(lastRequestId!=r401Actions+1 ||
+               r401Screen.actionCount()!=r401Actions+1 ||
+               nativeSprint.snapshot(canonical).requested!=expected ||
+               !r401Screen.nativeStateMatches(canonical,expected,lastRequestId))
+                throw new IllegalStateException("R401/R405 native owner receipt mismatch");
+            ++r401Actions;
+            if(r401Actions==currentFourSequence().length)stage=2;
+        } else if(r416Enabled() && stage==2 && ticks>=18) {
+            // The very same SprintObservationProbe JNI owner survives
+            // closing the GL11 UI and opening the real local world.
+            final R213NativeSprintBridge.Ack selection=
+                nativeSprint.snapshot("Anti Debuff");
+            if(selection.id!=1L || !selection.requested ||
+               selection.active || selection.generation!=0L ||
+               r401Screen.actionCount()!=1 || lastRequestId!=1)
+                throw new IllegalStateException("R416 GUI owner selection not preserved");
+            for(R213NativeSprintBridge.Ack other:nativeSprint.expandedSnapshot())
+                if(!"Anti Debuff".equals(other.module) && other.requested)
+                    throw new IllegalStateException("R416 unrelated GUI module enabled");
+            r401Screen.fixtureVanillaEscape();
+            if(mc.currentScreen!=savedScreen)
+                throw new IllegalStateException("R416 vanilla screen not restored");
+            r401Screen=null;
+            // Do not close the selected native session here.
+            System.out.println("R416_SAME_JNI_OWNER_GUI_SELECTED_PASS "+
+                "id=1 canonical=Anti Debuff selected=true active=false");
+            stage=3;
+            mc.launchIntegratedServer("R416-local-only",
+                "R416 GUI-to-native singleplayer field acceptance",
+                new WorldSettings(416L,WorldSettings.GameType.CREATIVE,
+                    false,false,WorldType.FLAT));
+            System.out.println("R416_ISOLATED_SINGLEPLAYER_REQUESTED");
+        } else if(r416Enabled() && stage==3 && mc.theWorld!=null &&
+                  mc.thePlayer!=null) {
+            r416WorldTick(mc);
+        } else if(stage==2 && ticks>=30) {
+            for(R213NativeSprintBridge.Ack a:nativeSprint.expandedSnapshot())
+                if(a.requested || a.active || a.generation!=0)
+                    throw new IllegalStateException("R401 final native state drift");
+            if(r401Screen.actionCount()!=8 || lastRequestId!=8)
+                throw new IllegalStateException("R401 incomplete GUI input sequence");
+            r401Screen.fixtureVanillaEscape();
+            if(mc.currentScreen!=savedScreen)
+                throw new IllegalStateException("R401 original screen not restored");
+            nativeSprint.close();
+            nativeSprint=null;
+            r401Screen=null;
+            stage=3;
+            if(Boolean.getBoolean("slinkywinky.r405FourNativeGl11")) {
+                System.out.println(
+                    "R405_REAL_FORGE189_GL11_PAIRED_FOUR_NATIVE_SWITCH_PASS " +
+                    "controls=4 paired_source_mouse=8 native_jni_ack=8 " +
+                    "game_writes=0 original_injector=UNVERIFIED restore=1");
+            } else {
+                System.out.println(
+                    "R401_REAL_FORGE189_FOUR_GUI_BUTTONS_NATIVE_JNI_ACK_PASS " +
+                    "buttons=4 requests=8 native_ack=8 game_writes=0 " +
+                    "original_gl11=UNVERIFIED restore=1");
+            }
+        } else if(!r416Enabled() && stage==3 && ticks>=34) {
+            // R416 keeps stage 3 while the integrated singleplayer server
+            // initializes. Never run the title-screen-only R401 exit in
+            // that interval; only r416WorldTick owns the eventual shutdown.
+            finished=true;
+            System.out.println("R401_ISOLATED_CLIENT_CLEAN_SHUTDOWN");
+            FMLCommonHandler.instance().exitJava(0,false);
+        }
+    }
+
+    // R416: real local Forge player field action, but the original Slinky
+    // event-18 hook is intentionally NOT claimed. SourceRuntimePreview
+    // emits a synthetic event-18 receipt in the same disposable process.
+    private SourceRuntimePreview.Receipt r416SourceReceipt() {
+        if(r416Source==null)
+            throw new IllegalStateException("R416 source event owner absent");
+        final SourceRuntimePreview.Receipt result=r416Source.observe(
+            501,502,1,r416SourceTick++,
+            SourceRuntimePreview.LAG_RANGE_TICK,
+            new int[]{1,0,0,0,0,0,0,0,0,0,0,0},
+            new double[]{0,10,0,0,0,150});
+        if(result==null)
+            throw new IllegalStateException("R416 synthetic e18 source refused");
+        return result;
+    }
+    private AntiDebuffFieldActions.Result r416Apply(
+            R416LocalAntiDebuffPort port,
+            SourceRuntimePreview.Receipt receipt,boolean permitted) {
+        final int[] context={18,1,1,1,port.blindnessEffectPresent()?1:0};
+        return r416Handoff.applyNativeSourceReceipt(
+            receipt,new long[]{r416Clock++,1L},
+            new int[]{3,0,0,0,0,0,0,0},
+            new double[6],new float[2],new float[3],
+            new int[]{1,0,0,0,-1},new float[]{1,1,1},
+            context,port,permitted);
+    }
+    // R417: Minecraft legitimately decrements potion durations and
+    // interpolates portal distortion BETWEEN real client ticks. Refusal
+    // tests must compare a same-callback before/after snapshot, not seeded
+    // values from a previous tick. Also require the exact rejection gate.
+    private void r416AssertDeniedUnchanged(
+            R416LocalAntiDebuffPort port,
+            SourceRuntimePreview.Receipt receipt,boolean local,
+            String rejection) {
+        final boolean beforePresent=port.blindnessEffectPresent();
+        final int beforeDuration=beforePresent?port.blindnessDuration():-1;
+        final float beforePortal=port.timeInPortal();
+        final float beforePrev=port.prevTimeInPortal();
+        boolean expectedDenied=false;
+        try {r416Apply(port,receipt,local);}
+        catch(IllegalStateException failure) {
+            expectedDenied=failure.getMessage()!=null &&
+                failure.getMessage().contains(rejection);
+        }
+        final boolean afterPresent=port.blindnessEffectPresent();
+        if(!expectedDenied || beforePresent!=afterPresent ||
+           (beforePresent && port.blindnessDuration()!=beforeDuration) ||
+           port.timeInPortal()!=beforePortal ||
+           port.prevTimeInPortal()!=beforePrev)
+            throw new IllegalStateException(
+                "R417 denied native event changed real fields or wrong gate: "+
+                rejection);
+    }
+    private void r416Seed(Minecraft mc,int duration,float portal,float previous) {
+        mc.thePlayer.removePotionEffect(Potion.blindness.getId());
+        mc.thePlayer.addPotionEffect(
+            new PotionEffect(Potion.blindness.getId(),duration,0));
+        mc.thePlayer.timeInPortal=portal;
+        mc.thePlayer.prevTimeInPortal=previous;
+    }
+    private void r416WorldTick(Minecraft mc) {
+        if(!r416Enabled() || stage!=3 || nativeSprint==null ||
+           !mc.isCallingFromMinecraftThread() || !mc.isSingleplayer() ||
+           mc.theWorld==null || !mc.theWorld.isRemote || mc.thePlayer==null)
+            throw new IllegalStateException("R416 world gate or thread refused");
+        if(r416World==null) {
+            r416World=mc.theWorld;
+            r416Player=mc.thePlayer;
+            System.out.println("R416_REAL_SINGLEPLAYER_WORLD_READY");
+        }
+        if(mc.theWorld!=r416World || mc.thePlayer!=r416Player)
+            throw new IllegalStateException("R416 stale Minecraft world/player");
+        final SprintObservationProbe shared=
+            nativeSprint.retainedLocalWorldSession();
+        final R416LocalAntiDebuffPort port=
+            new R416LocalAntiDebuffPort(mc);
+        switch(r416WorldPhase) {
+        case 0: {
+            final SprintObservationProbe.ControlState before=
+                shared.moduleState(SprintObservationProbe.ANTI_DEBUFF);
+            if(!before.requestedEnabled || before.activeInWorld ||
+               before.worldGeneration!=0)
+                throw new IllegalStateException(
+                    "R416 GL11 GUI selection not retained by JNI world owner");
+            r416Source=new SourceRuntimePreview();
+            r416Handoff=new NativeAntiDebuffFieldBridge(shared);
+            shared.setAntiDebuffSettings(true,true);
+            r416Seed(mc,100,0.625F,0.375F);
+            r416LastReceipt=r416SourceReceipt();
+            final AntiDebuffFieldActions.Result result=
+                r416Apply(port,r416LastReceipt,true);
+            final SprintObservationProbe.ControlState after=
+                shared.moduleState(SprintObservationProbe.ANTI_DEBUFF);
+            if(!result.admitted || !result.blindnessDurationCleared ||
+               !result.portalFieldsCleared ||
+               port.blindnessDuration()!=0 ||
+               port.timeInPortal()!=0.0F ||
+               port.prevTimeInPortal()!=0.0F ||
+               !after.requestedEnabled || !after.activeInWorld ||
+               after.worldGeneration!=1L)
+                throw new IllegalStateException(
+                    "R416 same JNI GUI-selected native real-world action failed");
+            System.out.println(
+                "R416_SAME_JNI_OWNER_REAL_FIELDS_PASS "+
+                "gui_id=1 native_generation=1 event18=SIMULATED "+
+                "blindness=0 portal=0 previous_portal=0");
+            break;
+        }
+        case 1: {
+            r416Seed(mc,80,0.5F,0.25F);
+            r416AssertDeniedUnchanged(port,r416LastReceipt,true,
+                "R393 stale, replayed or foreign native source receipt");
+            System.out.println("R416_REPLAYED_SOURCE_RECEIPT_DENIED_PASS");
+            break;
+        }
+        case 2: {
+            r416AssertDeniedUnchanged(port,r416SourceReceipt(),false,
+                "R393 missing or contradictory native event-18 field admission");
+            System.out.println("R416_UNPERMITTED_WORLD_ACTION_DENIED_PASS");
+            break;
+        }
+        case 3: {
+            if(r418Enabled()) {
+                // In-world Minecraft's real GuiScreen callback dispatch,
+                // using the SAME module manager selected by the title GUI.
+                r418ClickWorldScreen(mc,2L,false);
+            } else {
+                shared.setModuleEnabled(SprintObservationProbe.ANTI_DEBUFF,false);
+                if(shared.moduleState(SprintObservationProbe.ANTI_DEBUFF)
+                        .requestedEnabled)
+                    throw new IllegalStateException("R416 native disable rejected");
+                r416AssertDeniedUnchanged(port,r416SourceReceipt(),true,
+                    "R390 module is not selected");
+                System.out.println("R416_DISABLED_NATIVE_OWNER_DENIED_PASS");
+                r416Close(mc);
+                return;
+            }
+            break;
+        }
+        case 4: {
+            if(!r418Enabled())
+                throw new IllegalStateException("R418 unwanted world phase");
+            r416AssertDeniedUnchanged(port,r416SourceReceipt(),true,
+                "R390 module is not selected");
+            System.out.println("R418_IN_WORLD_GUI_DISABLED_ACTION_DENIED_PASS");
+            // Deny the reused world GUI request id and a foreign module
+            // before JNI mutation. The true next request id=3 remains free.
+            boolean reusedDenied=false,foreignDenied=false;
+            try {
+                nativeSprint.requestWorld(
+                    2L,"Anti Debuff",true,1L);
+            } catch(IllegalStateException expected) {
+                reusedDenied=expected.getMessage()!=null &&
+                    expected.getMessage().contains(
+                        "R418 rejected foreign or out-of-order");
+            }
+            try {
+                nativeSprint.requestWorld(
+                    3L,"Sprint",true,1L);
+            } catch(IllegalStateException expected) {
+                foreignDenied=expected.getMessage()!=null &&
+                    expected.getMessage().contains(
+                        "R418 rejected foreign or out-of-order");
+            }
+            final SprintObservationProbe.ControlState stillOff=
+                shared.moduleState(SprintObservationProbe.ANTI_DEBUFF);
+            if(!reusedDenied || !foreignDenied ||
+               stillOff.requestedEnabled || stillOff.activeInWorld ||
+               stillOff.worldGeneration!=1L)
+                throw new IllegalStateException(
+                    "R418 rejected GUI input altered native owner state");
+            System.out.println(
+                "R418_DUPLICATE_OR_FOREIGN_WORLD_REQUESTS_DENIED_PASS "+
+                "reused_id=2 foreign=Sprint native_state=OFF");
+            break;
+        }
+        case 5: {
+            if(!r418Enabled())
+                throw new IllegalStateException("R418 unwanted world phase");
+            r418ClickWorldScreen(mc,3L,true);
+            break;
+        }
+        case 6: {
+            if(!r418Enabled())
+                throw new IllegalStateException("R418 unwanted world phase");
+            r416Seed(mc,110,0.6875F,0.3125F);
+            final AntiDebuffFieldActions.Result effect=
+                r416Apply(port,r416SourceReceipt(),true);
+            final SprintObservationProbe.ControlState live=
+                shared.moduleState(SprintObservationProbe.ANTI_DEBUFF);
+            if(!effect.admitted || !effect.blindnessDurationCleared ||
+               !effect.portalFieldsCleared || port.blindnessDuration()!=0 ||
+               port.timeInPortal()!=0F || port.prevTimeInPortal()!=0F ||
+               !live.requestedEnabled || !live.activeInWorld ||
+               live.worldGeneration!=1L)
+                throw new IllegalStateException(
+                    "R418 in-world GUI reenable did not restore real action");
+            System.out.println("R418_IN_WORLD_GUI_REENABLED_REAL_FIELDS_PASS "+
+                "jni_owner=same generation=1 event18=SIMULATED");
+            break;
+        }
+        case 7: {
+            if(!r418Enabled())
+                throw new IllegalStateException("R418 unwanted final phase");
+            System.out.println("R418_IN_WORLD_GUI_SAME_NATIVE_OWNER_PASS "+
+                "requests=3 native_generation=1 original_gui=PARTIAL");
+            if(r421Enabled()) {
+                // Capture identity BEFORE real client-world teardown; a
+                // stale Port must fail once vanilla disconnects the player.
+                r421StalePort=port;
+                r421UnloadRequested=true;
+                System.out.println(
+                    "R421_REAL_WORLD_UNLOAD_QUEUED_AFTER_CLIENT_TICK_PASS "+
+                    "generation=1 render_boundary=pending");
+                return;
+            }
+            r416Close(mc);
+            return;
+        }
+        default:
+            throw new IllegalStateException("R416 invalid world trial phase");
+        }
+        ++r416WorldPhase;
+    }
+
+    @SubscribeEvent
+    public void r421RenderCycleEnd(TickEvent.RenderTickEvent event) {
+        if(!r421UnloadRequested || finished ||
+           event.phase!=TickEvent.Phase.END)return;
+        final Minecraft mc=Minecraft.getMinecraft();
+        if(!r421Enabled() || Thread.currentThread()!=clientOwner ||
+           !mc.isCallingFromMinecraftThread() ||
+           mc.theWorld!=r416World || mc.thePlayer!=r416Player ||
+           !mc.isSingleplayer() || r421StalePort==null)
+            throw new IllegalStateException(
+                "R421 unload attempted outside live client render owner");
+        // R421.1: never unload from ClientTickEvent.END. The vanilla
+        // runTick() stack still uses player/world after it fires END and
+        // crashed at Minecraft.runTick:2005 on the first attempt.
+        // RenderTickEvent.END occurs after runTick and frame rendering.
+        mc.loadWorld((WorldClient)null);
+        mc.displayGuiScreen(new GuiMainMenu());
+        if(mc.theWorld!=null || mc.thePlayer!=null ||
+           !(mc.currentScreen instanceof GuiMainMenu))
+            throw new IllegalStateException(
+                "R421 vanilla world/player unload not complete");
+        System.out.println(
+            "R421_REAL_SINGLEPLAYER_WORLD_UNLOADED_PASS "+
+            "old_generation=1 client_world=null player=null");
+        r421RetireAfterWorldUnload(mc);
+    }
+
+    private void r421RetireAfterWorldUnload(Minecraft mc) {
+        if(!r421Enabled() || !r421UnloadRequested || stage!=3 ||
+           Thread.currentThread()!=clientOwner ||
+           !mc.isCallingFromMinecraftThread() ||
+           mc.theWorld!=null || mc.thePlayer!=null ||
+           r416World==null || r416Player==null ||
+           r421StalePort==null || nativeSprint==null ||
+           r416Handoff==null || r416Source==null)
+            throw new IllegalStateException(
+                "R421 unowned, incomplete or premature world retirement");
+        boolean staleWorldDenied=false,stalePlayerDenied=false;
+        try {r421StalePort.worldIdentity();}
+        catch(IllegalStateException expected) {
+            staleWorldDenied=expected.getMessage()!=null &&
+                expected.getMessage().contains(
+                    "R416 world/player/owner drift");
+        }
+        try {r421StalePort.playerIdentity();}
+        catch(IllegalStateException expected) {
+            stalePlayerDenied=expected.getMessage()!=null &&
+                expected.getMessage().contains(
+                    "R416 world/player/owner drift");
+        }
+        if(!staleWorldDenied || !stalePlayerDenied)
+            throw new IllegalStateException(
+                "R421 unloaded player/world accepted stale field Port");
+        System.out.println(
+            "R421_STALE_WORLD_AND_PLAYER_FIELD_OWNER_DENIED_PASS "+
+            "world=denied player=denied");
+
+        final R213NativeSprintBridge priorOwner=nativeSprint;
+        final SourceRuntimePreview priorSource=r416Source;
+        final SprintObservationProbe shared=
+            priorOwner.retainedLocalWorldSession();
+        final SprintObservationProbe.ControlState before=
+            shared.moduleState(SprintObservationProbe.ANTI_DEBUFF);
+        if(!before.requestedEnabled || !before.activeInWorld ||
+           before.worldGeneration!=1L)
+            throw new IllegalStateException(
+                "R421 pre-unload native lease not in expected world epoch");
+        // Even with the original world gone, forcibly deactivate native
+        // controls BEFORE retiring JNI. Never let a stale source receipt
+        // mutate the departed player or a future Minecraft world.
+        shared.setModuleEnabled(SprintObservationProbe.ANTI_DEBUFF,false);
+        final SprintObservationProbe.ControlState after=
+            shared.moduleState(SprintObservationProbe.ANTI_DEBUFF);
+        if(after.requestedEnabled || after.activeInWorld ||
+           after.worldGeneration!=1L)
+            throw new IllegalStateException(
+                "R421 abandoned native control remained enabled");
+        System.out.println(
+            "R421_NATIVE_MODULE_DEACTIVATED_ON_UNLOAD_PASS "+
+            "generation=1 requested=false active=false");
+
+        r416ReleaseNativeLeases();
+        boolean closedJniDenied=false,closedSourceDenied=false;
+        try {priorOwner.retainedLocalWorldSession();}
+        catch(IllegalStateException expected) {
+            closedJniDenied=expected.getMessage()!=null &&
+                expected.getMessage().contains("Invalid R397 native module owner");
+        }
+        try {
+            priorSource.observe(501,502,1,r416SourceTick++,
+                SourceRuntimePreview.LAG_RANGE_TICK,
+                new int[]{1,0,0,0,0,0,0,0,0,0,0,0},
+                new double[]{0,10,0,0,0,150});
+        } catch(IllegalStateException expected) {
+            closedSourceDenied=expected.getMessage()!=null &&
+                expected.getMessage().contains(
+                    "Closed or foreign source preview");
+        }
+        if(!closedJniDenied || !closedSourceDenied)
+            throw new IllegalStateException(
+                "R421 closed JNI or original-source fixture accepted stale use");
+        r416World=null;
+        r416Player=null;
+        r421StalePort=null;
+        r421UnloadRequested=false;
+        finished=true;
+        System.out.println(
+            "R421_UNLOADED_WORLD_SESSION_FULLY_RETIRED_PASS "+
+            "stale_jni=denied stale_event18=denied native_release=1");
+        System.out.println("R416_GUI_TO_REAL_WORLD_CLEAN_SHUTDOWN_PASS "+
+            "same_jni_owner=true original_event18=SIMULATED "+
+            "original_injector=NOT_TESTED");
+        mc.shutdown();
+    }
+
+    private void r416ReleaseNativeLeases() {
+        if(r416Handoff==null || r416Source==null || nativeSprint==null)
+            throw new IllegalStateException("R421 native cleanup lease absent");
+        r416Handoff.close();r416Handoff=null;
+        r416Source.close();r416Source=null;
+        nativeSprint.close();nativeSprint=null;
+    }
+
+    private void r416Close(Minecraft mc) {
+        r416ReleaseNativeLeases();
+        finished=true;
+        System.out.println("R416_GUI_TO_REAL_WORLD_CLEAN_SHUTDOWN_PASS "+
+            "same_jni_owner=true original_event18=SIMULATED "+
+            "original_injector=NOT_TESTED");
+        mc.shutdown();
+    }
+
+    private void r418ClickWorldScreen(
+            Minecraft mc,long id,boolean target) {
+        if(!r418Enabled() || clientOwner!=Thread.currentThread() ||
+           mc.currentScreen!=null || r416World!=mc.theWorld ||
+           r416Player!=mc.thePlayer || nativeSprint==null)
+            throw new IllegalStateException("R418 world GuiScreen gate absent");
+        R418WorldControlScreen screen=
+            new R418WorldControlScreen(this,mc.theWorld,mc.thePlayer,id,target);
+        mc.displayGuiScreen(screen);
+        if(mc.currentScreen!=screen)
+            throw new IllegalStateException("R418 native world GuiScreen absent");
+        try {
+            // R419: invoke the REAL world GuiScreen renderer on the
+            // Minecraft client/GL11 thread, before and after a JNI ACK.
+            // These are scripted in-process calls, not physical input.
+            screen.fixturePaint();
+            screen.fixtureClick();
+            screen.fixturePaint();
+            if(!screen.acknowledged())
+                throw new IllegalStateException("R418 native world GuiScreen did not ACK");
+        } finally {
+            // Always release the actual vanilla GuiScreen even if the native
+            // owner rejects an input; no stale screen survives into the world.
+            mc.displayGuiScreen(null);
+        }
+        if(mc.currentScreen!=null)
+            throw new IllegalStateException("R418 vanilla world screen not restored");
+        // A prior GuiScreen object must not retain authority to mint a
+        // second mouse click once Minecraft has closed that screen.
+        boolean closedScreenDenied=false;
+        try {screen.fixtureClick();}
+        catch(IllegalStateException refused) {
+            closedScreenDenied=refused.getMessage()!=null &&
+                refused.getMessage().contains(
+                    "R418 stale/foreign in-world source GUI input");
+        }
+        if(!closedScreenDenied)
+            throw new IllegalStateException(
+                "R418 stale closed screen accepted a second mouse click");
+        System.out.println("R418_CLOSED_WORLD_GUI_STALE_MOUSE_DENIED_PASS id="+id);
+        final SprintObservationProbe.ControlState state=
+            nativeSprint.retainedLocalWorldSession().moduleState(
+                SprintObservationProbe.ANTI_DEBUFF);
+        if(state.worldGeneration!=1L || state.requestedEnabled!=target ||
+           state.activeInWorld!=target)
+            throw new IllegalStateException("R418 source screen JNI state drift");
+    }
+
+    // R418: the source of the in-world mouse edge is Minecraft's actual
+    // GuiScreen dispatch; native selection is exclusively the persistent JNI
+    // module owner, not the label, and no new native context is created.
+    private static final class R418WorldControlScreen extends GuiScreen {
+        private final R212ForgeGuiInputProof host;
+        private final Object world,player;
+        private final long requestId;
+        private final boolean target;
+        private Thread owner;
+        private GuiButton control;
+        private R419WorldNativeGl11 worldGl11;
+        private boolean accepted,r420Held;
+        R418WorldControlScreen(R212ForgeGuiInputProof host,
+                Object world,Object player,long id,boolean target) {
+            this.host=host;this.world=world;this.player=player;
+            requestId=id;this.target=target;
+        }
+        @Override public void initGui() {
+            owner=Thread.currentThread();
+            buttonList.clear();
+            control=new GuiButton(418,width/2-115,height/2-12,230,24,
+                "Anti Debuff | native world control");
+            buttonList.add(control);
+            // R420 has NO vanilla fallback. The source-owned GL11
+            // visual switch is the only selectable surface.
+            if(r420Enabled())control.visible=false;
+            if(r419Enabled())
+                worldGl11=new R419WorldNativeGl11(
+                    host.nativeSprint.retainedLocalWorldSession(),
+                    requestId,1L);
+        }
+        private void requireOwner() {
+            if(!r418Enabled() || Thread.currentThread()!=owner ||
+               host.clientOwner!=owner || mc==null ||
+               !mc.isCallingFromMinecraftThread() ||
+               mc.currentScreen!=this || !mc.isSingleplayer() ||
+               mc.theWorld!=world || mc.thePlayer!=player ||
+               host.nativeSprint==null)
+                throw new IllegalStateException(
+                    "R418 stale/foreign in-world source GUI input");
+        }
+        @Override protected void actionPerformed(GuiButton clicked)
+                throws IOException {
+            requireOwner();
+            if(r420Enabled())
+                throw new IllegalStateException(
+                    "R420 vanilla GUI button action forbidden");
+            if(accepted || clicked!=control || clicked.id!=418)
+                throw new IllegalStateException("R418 duplicate/foreign control click");
+            final R213NativeSprintBridge.Ack ack=
+                host.nativeSprint.requestWorld(
+                    requestId,"Anti Debuff",target,1L);
+            if(ack.id!=requestId || ack.generation!=1L ||
+               ack.requested!=target || ack.active!=target ||
+               !"Anti Debuff".equals(ack.module))
+                throw new IllegalStateException(
+                    "R418 Minecraft source callback native ACK mismatch");
+            if(worldGl11!=null) {
+                final R419WorldNativeGl11.View rendered=
+                    worldGl11.publishAfterAcknowledgement(ack);
+                if(rendered.sequence!=requestId+1L ||
+                   rendered.generation!=1L ||
+                   rendered.requested("Anti Debuff")!=target ||
+                   rendered.active("Anti Debuff")!=target)
+                    throw new IllegalStateException(
+                        "R419 native GL11 world ACK publication drift");
+            }
+            accepted=true;
+            control.displayString="Anti Debuff | "+(ack.requested?"ON":"OFF");
+            System.out.println("R418_REAL_MINECRAFT_IN_WORLD_GUIScreen_NATIVE_ACK "+
+                "id="+ack.id+" canonical="+ack.module+
+                " requested="+ack.requested+" active="+ack.active+
+                " generation="+ack.generation+" source=vanilla_gui");
+        }
+        // R420: Minecraft's real GuiScreen callback surface routes a
+        // paired pointer edge only to the independently painted native
+        // switch. It never allows a vanilla GuiButton fallback.
+        @Override protected void mouseClicked(
+                int mouseX,int mouseY,int button) throws IOException {
+            if(!r420Enabled()) {
+                super.mouseClicked(mouseX,mouseY,button);
+                return;
+            }
+            requireOwner();
+            if(button!=0 || accepted || r420Held || worldGl11==null)
+                throw new IllegalStateException(
+                    "R420 invalid native source mouse down phase");
+            worldGl11.mouseDown(mc.displayWidth,mc.displayHeight,
+                mouseX,mouseY);
+            r420Held=true;
+        }
+        @Override protected void mouseReleased(
+                int mouseX,int mouseY,int button) {
+            if(!r420Enabled()) {
+                super.mouseReleased(mouseX,mouseY,button);
+                return;
+            }
+            requireOwner();
+            if(button!=0 || !r420Held || accepted || worldGl11==null)
+                throw new IllegalStateException(
+                    "R420 invalid native source mouse release phase");
+            r420Held=false;
+            final R419WorldNativeGl11.SourceRequest source=
+                worldGl11.mouseUp(mc.displayWidth,mc.displayHeight,
+                    mouseX,mouseY);
+            if(source.observedSequence!=requestId ||
+               source.generation!=1L || source.enable!=target ||
+               !"Anti Debuff".equals(source.canonical) ||
+               source.catalogIndex!=27)
+                throw new IllegalStateException(
+                    "R420 source-painted GL11 request identity drift");
+            final R213NativeSprintBridge.Ack ack=
+                host.nativeSprint.requestWorld(
+                    requestId,source.canonical,source.enable,source.generation);
+            final R419WorldNativeGl11.View rendered=
+                worldGl11.acknowledgeSourceRequest(source,ack);
+            if(ack.id!=requestId || ack.requested!=target ||
+               ack.active!=target || ack.generation!=1L ||
+               rendered.sequence!=requestId+1L ||
+               rendered.generation!=1L ||
+               rendered.requested("Anti Debuff")!=target ||
+               rendered.active("Anti Debuff")!=target)
+                throw new IllegalStateException(
+                    "R420 native source ACK mismatched real JNI module owner");
+            accepted=true;
+            System.out.println("R420_REAL_IN_WORLD_PAINTED_GL11_JNI_ACK "+
+                "id="+ack.id+" native_id="+source.id+
+                " sequence="+source.observedSequence+
+                " generation="+ack.generation+
+                " requested="+ack.requested+" active="+ack.active+
+                " source=paired_gl11_minecraft_callback");
+        }
+        // Render GL11 from the in-world GuiScreen's actual drawing method,
+        // never from a preview value or external game/OS mouse injection.
+        @Override public void drawScreen(
+                int mouseX,int mouseY,float partialTicks) {
+            requireOwner();
+            drawDefaultBackground();
+            if(worldGl11!=null) {
+                final R419WorldNativeGl11.View v=
+                    worldGl11.paint(mc.displayWidth,mc.displayHeight);
+                final boolean expected=accepted?target:!target;
+                if(v.sequence!=requestId+(accepted?1L:0L) ||
+                   v.generation!=1L ||
+                   v.requested("Anti Debuff")!=expected ||
+                   v.active("Anti Debuff")!=expected)
+                    throw new IllegalStateException(
+                        "R419 real in-world GL11 source state mismatch");
+            }
+            super.drawScreen(mouseX,mouseY,partialTicks);
+        }
+        void fixturePaint() {
+            requireOwner();
+            if(worldGl11==null)return; // R418 remains unchanged
+            drawScreen(width/2,height/2,0.0F);
+            final R419WorldNativeGl11.View v=worldGl11.view();
+            final boolean expected=accepted?target:!target;
+            if(v.sequence!=requestId+(accepted?1L:0L) ||
+               v.generation!=1L || v.frames<1L ||
+               v.requested("Anti Debuff")!=expected ||
+               v.active("Anti Debuff")!=expected)
+                throw new IllegalStateException(
+                    "R419 painted world switch differs from native JNI owner");
+            if(!accepted) {
+                worldGl11.verifyWorldFeedIsolation();
+                System.out.println("R419_REPLAY_FOREIGN_GENERATION_AND_FORGED_ACTIVE_DENIED_PASS "+
+                    "id="+requestId+" sequence="+v.sequence);
+                if(r420Enabled()) {
+                    worldGl11.verifySourceInputRefusals(
+                        mc.displayWidth,mc.displayHeight);
+                    System.out.println(
+                        "R420_ORPHAN_RELEASE_AND_OFF_SURFACE_PRESS_DENIED_PASS "+
+                        "id="+requestId+" sequence="+v.sequence);
+                }
+            }
+            System.out.println("R419_REAL_IN_WORLD_GL11_SNAPSHOT_PASS "+
+                "id="+requestId+" phase="+(accepted?"after":"before")+
+                " requested="+expected+" active="+expected+
+                " generation=1 sequence="+v.sequence+
+                " source=jni_world_snapshot");
+        }
+        @Override public void onGuiClosed() {
+            if(r420Held && worldGl11!=null) {
+                worldGl11.cancelPointer();
+                r420Held=false;
+            }
+            if(worldGl11!=null) {
+                worldGl11.close();worldGl11=null;
+            }
+            super.onGuiClosed();
+        }
+        void fixtureClick() {
+            requireOwner();
+            if(accepted || control==null)
+                throw new IllegalStateException("R418 fixture click replayed");
+            try {
+                final int[] pixel=r420Enabled()?
+                    worldGl11.fixturePoint(mc.displayWidth,mc.displayHeight):
+                    new int[]{
+                        control.xPosition+control.width/2,
+                        control.yPosition+control.height/2
+                    };
+                mouseClicked(pixel[0],pixel[1],0);
+                mouseReleased(pixel[0],pixel[1],0);
+            } catch(IOException failure) {
+                throw new IllegalStateException(
+                    "R418 Minecraft-owned mouse callback rejected",failure);
+            }
+        }
+        boolean acknowledged(){return accepted;}
+        @Override public boolean doesGuiPauseGame(){return true;}
+    }
+
+    private static final class R401FourNativeScreen extends GuiScreen {
+        private final R212ForgeGuiInputProof host;
+        private final GuiScreen prior;
+        private final GuiButton[] buttons=new GuiButton[4];
+        private R405NativeFourGl11 nativeGl11;
+        private Thread owner;
+        private int actions;
+        private boolean sourceHeld;
+        private long sourceClock;
+        // R411: foreground revocation is independent of JNI/GUI toggle state.
+        // Scripted title-screen tests report synthetic focus events explicitly;
+        // live input must sample the real LWJGL window instead.
+        private boolean foregroundObserved=true;
+        private int focusLossCancelCount;
+
+        R401FourNativeScreen(R212ForgeGuiInputProof host,GuiScreen prior) {
+            this.host=host;this.prior=prior;
+            if(Boolean.getBoolean("slinkywinky.r405FourNativeGl11"))
+                nativeGl11=new R405NativeFourGl11(host.nativeSprint);
+        }
+        @Override public void initGui() {
+            owner=Thread.currentThread();
+            buttonList.clear();
+            final String[] names=R213NativeSprintBridge.controlledNames();
+            if(names.length!=4)
+                throw new IllegalStateException("R401 JNI catalogue mismatch");
+            for(int i=0;i<names.length;i++) {
+                buttons[i]=new GuiButton(401+i,width/2-110,
+                    height/2-68+i*30,220,24,names[i]+" | native OFF");
+                if(nativeGl11!=null)buttons[i].visible=false;
+                buttonList.add(buttons[i]);
+            }
+        }
+        private void requireOwner() {
+            if(Thread.currentThread()!=owner || mc==null ||
+               mc.currentScreen!=this || mc.theWorld!=null ||
+               mc.thePlayer!=null || host.nativeSprint==null)
+                throw new IllegalStateException("R401 foreign/gameplay GUI owner");
+        }
+        @Override protected void actionPerformed(GuiButton clicked)
+                throws IOException {
+            requireOwner();
+            if(nativeGl11!=null)
+                throw new IllegalStateException(
+                    "R405 native source-only screen refused vanilla button");
+            for(int i=0;i<buttons.length;i++) {
+                if(clicked!=buttons[i] || clicked.id!=401+i)continue;
+                final String canonical=R213NativeSprintBridge.controlledNames()[i];
+                final R213NativeSprintBridge.Ack before=
+                    host.nativeSprint.snapshot(canonical);
+                if(before.active || before.generation!=0)
+                    throw new IllegalStateException("R401 world not absent");
+                final R213NativeSprintBridge.Ack ack=
+                    host.nativeSprint.request(host.lastRequestId+1,
+                        canonical,!before.requested);
+                if(ack.id!=host.lastRequestId+1 ||
+                   !canonical.equals(ack.module) ||
+                   ack.requested==before.requested || ack.active ||
+                   ack.generation!=0)
+                    throw new IllegalStateException("R401 unowned JNI ack");
+                host.lastRequestId=ack.id;
+                actions++;
+                clicked.displayString=canonical+" | native "+
+                    (ack.requested?"ON":"OFF");
+                System.out.println("R401_MINECRAFT_GUIScreen_NATIVE_ACK "+
+                    "id="+ack.id+" canonical="+canonical+
+                    " requested="+ack.requested+" active="+ack.active);
+                return;
+            }
+            throw new IllegalStateException("R401 unknown GUI button");
+        }
+        private long nextSourceTime() {
+            long now=System.nanoTime()/1000000L;
+            if(now<=sourceClock)now=sourceClock+1L;
+            sourceClock=now;
+            return now;
+        }
+        private int rawX(int x) {
+            return (int)((long)x*mc.displayWidth/width);
+        }
+        private int rawY(int y) {
+            return (int)((long)y*mc.displayHeight/height);
+        }
+        // R411: native Down and Java-held state form one focus-owned pair.
+        // An inactive interval destroys both; stale Up cannot mint a request.
+        private void observeSourceForeground(boolean active) {
+            requireOwner();
+            if(nativeGl11==null)return;
+            if(!active) {
+                final boolean wasHeld=sourceHeld;
+                nativeGl11.cancelMouse();
+                sourceHeld=false;
+                foregroundObserved=false;
+                if(wasHeld)++focusLossCancelCount;
+            } else if(!foregroundObserved) {
+                foregroundObserved=true;
+            }
+        }
+        private boolean sourceForeground() {
+            if(!Boolean.getBoolean(FOUR_AUTO))
+                observeSourceForeground(Display.isActive());
+            return foregroundObserved;
+        }
+        @Override protected void mouseClicked(int x,int y,int button)
+                throws IOException {
+            if(nativeGl11==null) {
+                super.mouseClicked(x,y,button);
+                return;
+            }
+            requireOwner();
+            // The Minecraft-owned callback alone delivers these edges.
+            // Source-background clicks must NOT fall through to controls.
+            if(button==0 && !sourceHeld && sourceForeground() &&
+               nativeGl11.mouseDown(mc.displayWidth,mc.displayHeight,
+                                    rawX(x),rawY(y),nextSourceTime()))
+                sourceHeld=true;
+        }
+        @Override protected void mouseReleased(int x,int y,int button) {
+            if(nativeGl11==null) {
+                super.mouseReleased(x,y,button);
+                return;
+            }
+            requireOwner();
+            if(!sourceForeground()) {
+                observeSourceForeground(false);
+                return; // lost foreground: native and Java edge revoked
+            }
+            if(!sourceHeld)return; // orphan Up denied
+            sourceHeld=false;
+            if(button!=0) {
+                nativeGl11.cancelMouse();
+                return;
+            }
+            final R405NativeFourGl11.Request exact=
+                nativeGl11.mouseUp(mc.displayWidth,mc.displayHeight,
+                                   rawX(x),rawY(y),nextSourceTime());
+            if(exact!=null) {
+                host.r405PaintedSourceRequest(exact);
+                ++actions;
+            }
+        }
+        @Override public void drawScreen(int mouseX,int mouseY,float partial) {
+            requireOwner();
+            if(nativeGl11!=null && !Boolean.getBoolean(FOUR_AUTO))
+                observeSourceForeground(Display.isActive());
+            drawDefaultBackground();
+            if(nativeGl11!=null &&
+               !nativeGl11.paint(mc.displayWidth,mc.displayHeight))
+                throw new IllegalStateException("R405 actual GL11 source paint refused");
+            super.drawScreen(mouseX,mouseY,partial);
+        }
+        @Override public void onGuiClosed() {
+            if(nativeGl11!=null) {
+                nativeGl11.cancelMouse();
+                nativeGl11.close();
+                nativeGl11=null;
+            }
+            sourceHeld=false;
+            super.onGuiClosed();
+        }
+        void acceptR405Ack(R405NativeFourGl11.Request exact,
+                           R213NativeSprintBridge.Ack realAck) {
+            requireOwner();
+            if(nativeGl11==null || exact==null || realAck==null)
+                throw new IllegalStateException("R405 no actual painted ACK owner");
+            nativeGl11.acknowledge(exact,realAck);
+            R405NativeFourGl11.View v=nativeGl11.view();
+            if(v.requested(exact.canonical)!=realAck.requested ||
+               v.sequence!=exact.observedSequence+1L)
+                throw new IllegalStateException("R405 source ACK publication drift");
+        }
+        boolean nativeStateMatches(String canonical,boolean expected,long id) {
+            requireOwner();
+            if(nativeGl11==null)return true;
+            R405NativeFourGl11.View v=nativeGl11.view();
+            return v.sequence==id+1L && v.requested(canonical)==expected;
+        }
+        void fixtureNativePaintedToggle(String canonical) {
+            requireOwner();
+            if(nativeGl11==null || sourceHeld ||
+               !Boolean.getBoolean("slinkywinky.r401FourNativeGuiAutoProof"))
+                throw new IllegalStateException("R405 scripted source proof missing");
+            nativeGl11.focus(canonical,mc.displayWidth,mc.displayHeight);
+            if(!nativeGl11.paint(mc.displayWidth,mc.displayHeight))
+                throw new IllegalStateException("R405 source GL11 repaint refused");
+            int[] p=nativeGl11.fixturePoint(
+                canonical,mc.displayWidth,mc.displayHeight);
+            final int x=(int)(((long)p[0]*width+mc.displayWidth/2)/
+                              mc.displayWidth);
+            final int y=(int)(((long)p[1]*height+mc.displayHeight/2)/
+                              mc.displayHeight);
+            try {
+                // R411 real Java GuiScreen callback fixture: hold a genuine
+                // painted source Down, revoke foreground, then prove neither
+                // an orphan Up nor an inactive Down can reach the JNI owner.
+                // This simulates focus notification, NOT an OS focus test.
+                if(actions==0 && focusLossCancelCount==0) {
+                    final R405NativeFourGl11.View before=nativeGl11.view();
+                    mouseClicked(x,y,0);
+                    if(!sourceHeld)
+                        throw new IllegalStateException("R411 held Down absent");
+                    observeSourceForeground(false);
+                    if(sourceHeld || focusLossCancelCount!=1)
+                        throw new IllegalStateException("R411 focus did not revoke held Down");
+                    mouseReleased(x,y,0); // stale Up after focus loss
+                    mouseClicked(x,y,0); // input while inactive
+                    if(sourceHeld || actions!=0 || host.lastRequestId!=0)
+                        throw new IllegalStateException("R411 inactive input accepted");
+                    observeSourceForeground(true);
+                    mouseReleased(x,y,0); // orphan Up after refocus
+                    final R405NativeFourGl11.View after=nativeGl11.view();
+                    if(sourceHeld || actions!=0 || host.lastRequestId!=0 ||
+                       after.sequence!=before.sequence ||
+                       after.requestedMask!=before.requestedMask)
+                        throw new IllegalStateException("R411 replay changed native owner");
+                    System.out.println(
+                        "R411_SOURCE_FOCUS_LOSS_STALE_RELEASE_REFUSED_PASS " +
+                        "held_cancel=1 inactive_down_denied=1 stale_up_denied=2 " +
+                        "native_ack_added=0");
+                }
+                mouseClicked(x,y,0);
+                if(!sourceHeld)
+                    throw new IllegalStateException("R405 source Down not owned");
+                mouseReleased(x,y,0);
+                if(sourceHeld)
+                    throw new IllegalStateException("R405 source Up not consumed");
+            } catch(IOException failure) {
+                throw new IllegalStateException("R405 Minecraft mouse callback failed",
+                                                failure);
+            }
+        }
+        @Override protected void keyTyped(char ch,int code)
+                throws IOException {
+            requireOwner();
+            if(code==Keyboard.KEY_ESCAPE)mc.displayGuiScreen(prior);
+            else super.keyTyped(ch,code);
+        }
+        void fixtureVanillaButtonClick(String canonical) {
+            requireOwner();
+            final String[] names=R213NativeSprintBridge.controlledNames();
+            for(int i=0;i<names.length;i++) {
+                if(!names[i].equals(canonical))continue;
+                try {
+                    // In-process fixture invokes Minecraft's native GuiScreen
+                    // input path, never LWJGL/OS dispatch or a forged JNI ACK.
+                    mouseClicked(buttons[i].xPosition+buttons[i].width/2,
+                                 buttons[i].yPosition+buttons[i].height/2,0);
+                    mouseReleased(buttons[i].xPosition+buttons[i].width/2,
+                                  buttons[i].yPosition+buttons[i].height/2,0);
+                } catch(IOException fail) {
+                    throw new IllegalStateException("R401 vanilla click refused",fail);
+                }
+                return;
+            }
+            throw new IllegalArgumentException("R401 unknown request target");
+        }
+        void fixtureVanillaEscape() {
+            requireOwner();
+            try {keyTyped((char)0,Keyboard.KEY_ESCAPE);}
+            catch(IOException fail) {
+                throw new IllegalStateException("R401 ESC failure",fail);
+            }
+        }
+        int actionCount(){return actions;}
+        @Override public boolean doesGuiPauseGame(){return true;}
     }
 
     private void assertAuthoritativeSwitchVisual(long expectedSequence,

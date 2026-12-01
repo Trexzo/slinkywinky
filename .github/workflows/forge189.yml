@@ -2,6 +2,120 @@ name: Experimental Forge 1.8.9 JAR build
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeChestEspDebugRenderer.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeEntityEspDebugRenderer.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePlayerEspScreenRenderer.java'
+      - 'java/dev/slinkywinky/PlayerEspScreenProjection.java'
+      - 'java/dev/slinkywinky/EspWorldSnapshotSampler.java'
+      - 'java/dev/slinkywinky/EspNativeReadOnlyPreview.java'
+      - 'java/dev/slinkywinky/SourceRuntimePreview.java'
+      - 'java/dev/slinkywinky/SourceWorldReadOnlyHost.java'
+      - 'java/dev/slinkywinky/SourceAttackEventFence.java'
+      - 'java/dev/slinkywinky/SourceCandidateField189.java'
+      - 'java/dev/slinkywinky/NoHurtCamFieldActions.java'
+      - 'java/dev/slinkywinky/AntiDebuffFieldActions.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeAntiDebuffFieldPort.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamRenderTrial.java'
+      - 'java/dev/slinkywinky/NoHurtCamRenderLease.java'
+      - 'java/dev/slinkywinky/SourceCandidatePosition189.java'
+      - 'java/dev/slinkywinky/SourcePacketReadOnlyQueue.java'
+      - 'java/dev/slinkywinky/SourceRemotePositionHistory.java'
+      - 'java/dev/slinkywinky/SourcePacketControlMailbox.java'
+      - 'java/dev/slinkywinky/SourcePacketVerdictBridge.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeSourcePacketTap.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeSourceBoxDiagnosticRenderer.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeSourceWorldPort.java'
+      - 'java/dev/slinkywinky/SourceRuntimePreview.java'
+      - 'java/dev/slinkywinky/SourceWorldReadOnlyHost.java'
+      - 'java/dev/slinkywinky/SourceAttackEventFence.java'
+      - 'java/dev/slinkywinky/SourceCandidateField189.java'
+      - 'java/dev/slinkywinky/NoHurtCamFieldActions.java'
+      - 'java/dev/slinkywinky/AntiDebuffFieldActions.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeAntiDebuffFieldPort.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamRenderTrial.java'
+      - 'java/dev/slinkywinky/NoHurtCamRenderLease.java'
+      - 'java/dev/slinkywinky/SourceCandidatePosition189.java'
+      - 'experimental/forge189/src/test/java/dev/slinkywinky/forge/ForgeSourcePacketTapEmbeddedTest.java'
+      - 'experimental/forge189/src/test/java/dev/slinkywinky/forge/ForgePacketHoldOwner.java'
+      - 'experimental/forge189/src/test/java/dev/slinkywinky/forge/ForgePacketHoldOwnerTest.java'
+      - 'experimental/forge189/src/test/java/dev/slinkywinky/forge/ForgeOutboundPacketHoldOwner.java'
+      - 'experimental/forge189/src/test/java/dev/slinkywinky/forge/ForgeOutboundPacketHoldOwnerTest.java'
+      - 'experimental/forge189/build.gradle'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeSourceWorldPort.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeEspWorldSnapshotPort.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeClutchWorldPort.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeRelationshipRosterPort.java'
+      - 'java/dev/slinkywinky/RelationshipRosterSampler.java'
+      - 'java/dev/slinkywinky/RelationshipRosterNativePreview.java'
+      - 'java/dev/slinkywinky/RosterIsolationGate.java'
+      - 'java/dev/slinkywinky/ClutchWorldSampler.java'
+      - 'java/dev/slinkywinky/ClutchFaceSampler.java'
+      - 'java/dev/slinkywinky/ClutchCadenceObserver.java'
+      - 'java/dev/slinkywinky/ClutchFaceReceiptStatus.java'
+      - 'java/dev/slinkywinky/ClutchNativePreview.java'
+      - '.github/workflows/forge189.yml'
+  pull_request:
+    paths:
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeChestEspDebugRenderer.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeEntityEspDebugRenderer.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePlayerEspScreenRenderer.java'
+      - 'java/dev/slinkywinky/PlayerEspScreenProjection.java'
+      - 'java/dev/slinkywinky/EspWorldSnapshotSampler.java'
+      - 'java/dev/slinkywinky/EspNativeReadOnlyPreview.java'
+      - 'java/dev/slinkywinky/SourceRuntimePreview.java'
+      - 'java/dev/slinkywinky/SourceWorldReadOnlyHost.java'
+      - 'java/dev/slinkywinky/SourceAttackEventFence.java'
+      - 'java/dev/slinkywinky/SourceCandidateField189.java'
+      - 'java/dev/slinkywinky/NoHurtCamFieldActions.java'
+      - 'java/dev/slinkywinky/AntiDebuffFieldActions.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeAntiDebuffFieldPort.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamRenderTrial.java'
+      - 'java/dev/slinkywinky/NoHurtCamRenderLease.java'
+      - 'java/dev/slinkywinky/SourceCandidatePosition189.java'
+      - 'java/dev/slinkywinky/SourcePacketReadOnlyQueue.java'
+      - 'java/dev/slinkywinky/SourceRemotePositionHistory.java'
+      - 'java/dev/slinkywinky/SourcePacketControlMailbox.java'
+      - 'java/dev/slinkywinky/SourcePacketVerdictBridge.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeSourcePacketTap.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeSourceBoxDiagnosticRenderer.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeSourceWorldPort.java'
+      - 'java/dev/slinkywinky/SourceRuntimePreview.java'
+      - 'java/dev/slinkywinky/SourceWorldReadOnlyHost.java'
+      - 'java/dev/slinkywinky/SourceAttackEventFence.java'
+      - 'java/dev/slinkywinky/SourceCandidateField189.java'
+      - 'java/dev/slinkywinky/NoHurtCamFieldActions.java'
+      - 'java/dev/slinkywinky/AntiDebuffFieldActions.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeAntiDebuffFieldPort.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamRenderTrial.java'
+      - 'java/dev/slinkywinky/NoHurtCamRenderLease.java'
+      - 'java/dev/slinkywinky/SourceCandidatePosition189.java'
+      - 'experimental/forge189/src/test/java/dev/slinkywinky/forge/ForgeSourcePacketTapEmbeddedTest.java'
+      - 'experimental/forge189/src/test/java/dev/slinkywinky/forge/ForgePacketHoldOwner.java'
+      - 'experimental/forge189/src/test/java/dev/slinkywinky/forge/ForgePacketHoldOwnerTest.java'
+      - 'experimental/forge189/src/test/java/dev/slinkywinky/forge/ForgeOutboundPacketHoldOwner.java'
+      - 'experimental/forge189/src/test/java/dev/slinkywinky/forge/ForgeOutboundPacketHoldOwnerTest.java'
+      - 'experimental/forge189/build.gradle'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeSourceWorldPort.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeEspWorldSnapshotPort.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeClutchWorldPort.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeRelationshipRosterPort.java'
+      - 'java/dev/slinkywinky/RelationshipRosterSampler.java'
+      - 'java/dev/slinkywinky/RelationshipRosterNativePreview.java'
+      - 'java/dev/slinkywinky/RosterIsolationGate.java'
+      - 'java/dev/slinkywinky/ClutchWorldSampler.java'
+      - 'java/dev/slinkywinky/ClutchFaceSampler.java'
+      - 'java/dev/slinkywinky/ClutchCadenceObserver.java'
+      - 'java/dev/slinkywinky/ClutchFaceReceiptStatus.java'
+      - 'java/dev/slinkywinky/ClutchNativePreview.java'
+      - '.github/workflows/forge189.yml'
 
 jobs:
   forge-java8:
@@ -22,17 +136,244 @@ jobs:
           cache-disabled: true
       - name: Build experimental Forge 1.8.9 JAR
         run: gradle --no-daemon -p experimental/forge189 build --stacktrace
+      - name: Verify seven real Netty EmbeddedChannel pass-through tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          xml=experimental/forge189/build/test-results/TEST-dev.slinkywinky.forge.ForgeSourcePacketTapEmbeddedTest.xml
+          test -f "$xml"
+          test "$(grep -c '<testcase' "$xml")" -eq 7
+          if grep -Eq '<failure|<error' "$xml"; then
+            echo "R340 Netty identity and overflow tests failed" >&2; exit 1
+          fi
+          echo R352_S19_SOURCE_IDENTITY_AND_R340_PACKET_PASS_THROUGH_PASS
+      - name: R344 real Netty packet retention and release owner tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          xml=experimental/forge189/build/test-results/TEST-dev.slinkywinky.forge.ForgePacketHoldOwnerTest.xml
+          test -f "$xml"
+          test "$(grep -c '<testcase' "$xml")" -eq 8
+          if grep -Eq '<failure|<error' "$xml"; then
+            echo 'R344 Netty packet lifetime ownership tests failed' >&2
+            exit 1
+          fi
+          echo R344_ACTUAL_PACKET_HOLD_FIFO_EXPIRE_OVERFLOW_DISCONNECT_PASS
+      - name: R345 outbound Packet plus original ChannelPromise owner tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          xml=experimental/forge189/build/test-results/TEST-dev.slinkywinky.forge.ForgeOutboundPacketHoldOwnerTest.xml
+          test -f "$xml"
+          test "$(grep -c '<testcase' "$xml")" -eq 8
+          if grep -Eq '<failure|<error' "$xml"; then
+            echo 'R345 outbound Packet+Promise owner tests failed' >&2
+            exit 1
+          fi
+          echo R345_OUTBOUND_EXACT_PACKET_PROMISE_REPLAY_PASS
       - name: Check packaged classes
         shell: bash
         run: |
           set -euo pipefail
           jarpath=$(find experimental/forge189/build/libs -maxdepth 1 -name '*.jar' ! -name '*-sources.jar' -print -quit)
           test -n "$jarpath"
-          jar tf "$jarpath" | grep -q 'dev/slinkywinky/forge/ForgePreview.class'
-          if jar tf "$jarpath" | grep -Eq 'dev/slinkywinky/(NativeSmoke|HostSmoke)\.class'; then
+          jar tf "$jarpath" > forge-preview-contents.txt
+          for class in \
+            dev/slinkywinky/forge/ForgePreview.class \
+            dev/slinkywinky/forge/ForgeChestEspDebugRenderer.class \
+            dev/slinkywinky/forge/ForgeEntityEspDebugRenderer.class \
+            dev/slinkywinky/forge/ForgePlayerEspScreenRenderer.class \
+            dev/slinkywinky/PlayerEspScreenProjection.class \
+            dev/slinkywinky/forge/ForgeRelationshipRosterPort.class \
+            dev/slinkywinky/forge/ForgeEspWorldSnapshotPort.class \
+            dev/slinkywinky/RelationshipRosterSampler.class \
+            dev/slinkywinky/EspWorldSnapshotSampler.class \
+            dev/slinkywinky/EspNativeReadOnlyPreview.class \
+            dev/slinkywinky/RelationshipRosterNativePreview.class \
+            dev/slinkywinky/RosterIsolationGate.class \
+            dev/slinkywinky/SourceRuntimePreview.class \
+            dev/slinkywinky/SourceWorldReadOnlyHost.class \
+            dev/slinkywinky/SourceWorldReadOnlyHost\$AttackPort.class \
+            dev/slinkywinky/SourceAttackEventFence.class \
+            dev/slinkywinky/SourceCandidateField189.class \
+            dev/slinkywinky/NoHurtCamFieldActions.class \
+            dev/slinkywinky/AntiDebuffFieldActions.class \
+            dev/slinkywinky/AntiDebuffFieldActions\$Port.class \
+            dev/slinkywinky/AntiDebuffFieldActions\$Result.class \
+            dev/slinkywinky/forge/ForgeAntiDebuffFieldPort.class \
+            dev/slinkywinky/NoHurtCamFieldActions\$Port.class \
+            dev/slinkywinky/NoHurtCamFieldActions\$Result.class \
+            dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.class \
+            dev/slinkywinky/NoHurtCamRenderLease.class \
+            dev/slinkywinky/forge/ForgeNoHurtCamRenderTrial.class \
+            dev/slinkywinky/forge/ForgeNoHurtCamFieldPort\$RestorationOnlyPort.class \
+            dev/slinkywinky/SourceCandidatePosition189.class \
+            dev/slinkywinky/SourceCandidatePosition189\$Point.class \
+             dev/slinkywinky/SourceBacktrackReachEvidence.class \
+            dev/slinkywinky/SourceWorldReadOnlyHost\$RenderPort.class \
+            dev/slinkywinky/SourceWorldReadOnlyHost\$RenderFrame.class \
+            dev/slinkywinky/forge/ForgeSourceWorldPort.class \
+            dev/slinkywinky/SourcePacketReadOnlyQueue.class \
+            dev/slinkywinky/SourcePacketReadOnlyQueue\$Observation.class \
+            dev/slinkywinky/SourcePacketReadOnlyQueue\$Batch.class \
+            dev/slinkywinky/SourceWorldReadOnlyHost\$PacketReceipt.class \
+            dev/slinkywinky/forge/ForgeSourcePacketTap.class \
+            dev/slinkywinky/forge/ForgeSourceBoxDiagnosticRenderer.class \
+            dev/slinkywinky/SourceRuntimePreview\$SourceBox.class \
+            dev/slinkywinky/SourceRuntimePreview\$SourceBoxes.class \
+            dev/slinkywinky/SourceWorldReadOnlyHost\$BoxPort.class \
+            dev/slinkywinky/SourceWorldReadOnlyHost\$BoxFrame.class \
+            dev/slinkywinky/SourceWorldReadOnlyHost\$HistoryPort.class \
+            dev/slinkywinky/SourceWorldReadOnlyHost\$RemoteTarget.class \
+            dev/slinkywinky/SourceRemotePositionHistory.class \
+            dev/slinkywinky/SourceRemotePositionHistory\$Position.class \
+            dev/slinkywinky/SourceRemotePositionHistory\$Historical.class \
+            dev/slinkywinky/SourcePacketControlMailbox.class \
+            dev/slinkywinky/SourcePacketControlMailbox\$Ticket.class \
+            dev/slinkywinky/SourcePacketVerdictBridge.class \
+            dev/slinkywinky/SourcePacketVerdictBridge\$Decision.class; do
+            if ! grep -Fxq "$class" forge-preview-contents.txt; then
+              echo "Required read-only Forge class missing: $class" >&2
+              exit 1
+            fi
+          done
+          # The actual packet-owning implementation is confined to
+          # the test source set until source timing and runtime gates exist.
+          if grep -Eq 'ForgeOutboundPacketHoldOwner(\\$|\\.)|ForgeOutboundPacketHoldOwnerTest\\.class' forge-preview-contents.txt; then
+            echo 'R345 outbound packet-owning implementation must never ship in Forge JAR' >&2
+            exit 1
+          fi
+          if grep -Eq 'ForgePacketHoldOwner(\\$|\\.)|ForgePacketHoldOwnerTest\\.class' forge-preview-contents.txt; then
+            echo 'R344 experimental packet owner must NOT ship inside the Forge JAR' >&2
+            exit 1
+          fi
+          if grep -Fq 'ForgeSourcePacketTapEmbeddedTest.class' forge-preview-contents.txt; then
+            echo 'R340 test class leaked into production Forge jar' >&2; exit 1
+          fi
+          if grep -Eq 'dev/slinkywinky/(NativeSmoke|HostSmoke)\.class' forge-preview-contents.txt; then
             echo 'Smoke-test mains should not be in the Forge mod JAR' >&2; exit 1
           fi
           sha256sum "$jarpath" > forge-preview.sha256
+      - name: Verify R337/R338 source observer remains read-only
+        shell: bash
+        run: |
+          set -euo pipefail
+          forge=experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java
+          source=experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeSourceWorldPort.java
+          host=java/dev/slinkywinky/SourceWorldReadOnlyHost.java
+          # R376: typed field Port is packaged for future isolated source
+          # attestation, but normal ForgePreview never instantiates it.
+          # R383: the original event-18 Anti Debuff field capability is
+          # compiled, but the normal Forge preview cannot enable it.
+          debuff=experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeAntiDebuffFieldPort.java
+          grep -Fq 'field_76460_b' "$debuff"
+          grep -Fq 'Potion.blindness' "$debuff"
+          grep -Fq 'player.timeInPortal=0.0F' "$debuff"
+          grep -Fq 'player.prevTimeInPortal=0.0F' "$debuff"
+          if grep -Fq 'new ForgeAntiDebuffFieldPort(' "$forge"; then
+            echo 'R383 Anti Debuff requires an independently authenticated source event18' >&2
+            exit 1
+          fi
+          nohurt=experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamFieldPort.java
+          grep -Fq 'player.maxHurtTime=value;' "$nohurt"
+          grep -Fq 'oldPlayer.maxHurtTime=value;' "$nohurt"
+          grep -Fq 'value==NoHurtCamFieldActions.SENTINEL' "$nohurt"
+          trial=experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamRenderTrial.java
+          core=java/dev/slinkywinky/NoHurtCamRenderLease.java
+          grep -Fq 'new ForgeNoHurtCamRenderTrial(Minecraft.getMinecraft())' "$forge"
+          grep -Fq 'slinkywinky.r379NoHurtCamForgeTrial' "$forge"
+          grep -Fq 'NoHurtCamRenderLease(6)' "$trial"
+          grep -Fq 'R380_REAL_FORGE_RENDER_START_FIELD_APPLIED' "$trial"
+          grep -Fq 'R380_REAL_FORGE_RENDER_FIELD_RESTORE_PASS' "$trial"
+          grep -Fq 'verifiedEnds!=6' "$trial"
+          grep -Fq 'activeFrame.readMaxHurtTime()!=expectedRestored' "$trial"
+          grep -Fq 'source-ordered restore/apply' "$core"
+          if grep -Fq 'new ForgeNoHurtCamFieldPort(' "$forge"; then
+            echo 'R379 source field Port must not be built by regular preview' >&2
+            exit 1
+          fi
+          if grep -Eq 'new NoHurtCamFieldActions|new ForgeNoHurtCamFieldPort' "$forge"; then
+            echo 'R376 No Hurt Cam cannot auto-activate in the Forge preview' >&2
+            exit 1
+          fi
+          grep -Fq 'r337NativeSourceTickReadOnly' "$forge"
+          grep -Fq 'R337_REAL_FORGE_SOURCE_TICK_OBSERVED' "$forge"
+          grep -Fq 'R338_REAL_FORGE_TIMER_SOURCE_FRAME_OBSERVED' "$forge"
+          grep -Fq 'Math.min(0.25d,delta)' "$forge"
+          grep -Fq 'sourceReachEligible' docs/R337_REAL_FORGE_WORLD_SOURCE_OBSERVATION.md
+          grep -Fq 'public final class ForgeSourceWorldPort' "$source"
+          grep -Fq '0.1d,0d' "$source"
+           grep -Fq 'r349BacktrackExactReachReadOnly' "$source"
+           # R355: source-candidate fields moved into a dedicated Java8 resolver.
+           mapping=java/dev/slinkywinky/SourceCandidateField189.java
+           grep -Fq 'SourceCandidateField189.remoteX(EntityOtherPlayerMP.class)' "$source"
+           grep -Fq '"otherPlayerMPX","field_71185_c","c"' "$mapping"
+           grep -Fq '"lastAttackerTime","field_142016_bo","bl"' "$mapping"
+           grep -Fq 'SourceBacktrackReachEvidence.currentIsCloserThanShown' "$source"
+          grep -Fq 'nativePreview.observe(' "$host"
+          if grep -Eq 'write(Key|Timer)|sendPacket|addToSendQueue|glBegin' "$source"; then
+            echo 'Unexpected gameplay write in read-only source sampler' >&2; exit 1
+          fi
+          packet=experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeSourcePacketTap.java
+          queue=java/dev/slinkywinky/SourcePacketReadOnlyQueue.java
+          grep -Fq 'r339PacketReadOnly' "$forge"
+          grep -Fq 'R339_REAL_NETTY_READONLY_JNI_PACKET_OBSERVED' "$forge"
+          grep -Fq 'ctx.fireChannelRead(msg);' "$packet"
+          grep -Fq 'ctx.write(msg,promise);' "$packet"
+          grep -Fq 'pipeline.addBefore("packet_handler",handlerName,observer)' "$packet"
+          grep -Fq 'queue.size()==CAPACITY' "$queue"
+          grep -Fq 'SourcePacketReadOnlyQueue.Observation' "$host"
+          if grep -Eq 'sendPacket\(|release\(|ReferenceCountUtil\.release|ctx\.close\(|promise\.setFailure' "$packet"; then
+            echo 'R339 Netty source tap may mutate real traffic' >&2; exit 1
+          fi
+          # R341: source event6 uses real JNI geometry; GL only inside opt-in diagnostic.
+          gl=experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeSourceBoxDiagnosticRenderer.java
+          grep -Fq 'r341SourceBoxDiagnostic' "$forge"
+          grep -Fq 'R341_REAL_JNI_SOURCE_EVENT6_GL_SUBMITTED' "$forge"
+          grep -Fq 'glPushAttrib(GL11.GL_ALL_ATTRIB_BITS)' "$gl"
+          grep -Fq 'glPopAttrib()' "$gl"
+          grep -Fq 'SourceRuntimePreview.SourceBoxes' "$host"
+          grep -Fq 'r342ServerHistoryDiagnostic' "$forge"
+          grep -Fq 'R342_AUTHENTIC_APPLIED_SERVERPOS_HISTORY_SUBMITTED' "$forge"
+          grep -Fq 'captureHistoricalBoxes(' experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeSourceWorldPort.java
+          grep -Fq 'SourceRemotePositionHistory.MIN_AGE_NANOS' "$gl"
+          grep -Fq 'SourceRemotePositionHistory.Historical' "$host"
+          grep -Fq 'captureRemoteTargets()' experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeSourceWorldPort.java
+          grep -Fq 'world.playerEntities' experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeSourceWorldPort.java
+          grep -Fq 'distance>576.0d' experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeSourceWorldPort.java
+          grep -Fq 'sourceHistory' "$host" || grep -Fq 'positionHistory.applied' "$host"
+          mailbox=java/dev/slinkywinky/SourcePacketControlMailbox.java
+          grep -Fq 'AtomicReference<Ticket>' "$mailbox"
+          grep -Fq 'MAX_TICKET_AGE_NANOS=100_000_000L' "$mailbox"
+          grep -Fq 'R346' "$mailbox"
+          if grep -Eq 'sendPacket\(|ctx\.write\(|ctx\.fireChannelRead\(|nativeOpen\(' "$mailbox"; then
+            echo 'R346 mailbox must never control packets or call JNI on Netty' >&2
+            exit 1
+          fi
+          verdicts=java/dev/slinkywinky/SourcePacketVerdictBridge.java
+          grep -Fq 'BACKTRACK_PACKET' "$verdicts"
+          grep -Fq 'LAG_RANGE_PACKET' "$verdicts"
+          grep -Fq 'MAX_DECISION_AGE_NANOS=100_000_000L' "$verdicts"
+          grep -Fq 'CAPACITY=64' "$verdicts"
+          if grep -Eq 'sendPacket\(|ctx\.write\(|ctx\.fireChannelRead\(' "$verdicts"; then
+            echo 'R347 JNI verdict transport may NOT replay network packets' >&2
+            exit 1
+          fi
+          grep -Fq 'r348NativePacketVerdictTelemetryReadOnly' "$forge"
+          grep -Fq 'R348_REAL_NATIVE_PACKET_VERDICT_TELEMETRY' "$forge"
+          grep -Fq 'backtrackHold' "$host"
+          grep -Fq 'backtrackFeedback' "$host"
+          grep -Fq 'lagRangeHold' "$host"
+          grep -Fq 'timerHold' "$host"
+          grep -Fq 'packetsAlreadyForwarded=1 gameWrites=0' "$forge"
+          echo R348_REAL_NATIVE_PACKET_PROPOSALS_ONLY_PACKAGING_PASS
+          echo R347_REAL_JNI_PACKET_VERDICT_FIFO_PASSIVE_PACKAGING_PASS
+          echo R346_PASSIVE_JNI_NETTY_TICKET_PACKAGING_PASS
+          echo R343_BOUNDED_NEARBY_PLAYER_HISTORY_PACKAGING_PASS
+          echo R342_EXACT_SERVERPOS_HISTORY_PACKAGING_PASS
+          echo R341_FORGE_SOURCE_BOX_OPTIN_RENDER_PACKAGING_PASS
+          echo R339_FORGE_PACKET_PASSIVE_TAP_PACKAGING_PASS
+          echo R338_FORGE_SOURCE_READONLY_PACKAGING_PASS
       - name: Upload experimental Forge JAR
         uses: actions/upload-artifact@v4
         with:
