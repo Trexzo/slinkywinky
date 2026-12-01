@@ -48,10 +48,14 @@ inline bool apply_native_owner_paint_receipt(
             return false;
         painted=&row;
     }
-    if(!painted)return false;
-    // No alteration of local menu/profile state, rendered input bounds, or
-    // other rows. Requested and active are deliberately not conflated.
-    painted->preview_enabled=requested;
+    if(!painted || frame.native_owner_paint.size()>=4u)return false;
+    for(const auto& earlier:frame.native_owner_paint)
+        if(earlier.catalog_index==painted->catalog_index)return false;
+    // No alteration of MenuState, profile flags, local GUI previews, or
+    // unrelated rows. Native paint receipts are separate from previews.
+    // Requested and active are deliberately not conflated.
+    frame.native_owner_paint.push_back(
+        {painted->catalog_index,requested});
     return true;
 }
 
