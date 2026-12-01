@@ -163,6 +163,10 @@ int main() {
         unsigned activeMask=0;
         for(int pass=0;pass<2;++pass) {
             for(std::size_t i=0;i<Names.size();++i) {
+                // Source MenuMouseGesture owns the same 500ms physical
+                // double-click quarantine as the real GUI. Distinct test
+                // clicks must not be synthetic near-simultaneous replays.
+                clock+=600;
                 jstring canonical=jvm.name(Names[i]);
                 CHECK(Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeFocus(
                     env,nullptr,canonical,W,H)==JNI_TRUE);
