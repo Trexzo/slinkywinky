@@ -19,6 +19,7 @@ on:
       - 'include/slinkywinky/module_*'
       - 'tests/test_r406_native_four_wgl_jni.cpp'
       - 'CMakeLists.txt'
+      - 'tools/Prepare-R414-IsolatedMesaJava.ps1'
   workflow_dispatch:
 
 permissions:
@@ -77,12 +78,15 @@ jobs:
           $tempRoot=[System.IO.Path]::GetFullPath($env:TEMP)
           $game=Join-Path $tempRoot ("slinkywinky-r212-gui-r409-"+$env:GITHUB_RUN_ID)
           New-Item -ItemType Directory -Force -Path $game | Out-Null
-          # R412: the hosted Windows VM exposes only the Microsoft software
-          # pixel format. LWJGL 2 rejects it by default. Allow it ONLY for
-          # this disposable, no-world acceptance JVM; no system DLL swaps,
-          # native graphics driver installation, or player-client changes.
-          $env:JAVA_TOOL_OPTIONS='-Dorg.lwjgl.opengl.Display.allowSoftwareOpenGL=true'
-          Write-Host 'R412_TEST_ONLY_SOFTWARE_OPENGL_OPT_IN'
+          # R414: GDI Generic GL 1.1 cannot create the real Forge splash
+          # textures. Use a digest-pinned Mesa 3D llvmpipe copy NEXT TO a
+          # disposable Java 8 binary in runner TEMP, never system-wide.
+          # The script fails closed on non-CI hosts or SHA256 mismatch.
+          & (Join-Path $root 'tools/Prepare-R414-IsolatedMesaJava.ps1') `
+            -SourceJavaHome $env:JAVA_HOME -RunnerScratch $env:RUNNER_TEMP
+          if (!(Test-Path -LiteralPath (Join-Path $env:JAVA_HOME 'bin/opengl32.dll'))) {
+            throw 'R414 isolated Mesa Java8 runtime missing before Forge launch'
+          }
           $env:SLINKYWINKY_R401_FOUR_GUI_AUTO_TEST='1'
           $env:SLINKYWINKY_R405_FOUR_GL11_TEST='1'
           $env:SLINKYWINKY_R213_NATIVE_TEST='1'
