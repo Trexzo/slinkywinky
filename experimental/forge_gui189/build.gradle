@@ -41,6 +41,12 @@ def fourGl11Proof = System.getenv('SLINKYWINKY_R405_FOUR_GL11_TEST') == '1'
 // R416: cannot be enabled by an ordinary local Forge build. Real GL11
 // source-owned GUI and both JNI DLLs must be active in a disposable CI VM.
 def r416WorldProof = System.getenv('SLINKYWINKY_R416_GUI_WORLD_ANTIDEBUFF_TEST') == '1'
+// R418 requires the successful R416 guarded same-owner test as a base,
+// plus a separately requested in-world Minecraft GuiScreen input trial.
+def r418WorldProof = System.getenv('SLINKYWINKY_R418_IN_WORLD_GUI_TEST') == '1'
+if (r418WorldProof && (
+        !r416WorldProof || System.getenv('GITHUB_ACTIONS') != 'true'))
+    throw new GradleException('R418 requires R416 and exclusive GitHub CI')
 if (r416WorldProof && (
         System.getenv('GITHUB_ACTIONS') != 'true' ||
         !fourAutoProof || !fourGl11Proof ||
@@ -107,6 +113,7 @@ if (autoProof || manualProof) {
             systemProperty 'slinkywinky.r401FourNativeGuiAutoProof',fourAutoProof.toString()
             systemProperty 'slinkywinky.r405FourNativeGl11',fourGl11Proof.toString()
             systemProperty 'slinkywinky.r416GuiWorldAntiDebuffTrial',r416WorldProof.toString()
+            systemProperty 'slinkywinky.r418InWorldGuiTrial',r418WorldProof.toString()
             if (nativeProof) systemProperty 'java.library.path',
                 nativeDllDir + (gl11Proof ? File.pathSeparator + gl11DllDir : '') +
                 (fourGl11Proof ? File.pathSeparator + fourGl11DllDir : '')
