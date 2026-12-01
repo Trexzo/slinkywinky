@@ -185,7 +185,10 @@ bool GuiModuleControlHandoff::acknowledge_on_module_owner(
         });
     if(!result || match==acknowledged.modules.end() ||
        acknowledged.source_sequence<=request.observed_source_sequence ||
-       acknowledged.world_generation<request.world_generation ||
+       // An admitted GUI request belongs to exactly one world epoch.
+       // Do not complete an old title/world request against a new world,
+       // even if its module name and desired state happen to match.
+       acknowledged.world_generation!=request.world_generation ||
        match->requested_enabled!=request.enable) {
         retire_locked();
         published_view.retire();

@@ -133,6 +133,58 @@ static void r397_anti_debuff_native_gui_request_fixture() {
     CHECK(disable.view().phase==GuiModuleControlPhase::Acknowledged);
 }
 
+// R427: a GUI request admitted on the title screen must NOT be
+// acknowledged in a subsequently created singleplayer world. The owner
+// must re-admit a fresh request in the new generation.
+static void r427_world_transition_fixture() {
+    MenuState menu;
+    MenuProfileBridge profile(menu);
+    MenuNavigation nav(menu,profile);
+    CHECK(nav.select_tab(MenuTab::Move));
+    for(unsigned i=0;i<8u;++i)
+        CHECK(nav.apply(MenuNavAction::NextRow));
+    CHECK(nav.visible_focus() && *nav.visible_focus()==25u);
+
+    ModuleArrayListSnapshot title;
+    title.source_sequence=50u;
+    title.world_generation=0u;
+    title.world_ready=false;
+    title.modules={{"Sprint",false,false,0u}};
+    ModuleArrayListFeed feed;
+    CHECK(feed.publish(title));
+    GuiModuleControlHandoff oldRequest;
+    CHECK(oldRequest.request_focused_toggle(menu,nav,feed,50u));
+    CHECK(oldRequest.view().request &&
+          oldRequest.view().request->world_generation==0u);
+    auto newWorld=title;
+    newWorld.source_sequence=51u;
+    newWorld.world_generation=1u;
+    newWorld.world_ready=true;
+    newWorld.modules[0].world_generation=1u;
+    newWorld.modules[0].requested_enabled=true;
+    newWorld.modules[0].active_in_world=true;
+    CHECK(make_module_arraylist_display(newWorld));
+    CHECK(!admit_on_worker(oldRequest,feed,newWorld,true));
+    CHECK(oldRequest.view().phase==GuiModuleControlPhase::Retired);
+    CHECK(feed.retired() && !feed.latest());
+
+    // A genuine same-generation, later owner acknowledgement remains
+    // valid even when the world is absent (requested != active).
+    ModuleArrayListFeed fresh;
+    auto sameWorld=title;
+    sameWorld.source_sequence=60u;
+    CHECK(fresh.publish(sameWorld));
+    GuiModuleControlHandoff allowed;
+    CHECK(allowed.request_focused_toggle(menu,nav,fresh,60u));
+    sameWorld.source_sequence=61u;
+    sameWorld.modules[0].requested_enabled=true;
+    CHECK(admit_on_worker(allowed,fresh,sameWorld,true));
+    CHECK(allowed.view().phase==GuiModuleControlPhase::Acknowledged);
+    CHECK(!allowed.view().last_confirmed_active);
+    CHECK(fresh.latest() && fresh.latest()->world_generation==0u);
+    std::cout<<"R427_GUI_REQUEST_WORLD_GENERATION_FENCE_PASS\\n";
+}
+
 int main() {
     MenuState menu;
     MenuProfileBridge profile(menu);
@@ -280,5 +332,6 @@ int main() {
     std::cout<<"R245_THREE_MODULE_SOURCE_GUI_REQUEST_AND_ACK_PASS\n";
     r397_anti_debuff_native_gui_request_fixture();
     std::cout<<"R397_ANTI_DEBUFF_REAL_GUI_REQUEST_ACK_PASS\n";
+    r427_world_transition_fixture();
     std::cout<<"R245_OTHER_MODULES_REMAIN_PREVIEW_ONLY_PASS\n";
 }
