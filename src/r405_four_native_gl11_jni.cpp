@@ -521,7 +521,8 @@ Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldView(
     unsigned requested=0,active=0;
     for(std::size_t i=0;i<source->modules.size();++i) {
         const auto& row=source->modules[i];
-        if(row.canonical_name!=kNativeOwnerProbeNames[i] ||
+        if(std::string_view(row.canonical_name)!=
+                kNativeOwnerProbeNames[i] ||
            row.world_generation!=source->world_generation ||
            (row.active_in_world && !row.requested_enabled))
             return nullptr;
