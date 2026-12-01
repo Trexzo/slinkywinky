@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: r395-staging-review-only-${{ github.ref }}
@@ -128,20 +128,41 @@ jobs:
             --output-on-failure --timeout 90
           echo "R395_MERGED_NATIVE_CPP_CTEST_PASS"
 
-      - name: Publish ONLY a new staging branch if build and tests pass
+      - name: Package verified merge as a review artifact without publishing repository refs
         shell: bash
         run: |
           set -euo pipefail
           stage="${RUNNER_TEMP}/r395-merge-worktree"
-          test -z "$(git ls-remote --heads origin refs/heads/integration/r395-gui-gameplay-staging)"
+          gameplay="$(cat "${RUNNER_TEMP}/r395-original-gameplay-parent")"
+          gui=792967ef990f6798d79a12f7a7abd32340cf85b7
           merged="$(git -C "$stage" rev-parse HEAD)"
-          git -C "$stage" push origin \
-            "$merged:refs/heads/integration/r395-gui-gameplay-staging"
-          git ls-remote --exit-code origin \
-            refs/heads/integration/r395-gui-gameplay-staging |
-            grep -q "^$merged[[:space:]]"
-          echo "R395_STAGING_ONLY_PUSH_PASS commit=$merged"
-          echo "R395_NO_EXISTING_PR_BRANCH_MOVED"
+          test "$(git -C "$stage" rev-parse HEAD^1)" = "$gameplay"
+          test "$(git -C "$stage" rev-parse HEAD^2)" = "$gui"
+          # The merge only exists in the isolated worktree. Bundle preserves
+          # its exact commit and parent links; a source tarball permits review.
+          git -C "$stage" bundle create "${RUNNER_TEMP}/r395-merge.bundle" \
+            HEAD "^$gameplay" "^$gui"
+          git -C "$stage" bundle verify "${RUNNER_TEMP}/r395-merge.bundle"
+          git -C "$stage" archive --format=tar.gz \
+            --output="${RUNNER_TEMP}/r395-merged-source.tar.gz" HEAD
+          (
+            cd "${RUNNER_TEMP}"
+            sha256sum r395-merge.bundle r395-merged-source.tar.gz \
+              > r395-merged-artifacts.sha256
+          )
+          echo "R395_REVIEW_BUNDLE_AND_SOURCE_ARCHIVE_PASS merge=$merged"
+          echo "R395_NO_BRANCH_OR_WORKFLOW_WRITES"
+      
+      - name: Upload source-preserving merged integration candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: r395-merged-gui-gameplay-candidate
+          path: |
+            ${{ runner.temp }}/r395-merge.bundle
+            ${{ runner.temp }}/r395-merged-source.tar.gz
+            ${{ runner.temp }}/r395-merged-artifacts.sha256
+          retention-days: 14
+          if-no-files-found: error
 
       - name: Record reviewed merge parent receipt
         if: always()
