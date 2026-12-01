@@ -288,7 +288,9 @@ public final class R212ForgeGuiInputProof {
                 throw new IllegalStateException("R401 Minecraft GuiScreen absent");
             stage=1;
             System.out.println("R401_REAL_FORGE189_FOUR_NATIVE_GUIScreen_OPEN");
-        } else if(stage==1 && ticks>=12+2*r401Actions) {
+        } else if(stage==1 && ticks>=12+
+            (Boolean.getBoolean("slinkywinky.r405FourNativeGl11")?
+                4:2)*r401Actions) {
             if(mc.currentScreen!=r401Screen || r401Actions>=R401_SEQUENCE.length)
                 throw new IllegalStateException("R401 lost source-owned screen");
             final String canonical=R401_SEQUENCE[r401Actions];
