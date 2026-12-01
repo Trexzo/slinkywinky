@@ -157,6 +157,22 @@ bool WglRetainedMenuPreview::draw(
 bool WglRetainedMenuPreview::draw(
     HGLRC context,HDC dc,unsigned width,unsigned height,
     std::optional<bool> acknowledged_sprint) {
+    return draw_authoritative(context,dc,width,height,
+        acknowledged_sprint,nullptr,{},0);
+}
+bool WglRetainedMenuPreview::draw_from_native_feed(
+    HGLRC context,HDC dc,unsigned width,unsigned height,
+    const ModuleArrayListFeed& feed,std::string_view canonical,
+    std::uint64_t expected_source_sequence) {
+    if(expected_source_sequence==0 || canonical.empty())return false;
+    return draw_authoritative(context,dc,width,height,
+        std::nullopt,&feed,canonical,expected_source_sequence);
+}
+bool WglRetainedMenuPreview::draw_authoritative(
+    HGLRC context,HDC dc,unsigned width,unsigned height,
+    std::optional<bool> acknowledged_sprint,
+    const ModuleArrayListFeed* native_feed,
+    std::string_view canonical,std::uint64_t expected_source_sequence) {
     // R185: foreign render callers must never mutate the pinned owner.
     if(!owner_thread())return false;
     // A refusal on the correct thread invalidates both the prior painted
@@ -184,8 +200,16 @@ bool WglRetainedMenuPreview::draw(
     if(!host.open(context,dc,width,height))return refuse_paint();
     bool rendered=false;
     try {
-        rendered=host.draw(menu_,&profile_,MenuGL11Mode::CompactOverlay,
-                           &navigation_,acknowledged_sprint);
+        if(native_feed) {
+            // R399: only the already admitted and source-sequenced owner
+            // state can change the painted switch. Local hit bounds remain
+            // the unchanged first-party retained MenuRenderFrame snapshot.
+            rendered=host.draw(menu_,&profile_,MenuGL11Mode::CompactOverlay,
+                &navigation_,*native_feed,canonical,expected_source_sequence);
+        } else {
+            rendered=host.draw(menu_,&profile_,MenuGL11Mode::CompactOverlay,
+                               &navigation_,acknowledged_sprint);
+        }
     } catch(...) {rendered=false;}
     const bool closed=host.close(); // same admitted graphics owner
     if(!rendered || !closed)return refuse_paint();
