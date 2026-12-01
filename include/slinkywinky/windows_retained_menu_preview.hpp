@@ -74,6 +74,13 @@ public:
         const ModuleArrayListFeed& source,HGLRC context,HDC dc,
         unsigned width,unsigned height,const MenuHit& released,
         std::uint64_t expected_source_sequence);
+    // R407: physical Minecraft GUI pointer may select a visible native
+    // switch directly, but ONLY from the actual source-stamped WGL frame.
+    // Focus changes alone preserve hit geometry; no preview or game write.
+    bool focus_painted_native_toggle(
+        const ModuleArrayListFeed& source,HGLRC context,HDC dc,
+        unsigned width,unsigned height,int client_x,int client_y,
+        std::uint64_t expected_source_sequence);
     // R200: source-owned compact overlay scroll before color widget hit.
     // Local preview navigation only; no OS wheel or live Minecraft hook.
     bool scroll_visible(int delta,std::size_t visible_limit) noexcept;
