@@ -12,10 +12,11 @@ class MenuNavigation;
 
 // R210: copy-only first-party GUI -> admitted module-owner request transport.
 // A request is NEVER an activation acknowledgement or a gameplay action.
-// R255: three source-backed PR #2 R211 native controls
-// (No Jump Delay, No Slow, Sprint) and three independently modeled
-// OFFLINE R254 policies (No Hit Delay, Safe Walk, Fast Place) have
-// source-authoritative request paths. The latter do NOT attach to a
+// R398: four canonical JNI-backed native probes (No Jump Delay, No Slow,
+// Sprint, Anti Debuff) have source-authoritative request identities, while
+// the older R211/R246 source snapshot ABI remains THREE states. Three
+// separate OFFLINE R254 policy models (No Hit Delay, Safe Walk, Fast Place)
+// never attach to Minecraft. The latter do NOT attach to a
 // Minecraft JVM. R244 registration identity applies to all names.
 // The remaining catalog items are still preview-only.
 struct GuiModuleControlRequest {
