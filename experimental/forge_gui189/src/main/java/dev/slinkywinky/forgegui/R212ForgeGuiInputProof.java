@@ -76,6 +76,10 @@ public final class R212ForgeGuiInputProof {
         return r418Enabled() &&
             Boolean.getBoolean("slinkywinky.r419WorldNativeGl11");
     }
+    private static boolean r420Enabled() {
+        return r419Enabled() &&
+            Boolean.getBoolean("slinkywinky.r420SourceWorldInput");
+    }
     private static String[] currentFourSequence() {
         return r416Enabled()?R416_SEQUENCE:R401_SEQUENCE;
     }
@@ -697,7 +701,7 @@ public final class R212ForgeGuiInputProof {
         private Thread owner;
         private GuiButton control;
         private R419WorldNativeGl11 worldGl11;
-        private boolean accepted;
+        private boolean accepted,r420Held;
         R418WorldControlScreen(R212ForgeGuiInputProof host,
                 Object world,Object player,long id,boolean target) {
             this.host=host;this.world=world;this.player=player;
@@ -709,6 +713,9 @@ public final class R212ForgeGuiInputProof {
             control=new GuiButton(418,width/2-115,height/2-12,230,24,
                 "Anti Debuff | native world control");
             buttonList.add(control);
+            // R420 has NO vanilla fallback. The source-owned GL11
+            // visual switch is the only selectable surface.
+            if(r420Enabled())control.visible=false;
             if(r419Enabled())
                 worldGl11=new R419WorldNativeGl11(
                     host.nativeSprint.retainedLocalWorldSession(),
@@ -727,6 +734,9 @@ public final class R212ForgeGuiInputProof {
         @Override protected void actionPerformed(GuiButton clicked)
                 throws IOException {
             requireOwner();
+            if(r420Enabled())
+                throw new IllegalStateException(
+                    "R420 vanilla GUI button action forbidden");
             if(accepted || clicked!=control || clicked.id!=418)
                 throw new IllegalStateException("R418 duplicate/foreign control click");
             final R213NativeSprintBridge.Ack ack=
@@ -753,6 +763,64 @@ public final class R212ForgeGuiInputProof {
                 "id="+ack.id+" canonical="+ack.module+
                 " requested="+ack.requested+" active="+ack.active+
                 " generation="+ack.generation+" source=vanilla_gui");
+        }
+        // R420: Minecraft's real GuiScreen callback surface routes a
+        // paired pointer edge only to the independently painted native
+        // switch. It never allows a vanilla GuiButton fallback.
+        @Override protected void mouseClicked(
+                int mouseX,int mouseY,int button) throws IOException {
+            if(!r420Enabled()) {
+                super.mouseClicked(mouseX,mouseY,button);
+                return;
+            }
+            requireOwner();
+            if(button!=0 || accepted || r420Held || worldGl11==null)
+                throw new IllegalStateException(
+                    "R420 invalid native source mouse down phase");
+            worldGl11.mouseDown(mc.displayWidth,mc.displayHeight,
+                mouseX,mouseY);
+            r420Held=true;
+        }
+        @Override protected void mouseReleased(
+                int mouseX,int mouseY,int button) {
+            if(!r420Enabled()) {
+                super.mouseReleased(mouseX,mouseY,button);
+                return;
+            }
+            requireOwner();
+            if(button!=0 || !r420Held || accepted || worldGl11==null)
+                throw new IllegalStateException(
+                    "R420 invalid native source mouse release phase");
+            r420Held=false;
+            final R419WorldNativeGl11.SourceRequest source=
+                worldGl11.mouseUp(mc.displayWidth,mc.displayHeight,
+                    mouseX,mouseY);
+            if(source.observedSequence!=requestId ||
+               source.generation!=1L || source.enable!=target ||
+               !"Anti Debuff".equals(source.canonical) ||
+               source.catalogIndex!=27)
+                throw new IllegalStateException(
+                    "R420 source-painted GL11 request identity drift");
+            final R213NativeSprintBridge.Ack ack=
+                host.nativeSprint.requestWorld(
+                    requestId,source.canonical,source.enable,source.generation);
+            final R419WorldNativeGl11.View rendered=
+                worldGl11.acknowledgeSourceRequest(source,ack);
+            if(ack.id!=requestId || ack.requested!=target ||
+               ack.active!=target || ack.generation!=1L ||
+               rendered.sequence!=requestId+1L ||
+               rendered.generation!=1L ||
+               rendered.requested("Anti Debuff")!=target ||
+               rendered.active("Anti Debuff")!=target)
+                throw new IllegalStateException(
+                    "R420 native source ACK mismatched real JNI module owner");
+            accepted=true;
+            System.out.println("R420_REAL_IN_WORLD_PAINTED_GL11_JNI_ACK "+
+                "id="+ack.id+" native_id="+source.id+
+                " sequence="+source.observedSequence+
+                " generation="+ack.generation+
+                " requested="+ack.requested+" active="+ack.active+
+                " source=paired_gl11_minecraft_callback");
         }
         // Render GL11 from the in-world GuiScreen's actual drawing method,
         // never from a preview value or external game/OS mouse injection.
@@ -797,6 +865,10 @@ public final class R212ForgeGuiInputProof {
                 " source=jni_world_snapshot");
         }
         @Override public void onGuiClosed() {
+            if(r420Held && worldGl11!=null) {
+                worldGl11.cancelPointer();
+                r420Held=false;
+            }
             if(worldGl11!=null) {
                 worldGl11.close();worldGl11=null;
             }
@@ -807,10 +879,14 @@ public final class R212ForgeGuiInputProof {
             if(accepted || control==null)
                 throw new IllegalStateException("R418 fixture click replayed");
             try {
-                final int px=control.xPosition+control.width/2;
-                final int py=control.yPosition+control.height/2;
-                mouseClicked(px,py,0);
-                mouseReleased(px,py,0);
+                final int[] pixel=r420Enabled()?
+                    worldGl11.fixturePoint(mc.displayWidth,mc.displayHeight):
+                    new int[]{
+                        control.xPosition+control.width/2,
+                        control.yPosition+control.height/2
+                    };
+                mouseClicked(pixel[0],pixel[1],0);
+                mouseReleased(pixel[0],pixel[1],0);
             } catch(IOException failure) {
                 throw new IllegalStateException(
                     "R418 Minecraft-owned mouse callback rejected",failure);
