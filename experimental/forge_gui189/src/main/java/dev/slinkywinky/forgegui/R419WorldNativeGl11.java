@@ -6,9 +6,10 @@ import dev.slinkywinky.SprintObservationProbe;
  * R419: TEMP-only, read-only GL11 world-state view of the same JNI manager
  * that received the R405 title-screen request and the R418 world requests.
  *
- * The display has no JNI mouse/keyboard/request interface. Minecraft's
- * own R418 GuiScreen sends controls separately to the authoritative module
- * manager. A renderer cannot mint an ACK or mutate Minecraft fields.
+ * The R419 display has no JNI mouse/keyboard/request interface. An
+ * independently opted-in R420 source mode authenticates paired click edges
+ * against the actual GL11-painted menu, but STILL cannot mint a native
+ * module acknowledgement or write any Minecraft game field.
  *
  * This is a first-party isolated acceptance harness, not the original
  * standalone client's injected overlay or a recovered event dispatcher.
@@ -25,6 +26,19 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
         long sequence,long generation,int requestedMask,int activeMask);
     private static native long[] nativeWorldView();
     private static native boolean nativeCloseWorld();
+    // R420: separate source-only native GL11 mouse edge admission. None
+    // of these entrypoints loads in the ordinary R419 read-only profile.
+    private static native boolean nativeEnableWorldSourceInput();
+    private static native int[] nativeWorldSourcePoint(
+        int width,int height);
+    private static native boolean nativeWorldMouseDown(
+        int width,int height,int x,int y,long clock);
+    private static native long[] nativeWorldMouseUp(
+        int width,int height,int x,int y,long clock);
+    private static native boolean nativeWorldAck(
+        long sourceId,long observedSequence,long generation,
+        boolean requested,boolean active);
+    private static native boolean nativeWorldCancel();
     static {
         if(Boolean.getBoolean(PROPERTY))
             System.loadLibrary("slinkywinky_r405_four_gui_overlay");
@@ -33,12 +47,34 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
     private final SprintObservationProbe nativeOwner;
     private final long generation;
     private long sequence;
+    private final boolean sourceControlEnabled;
     private boolean closed;
+    private long pointerClock=42000L;
 
     private static final class State {
         final int requestedMask,activeMask;
         State(int requested,int active) {
             requestedMask=requested;activeMask=active;
+        }
+    }
+    public static final class SourceRequest {
+        public final long id,observedSequence,generation;
+        public final boolean enable;
+        public final String canonical;
+        public final int catalogIndex;
+        private SourceRequest(long[] fields) {
+            if(fields==null || fields.length!=5 ||
+               fields[0]<=0L || fields[0]!=1L ||
+               fields[1]<0L || fields[1]>1L ||
+               fields[2]<2L || fields[3]<1L ||
+               fields[4]!=27L)
+                throw new IllegalStateException(
+                    "R420 malformed source-origin world GL11 request");
+            id=fields[0];enable=fields[1]==1L;
+            observedSequence=fields[2];
+            generation=fields[3];
+            catalogIndex=(int)fields[4];
+            canonical="Anti Debuff";
         }
     }
     public static final class View {
@@ -69,6 +105,10 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
                     return (activeMask&(1<<i))!=0;
             throw new IllegalArgumentException("R419 foreign module");
         }
+    }
+    private static boolean r420Enabled() {
+        return "true".equals(System.getenv("GITHUB_ACTIONS")) &&
+            Boolean.getBoolean("slinkywinky.r420SourceWorldInput");
     }
     private static boolean admitted() {
         return "true".equals(System.getenv("GITHUB_ACTIONS")) &&
@@ -112,6 +152,12 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
         if(!nativeOpenWorld(sequence,generation,
                             initial.requestedMask,initial.activeMask))
             throw new IllegalStateException("R419 GL11 world source open failed");
+        sourceControlEnabled=r420Enabled();
+        if(sourceControlEnabled && !nativeEnableWorldSourceInput()) {
+            nativeCloseWorld();
+            throw new IllegalStateException(
+                "R420 native source-controlled menu admission refused");
+        }
         verifyView(initial,false);
     }
     private View verifyView(State copy,boolean painted) {
@@ -154,10 +200,84 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
             throw new IllegalStateException(
                 "R419 rejected world receipt mutated rendered owner");
     }
+    // R420: the source of the request is a paired mouse click against
+    // the actual native GL11 painted switch, not the vanilla button.
+    // These functions are run from a Minecraft GuiScreen callback. The
+    // fixture explicitly simulates that callback; no physical mouse is
+    // claimed, and this renderer alone may NEVER approve an action.
+    public int[] fixturePoint(int width,int height) {
+        checkOwner();
+        if(!sourceControlEnabled)
+            throw new IllegalStateException("R420 source input not enabled");
+        final int[] point=nativeWorldSourcePoint(width,height);
+        if(point==null || point.length!=2 ||
+           point[0]<0 || point[0]>=width ||
+           point[1]<0 || point[1]>=height)
+            throw new IllegalStateException(
+                "R420 source-painted world switch absent");
+        return point;
+    }
+    public void mouseDown(int width,int height,int x,int y) {
+        checkOwner();
+        if(!sourceControlEnabled ||
+           !nativeWorldMouseDown(width,height,x,y,++pointerClock))
+            throw new IllegalStateException(
+                "R420 real GL11 source mouse down refused");
+    }
+    public SourceRequest mouseUp(int width,int height,int x,int y) {
+        checkOwner();
+        if(!sourceControlEnabled)
+            throw new IllegalStateException("R420 source input not enabled");
+        final SourceRequest request=
+            new SourceRequest(nativeWorldMouseUp(
+                width,height,x,y,++pointerClock));
+        if(request.observedSequence!=sequence ||
+           request.generation!=generation ||
+           request.enable==view().requested("Anti Debuff"))
+            throw new IllegalStateException(
+                "R420 unmatched source click world epoch");
+        return request;
+    }
+    public void cancelPointer() {
+        checkOwner();
+        if(sourceControlEnabled && !nativeWorldCancel())
+            throw new IllegalStateException(
+                "R420 native held source pointer cannot cancel");
+    }
+    public View acknowledgeSourceRequest(
+            SourceRequest source,R213NativeSprintBridge.Ack acknowledged) {
+        checkOwner();
+        if(!sourceControlEnabled || source==null ||
+           acknowledged==null ||
+           source.observedSequence!=sequence ||
+           source.generation!=generation ||
+           acknowledged.id!=sequence ||
+           acknowledged.generation!=generation ||
+           !source.canonical.equals(acknowledged.module) ||
+           source.enable!=acknowledged.requested ||
+           source.enable!=acknowledged.active ||
+           sequence==Long.MAX_VALUE)
+            throw new IllegalStateException(
+                "R420 native GL11 source/game owner receipt identity mismatch");
+        final State ownerCopy=ownerCopy(nativeOwner,generation);
+        if(((ownerCopy.requestedMask&(1<<3))!=0)!=source.enable ||
+           ((ownerCopy.activeMask&(1<<3))!=0)!=source.enable ||
+           !nativeWorldAck(source.id,source.observedSequence,
+               source.generation,acknowledged.requested,
+               acknowledged.active))
+            throw new IllegalStateException(
+                "R420 native source owner acknowledgement refused");
+        ++sequence;
+        return verifyView(ownerCopy,false);
+    }
+
     /** Read-only publication AFTER an R418 native world request ACK. */
     public View publishAfterAcknowledgement(
             R213NativeSprintBridge.Ack acknowledged) {
         checkOwner();
+        if(sourceControlEnabled)
+            throw new IllegalStateException(
+                "R420 source-controls forbid unsourced world publication");
         if(acknowledged==null ||
            !"Anti Debuff".equals(acknowledged.module) ||
            acknowledged.generation!=generation ||
