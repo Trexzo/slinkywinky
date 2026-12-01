@@ -36,6 +36,14 @@ ANCHORS = {
     0x28995: bytes.fromhex("4f8b440148"),
     0x28920: bytes.fromhex("4889f9"),
     0x28923: bytes.fromhex("ffd0"),
+    0x8201: bytes.fromhex("c745b010000000"),  # original event 16 producer
+    0x8221: bytes.fromhex("e85a020200"),      # generic dispatch event 16
+    0x8229: bytes.fromhex("e892180200"),      # intervening stage
+    0x822e: bytes.fromhex("c745b011000000"),  # original event 17 producer
+    0x823b: bytes.fromhex("e840020200"),      # generic dispatch event 17
+    0x824b: bytes.fromhex("e870c60100"),      # native stage before event 18
+    0x8250: bytes.fromhex("c745b012000000"),  # original event 18 producer
+    0x825d: bytes.fromhex("e81e020200"),      # generic dispatch event 18
 }
 
 def require(ok, reason):
@@ -75,6 +83,9 @@ def verify(text, data, exact=True):
         "candidate_text_sha256": TEXT_SHA,
         "candidate_data_sha256": DATA_SHA,
         "source_binary_static_routing_verified": True,
+        "candidate_native_event_16_17_18_producer_sequence_verified": True,
+        "candidate_event18_producer_rva": hex(0x8250),
+        "candidate_event18_dispatch_call_rva": hex(0x825d),
         "original_java_event18_producer_and_tick_phase_verified": False,
         "standalone_injector_verified": False,
     }
