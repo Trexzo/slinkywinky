@@ -1,0 +1,39 @@
+name: R422 candidate Anti Debuff static provenance verifier
+
+on:
+  push:
+    branches:
+      - integration/r395-gui-gameplay-staging
+    paths:
+      - '.github/workflows/r422-candidate-anti-debuff-static.yml'
+      - 'tools/verify_r422_candidate_anti_debuff.py'
+      - 'docs/R422_DECRYPTED_ANTI_DEBUFF_BINARY_PROVENANCE.md'
+  pull_request:
+    paths:
+      - 'tools/verify_r422_candidate_anti_debuff.py'
+      - '.github/workflows/r422-candidate-anti-debuff-static.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r422-static-candidate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parser-negatives:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify static candidate parser fails closed on forged callsites
+        run: python3 tools/verify_r422_candidate_anti_debuff.py --selftest
+      - name: Confirm proprietary candidate DLL not present in the checkout
+        shell: bash
+        run: |
+          if [ -f "decrypted files/slinky.dll" ] || [ -f "slinky.dll" ]; then
+            echo "R422 refused published candidate proprietary binary"
+            exit 1
+          fi
+          echo "R422_NO_CANDIDATE_BINARY_REDISTRIBUTION_PASS"
