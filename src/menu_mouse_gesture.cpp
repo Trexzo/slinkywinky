@@ -73,10 +73,28 @@ static bool same_range_track(const MenuHit& press,
            press.catalog_index==next.catalog_index &&
            press.control_index==next.control_index;
 }
+// R428: a frame translated/faded by the optional visual clock has
+// different painted geometry from hit_test_menu's stationary coordinates.
+// Enforce the same settled-only input rule inside the gesture model, not
+// only in the desktop WGL preview's window procedure.
+static bool stationary_motion(const MenuRenderFrame& frame) noexcept {
+    if(!frame.visual_motion)return true;
+    const auto& motion=*frame.visual_motion;
+    return motion.settled &&
+           motion.tab_position==
+               static_cast<float>(static_cast<unsigned>(frame.tab)) &&
+           motion.page_offset_y==0.0f &&
+           motion.opening_offset_y==0.0f &&
+           motion.page_opacity==1.0f &&
+           motion.opening_opacity==1.0f;
+}
 bool MenuMouseGesture::equivalent_frame(
     const MenuRenderFrame& frame,MenuPanelMode mode) const noexcept {
     if(!active_ || active_->mode!=mode)return false;
     const auto& original=active_->frame;
+    if(!stationary_motion(frame) || !stationary_motion(original) ||
+       frame.visual_motion.has_value()!=original.visual_motion.has_value())
+        return false;
     // R148: a numeric press may change ONLY its own temporary display
     // value while captured. All other UI mutations still invalidate the
     // gesture, including settings, hover identity, layout and modal state.
@@ -168,7 +186,7 @@ bool MenuMouseGesture::press(
     if(!owner_thread())return false;
     // A second down while the button is already held is never a click.
     if(active_) {active_.reset();return false;}
-    if(!foreground)return false;
+    if(!foreground || !stationary_motion(frame))return false;
     const auto hit=hit_test_menu(frame,mode,x,y);
     if(!hit)return false;
     active_=Press{frame,*hit,mode,monotonic_ms};

@@ -3,6 +3,7 @@
 #include "slinkywinky/menu_profile.hpp"
 #include "slinkywinky/menu_visual_geometry.hpp"
 #include "slinkywinky/menu_expander_geometry.hpp"
+#include "slinkywinky/menu_visual_motion.hpp"
 #include <atomic>
 #include <cmath>
 #include <stdexcept>
@@ -42,6 +43,32 @@ void all_modes(MenuPanelMode mode) {
     CHECK(!gate.set_double_click_window(0));
     CHECK(!gate.set_double_click_window(5001));
     CHECK(gate.set_double_click_window(500));
+    // R428: direct gesture callers cannot click through the optional
+    // opening/page translation, regardless of desktop WGL message gating.
+    auto moving=*frame;
+    moving.visual_motion=MenuVisualMotion{};
+    moving.visual_motion->settled=false;
+    moving.visual_motion->opening_offset_y=-20.0f;
+    moving.visual_motion->opening_opacity=0.5f;
+    CHECK(!gate.press(moving,mode,toggle.x,toggle.y,90,true));
+    CHECK(!gate.pending());
+    auto forgedSettled=moving;
+    forgedSettled.visual_motion->settled=true;
+    CHECK(!gate.press(forgedSettled,mode,toggle.x,toggle.y,90,true));
+    CHECK(gate.press(*frame,mode,toggle.x,toggle.y,91,true));
+    CHECK(!gate.release(moving,mode,toggle.x,toggle.y,92,true));
+    CHECK(!gate.pending());
+    CHECK(gate.press(*frame,mode,toggle.x,toggle.y,93,true));
+    CHECK(!gate.move(moving,mode,toggle.x,toggle.y,true));
+    CHECK(!gate.release(*frame,mode,toggle.x,toggle.y,94,true));
+    // The fully settled visual frame preserves ordinary click behavior.
+    auto stationary=*frame;
+    stationary.visual_motion=MenuVisualMotion{};
+    MenuMouseGesture settledGate;
+    CHECK(settledGate.press(stationary,mode,toggle.x,toggle.y,95,true));
+    CHECK(settledGate.release(stationary,mode,toggle.x,toggle.y,96,true));
+    CHECK(settledGate.press(*frame,mode,toggle.x,toggle.y,97,true));
+    CHECK(!settledGate.release(*frame,mode,toggle.x,toggle.y,98,true));
     CHECK(!gate.press(*frame,mode,toggle.x,toggle.y,90,false));
     CHECK(!gate.pending());
     CHECK(!gate.press(*frame,mode,outside.x,outside.y,91,true));

@@ -182,7 +182,7 @@ static void r427_world_transition_fixture() {
     CHECK(allowed.view().phase==GuiModuleControlPhase::Acknowledged);
     CHECK(!allowed.view().last_confirmed_active);
     CHECK(fresh.latest() && fresh.latest()->world_generation==0u);
-    std::cout<<"R427_GUI_REQUEST_WORLD_GENERATION_FENCE_PASS\\n";
+    std::cout<<"R427_GUI_REQUEST_WORLD_GENERATION_FENCE_PASS\n";
 }
 
 int main() {
