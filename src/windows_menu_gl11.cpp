@@ -753,6 +753,14 @@ bool draw_menu_gl11(const MenuRenderFrame& frame,
             round_rect(left,y,3.0f,rect.height,1.5f);
         }
         const bool supported=module_has_profile_setting(item.catalog_index);
+        // R399: the native requested bit is a separate, source-published
+        // render receipt. This does not grant local profile write authority.
+        const auto nativeOwner=std::find_if(
+            frame.native_owner_paint.begin(),frame.native_owner_paint.end(),
+            [&item](const MenuNativeOwnerPaint& state){
+                return state.catalog_index==item.catalog_index;
+            });
+        const bool nativePainted=nativeOwner!=frame.native_owner_paint.end();
         const bool hasReferenceSettings=recovered_widget_count(item.title)>0;
         const bool expandHovered=frame.control_motion &&
             frame.control_motion->hovered_expand==item.catalog_index &&
@@ -804,7 +812,8 @@ bool draw_menu_gl11(const MenuRenderFrame& frame,
             item.title!="Weapons" && item.title!="Friends" &&
             item.title!="Teams";
         if(hasSwitch) {
-            const bool active=supported&&item.preview_enabled;
+            const bool active=nativePainted ?
+                nativeOwner->requested_enabled : (supported&&item.preview_enabled);
             const float toggleX=right-menu_card_inner_padding-
                                 menu_switch_width;
             const float toggleY=y+menu_card_inner_padding;
