@@ -26,8 +26,11 @@ compileJava.options.encoding = 'UTF-8'
 // normal builds and normal Forge mod loading remain inert.
 def mouseAutoProof = System.getenv('SLINKYWINKY_R215_SOURCE_MOUSE_TEST') == '1'
 def mouseManualProof = System.getenv('SLINKYWINKY_R215_MANUAL_MOUSE') == '1'
+// R401 is disabled in every normal build. It requires the exact JNI owner,
+// temporary Minecraft title-screen directory, and explicit source opt-in.
+def fourAutoProof = System.getenv('SLINKYWINKY_R401_FOUR_GUI_AUTO_TEST') == '1'
 def gl11Proof = System.getenv('SLINKYWINKY_R214_GL11_TEST') == '1' || mouseAutoProof || mouseManualProof
-def nativeProof = System.getenv('SLINKYWINKY_R213_NATIVE_TEST') == '1' || gl11Proof
+def nativeProof = System.getenv('SLINKYWINKY_R213_NATIVE_TEST') == '1' || gl11Proof || fourAutoProof
 def autoProof = System.getenv('SLINKYWINKY_R212_GUI_AUTO_TEST') == '1' || (nativeProof && !mouseManualProof)
 def nativeDllDir = null
 def gl11DllDir = null
@@ -46,6 +49,8 @@ if (gl11Proof) {
         throw new GradleException('R214 requires Chat 1 native GL11 bridge DLL, not a mock')
 }
 def manualProof = System.getenv('SLINKYWINKY_R212_GUI_MANUAL_TEST') == '1' || mouseManualProof
+if (fourAutoProof && (manualProof || gl11Proof || mouseAutoProof))
+    throw new GradleException('R401 four-GUI-native proof cannot share manual/GL11/mouse modes')
 if (mouseAutoProof && mouseManualProof)
     throw new GradleException('R215 requires either scripted or manual input, not both')
 if (autoProof && manualProof)
@@ -65,6 +70,7 @@ if (autoProof || manualProof) {
             systemProperty 'slinkywinky.r214NativeGuiOverlay',gl11Proof.toString()
             systemProperty 'slinkywinky.r215SourceMouseAuto',mouseAutoProof.toString()
             systemProperty 'slinkywinky.r215SourceMouseManual',mouseManualProof.toString()
+            systemProperty 'slinkywinky.r401FourNativeGuiAutoProof',fourAutoProof.toString()
             if (nativeProof) systemProperty 'java.library.path',
                 nativeDllDir + (gl11Proof ? File.pathSeparator + gl11DllDir : '')
             systemProperty 'java.awt.headless','false'
