@@ -1,4 +1,4 @@
-name: R395 staged GUI plus gameplay semantic integration
+name: R396 audited GUI + gameplay artifact-only integration
 
 on:
   push:
@@ -36,7 +36,10 @@ jobs:
           test "$gui" = "792967ef990f6798d79a12f7a7abd32340cf85b7"
           git diff --quiet
           git diff --cached --quiet
-          test -z "$(git ls-remote --heads origin refs/heads/integration/r395-gui-gameplay-staging)"
+          # An independently maintained R410 staging branch may already exist.
+          # This job only builds a review artifact and must never overwrite it.
+          existing_stage="$(git ls-remote --heads origin refs/heads/integration/r395-gui-gameplay-staging | cut -f1)"
+          echo "R396_EXISTING_STAGING_REF=${existing_stage:-absent}"
           echo "R395_PINNED_GUI_SHA_PASS=$gui"
 
       - name: Merge in TEMP, verify source SHA and reconcile all eight hunks
@@ -173,7 +176,7 @@ jobs:
             {
               echo "R395_HEAD=$(git -C "$stage" rev-parse HEAD)"
               git -C "$stage" show --no-patch --format='R395_PARENTS=%P'
-              echo 'R395_SCOPE=SEPARATE_STAGING_BRANCH_ONLY'
+              echo 'R396_SCOPE=ISOLATED_REVIEW_ARTIFACT_ONLY'
               echo 'R395_ORIGINAL_PR1_PR2_UNMODIFIED=true'
               echo 'R395_ORIGINAL_CLIENT_FULL_PARITY=NOT_VERIFIED'
             } > "${RUNNER_TEMP}/r395-merge-receipt.txt"
