@@ -31,6 +31,14 @@ def mouseManualProof = System.getenv('SLINKYWINKY_R215_MANUAL_MOUSE') == '1'
 def fourAutoProof = System.getenv('SLINKYWINKY_R401_FOUR_GUI_AUTO_TEST') == '1'
 // R405 is a separate, test-only C++ GL11 DLL with no production injector.
 def fourGl11Proof = System.getenv('SLINKYWINKY_R405_FOUR_GL11_TEST') == '1'
+// R416: cannot be enabled by an ordinary local Forge build. Real GL11
+// source-owned GUI and both JNI DLLs must be active in a disposable CI VM.
+def r416WorldProof = System.getenv('SLINKYWINKY_R416_GUI_WORLD_ANTIDEBUFF_TEST') == '1'
+if (r416WorldProof && (
+        System.getenv('GITHUB_ACTIONS') != 'true' ||
+        !fourAutoProof || !fourGl11Proof ||
+        System.getenv('SLINKYWINKY_R213_NATIVE_TEST') != '1'))
+    throw new GradleException('R416 requires exclusive CI-only real JNI/GL11 admission')
 if (fourGl11Proof && !fourAutoProof)
     throw new GradleException('R405 requires explicit R401 isolated four-GUI automation')
 def gl11Proof = System.getenv('SLINKYWINKY_R214_GL11_TEST') == '1' || mouseAutoProof || mouseManualProof
@@ -91,6 +99,7 @@ if (autoProof || manualProof) {
             systemProperty 'slinkywinky.r215SourceMouseManual',mouseManualProof.toString()
             systemProperty 'slinkywinky.r401FourNativeGuiAutoProof',fourAutoProof.toString()
             systemProperty 'slinkywinky.r405FourNativeGl11',fourGl11Proof.toString()
+            systemProperty 'slinkywinky.r416GuiWorldAntiDebuffTrial',r416WorldProof.toString()
             if (nativeProof) systemProperty 'java.library.path',
                 nativeDllDir + (gl11Proof ? File.pathSeparator + gl11DllDir : '') +
                 (fourGl11Proof ? File.pathSeparator + fourGl11DllDir : '')
