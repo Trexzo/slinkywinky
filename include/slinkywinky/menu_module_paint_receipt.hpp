@@ -7,6 +7,8 @@
 #include "slinkywinky/module_arraylist.hpp"
 #include <cstdint>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace slinkywinky {
 
