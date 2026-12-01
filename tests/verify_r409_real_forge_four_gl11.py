@@ -12,6 +12,7 @@ import sys
 
 NAMES=("No Jump Delay","No Slow","Sprint","Anti Debuff")
 START="R401_REAL_FORGE189_FOUR_NATIVE_GUIScreen_OPEN"
+FOCUS="R411_SOURCE_FOCUS_LOSS_STALE_RELEASE_REFUSED_PASS "
 ACK="R405_REAL_MINECRAFT_GUIScreen_GL11_NATIVE_ACK "
 PASS="R405_REAL_FORGE189_GL11_PAIRED_FOUR_NATIVE_SWITCH_PASS"
 STOP="R401_ISOLATED_CLIENT_CLEAN_SHUTDOWN"
@@ -20,7 +21,7 @@ ACK_RE=re.compile(
     r"id=(\d+) canonical=(No Jump Delay|No Slow|Sprint|Anti Debuff) "
     r"requested=(true|false) active=(true|false) source=painted"
 )
-REQUIRED=(START,PASS,STOP)
+REQUIRED=(START,FOCUS,PASS,STOP)
 DANGEROUS=(
     "R405 native painted identity/ordering mismatch",
     "R405 source ACK publication drift",
@@ -41,8 +42,8 @@ def validate(log):
     for marker in REQUIRED:
         if log.count(marker)!=1:
             raise ValueError("R409 marker must occur exactly once: "+marker)
-    begin,passed,shutdown=[log.index(v) for v in REQUIRED]
-    if not begin<passed<shutdown:
+    begin,focus,passed,shutdown=[log.index(v) for v in REQUIRED]
+    if not begin<focus<passed<shutdown:
         raise ValueError("R409 GUI lifecycle markers out of order")
     if "R212GuiOffline" not in log or "slinkyguiinputproof" not in log:
         raise ValueError("R409 wrong Minecraft account or test mod")
@@ -51,7 +52,14 @@ def validate(log):
     receipts=list(ACK_RE.finditer(log))
     if len(receipts)!=8 or log.count(ACK)!=8:
         raise ValueError("R409 must contain exactly 8 source-owner JNI acknowledgements")
-    last=begin
+    focus_line=next((line for line in log.splitlines() if FOCUS in line),"")
+    for term in (
+        "held_cancel=1","inactive_down_denied=1",
+        "stale_up_denied=2","native_ack_added=0",
+    ):
+        if term not in focus_line:
+            raise ValueError("R411 missing lost-focus native-owner denial: "+term)
+    last=focus
     for i,rec in enumerate(receipts):
         seq,canonical,requested,active=rec.groups()
         expected=(str(i+1),NAMES[i%4],
@@ -80,6 +88,8 @@ def fixture():
         "user=R212GuiOffline",
         "mod=slinkyguiinputproof",
         START,
+        FOCUS+"held_cancel=1 inactive_down_denied=1 "+
+        "stale_up_denied=2 native_ack_added=0",
     ]
     for i in range(8):
         rows.append(
@@ -100,6 +110,14 @@ def selftest():
     assert validate(ok).endswith("_PASS")
     cases=[
         ok.replace(START,"R409_MISSING_OPEN"),
+        ok.replace(FOCUS,"R411_MISSING_FOCUS_REVOKE"),
+        ok.replace("held_cancel=1","held_cancel=0"),
+        ok.replace("inactive_down_denied=1","inactive_down_denied=0"),
+        ok.replace("stale_up_denied=2","stale_up_denied=1"),
+        ok.replace("native_ack_added=0","native_ack_added=1"),
+        ok.replace(FOCUS+"held_cancel=1",ACK+
+                   "id=1 canonical=No Jump Delay requested=true "+
+                   "active=false source=painted\\n"+FOCUS+"held_cancel=1"),
         ok.replace(PASS,"R409_MISSING_PASS"),
         ok.replace(STOP,"R409_MISSING_EXIT"),
         ok.replace("R212GuiOffline","R409UnknownAccount"),
