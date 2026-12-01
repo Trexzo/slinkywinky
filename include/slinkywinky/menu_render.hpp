@@ -17,11 +17,15 @@ class MenuNavigation;
 // owner. Distinct from preview_enabled: never grants a gameplay action.
 struct MenuNativeOwnerPaint {
     std::size_t catalog_index=0;
+    std::uint64_t source_sequence=0;
+    std::uint64_t world_generation=0;
     bool requested_enabled=false;
 };
 inline bool operator==(const MenuNativeOwnerPaint& a,
                        const MenuNativeOwnerPaint& b) noexcept {
     return a.catalog_index==b.catalog_index &&
+           a.source_sequence==b.source_sequence &&
+           a.world_generation==b.world_generation &&
            a.requested_enabled==b.requested_enabled;
 }
 inline bool operator!=(const MenuNativeOwnerPaint& a,
