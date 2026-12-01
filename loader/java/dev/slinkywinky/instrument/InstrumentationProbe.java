@@ -320,7 +320,9 @@ public final class InstrumentationProbe {
                     }
                 }
             }
-        }
+            // R396: source event8 observation belongs to the SAME admitted
+            // original-client tick try block. It must not close that block
+            // ahead of its fail-closed catch and lifecycle cleanup.
             if(nativeOk) {
                 if(event8Observation==null)
                     event8Observation=new R258Event8ReadOnlyObservation();
