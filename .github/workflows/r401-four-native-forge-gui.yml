@@ -45,7 +45,7 @@ jobs:
           grep -Fq 'mc.theWorld!=null' "$proof"
           grep -Fq 'R212GuiOffline' "$proof"
           grep -Fq 'R401_SEQUENCE' "$proof"
-          grep -Fq 'source=clazz.newInstance()' "$owner"
+          grep -Fq 'loaded=clazz.newInstance()' "$owner"
           grep -Fq 'nativeModuleControlState' java/dev/slinkywinky/SprintObservationProbe.java
           grep -Fq 'SLINKYWINKY_R401_FOUR_GUI_AUTO_TEST' "$gradle"
           grep -Fq 'fourAutoProof && (manualProof || gl11Proof || mouseAutoProof)' "$gradle"
