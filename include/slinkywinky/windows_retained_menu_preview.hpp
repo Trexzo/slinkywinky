@@ -51,6 +51,11 @@ public:
         HGLRC context,HDC dc,unsigned width,unsigned height,
         const ModuleArrayListFeed& feed,std::string_view canonical,
         std::uint64_t expected_source_sequence);
+    // R402: apply the same source epoch to all visible native-owner switches.
+    bool draw_all_from_native_feed(
+        HGLRC context,HDC dc,unsigned width,unsigned height,
+        const ModuleArrayListFeed& feed,
+        std::uint64_t expected_source_sequence);
     bool apply(MenuNavAction action);
     // R210: opt-in source-focused request only, after a separately admitted
     // exclusive GUI gesture; never called by passive original input hooks.
