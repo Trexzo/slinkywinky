@@ -175,6 +175,49 @@ public final class R213NativeSprintBridge implements AutoCloseable {
         return next;
     }
 
+    // R418: the first genuinely in-world GuiScreen control request.
+    // The title-screen request ABI intentionally keeps its generation=0
+    // rule. This separate CI-only entry uses that SAME SprintObservationProbe
+    // JNI session, and native state is read back with a positive world epoch.
+    private Ack readWorld(long id,String canonical,long generation) {
+        final SprintObservationProbe.ControlState nativeState=
+            ((SprintObservationProbe)source).moduleState(canonical);
+        if(nativeState==null || !canonical.equals(nativeState.moduleName) ||
+           nativeState.worldGeneration!=generation ||
+           nativeState.activeInWorld!=nativeState.requestedEnabled)
+            throw new IllegalStateException(
+                "R418 stale or unacknowledged world owner generation");
+        return new Ack(id,canonical,nativeState.requestedEnabled,
+            nativeState.activeInWorld,nativeState.settingsOverride,
+            nativeState.worldGeneration);
+    }
+
+    public synchronized Ack requestWorld(
+            long id,String canonical,boolean target,long generation) {
+        checkOwner();
+        if(!"true".equals(System.getenv("GITHUB_ACTIONS")) ||
+           !Boolean.getBoolean("slinkywinky.r416GuiWorldAntiDebuffTrial") ||
+           !Boolean.getBoolean("slinkywinky.r418InWorldGuiTrial") ||
+           ! "Anti Debuff".equals(canonical) || generation<=0 ||
+           id<=0 || lastId==Long.MAX_VALUE || id!=lastId+1 ||
+           !(source instanceof SprintObservationProbe))
+            throw new IllegalStateException(
+                "R418 rejected foreign or out-of-order in-world GUI request");
+        final Ack acknowledgedPreviously=acknowledgedByModule.get(canonical);
+        final Ack before=readWorld(lastId,canonical,generation);
+        if(acknowledgedPreviously==null ||
+           acknowledgedPreviously.requested!=before.requested ||
+           before.requested==target)
+            throw new IllegalStateException("R418 unowned/duplicate world GUI state");
+        ((SprintObservationProbe)source).setModuleEnabled(canonical,target);
+        final Ack after=readWorld(id,canonical,generation);
+        if(after.requested!=target || after.active!=target)
+            throw new IllegalStateException("R418 native world toggle not acknowledged");
+        lastId=id;
+        acknowledgedByModule.put(canonical,after);
+        return after;
+    }
+
     /** Preserve legacy R213 Sprint-only GL11 JNI compatibility. */
     public synchronized Ack snapshot() {return snapshot(SPRINT);}
 
@@ -187,7 +230,11 @@ public final class R213NativeSprintBridge implements AutoCloseable {
         checkOwner();
         if(!Boolean.getBoolean("slinkywinky.r416GuiWorldAntiDebuffTrial") ||
            !"true".equals(System.getenv("GITHUB_ACTIONS")) ||
-           !acknowledgedByModule.get("Anti Debuff").requested ||
+           // R418 keeps the same owner lease after an explicitly
+           // acknowledged in-world OFF request, so the subsequent
+           // refused event can be checked without reopening JNI.
+           (!acknowledgedByModule.get("Anti Debuff").requested &&
+            !Boolean.getBoolean("slinkywinky.r418InWorldGuiTrial")) ||
            ! (source instanceof SprintObservationProbe))
             throw new IllegalStateException("R416 same-session world lease refused");
         return (SprintObservationProbe)source;
