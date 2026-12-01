@@ -1,5 +1,6 @@
 package dev.slinkywinky.forgegui;
 
+import dev.slinkywinky.SprintObservationProbe;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -176,6 +177,21 @@ public final class R213NativeSprintBridge implements AutoCloseable {
 
     /** Preserve legacy R213 Sprint-only GL11 JNI compatibility. */
     public synchronized Ack snapshot() {return snapshot(SPRINT);}
+
+    // R416: exclusively for the TEMP-only actual Forge world trial.
+    // Return the SAME underlying first-party JNI session selected by a
+    // real painted GuiScreen toggle. Never create a second owner/probe.
+    // Once world observation begins, R213's title-screen-only snapshot()
+    // methods MUST NOT be called (they require generation=0).
+    public synchronized SprintObservationProbe retainedLocalWorldSession() {
+        checkOwner();
+        if(!Boolean.getBoolean("slinkywinky.r416GuiWorldAntiDebuffTrial") ||
+           !"true".equals(System.getenv("GITHUB_ACTIONS")) ||
+           !acknowledgedByModule.get("Anti Debuff").requested ||
+           ! (source instanceof SprintObservationProbe))
+            throw new IllegalStateException("R416 same-session world lease refused");
+        return (SprintObservationProbe)source;
+    }
 
     public synchronized Ack[] expandedSnapshot() {
         checkOwner();
