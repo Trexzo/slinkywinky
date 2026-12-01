@@ -24,9 +24,13 @@ MARKERS=(
     "R416_UNPERMITTED_WORLD_ACTION_DENIED_PASS",
     WORLD+"id=2 canonical=Anti Debuff requested=false active=false "
         "generation=1 source=vanilla_gui",
+    "R418_CLOSED_WORLD_GUI_STALE_MOUSE_DENIED_PASS id=2",
     "R418_IN_WORLD_GUI_DISABLED_ACTION_DENIED_PASS",
+    "R418_DUPLICATE_OR_FOREIGN_WORLD_REQUESTS_DENIED_PASS "
+        "reused_id=2 foreign=Sprint native_state=OFF",
     WORLD+"id=3 canonical=Anti Debuff requested=true active=true "
         "generation=1 source=vanilla_gui",
+    "R418_CLOSED_WORLD_GUI_STALE_MOUSE_DENIED_PASS id=3",
     "R418_IN_WORLD_GUI_REENABLED_REAL_FIELDS_PASS "
         "jni_owner=same generation=1 event18=SIMULATED",
     "R418_IN_WORLD_GUI_SAME_NATIVE_OWNER_PASS "
@@ -87,7 +91,7 @@ def selftest():
         cases.append(ok.replace(mark,"INVALID_R418_SOURCE"))
         cases.append(ok.replace(mark,mark+"\n"+mark))
     cases.extend([
-        ok.replace(MARKERS[9],MARKERS[11]),
+        ok.replace(MARKERS[9],MARKERS[13]),
         ok.replace("generation=1 source=vanilla_gui","generation=0 source=vanilla_gui"),
         ok.replace("source=vanilla_gui","source=preview"),
         ok.replace("id=3 canonical=Anti Debuff","id=2 canonical=Anti Debuff"),
