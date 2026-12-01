@@ -38,7 +38,8 @@ bool GuiModuleControlHandoff::request_focused_toggle(
     const std::string_view selected=catalog[*focus].name;
     // R263: capability is distinct from native registration and from
     // actual acknowledged gameplay activation. This does not widen the
-    // three native owner/JNI and three OFFLINE-only policy request gates.
+    // four JNI-backed native and three OFFLINE-only policy request gates.
+    // The pinned R246 wire snapshot remains three rows, not four.
     if(!module_control_request_supported(module_control_capability(selected)))
         return false;
     // A snapshot may be read off the module owner, but cannot be forged
