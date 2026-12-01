@@ -77,6 +77,12 @@ jobs:
           $tempRoot=[System.IO.Path]::GetFullPath($env:TEMP)
           $game=Join-Path $tempRoot ("slinkywinky-r212-gui-r409-"+$env:GITHUB_RUN_ID)
           New-Item -ItemType Directory -Force -Path $game | Out-Null
+          # R412: the hosted Windows VM exposes only the Microsoft software
+          # pixel format. LWJGL 2 rejects it by default. Allow it ONLY for
+          # this disposable, no-world acceptance JVM; no system DLL swaps,
+          # native graphics driver installation, or player-client changes.
+          $env:JAVA_TOOL_OPTIONS='-Dorg.lwjgl.opengl.Display.allowSoftwareOpenGL=true'
+          Write-Host 'R412_TEST_ONLY_SOFTWARE_OPENGL_OPT_IN'
           $env:SLINKYWINKY_R401_FOUR_GUI_AUTO_TEST='1'
           $env:SLINKYWINKY_R405_FOUR_GL11_TEST='1'
           $env:SLINKYWINKY_R213_NATIVE_TEST='1'
