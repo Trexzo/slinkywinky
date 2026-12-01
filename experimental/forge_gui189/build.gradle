@@ -67,10 +67,18 @@ if (mouseAutoProof && mouseManualProof)
 if (autoProof && manualProof)
     throw new GradleException('Choose only one R212 GUI proof mode')
 if (autoProof || manualProof) {
+    // R409: Windows CI may use D:\\a\\_temp instead of a folder literally
+    // named "Temp". Verify the SAME Java runtime's canonical temp directory
+    // as the game-side R212 gate, not a fragile substring in the path.
     def isolated = System.getenv('SLINKYWINKY_R212_GUI_GAME_DIR')
-    if (!isolated || !isolated.replace('\\','/').toLowerCase().contains('/temp/slinkywinky-r212-gui-'))
-        throw new GradleException('R212 requires a uniquely named TEMP-only game directory')
-    minecraft.runDir = isolated
+    if (!isolated)
+        throw new GradleException('R212 explicit isolated game directory absent')
+    def approvedTemp = new File(System.getProperty('java.io.tmpdir')).canonicalFile
+    def isolatedPath = new File(isolated).canonicalFile
+    if (isolatedPath.parentFile != approvedTemp ||
+        !(isolatedPath.name ==~ /slinkywinky-r212-gui-[A-Za-z0-9._-]{8,}/))
+        throw new GradleException('R212 requires a uniquely named Java TEMP-only direct child')
+    minecraft.runDir = isolatedPath.absolutePath
     afterEvaluate {
         runClient {
             args '--username','R212GuiOffline'
