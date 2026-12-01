@@ -47,6 +47,12 @@ def r418WorldProof = System.getenv('SLINKYWINKY_R418_IN_WORLD_GUI_TEST') == '1'
 if (r418WorldProof && (
         !r416WorldProof || System.getenv('GITHUB_ACTIONS') != 'true'))
     throw new GradleException('R418 requires R416 and exclusive GitHub CI')
+// R419: add only a read-only source-fed GL11 display in the exact world
+// accepted by R418. Without this separate CI opt-in it is never loaded.
+def r419WorldGl11Proof = System.getenv('SLINKYWINKY_R419_WORLD_GL11_TEST') == '1'
+if (r419WorldGl11Proof && (!r418WorldProof || !fourGl11Proof ||
+        System.getenv('GITHUB_ACTIONS') != 'true'))
+    throw new GradleException('R419 world GL11 requires both prior native JNI receipts')
 if (r416WorldProof && (
         System.getenv('GITHUB_ACTIONS') != 'true' ||
         !fourAutoProof || !fourGl11Proof ||
@@ -114,6 +120,7 @@ if (autoProof || manualProof) {
             systemProperty 'slinkywinky.r405FourNativeGl11',fourGl11Proof.toString()
             systemProperty 'slinkywinky.r416GuiWorldAntiDebuffTrial',r416WorldProof.toString()
             systemProperty 'slinkywinky.r418InWorldGuiTrial',r418WorldProof.toString()
+            systemProperty 'slinkywinky.r419WorldNativeGl11',r419WorldGl11Proof.toString()
             if (nativeProof) systemProperty 'java.library.path',
                 nativeDllDir + (gl11Proof ? File.pathSeparator + gl11DllDir : '') +
                 (fourGl11Proof ? File.pathSeparator + fourGl11DllDir : '')
