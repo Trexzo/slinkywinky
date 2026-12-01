@@ -1,5 +1,7 @@
 package dev.slinkywinky;
 
+import dev.slinkywinky.forgegui.R213NativeSprintBridge;
+
 /** R204 read-only Java 8 JNI roundtrip: no Minecraft classes required. */
 public final class SprintObservationProbeSmoke {
     private static void check(boolean ok, String why) {
@@ -476,6 +478,78 @@ public final class SprintObservationProbeSmoke {
         System.out.println("R393_JAVA8_NATIVE_SOURCE_RECEIPT_TO_FIELDS_PASS " +
             "native_source_event18=1 replay_denied=1 owner=1 " +
             "disabled=1 same_thread=1 local_gate=1 original_hook=UNVERIFIED");
+
+        // R397: same real first-party JNI, through the actual Forge GUI
+        // Java owner adapter. The title-screen fixture has no game world.
+        System.setProperty("slinkywinky.r213NativeSprintBridge","true");
+        final R213NativeSprintBridge gui=new R213NativeSprintBridge();
+        R213NativeSprintBridge.Ack[] initial=gui.expandedSnapshot();
+        String[] controlled=R213NativeSprintBridge.controlledNames();
+        check(initial.length==4 && controlled.length==4,
+              "R397 expanded native GUI roster missing owner");
+        for(int i=0;i<initial.length;i++)
+            check(controlled[i].equals(initial[i].module) &&
+                  !initial[i].requested && !initial[i].active &&
+                  initial[i].id==0 && initial[i].generation==0,
+                  "R397 native startup falsely acknowledged a module");
+
+        R213NativeSprintBridge.Ack ack=
+            gui.request(1,"Anti Debuff",true);
+        check(ack.id==1 && "Anti Debuff".equals(ack.module) &&
+              ack.requested && !ack.active &&
+              gui.snapshot("Anti Debuff").requested &&
+              !gui.snapshot().requested,
+              "R397 Anti Debuff GUI request was not acknowledged by JNI");
+        boolean refused=false;
+        try{gui.request(1,"Anti Debuff",false);}
+        catch(IllegalArgumentException expected){refused=true;}
+        check(refused && gui.snapshot("Anti Debuff").requested,
+              "R397 replayed GUI request altered native state");
+        refused=false;
+        try{gui.request(2,"Ghost Hand",true);}
+        catch(IllegalArgumentException expected){refused=true;}
+        check(refused && gui.snapshot("Anti Debuff").requested,
+              "R397 preview-only GUI control became native action");
+
+        ack=gui.request(2,"No Jump Delay",true);
+        check(ack.id==2 && ack.requested && !ack.active,
+              "R397 No Jump Delay JNI request denied");
+        ack=gui.request(3,"No Slow",true);
+        check(ack.id==3 && ack.requested && !ack.active,
+              "R397 No Slow JNI request denied");
+        ack=gui.request(4,"Sprint",true);
+        check(ack.id==4 && ack.requested && !ack.active &&
+              gui.snapshot().id==4,
+              "R397 legacy Sprint GL11 acknowledgement ABI regressed");
+        ack=gui.request(5,"Sprint",false);
+        check(!ack.requested && gui.snapshot().id==5,
+              "R397 native Sprint disable acknowledgement regressed");
+        ack=gui.request(6,"Anti Debuff",false);
+        check(!ack.requested && !gui.snapshot("Anti Debuff").requested,
+              "R397 Anti Debuff native disable acknowledgement denied");
+        ack=gui.request(7,"No Slow",false);
+        check(!ack.requested,"R397 No Slow disable denied");
+        ack=gui.request(8,"No Jump Delay",false);
+        check(!ack.requested,"R397 No Jump Delay disable denied");
+        for(R213NativeSprintBridge.Ack current:gui.expandedSnapshot())
+            check(!current.requested && !current.active,
+                  "R397 native disabled state drift");
+
+        final boolean[] foreignDenied={false};
+        Thread foreignGui=new Thread(() -> {
+            try{gui.snapshot("Anti Debuff");}
+            catch(IllegalStateException expected){foreignDenied[0]=true;}
+        });
+        foreignGui.start();foreignGui.join();
+        check(foreignDenied[0],"R397 foreign owner read admitted");
+        gui.close();
+        refused=false;
+        try{gui.snapshot();}
+        catch(IllegalStateException expected){refused=true;}
+        check(refused,"R397 closed GUI owner returned native state");
+        System.out.println("R397_JAVA8_FOUR_NATIVE_GUI_OWNER_ACK_PASS " +
+            "registered=4 genuine_jni=1 request_replay_denied=1 " +
+            "preview_denied=1 disable=1 owner_thread=1 gameplay_writes=0");
 
         // R224: same owner, same native session and admitted world
         // generation. This is a pure Strafe decision, never a game action.
