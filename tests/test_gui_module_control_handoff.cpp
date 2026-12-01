@@ -279,6 +279,6 @@ int main() {
     CHECK(unsupportedControl.view().phase==GuiModuleControlPhase::Idle);
     std::cout<<"R245_THREE_MODULE_SOURCE_GUI_REQUEST_AND_ACK_PASS\n";
     r397_anti_debuff_native_gui_request_fixture();
-    std::cout<<"R397_ANTI_DEBUFF_REAL_GUI_REQUEST_ACK_PASS\\n";
+    std::cout<<"R397_ANTI_DEBUFF_REAL_GUI_REQUEST_ACK_PASS\n";
     std::cout<<"R245_OTHER_MODULES_REMAIN_PREVIEW_ONLY_PASS\n";
 }
