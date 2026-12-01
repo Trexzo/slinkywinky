@@ -21,6 +21,13 @@ minecraft {
     makeObfSourceJar = false
 }
 compileJava.options.encoding = 'UTF-8'
+// R416: the shared first-party Java types are now referenced directly by
+// the GUI-to-world fixture. Compile their Java 8 bytecode in ALL build modes
+// so ordinary Forge compileJava stays valid. No JNI DLL is loaded unless the
+// existing explicit native opt-in and TEMP-only test gates are both set.
+// Keep executable smoke mains out of the preview mod artifact.
+sourceSets.main.java.srcDir('../../java')
+sourceSets.main.java.exclude('**/NativeSmoke.java','**/HostSmoke.java')
 
 // The acceptance profile can only be enabled by an explicit process env;
 // normal builds and normal Forge mod loading remain inert.
