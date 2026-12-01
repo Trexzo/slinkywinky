@@ -113,10 +113,16 @@ Java_dev_slinkywinky_forgegui_R214NativeMenuOverlay_nativePaint(
            confirmed->modules[0].world_generation!=session->generation ||
            confirmed->modules[0].active_in_world)
             return JNI_FALSE;
-        if(!session->menu.draw(gl,dc,width,height,
-            session->configured ?
-                std::optional<bool>(confirmed->modules[0].requested_enabled) :
-                std::nullopt))return JNI_FALSE;
+        // R399: after the initial Sprint source tab is established,
+        // render its switch from the authoritative, source-sequenced native
+        // feed through the same GL11 renderer used by all four controls.
+        // Never paint from local preview booleans. Keep the legacy startup
+        // draw/scroll ceremony and its R217 frame-count contract intact.
+        const bool painted=session->configured ?
+            session->menu.draw_from_native_feed(gl,dc,width,height,
+                session->feed,"Sprint",session->sequence) :
+            session->menu.draw(gl,dc,width,height,std::nullopt);
+        if(!painted)return JNI_FALSE;
         if(!session->configured) {
             if(!session->menu.apply(MenuNavAction::NextTab))return JNI_FALSE;
             for(int i=0;i<8;++i)
