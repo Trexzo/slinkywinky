@@ -63,4 +63,54 @@ inline bool apply_native_owner_paint_receipt(
     return true;
 }
 
+// R402: apply a COMPLETE read-only owner-publication epoch to every
+// visible source-backed native control on the current tab. The feed may
+// contain four native states while the Move tab paints only three and
+// the Visual tab paints Anti Debuff. Never blend world/source generations
+// or infer state from local profile preview flags.
+inline bool apply_all_native_owner_paint_receipts(
+        MenuRenderFrame& frame,const ModuleArrayListFeed& feed,
+        std::uint64_t expected_source_sequence) {
+    if(expected_source_sequence==0 || !frame.native_owner_paint.empty() ||
+       frame.is_placeholder || frame.visible.size()>8u ||
+       frame.tab==MenuTab::Count || frame.tab==MenuTab::Unload)
+        return false;
+    const auto source=feed.latest();
+    if(!source || source->source_sequence!=expected_source_sequence ||
+       !make_module_arraylist_display(*source))return false;
+    const auto& catalog=official_module_catalog();
+    std::vector<MenuNativeOwnerPaint> staged;
+    staged.reserve(kNativeOwnerProbeNames.size());
+    for(const auto& item:frame.visible) {
+        if(item.catalog_index>=catalog.size() ||
+           item.title!=catalog[item.catalog_index].name ||
+           catalog[item.catalog_index].tab!=frame.tab)
+            return false;
+        if(module_control_capability(item.title)!=
+           ModuleControlCapability::NativeOwnerProbe)
+            continue;
+        const ModuleArrayListState* selected=nullptr;
+        for(const auto& state:source->modules) {
+            if(std::string_view(state.canonical_name)==item.title) {
+                if(selected)return false;
+                selected=&state;
+            }
+        }
+        // A visible GUI row without a corresponding native owner snapshot
+        // is not an implemented control for this render epoch.
+        if(!selected)continue;
+        if(selected->world_generation!=source->world_generation ||
+           (selected->active_in_world &&
+            (!selected->requested_enabled || !source->world_ready)))
+            return false;
+        staged.push_back({
+            item.catalog_index,expected_source_sequence,
+            source->world_generation,selected->requested_enabled});
+    }
+    if(staged.empty() || staged.size()>kNativeOwnerProbeNames.size())
+        return false;
+    frame.native_owner_paint=std::move(staged);
+    return true;
+}
+
 } // namespace slinkywinky
