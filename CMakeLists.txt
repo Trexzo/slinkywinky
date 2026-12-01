@@ -1460,6 +1460,15 @@ if(WIN32)
       target_compile_features(slinkywinky_r214_gui_overlay PRIVATE cxx_std_17)
       target_link_libraries(slinkywinky_r214_gui_overlay PRIVATE
         slinkywinky_menu_gl11 slinkywinky_core opengl32 gdi32 user32)
+      # R405: independent, opt-in four-control source-rendered GUI bridge.
+      # Never part of the production native loader / original injector.
+      add_library(slinkywinky_r405_four_gui_overlay SHARED
+        src/r405_four_native_gl11_jni.cpp)
+      target_include_directories(slinkywinky_r405_four_gui_overlay PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include ${JNI_INCLUDE_DIRS})
+      target_compile_features(slinkywinky_r405_four_gui_overlay PRIVATE cxx_std_17)
+      target_link_libraries(slinkywinky_r405_four_gui_overlay PRIVATE
+        slinkywinky_menu_gl11 slinkywinky_core opengl32 gdi32 user32)
     endif()
   endif()
   if(BUILD_TESTING)
