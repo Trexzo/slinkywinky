@@ -10,6 +10,7 @@
 #include <array>
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstdint>
 #include <iostream>
 #include <stdexcept>
@@ -160,6 +161,25 @@ int main() {
             env,nullptr,W,H,0,0,999));
         CHECK(Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeMouseCancel(
             env,nullptr)==JNI_TRUE);
+        // R408: actual GL11 framebuffer evidence, not merely a source
+        // Boolean or JNI mask. Sample center track (away from both knobs).
+        const auto switchColor=[&](int px,int py)->std::uint32_t {
+            GLint previous=0;
+            glGetIntegerv(GL_READ_BUFFER,&previous);
+            glReadBuffer(GL_BACK);
+            GLubyte rgba[4]{};
+            glReadPixels(px,H-1-py,1,1,GL_RGBA,GL_UNSIGNED_BYTE,rgba);
+            glReadBuffer(static_cast<GLenum>(previous));
+            CHECK(glGetError()==GL_NO_ERROR);
+            return (std::uint32_t(rgba[0])<<16) |
+                   (std::uint32_t(rgba[1])<<8) |
+                    std::uint32_t(rgba[2]);
+        };
+        const auto closeTo=[](std::uint32_t actual,std::uint32_t wanted){
+            return std::abs(int((actual>>16)&255u)-int((wanted>>16)&255u))+
+                   std::abs(int((actual>>8)&255u)-int((wanted>>8)&255u))+
+                   std::abs(int(actual&255u)-int(wanted&255u))<=50;
+        };
         std::uint64_t clock=1000;
         // R407: real WGL source tabs navigate only after a paired click.
         // No tab creates a module-owner control request.
@@ -206,6 +226,8 @@ int main() {
                         env,nullptr,canonical,W,H));
                 CHECK(position[0]>=0 && position[0]<W &&
                       position[1]>=0 && position[1]<H);
+                CHECK(closeTo(switchColor(position[0],position[1]),
+                    pass==0?0x404040u:0xF35D12u));
                 CHECK(Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeMouseDown(
                     env,nullptr,W,H,position[0],position[1],
                     static_cast<jlong>(clock++))==JNI_TRUE);
@@ -246,6 +268,8 @@ int main() {
                 else activeMask&=~(1u<<i);
                 CHECK(Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativePaint(
                     env,nullptr,W,H)==JNI_TRUE);
+                CHECK(closeTo(switchColor(position[0],position[1]),
+                    pass==0?0xF35D12u:0x404040u));
                 const auto view=jvm.read<5>(
                     Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeView(
                         env,nullptr));
