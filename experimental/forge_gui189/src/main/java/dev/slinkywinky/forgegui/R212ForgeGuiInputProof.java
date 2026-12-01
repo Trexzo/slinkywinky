@@ -68,6 +68,10 @@ public final class R212ForgeGuiInputProof {
         return Boolean.getBoolean(R416_WORLD) &&
             "true".equals(System.getenv("GITHUB_ACTIONS"));
     }
+    private static boolean r418Enabled() {
+        return r416Enabled() &&
+            Boolean.getBoolean("slinkywinky.r418InWorldGuiTrial");
+    }
     private static String[] currentFourSequence() {
         return r416Enabled()?R416_SEQUENCE:R401_SEQUENCE;
     }
@@ -524,27 +528,182 @@ public final class R212ForgeGuiInputProof {
             break;
         }
         case 3: {
-            shared.setModuleEnabled(SprintObservationProbe.ANTI_DEBUFF,false);
-            if(shared.moduleState(SprintObservationProbe.ANTI_DEBUFF)
-                    .requestedEnabled)
-                throw new IllegalStateException("R416 native disable rejected");
+            if(r418Enabled()) {
+                // In-world Minecraft's real GuiScreen callback dispatch,
+                // using the SAME module manager selected by the title GUI.
+                r418ClickWorldScreen(mc,2L,false);
+            } else {
+                shared.setModuleEnabled(SprintObservationProbe.ANTI_DEBUFF,false);
+                if(shared.moduleState(SprintObservationProbe.ANTI_DEBUFF)
+                        .requestedEnabled)
+                    throw new IllegalStateException("R416 native disable rejected");
+                r416AssertDeniedUnchanged(port,r416SourceReceipt(),true,
+                    "R390 module is not selected");
+                System.out.println("R416_DISABLED_NATIVE_OWNER_DENIED_PASS");
+                r416Close(mc);
+                return;
+            }
+            break;
+        }
+        case 4: {
+            if(!r418Enabled())
+                throw new IllegalStateException("R418 unwanted world phase");
             r416AssertDeniedUnchanged(port,r416SourceReceipt(),true,
                 "R390 module is not selected");
-            System.out.println("R416_DISABLED_NATIVE_OWNER_DENIED_PASS");
-            r416Handoff.close();r416Handoff=null;
-            r416Source.close();r416Source=null;
-            nativeSprint.close();nativeSprint=null;
-            finished=true;
-            System.out.println("R416_GUI_TO_REAL_WORLD_CLEAN_SHUTDOWN_PASS "+
-                "same_jni_owner=true original_event18=SIMULATED "+
-                "original_injector=NOT_TESTED");
-            mc.shutdown();
+            System.out.println("R418_IN_WORLD_GUI_DISABLED_ACTION_DENIED_PASS");
+            break;
+        }
+        case 5: {
+            if(!r418Enabled())
+                throw new IllegalStateException("R418 unwanted world phase");
+            r418ClickWorldScreen(mc,3L,true);
+            break;
+        }
+        case 6: {
+            if(!r418Enabled())
+                throw new IllegalStateException("R418 unwanted world phase");
+            r416Seed(mc,110,0.6875F,0.3125F);
+            final AntiDebuffFieldActions.Result effect=
+                r416Apply(port,r416SourceReceipt(),true);
+            final SprintObservationProbe.ControlState live=
+                shared.moduleState(SprintObservationProbe.ANTI_DEBUFF);
+            if(!effect.admitted || !effect.blindnessDurationCleared ||
+               !effect.portalFieldsCleared || port.blindnessDuration()!=0 ||
+               port.timeInPortal()!=0F || port.prevTimeInPortal()!=0F ||
+               !live.requestedEnabled || !live.activeInWorld ||
+               live.worldGeneration!=1L)
+                throw new IllegalStateException(
+                    "R418 in-world GUI reenable did not restore real action");
+            System.out.println("R418_IN_WORLD_GUI_REENABLED_REAL_FIELDS_PASS "+
+                "jni_owner=same generation=1 event18=SIMULATED");
+            break;
+        }
+        case 7: {
+            if(!r418Enabled())
+                throw new IllegalStateException("R418 unwanted final phase");
+            System.out.println("R418_IN_WORLD_GUI_SAME_NATIVE_OWNER_PASS "+
+                "requests=3 native_generation=1 original_gui=PARTIAL");
+            r416Close(mc);
             return;
         }
         default:
             throw new IllegalStateException("R416 invalid world trial phase");
         }
         ++r416WorldPhase;
+    }
+
+    private void r416Close(Minecraft mc) {
+        if(r416Handoff==null || r416Source==null || nativeSprint==null)
+            throw new IllegalStateException("R418 native cleanup lease absent");
+        r416Handoff.close();r416Handoff=null;
+        r416Source.close();r416Source=null;
+        nativeSprint.close();nativeSprint=null;
+        finished=true;
+        System.out.println("R416_GUI_TO_REAL_WORLD_CLEAN_SHUTDOWN_PASS "+
+            "same_jni_owner=true original_event18=SIMULATED "+
+            "original_injector=NOT_TESTED");
+        mc.shutdown();
+    }
+
+    private void r418ClickWorldScreen(
+            Minecraft mc,long id,boolean target) {
+        if(!r418Enabled() || clientOwner!=Thread.currentThread() ||
+           mc.currentScreen!=null || r416World!=mc.theWorld ||
+           r416Player!=mc.thePlayer || nativeSprint==null)
+            throw new IllegalStateException("R418 world GuiScreen gate absent");
+        R418WorldControlScreen screen=
+            new R418WorldControlScreen(this,mc.theWorld,mc.thePlayer,id,target);
+        mc.displayGuiScreen(screen);
+        if(mc.currentScreen!=screen)
+            throw new IllegalStateException("R418 native world GuiScreen absent");
+        try {
+            screen.fixtureClick();
+            if(!screen.acknowledged())
+                throw new IllegalStateException("R418 native world GuiScreen did not ACK");
+        } finally {
+            // Always release the actual vanilla GuiScreen even if the native
+            // owner rejects an input; no stale screen survives into the world.
+            mc.displayGuiScreen(null);
+        }
+        if(mc.currentScreen!=null)
+            throw new IllegalStateException("R418 vanilla world screen not restored");
+        final SprintObservationProbe.ControlState state=
+            nativeSprint.retainedLocalWorldSession().moduleState(
+                SprintObservationProbe.ANTI_DEBUFF);
+        if(state.worldGeneration!=1L || state.requestedEnabled!=target ||
+           state.activeInWorld!=target)
+            throw new IllegalStateException("R418 source screen JNI state drift");
+    }
+
+    // R418: the source of the in-world mouse edge is Minecraft's actual
+    // GuiScreen dispatch; native selection is exclusively the persistent JNI
+    // module owner, not the label, and no new native context is created.
+    private static final class R418WorldControlScreen extends GuiScreen {
+        private final R212ForgeGuiInputProof host;
+        private final Object world,player;
+        private final long requestId;
+        private final boolean target;
+        private Thread owner;
+        private GuiButton control;
+        private boolean accepted;
+        R418WorldControlScreen(R212ForgeGuiInputProof host,
+                Object world,Object player,long id,boolean target) {
+            this.host=host;this.world=world;this.player=player;
+            requestId=id;this.target=target;
+        }
+        @Override public void initGui() {
+            owner=Thread.currentThread();
+            buttonList.clear();
+            control=new GuiButton(418,width/2-115,height/2-12,230,24,
+                "Anti Debuff | native world control");
+            buttonList.add(control);
+        }
+        private void requireOwner() {
+            if(!r418Enabled() || Thread.currentThread()!=owner ||
+               host.clientOwner!=owner || mc==null ||
+               !mc.isCallingFromMinecraftThread() ||
+               mc.currentScreen!=this || !mc.isSingleplayer() ||
+               mc.theWorld!=world || mc.thePlayer!=player ||
+               host.nativeSprint==null)
+                throw new IllegalStateException(
+                    "R418 stale/foreign in-world source GUI input");
+        }
+        @Override protected void actionPerformed(GuiButton clicked)
+                throws IOException {
+            requireOwner();
+            if(accepted || clicked!=control || clicked.id!=418)
+                throw new IllegalStateException("R418 duplicate/foreign control click");
+            final R213NativeSprintBridge.Ack ack=
+                host.nativeSprint.requestWorld(
+                    requestId,"Anti Debuff",target,1L);
+            if(ack.id!=requestId || ack.generation!=1L ||
+               ack.requested!=target || ack.active!=target ||
+               !"Anti Debuff".equals(ack.module))
+                throw new IllegalStateException(
+                    "R418 Minecraft source callback native ACK mismatch");
+            accepted=true;
+            control.displayString="Anti Debuff | "+(ack.requested?"ON":"OFF");
+            System.out.println("R418_REAL_MINECRAFT_IN_WORLD_GUIScreen_NATIVE_ACK "+
+                "id="+ack.id+" canonical="+ack.module+
+                " requested="+ack.requested+" active="+ack.active+
+                " generation="+ack.generation+" source=vanilla_gui");
+        }
+        void fixtureClick() {
+            requireOwner();
+            if(accepted || control==null)
+                throw new IllegalStateException("R418 fixture click replayed");
+            try {
+                final int px=control.xPosition+control.width/2;
+                final int py=control.yPosition+control.height/2;
+                mouseClicked(px,py,0);
+                mouseReleased(px,py,0);
+            } catch(IOException failure) {
+                throw new IllegalStateException(
+                    "R418 Minecraft-owned mouse callback rejected",failure);
+            }
+        }
+        boolean acknowledged(){return accepted;}
+        @Override public boolean doesGuiPauseGame(){return true;}
     }
 
     private static final class R401FourNativeScreen extends GuiScreen {
