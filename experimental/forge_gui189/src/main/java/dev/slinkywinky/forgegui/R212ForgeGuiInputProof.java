@@ -392,7 +392,10 @@ public final class R212ForgeGuiInputProof {
                     "buttons=4 requests=8 native_ack=8 game_writes=0 " +
                     "original_gl11=UNVERIFIED restore=1");
             }
-        } else if(stage==3 && ticks>=34) {
+        } else if(!r416Enabled() && stage==3 && ticks>=34) {
+            // R416 keeps stage 3 while the integrated singleplayer server
+            // initializes. Never run the title-screen-only R401 exit in
+            // that interval; only r416WorldTick owns the eventual shutdown.
             finished=true;
             System.out.println("R401_ISOLATED_CLIENT_CLEAN_SHUTDOWN");
             FMLCommonHandler.instance().exitJava(0,false);
