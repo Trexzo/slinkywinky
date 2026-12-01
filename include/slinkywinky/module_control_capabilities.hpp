@@ -26,6 +26,12 @@ enum class ModuleControlCapability : std::uint8_t {
 inline constexpr std::array<std::string_view,4> kNativeOwnerProbeNames{{
     "No Jump Delay", "No Slow", "Sprint", "Anti Debuff"
 }};
+// R398: the existing R211/R246 native state ABI returns EXACTLY three
+// ordered states. Never index that vector using the expanded GUI catalogue.
+// This is a separate immutable legacy wire contract, not a feature flag.
+inline constexpr std::array<std::string_view,3> kLegacyThreeOwnerNames{{
+    "No Jump Delay", "No Slow", "Sprint"
+}};
 inline constexpr std::array<std::string_view,3> kOfflinePolicyNames{{
     "No Hit Delay", "Safe Walk", "Fast Place"
 }};
