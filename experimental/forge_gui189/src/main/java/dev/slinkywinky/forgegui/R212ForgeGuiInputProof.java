@@ -239,6 +239,37 @@ public final class R212ForgeGuiInputProof {
     // R401: a REAL Minecraft-owned GuiScreen (not the recovered Slinky
     // standalone injector). All native actions remain requested-only and
     // inactive because this exact isolated client has no loaded world.
+    private void r405PaintedSourceRequest(
+            R405NativeFourGl11.Request request) {
+        if(request==null || r401Screen==null ||
+           Minecraft.getMinecraft().currentScreen!=r401Screen ||
+           Thread.currentThread()!=clientOwner ||
+           !Boolean.getBoolean("slinkywinky.r405FourNativeGl11") ||
+           r401Actions>=R401_SEQUENCE.length)
+            throw new IllegalStateException("R405 unowned native mouse release");
+        final String expectedName=R401_SEQUENCE[r401Actions];
+        final boolean expectedEnabled=r401Actions<4;
+        if(!expectedName.equals(request.canonical) ||
+           request.id!=lastRequestId+1 ||
+           request.observedSequence!=request.id ||
+           request.generation!=0 ||
+           request.enable!=expectedEnabled)
+            throw new IllegalStateException(
+                "R405 native painted identity/ordering mismatch");
+        final R213NativeSprintBridge.Ack before=
+            nativeSprint.snapshot(request.canonical);
+        if(before.requested==request.enable || before.active)
+            throw new IllegalStateException("R405 preview/owner state drift");
+        final R213NativeSprintBridge.Ack acknowledged=
+            nativeSprint.request(request.id,request.canonical,request.enable);
+        r401Screen.acceptR405Ack(request,acknowledged);
+        lastRequestId=acknowledged.id;
+        System.out.println("R405_REAL_MINECRAFT_GUIScreen_GL11_NATIVE_ACK "+
+            "id="+acknowledged.id+" canonical="+acknowledged.module+
+            " requested="+acknowledged.requested+
+            " active="+acknowledged.active+" source=painted");
+    }
+
     private void r401FourNativeTick(Minecraft mc) {
         if(!Boolean.getBoolean(OPT_IN) ||
            !Boolean.getBoolean("slinkywinky.r213NativeSprintBridge") ||
@@ -262,11 +293,15 @@ public final class R212ForgeGuiInputProof {
                 throw new IllegalStateException("R401 lost source-owned screen");
             final String canonical=R401_SEQUENCE[r401Actions];
             final boolean expected=r401Actions<4;
-            r401Screen.fixtureVanillaButtonClick(canonical);
+            if(Boolean.getBoolean("slinkywinky.r405FourNativeGl11"))
+                r401Screen.fixtureNativePaintedToggle(canonical);
+            else
+                r401Screen.fixtureVanillaButtonClick(canonical);
             if(lastRequestId!=r401Actions+1 ||
                r401Screen.actionCount()!=r401Actions+1 ||
-               nativeSprint.snapshot(canonical).requested!=expected)
-                throw new IllegalStateException("R401 native owner receipt mismatch");
+               nativeSprint.snapshot(canonical).requested!=expected ||
+               !r401Screen.nativeStateMatches(canonical,expected,lastRequestId))
+                throw new IllegalStateException("R401/R405 native owner receipt mismatch");
             ++r401Actions;
             if(r401Actions==R401_SEQUENCE.length)stage=2;
         } else if(stage==2 && ticks>=30) {
@@ -282,10 +317,17 @@ public final class R212ForgeGuiInputProof {
             nativeSprint=null;
             r401Screen=null;
             stage=3;
-            System.out.println(
-                "R401_REAL_FORGE189_FOUR_GUI_BUTTONS_NATIVE_JNI_ACK_PASS " +
-                "buttons=4 requests=8 native_ack=8 game_writes=0 " +
-                "original_gl11=UNVERIFIED restore=1");
+            if(Boolean.getBoolean("slinkywinky.r405FourNativeGl11")) {
+                System.out.println(
+                    "R405_REAL_FORGE189_GL11_PAIRED_FOUR_NATIVE_SWITCH_PASS " +
+                    "controls=4 paired_source_mouse=8 native_jni_ack=8 " +
+                    "game_writes=0 original_injector=UNVERIFIED restore=1");
+            } else {
+                System.out.println(
+                    "R401_REAL_FORGE189_FOUR_GUI_BUTTONS_NATIVE_JNI_ACK_PASS " +
+                    "buttons=4 requests=8 native_ack=8 game_writes=0 " +
+                    "original_gl11=UNVERIFIED restore=1");
+            }
         } else if(stage==3 && ticks>=34) {
             finished=true;
             System.out.println("R401_ISOLATED_CLIENT_CLEAN_SHUTDOWN");
@@ -297,11 +339,16 @@ public final class R212ForgeGuiInputProof {
         private final R212ForgeGuiInputProof host;
         private final GuiScreen prior;
         private final GuiButton[] buttons=new GuiButton[4];
+        private R405NativeFourGl11 nativeGl11;
         private Thread owner;
         private int actions;
+        private boolean sourceHeld;
+        private long sourceClock;
 
         R401FourNativeScreen(R212ForgeGuiInputProof host,GuiScreen prior) {
             this.host=host;this.prior=prior;
+            if(Boolean.getBoolean("slinkywinky.r405FourNativeGl11"))
+                nativeGl11=new R405NativeFourGl11(host.nativeSprint);
         }
         @Override public void initGui() {
             owner=Thread.currentThread();
@@ -312,6 +359,7 @@ public final class R212ForgeGuiInputProof {
             for(int i=0;i<names.length;i++) {
                 buttons[i]=new GuiButton(401+i,width/2-110,
                     height/2-68+i*30,220,24,names[i]+" | native OFF");
+                if(nativeGl11!=null)buttons[i].visible=false;
                 buttonList.add(buttons[i]);
             }
         }
@@ -324,6 +372,9 @@ public final class R212ForgeGuiInputProof {
         @Override protected void actionPerformed(GuiButton clicked)
                 throws IOException {
             requireOwner();
+            if(nativeGl11!=null)
+                throw new IllegalStateException(
+                    "R405 native source-only screen refused vanilla button");
             for(int i=0;i<buttons.length;i++) {
                 if(clicked!=buttons[i] || clicked.id!=401+i)continue;
                 final String canonical=R213NativeSprintBridge.controlledNames()[i];
@@ -349,6 +400,112 @@ public final class R212ForgeGuiInputProof {
                 return;
             }
             throw new IllegalStateException("R401 unknown GUI button");
+        }
+        private long nextSourceTime() {
+            long now=System.nanoTime()/1000000L;
+            if(now<=sourceClock)now=sourceClock+1L;
+            sourceClock=now;
+            return now;
+        }
+        private int rawX(int x) {
+            return (int)((long)x*mc.displayWidth/width);
+        }
+        private int rawY(int y) {
+            return (int)((long)y*mc.displayHeight/height);
+        }
+        @Override protected void mouseClicked(int x,int y,int button)
+                throws IOException {
+            if(nativeGl11==null) {
+                super.mouseClicked(x,y,button);
+                return;
+            }
+            requireOwner();
+            // The Minecraft-owned callback alone delivers these edges.
+            // Source-background clicks must NOT fall through to controls.
+            if(button==0 && !sourceHeld &&
+               nativeGl11.mouseDown(mc.displayWidth,mc.displayHeight,
+                                    rawX(x),rawY(y),nextSourceTime()))
+                sourceHeld=true;
+        }
+        @Override protected void mouseReleased(int x,int y,int button) {
+            if(nativeGl11==null) {
+                super.mouseReleased(x,y,button);
+                return;
+            }
+            requireOwner();
+            if(!sourceHeld)return; // orphan Up denied
+            sourceHeld=false;
+            if(button!=0) {
+                nativeGl11.cancelMouse();
+                return;
+            }
+            final R405NativeFourGl11.Request exact=
+                nativeGl11.mouseUp(mc.displayWidth,mc.displayHeight,
+                                   rawX(x),rawY(y),nextSourceTime());
+            if(exact!=null) {
+                host.r405PaintedSourceRequest(exact);
+                ++actions;
+            }
+        }
+        @Override public void drawScreen(int mouseX,int mouseY,float partial) {
+            requireOwner();
+            drawDefaultBackground();
+            if(nativeGl11!=null &&
+               !nativeGl11.paint(mc.displayWidth,mc.displayHeight))
+                throw new IllegalStateException("R405 actual GL11 source paint refused");
+            super.drawScreen(mouseX,mouseY,partial);
+        }
+        @Override public void onGuiClosed() {
+            if(nativeGl11!=null) {
+                nativeGl11.cancelMouse();
+                nativeGl11.close();
+                nativeGl11=null;
+            }
+            sourceHeld=false;
+            super.onGuiClosed();
+        }
+        void acceptR405Ack(R405NativeFourGl11.Request exact,
+                           R213NativeSprintBridge.Ack realAck) {
+            requireOwner();
+            if(nativeGl11==null || exact==null || realAck==null)
+                throw new IllegalStateException("R405 no actual painted ACK owner");
+            nativeGl11.acknowledge(exact,realAck);
+            R405NativeFourGl11.View v=nativeGl11.view();
+            if(v.requested(exact.canonical)!=realAck.requested ||
+               v.sequence!=exact.observedSequence+1L)
+                throw new IllegalStateException("R405 source ACK publication drift");
+        }
+        boolean nativeStateMatches(String canonical,boolean expected,long id) {
+            requireOwner();
+            if(nativeGl11==null)return true;
+            R405NativeFourGl11.View v=nativeGl11.view();
+            return v.sequence==id+1L && v.requested(canonical)==expected;
+        }
+        void fixtureNativePaintedToggle(String canonical) {
+            requireOwner();
+            if(nativeGl11==null || sourceHeld ||
+               !Boolean.getBoolean("slinkywinky.r401FourNativeGuiAutoProof"))
+                throw new IllegalStateException("R405 scripted source proof missing");
+            nativeGl11.focus(canonical,mc.displayWidth,mc.displayHeight);
+            if(!nativeGl11.paint(mc.displayWidth,mc.displayHeight))
+                throw new IllegalStateException("R405 source GL11 repaint refused");
+            int[] p=nativeGl11.fixturePoint(
+                canonical,mc.displayWidth,mc.displayHeight);
+            final int x=(int)(((long)p[0]*width+mc.displayWidth/2)/
+                              mc.displayWidth);
+            final int y=(int)(((long)p[1]*height+mc.displayHeight/2)/
+                              mc.displayHeight);
+            try {
+                mouseClicked(x,y,0);
+                if(!sourceHeld)
+                    throw new IllegalStateException("R405 source Down not owned");
+                mouseReleased(x,y,0);
+                if(sourceHeld)
+                    throw new IllegalStateException("R405 source Up not consumed");
+            } catch(IOException failure) {
+                throw new IllegalStateException("R405 Minecraft mouse callback failed",
+                                                failure);
+            }
         }
         @Override protected void keyTyped(char ch,int code)
                 throws IOException {
