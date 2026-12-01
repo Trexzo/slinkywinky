@@ -32,7 +32,7 @@ static void roundtrip(std::string_view name,MenuTab tab) {
         frame->visible.end(),[index](const MenuItem& row){
             return row.catalog_index==index;});
     CHECK(painted!=frame->visible.end() &&
-          painted->title==name);
+          std::string_view(painted->title)==name);
     CHECK(!menu.preview_enabled(index));
 
     ModuleArrayListFeed feed;
