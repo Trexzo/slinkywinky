@@ -121,13 +121,28 @@ bool WglMenuOverlayHost::draw(
     if(!source || source->source_sequence!=expected_source_sequence ||
        !make_module_arraylist_display(*source))return false;
     auto frame=session_.next(menu,profile,navigation);
-    if(!frame || !apply_native_owner_paint_receipt(
-        *frame,feed,canonical,expected_source_sequence))return false;
+    if(!frame)return false;
+    const bool source_painted=canonical.empty() ?
+        apply_all_native_owner_paint_receipts(
+            *frame,feed,expected_source_sequence) :
+        apply_native_owner_paint_receipt(
+            *frame,feed,canonical,expected_source_sequence);
+    if(!source_painted)return false;
     const auto focus=navigation?navigation->visible_focus():
                               std::optional<std::size_t>{};
     const auto picker=menu.color_popup_model();
     return draw_menu_gl11(*frame,context_,dc_,mode,focus,
                           picker?&*picker:nullptr);
+}
+
+// R402: source epoch is identical for all visible native-owned switches.
+bool WglMenuOverlayHost::draw(
+        const MenuState& menu,const MenuProfileBridge* profile,
+        MenuGL11Mode mode,const MenuNavigation* navigation,
+        const ModuleArrayListFeed& feed,
+        std::uint64_t expected_source_sequence) {
+    return draw(menu,profile,mode,navigation,feed,std::string_view{},
+                expected_source_sequence);
 }
 
 bool WglMenuOverlayHost::draw_active_modules(const ModuleArrayListFeed& feed) {
