@@ -2,6 +2,8 @@ package dev.slinkywinky.forgegui;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
 import java.security.ProtectionDomain;
@@ -15,6 +17,7 @@ import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.VarInsnNode;
 
 /**
  * R435: opt-in, read-only Minecraft 1.8.9 world-update callsite.
@@ -24,6 +27,115 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
     private static final String MC="net/minecraft/client/Minecraft";
     private static final String WORLD="net/minecraft/client/multiplayer/WorldClient";
     private R435RunTickAgent(){}
+
+    // R436 first-party test JNI engine; deliberately separate from the
+    // persistent R416 source-owned Anti Debuff module manager.
+    private static volatile boolean r436Enabled;
+    private static Thread r436OwnerThread;
+    private static Object r436Client,r436World;
+    private static long r436Generation,r436Tick,r436Completed;
+    private static boolean r436Inside,r436Closed,r436SuppressionLogged;
+    private static native long[] nativeBeginWorldUpdate(long gen,long tick);
+    private static native long[] nativeCompleteWorldUpdate(long gen,long tick);
+    private static native long[] nativeRetireWorld(long gen,long tick);
+
+    private static void r436CheckThread(Object minecraft) {
+        if(minecraft==null || Thread.currentThread()!=r436OwnerThread ||
+           minecraft!=r436Client)
+            throw new IllegalStateException("R436 foreign Minecraft tick owner");
+        try {
+            Method check=minecraft.getClass().getMethod(
+                "isCallingFromMinecraftThread");
+            if(!Boolean.TRUE.equals(check.invoke(minecraft)))
+                throw new IllegalStateException("R436 not on Minecraft thread");
+        } catch(ReflectiveOperationException wrong) {
+            throw new IllegalStateException("R436 malformed Minecraft owner",wrong);
+        }
+    }
+    private static Object r436CurrentWorld(Object minecraft) {
+        try {
+            Field field=minecraft.getClass().getField("theWorld");
+            Object world=field.get(minecraft);
+            if(world==null)
+                throw new IllegalStateException("R436 null in-world update target");
+            return world;
+        }catch(ReflectiveOperationException wrong) {
+            throw new IllegalStateException("R436 Minecraft world reflection refused",wrong);
+        }
+    }
+
+    /** Called directly from the bytecode before the real invokevirtual. */
+    public static synchronized void beforeWorldUpdate(Object minecraft) {
+        if(!r436Enabled)return;
+        if(r436Closed) {
+            if(!r436SuppressionLogged) {
+                r436SuppressionLogged=true;
+                System.out.println("R436_AFTER_REVOKE_SUPPRESSED");
+            }
+            return;
+        }
+        if(r436OwnerThread==null) {
+            r436OwnerThread=Thread.currentThread();
+            r436Client=minecraft;
+        }
+        r436CheckThread(minecraft);
+        if(r436Inside)throw new IllegalStateException("R436 nested world update");
+        Object world=r436CurrentWorld(minecraft);
+        if(r436World==null) {
+            r436World=world;
+            r436Generation=1L;
+        }else if(world!=r436World) {
+            // A new world must not inherit the previous JNI lease.
+            throw new IllegalStateException("R436 unexpected unretired world transition");
+        }
+        ++r436Tick;
+        long[] pre=nativeBeginWorldUpdate(r436Generation,r436Tick);
+        if(pre==null || pre.length!=5 || pre[0]!=r436Generation ||
+           pre[1]!=r436Tick || pre[2]!=16L || pre[3]!=17L ||
+           pre[4]!=2L)
+            throw new IllegalStateException("R436 native pre-event dispatch mismatch");
+        r436Inside=true;
+        System.out.println("R436_NATIVE_WORLD_PRE gen="+r436Generation+
+                           " tick="+r436Tick+" events=16,17 callbacks=2");
+    }
+
+    /** Called directly after the real invokevirtual returns. */
+    public static synchronized void afterWorldUpdate(Object minecraft) {
+        if(!r436Enabled || r436Closed)return;
+        r436CheckThread(minecraft);
+        if(!r436Inside || r436World!=r436CurrentWorld(minecraft))
+            throw new IllegalStateException("R436 unpaired native world return");
+        long[] post=nativeCompleteWorldUpdate(r436Generation,r436Tick);
+        if(post==null || post.length!=8 || post[0]!=r436Generation ||
+           post[1]!=r436Tick || post[2]!=1L || post[3]!=1L ||
+           post[4]!=1L || post[5]!=0L || post[6]!=1L ||
+           post[7]!=3L)
+            throw new IllegalStateException("R436 native post-event dispatch mismatch");
+        r436Inside=false;
+        ++r436Completed;
+        System.out.println("R436_NATIVE_WORLD_POST gen="+r436Generation+
+                           " tick="+r436Tick+" events=18 skip13=1 callbacks=3");
+    }
+
+    // Only the isolated R416 same-JNI-owner closing path is admitted here.
+    // The test-native phase receiver is retired on the real Minecraft owner.
+    public static synchronized void retireForWorld(Object minecraft) {
+        if(!r436Enabled)return;
+        r436CheckThread(minecraft);
+        if(r436Closed || r436Inside || r436Generation!=1 ||
+           r436CurrentWorld(minecraft)!=r436World || r436Completed<2)
+            throw new IllegalStateException("R436 native world retirement gate");
+        long[] result=nativeRetireWorld(r436Generation,r436Tick);
+        if(result==null || result.length!=3 ||
+           result[0]!=r436Generation || result[1]!=r436Tick ||
+           result[2]!=r436Completed)
+            throw new IllegalStateException("R436 native teardown receipt mismatch");
+        r436Closed=true;
+        r436World=null;
+        System.out.println("R436_NATIVE_WORLD_PHASE_RETIRED gen="+
+                           r436Generation+" ticks="+r436Completed+
+                           " native_owner=closed");
+    }
 
     public static void premain(String unused,Instrumentation instrumentation) {
         if(!"true".equals(System.getenv("GITHUB_ACTIONS")) ||
@@ -39,6 +151,12 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
                !game.getName().matches("slinkywinky-r212-gui-[A-Za-z0-9._-]{8,}"))
                 throw new IllegalStateException("R435 non-TEMP game rejected");
         }catch(IOException e){throw new IllegalStateException("R435 invalid path",e);}
+        r436Enabled="1".equals(System.getenv("SLINKYWINKY_R436_PHASE_TEST")) &&
+                    Boolean.getBoolean("slinkywinky.r436NativePhaseTest");
+        if(r436Enabled) {
+            System.loadLibrary("slinkywinky_r436_phase");
+            System.out.println("R436_CI_ONLY_NATIVE_PHASE_LIBRARY_LOADED");
+        }
         instrumentation.addTransformer(new R435RunTickAgent(),false);
         System.out.println("R435_ISOLATED_JAVA8_AGENT_ADMITTED");
     }
@@ -90,13 +208,24 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
         if(methods!=1 || calls!=1 || method==null || call==null)
             throw new IllegalStateException("runTick world call methods="+
                                              methods+" calls="+calls);
-        method.instructions.insertBefore(call,
-            marker("R435_WORLD_UPDATE_CALLSITE_PRE"));
-        method.instructions.insert(call,
-            marker("R435_WORLD_UPDATE_CALLSITE_POST"));
+        final InsnList pre=marker("R435_WORLD_UPDATE_CALLSITE_PRE");
+        if(r436Enabled)pre.add(boundary("beforeWorldUpdate"));
+        method.instructions.insertBefore(call,pre);
+        final InsnList post=new InsnList();
+        if(r436Enabled)post.add(boundary("afterWorldUpdate"));
+        post.add(marker("R435_WORLD_UPDATE_CALLSITE_POST"));
+        method.instructions.insert(call,post);
         ClassWriter writer=new ClassWriter(ClassWriter.COMPUTE_MAXS);
         clazz.accept(writer);
         return writer.toByteArray();
+    }
+    private static InsnList boundary(String method) {
+        final InsnList code=new InsnList();
+        code.add(new VarInsnNode(ALOAD,0));
+        code.add(new MethodInsnNode(INVOKESTATIC,
+            "dev/slinkywinky/forgegui/R435RunTickAgent",
+            method,"(Ljava/lang/Object;)V",false));
+        return code;
     }
     private static InsnList marker(String message) {
         InsnList list=new InsnList();

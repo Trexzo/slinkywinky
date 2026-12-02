@@ -779,6 +779,8 @@ public final class R212ForgeGuiInputProof {
     }
 
     private void r416Close(Minecraft mc) {
+        if(Boolean.getBoolean("slinkywinky.r436NativePhaseTest"))
+            R435RunTickAgent.retireForWorld(mc);
         r416ReleaseNativeLeases();
         finished=true;
         System.out.println("R416_GUI_TO_REAL_WORLD_CLEAN_SHUTDOWN_PASS "+

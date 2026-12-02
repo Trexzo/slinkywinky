@@ -59,9 +59,14 @@ def r420WorldSourceProof = System.getenv('SLINKYWINKY_R420_GL11_SOURCE_MOUSE_TES
 if (r420WorldSourceProof && (!r419WorldGl11Proof ||
         System.getenv('GITHUB_ACTIONS') != 'true'))
     throw new GradleException('R420 requires the isolated R419 world GL11 admission')
+// R436: extend only the R435 read-only agent in the same R416 world.
+def r436PhaseProof=System.getenv('SLINKYWINKY_R436_PHASE_TEST') == '1'
 // R435: explicitly gated real Minecraft runTick bytecode evidence.
 def r435WorldCallsiteProof =
     System.getenv('SLINKYWINKY_R435_WORLD_CALLSITE_TEST') == '1'
+if (r436PhaseProof && (!r435WorldCallsiteProof ||
+        System.getenv('GITHUB_ACTIONS') != 'true'))
+    throw new GradleException('R436 requires isolated R435 source admission')
 if (r435WorldCallsiteProof && (
     System.getenv('GITHUB_ACTIONS') != 'true' || !r416WorldProof ||
     !fourGl11Proof ||
@@ -169,5 +174,11 @@ if (r435WorldCallsiteProof) {
         test.dependsOn agent
         test.jvmArgs('-javaagent:'+agent.archivePath.absolutePath)
         test.systemProperty 'slinkywinky.r435WorldCallsiteProbe','true'
+        if (r436PhaseProof) {
+            def dll=System.getenv('SLINKYWINKY_R436_PHASE_DLL_DIR')
+            if(!dll || !new File(dll,'slinkywinky_r436_phase.dll').isFile())
+                throw new GradleException('R436 exact native-phase DLL is absent')
+            test.systemProperty 'slinkywinky.r436NativePhaseTest','true'
+        }
     }
 }
