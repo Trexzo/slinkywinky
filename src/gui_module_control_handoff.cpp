@@ -160,6 +160,46 @@ bool GuiModuleControlHandoff::request_painted_native_toggle(
 }
 
 std::optional<GuiModuleControlRequest>
+GuiModuleControlHandoff::take_on_module_owner_if_current(
+    const ModuleArrayListFeed& source) {
+    // Read an immutable publication before taking the handoff lock.
+    // The actual owner must also fence the game/world state at application.
+    const auto current=source.latest();
+    std::lock_guard<std::mutex> guard(mutex_);
+    if(view_.phase!=GuiModuleControlPhase::Pending ||
+       !view_.request)return std::nullopt;
+    if(module_owner_!=std::thread::id{} && !module_owner_locked())
+        return std::nullopt;
+    const auto& request=*view_.request;
+    bool valid=current.has_value();
+    if(valid) {
+        valid=make_module_arraylist_display(*current).has_value() &&
+              current->source_sequence==request.observed_source_sequence &&
+              current->world_generation==request.world_generation;
+    }
+    if(valid) {
+        const auto it=std::find_if(
+            current->modules.begin(),current->modules.end(),
+            [&request](const ModuleArrayListState& row){
+                return row.canonical_name==request.canonical_name;
+            });
+        valid=it!=current->modules.end() &&
+              it->world_generation==request.world_generation &&
+              it->requested_enabled!=request.enable;
+    }
+    if(!valid) {
+        // An older request may be stale while the source feed is HEALTHY.
+        // Never retire an independently published newer world snapshot.
+        retire_locked();
+        return std::nullopt;
+    }
+    if(module_owner_==std::thread::id{})
+        module_owner_=std::this_thread::get_id();
+    view_.phase=GuiModuleControlPhase::Dispatched;
+    return view_.request;
+}
+
+std::optional<GuiModuleControlRequest>
 GuiModuleControlHandoff::take_on_module_owner() {
     std::lock_guard<std::mutex> guard(mutex_);
     if(view_.phase!=GuiModuleControlPhase::Pending ||

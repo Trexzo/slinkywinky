@@ -61,6 +61,15 @@ public:
         std::uint64_t expected_source_sequence);
     // The caller must be the externally admitted game/module owner.
     // Its thread identity is pinned on first successful dequeue.
+    // R430: prefer this admission immediately before applying an owner
+    // action. A changed source sequence, world epoch or requested bit
+    // retires only this pending handoff; the new live feed is preserved.
+    // The true game owner and thread must still be independently admitted.
+    std::optional<GuiModuleControlRequest> take_on_module_owner_if_current(
+        const ModuleArrayListFeed& source);
+    // Legacy copy-only dequeue, retained for older offline consumers.
+    // It does NOT revalidate the source and must not be used to execute
+    // effects in a newly connected runtime.
     std::optional<GuiModuleControlRequest> take_on_module_owner();
     bool acknowledge_on_module_owner(std::uint64_t id,
         const ModuleArrayListSnapshot& acknowledged,
