@@ -46,7 +46,7 @@ Exact private archives, read-only:
       --decrypted-archive "decrypted files.zip" \
       --named-source-archive "c++_possibly_OpenSlinky-main.zip"
 
-The original archive pair passed the verifier locally, and 28 deliberate
+The original archive pair passed the verifier locally, and 29 deliberate
 opcode/branch/source/identity mutations were rejected. This establishes
 candidate native code structure, **not** a live Minecraft tick phase,
 successful original JNI class transformation, or real standalone-client parity.

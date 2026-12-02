@@ -45,6 +45,21 @@ def check(ok, reason):
     if not ok:
         raise ValueError('R433 post-world rotation phase refused: '+reason)
 
+def method_body(source):
+    start=source.find(r431.SRC_START)
+    check(start>=0, 'named world hook missing')
+    opening=source.find('{',start)
+    check(opening>=0, 'named world hook body missing')
+    depth=0
+    for pos in range(opening,len(source)):
+        if source[pos]=='{':
+            depth+=1
+        elif source[pos]=='}':
+            depth-=1
+            if depth==0:
+                return source[opening+1:pos]
+    raise ValueError('R433 unclosed world hook body')
+
 def verify(text, symbols, cpp, exact=True):
     r431.verify(text,symbols,cpp,exact=exact)
     for rva,opcodes in ANCHORS.items():
@@ -60,7 +75,7 @@ def verify(text, symbols, cpp, exact=True):
           'handled rotation branch must skip event13')
     for key, name in NAMED.items():
         check(symbols.get(key)==name,'source identity '+key)
-    body=r431.source_body(cpp)
+    body=method_body(cpp)
     pos=body.find('e.type = 0x12;')
     check(pos>=0,'event18 source missing')
     for token in TOKENS:
@@ -88,8 +103,16 @@ def synthetic():
         off=rva-r431.TEXT_BASE
         text[off:off+len(data)]=data
     names.update(NAMED)
-    suffix='\n'.join(TOKENS)
-    source=source.replace(r431.SRC_END,suffix+'\n'+r431.SRC_END,1)
+    # R431's minimal synthetic fixture needs a completed exception
+    # branch and a conditional event13 source branch before our body
+    # boundary check can identify the enclosing hook braces.
+    source=source.replace('e.type = 0x12;', '}\ne.type = 0x12;',1)
+    suffix='\n'.join(TOKENS[:3])+'\n} else {\n'+\
+           '\n'.join(TOKENS[3:5])+'\n}\n'+\
+           '\n'.join(TOKENS[5:])
+    source=source.replace(
+        '\n}\n'+r431.SRC_END,
+        '\n'+suffix+'\n}\n'+r431.SRC_END,1)
     return text,names,source
 
 def selftest():
@@ -113,6 +136,8 @@ def selftest():
     for token in TOKENS:
         reject(text,names,source.replace(token,'FORGED',1))
     reject(text,names,source+'\n'+source)
+    shifted=source.replace('\n'+TOKENS[0], '\n}\n'+TOKENS[0],1)
+    reject(text,names,shifted)  # source markers outside hook are invalid
     reject(text[:-1],names,source)
     reject(text,names,source,exact=True)
     print('R433_EVENT13_ROTATION_PHASE_%d_NEGATIVE_CONTROLS_PASS' % failures)
