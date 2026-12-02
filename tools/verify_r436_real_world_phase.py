@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""R436 exact Minecraft 1.8.9 -> first-party native phase JNI receipts."""
+import argparse
+from pathlib import Path
+import re
+import verify_r435_world_callsite as r435
+
+LOAD="R436_CI_ONLY_NATIVE_PHASE_LIBRARY_LOADED"
+PRE="R436_NATIVE_WORLD_PRE gen="
+POST="R436_NATIVE_WORLD_POST gen="
+RETIRE="R436_NATIVE_WORLD_PHASE_RETIRED gen="
+SUPPRESS="R436_AFTER_REVOKE_SUPPRESSED"
+ORIGIN="[Client thread/INFO]"
+OWNER="dev.slinkywinky.forgegui.R435RunTickAgent"
+PRE_RE=re.compile(r"R436_NATIVE_WORLD_PRE gen=(\d+) tick=(\d+) events=16,17 callbacks=2$")
+POST_RE=re.compile(r"R436_NATIVE_WORLD_POST gen=(\d+) tick=(\d+) events=18 skip13=1 callbacks=3$")
+RETIRE_RE=re.compile(r"R436_NATIVE_WORLD_PHASE_RETIRED gen=(\d+) ticks=(\d+) native_owner=closed$")
+
+def validate(log):
+    r435.validate(log)
+    if any(log.count(token)!=1 for token in (LOAD,RETIRE,SUPPRESS)):
+        raise ValueError("R436 missing/duplicate native library or retirement")
+    if not (log.index(LOAD)<log.index(r435.WOVEN)<log.index(PRE)<
+            log.index(RETIRE)<log.index(r435.CLEAN)<log.index(SUPPRESS)<
+            log.index("BUILD SUCCESSFUL")):
+        raise ValueError("R436 native owner lifecycle order")
+    sequence=[]
+    for line in log.splitlines():
+        # Markers occur only on Minecraft client-thread log output.
+        event=None
+        if r435.PRE in line:event="mc_pre"
+        elif r435.POST in line:event="mc_post"
+        elif PRE in line:event="native_pre"
+        elif POST in line:event="native_post"
+        elif RETIRE in line:event="retire"
+        elif SUPPRESS in line:event="suppress"
+        if event is None:continue
+        if ORIGIN not in line:
+            raise ValueError("R436 foreign event owner thread")
+        if event.startswith("native_") or event in ("retire","suppress"):
+            if OWNER not in line:raise ValueError("R436 forged native phase origin")
+        if event.startswith("mc_") and "[net.minecraft.client.Minecraft:runTick:" not in line:
+            raise ValueError("R436 forged Minecraft runTick origin")
+        sequence.append((event,line.strip()))
+    native_pre=[line for event,line in sequence if event=="native_pre"]
+    native_post=[line for event,line in sequence if event=="native_post"]
+    if len(native_pre)<2 or len(native_pre)>100 or len(native_pre)!=len(native_post):
+        raise ValueError("R436 native tick pair count")
+    for number,(first,last) in enumerate(zip(native_pre,native_post),1):
+        a,b=PRE_RE.search(first),POST_RE.search(last)
+        if not a or not b or a.groups()!=b.groups() or a.groups()!=("1",str(number)):
+            raise ValueError("R436 native generation/tick or callback sequence")
+    retired_line=next((line for event,line in sequence if event=="retire"),"")
+    match=RETIRE_RE.search(retired_line)
+    if not match or match.groups()!=("1",str(len(native_pre))):
+        raise ValueError("R436 incomplete world retirement")
+    # Require the JNI pre/post receivers to bracket the same real vanilla
+    # runTick call; any callbacks after native retirement are forbidden.
+    names=[event for event,_ in sequence]
+    cursor=0
+    for _ in native_pre:
+        if names[cursor:cursor+4]!=["mc_pre","native_pre","native_post","mc_post"]:
+            raise ValueError("R436 native dispatch not between vanilla callsite edges")
+        cursor+=4
+    if names[cursor:cursor+4]!=["retire","mc_pre","suppress","mc_post"]:
+        raise ValueError("R436 first post-retirement Minecraft tick not suppressed")
+    cursor+=4
+    suffix=names[cursor:]
+    if not suffix or len(suffix)%2 or suffix!=["mc_pre","mc_post"]*(len(suffix)//2):
+        raise ValueError("R436 stale or extra native dispatch after retirement")
+    return "R436_REAL_MINECRAFT_NATIVE_EVENT_PHASES_PASS ticks="+str(len(native_pre))
+
+def fixture():
+    mc=lambda v:"[16:53:15] [Client thread/INFO]: [net.minecraft.client.Minecraft:runTick:2089]: "+v
+    bridge=lambda v:"[16:53:15] [Client thread/INFO]: ["+OWNER+":beforeWorldUpdate:88]: "+v
+    lines=[LOAD,r435.AGENT,r435.WOVEN]
+    for i in range(1,5):
+        lines.extend([mc(r435.PRE),
+                      bridge(PRE+"1 tick="+str(i)+" events=16,17 callbacks=2"),
+                      bridge(POST+"1 tick="+str(i)+" events=18 skip13=1 callbacks=3"),
+                      mc(r435.POST)])
+        if i==1:lines.extend([r435.WORLD,r435.ACTION])
+    lines.extend([bridge(RETIRE+"1 ticks=4 native_owner=closed"),
+        r435.CLEAN,mc(r435.PRE),bridge(SUPPRESS),mc(r435.POST),
+        mc(r435.PRE),mc(r435.POST),mc(r435.PRE),mc(r435.POST),
+        "event18=SIMULATED","original_injector=NOT_TESTED",
+        "BUILD SUCCESSFUL"])
+    return "\n".join(lines)
+
+def selftest():
+    ok=fixture()
+    assert validate(ok).endswith("ticks=4")
+    forged=[
+      ok.replace(LOAD,"ABSENT",1),ok.replace(PRE,"ABSENT",1),
+      ok.replace(POST,"ABSENT",1),ok.replace(RETIRE,"ABSENT",1),
+      ok.replace(SUPPRESS,"ABSENT",1),ok.replace(LOAD,LOAD+"\n"+LOAD,1),
+      ok.replace("events=16,17","events=17,16",1),
+      ok.replace("events=18 skip13=1","events=13 skip13=0",1),
+      ok.replace("callbacks=3","callbacks=2",1),
+      ok.replace("tick=2","tick=1",1),
+      ok.replace("gen=1 tick=3","gen=2 tick=3",1),
+      ok.replace("ticks=4","ticks=3",1),
+      ok.replace(ORIGIN,"[Worker thread/INFO]",1),
+      ok.replace(OWNER,"forged.external.Class",1),
+      ok.replace(r435.PRE,r435.POST,1),
+      ok.replace("original_injector=NOT_TESTED","original_injector=VERIFIED"),
+      ok.replace("BUILD SUCCESSFUL","BUILD FAILED"),
+      ok.replace(r435.CLEAN,"CLEAN_FAIL"),
+      ok.replace(RETIRE+"1",RETIRE+"2",1),
+      ok.replace("native_owner=closed","native_owner=open",1),
+      ok.replace(SUPPRESS,SUPPRESS+"\n"+SUPPRESS,1),
+    ]
+    for n,bad in enumerate(forged):
+        try:validate(bad)
+        except ValueError:continue
+        raise AssertionError("R436 forged native phase accepted "+str(n))
+    print("R436_REAL_WORLD_PHASE_%d_NEGATIVE_CONTROLS_PASS"%len(forged))
+
+if __name__=="__main__":
+    cli=argparse.ArgumentParser()
+    args=cli.add_mutually_exclusive_group(required=True)
+    args.add_argument("--selftest",action="store_true")
+    args.add_argument("--log",type=Path)
+    opt=cli.parse_args()
+    if opt.selftest:selftest()
+    else:print(validate(opt.log.read_text(encoding="utf-8",errors="replace")))
