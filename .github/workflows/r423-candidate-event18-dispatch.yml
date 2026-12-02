@@ -7,11 +7,14 @@ on:
     paths:
       - '.github/workflows/r423-candidate-event18-dispatch.yml'
       - 'tools/verify_r423_candidate_dispatcher.py'
+      - 'tools/verify_r431_world_tick_event_phases.py'
       - 'docs/R423_CANDIDATE_EVENT18_DISPATCHER.md'
+      - 'docs/R431_NATIVE_WORLD_TICK_PHASE.md'
   pull_request:
     paths:
       - '.github/workflows/r423-candidate-event18-dispatch.yml'
       - 'tools/verify_r423_candidate_dispatcher.py'
+      - 'tools/verify_r431_world_tick_event_phases.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,6 +26,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Static parser tampering regressions
         run: python3 tools/verify_r423_candidate_dispatcher.py --selftest
+      - name: R431 source vs original phase negative controls
+        run: python3 tools/verify_r431_world_tick_event_phases.py --selftest
       - name: Refuse redistribution of the user-owned candidate DLL
         shell: bash
         run: |
