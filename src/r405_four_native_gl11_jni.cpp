@@ -336,7 +336,7 @@ Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeMouseUp(
             owner_session->handoff,owner_session->feed,
             gl,dc,width,height,*released,sourceSeq))
             return nullptr;
-        const auto request=owner_session->handoff.take_on_module_owner();
+        const auto request=owner_session->handoff.take_on_module_owner_if_current(owner_session->feed);
         if(!request || request->observed_source_sequence!=sourceSeq ||
            request->world_generation!=0 ||
            request->canonical_name!=official_module_catalog()[index].name)
@@ -669,7 +669,7 @@ Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldMouseUp(
                 owner_session->handoff,owner_session->feed,
                 gl,dc,width,height,*hit,sourceSeq))
             return nullptr;
-        const auto requested=owner_session->handoff.take_on_module_owner();
+        const auto requested=owner_session->handoff.take_on_module_owner_if_current(owner_session->feed);
         if(!requested ||
            requested->observed_source_sequence!=sourceSeq ||
            requested->world_generation!=owner_session->world_generation ||
