@@ -31,6 +31,7 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
     // R436 first-party test JNI engine; deliberately separate from the
     // persistent R416 source-owned Anti Debuff module manager.
     private static volatile boolean r436Enabled;
+    private static boolean r436ForwardedOnce;
     private static Thread r436OwnerThread;
     private static Object r436Client,r436World;
     private static long r436Generation,r436Tick,r436Completed;
@@ -38,6 +39,34 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
     private static native long[] nativeBeginWorldUpdate(long gen,long tick);
     private static native long[] nativeCompleteWorldUpdate(long gen,long tick);
     private static native long[] nativeRetireWorld(long gen,long tick);
+
+    // R436.4: Forge's LaunchClassLoader may load a second bytecode copy of
+    // this probe class. The -javaagent instance is actually owned by the
+    // system ClassLoader; forward from the child copy rather than silently
+    // running with its default-disabled static fields. Never forge a JNI
+    // session in the LaunchClassLoader or use gameplay-mutating callbacks.
+    private static void r436ForwardSystem(String method,Object minecraft) {
+        if(!"1".equals(System.getenv("SLINKYWINKY_R436_PHASE_TEST")))
+            return;
+        try {
+            Class<?> system=Class.forName(
+                "dev.slinkywinky.forgegui.R435RunTickAgent",true,
+                ClassLoader.getSystemClassLoader());
+            if(system==R435RunTickAgent.class)
+                throw new IllegalStateException(
+                    "R436 system agent class was never admitted");
+            Method callback=system.getMethod(method,Object.class);
+            if(!r436ForwardedOnce) {
+                r436ForwardedOnce=true;
+                System.out.println("R436_SYSTEM_CLASSLOADER_PHASE_BRIDGE_ACTIVE");
+            }
+            callback.invoke(null,minecraft);
+        } catch(ReflectiveOperationException denied) {
+            throw new IllegalStateException(
+                "R436 system-loaded JNI phase owner unavailable",
+                denied.getCause()==null?denied:denied.getCause());
+        }
+    }
 
     private static void r436CheckThread(Object minecraft) {
         if(minecraft==null || Thread.currentThread()!=r436OwnerThread ||
@@ -66,7 +95,10 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
 
     /** Called directly from the bytecode before the real invokevirtual. */
     public static synchronized void beforeWorldUpdate(Object minecraft) {
-        if(!r436Enabled)return;
+        if(!r436Enabled) {
+            r436ForwardSystem("beforeWorldUpdate",minecraft);
+            return;
+        }
         if(r436Closed) {
             if(!r436SuppressionLogged) {
                 r436SuppressionLogged=true;
@@ -101,7 +133,11 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
 
     /** Called directly after the real invokevirtual returns. */
     public static synchronized void afterWorldUpdate(Object minecraft) {
-        if(!r436Enabled || r436Closed)return;
+        if(!r436Enabled) {
+            r436ForwardSystem("afterWorldUpdate",minecraft);
+            return;
+        }
+        if(r436Closed)return;
         r436CheckThread(minecraft);
         if(!r436Inside || r436World!=r436CurrentWorld(minecraft))
             throw new IllegalStateException("R436 unpaired native world return");
@@ -120,7 +156,10 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
     // Only the isolated R416 same-JNI-owner closing path is admitted here.
     // The test-native phase receiver is retired on the real Minecraft owner.
     public static synchronized void retireForWorld(Object minecraft) {
-        if(!r436Enabled)return;
+        if(!r436Enabled) {
+            r436ForwardSystem("retireForWorld",minecraft);
+            return;
+        }
         r436CheckThread(minecraft);
         if(r436Closed || r436Inside || r436Generation!=1 ||
            r436CurrentWorld(minecraft)!=r436World || r436Completed<2)
