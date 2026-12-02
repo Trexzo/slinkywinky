@@ -25,24 +25,33 @@ def validate(log):
         raise ValueError("R435 callsite pair count")
     for i,line in enumerate(phases):
         expected=PRE if i%2==0 else POST
-        if not line.endswith(expected):
-            raise ValueError("R435 callsite pair order")
-    if log.index(PRE)<log.index(WOVEN) or log.rindex(POST)>log.index(CLEAN):
-        raise ValueError("R435 callsite outside admitted source lifetime")
+        if not (line.endswith(expected) and
+                "[Client thread/INFO]" in line and
+                "[net.minecraft.client.Minecraft:runTick:" in line):
+            raise ValueError("R435 non-client/non-runTick or misordered call pair")
+    # Minecraft's clientTick.END can perform in-world actions and request
+    # shutdown, while the enclosing runTick is still finishing. Do NOT
+    # assume a marker after that request means a stale world or JNI owner.
+    if log.index(PRE)<log.index(WOVEN) or log.rindex(POST)>log.index("BUILD SUCCESSFUL"):
+        raise ValueError("R435 callsite outside actual JVM build/launch")
+    if not (log.index(PRE)<log.index(ACTION)<log.rindex(POST)):
+        raise ValueError("R435 no callsite activity around local world action")
     if "event18=SIMULATED" not in log or "original_injector=NOT_TESTED" not in log:
         raise ValueError("R435 false original-runtime provenance")
     if "BUILD SUCCESSFUL" not in log:
         raise ValueError("R435 real Forge launch did not finish")
     return "R435_REAL_FORGE_189_RUN_TICK_WORLD_CALLSITE_PASS pairs="+str(len(phases)//2)
 def fixture():
-    return "\n".join((AGENT,WOVEN,WORLD,
-                      PRE,POST,ACTION,PRE,POST,PRE,POST,
-                      PRE,POST,PRE,POST,PRE,POST,CLEAN,
-                      "event18=SIMULATED","original_injector=NOT_TESTED",
-                      "BUILD SUCCESSFUL"))
+    hit=lambda v:"[16:53:15] [Client thread/INFO]: [net.minecraft.client.Minecraft:runTick:2089]: "+v
+    return "\\n".join((AGENT,WOVEN,
+        hit(PRE),hit(POST),WORLD,ACTION,
+        hit(PRE),hit(POST),hit(PRE),hit(POST),hit(PRE),hit(POST),
+        CLEAN,hit(PRE),hit(POST),hit(PRE),hit(POST),hit(PRE),hit(POST),
+        "event18=SIMULATED","original_injector=NOT_TESTED",
+        "BUILD SUCCESSFUL"))
 def selftest():
     ok=fixture()
-    assert validate(ok).endswith("pairs=6")
+    assert validate(ok).endswith("pairs=7")
     bad=[
         ok.replace(AGENT,"ABSENT"),
         ok.replace(WOVEN,"ABSENT"),
@@ -59,7 +68,12 @@ def selftest():
         ok.replace("BUILD SUCCESSFUL",""),
         ok.replace(PRE+"\n"+POST,POST+"\n"+PRE,1),
         ok.replace(CLEAN,CLEAN+"\n"+PRE+"\n"+POST),
-        ok.replace(PRE+"\n"+POST,"",4),
+        ok.replace("[Client thread/INFO]","[Worker thread/INFO]",1),
+        ok.replace("[net.minecraft.client.Minecraft:runTick:",
+                   "[other.Forged:runTick:",1),
+        ok.replace("BUILD SUCCESSFUL","BUILD SKIPPED"),
+        ok.replace(PRE,"R435_UNRELATED_PRE",1),
+        ok.replace(POST,"R435_UNRELATED_POST",1),
     ]
     for i,forged in enumerate(bad):
         try:validate(forged)
