@@ -42,7 +42,7 @@ def fixture():
                       "BUILD SUCCESSFUL"))
 def selftest():
     ok=fixture()
-    assert validate(ok).endswith("pairs=5")
+    assert validate(ok).endswith("pairs=6")
     bad=[
         ok.replace(AGENT,"ABSENT"),
         ok.replace(WOVEN,"ABSENT"),
