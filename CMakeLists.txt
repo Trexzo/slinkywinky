@@ -24,6 +24,17 @@ add_executable(slinkywinky_preview_document examples/preview_document_cli.cpp)
 target_link_libraries(slinkywinky_preview_document PRIVATE slinkywinky_core)
 include(CTest)
 if(BUILD_TESTING)
+  # R434: candidate world-update event sequence drives actual EventReplay.
+  add_executable(slinkywinky_r434_world_tick_tests
+    reference_compat/tests/test_r434_candidate_world_tick_sequence.cpp)
+  target_include_directories(slinkywinky_r434_world_tick_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_link_libraries(slinkywinky_r434_world_tick_tests PRIVATE Threads::Threads)
+  target_compile_features(slinkywinky_r434_world_tick_tests PRIVATE cxx_std_17)
+  add_test(NAME r434_candidate_world_tick_owner_event_replay
+    COMMAND slinkywinky_r434_world_tick_tests)
+  set_tests_properties(r434_candidate_world_tick_owner_event_replay
+    PROPERTIES TIMEOUT 15)
   # R334: original EventReplay.apply() disable callback lifecycle receipts.
   add_executable(slinkywinky_r334_source_toggle_tests reference_compat/tests/test_r334_source_toggle_cleanup.cpp)
   target_link_libraries(slinkywinky_r334_source_toggle_tests PRIVATE slinkywinky_core)

@@ -1,0 +1,96 @@
+#include "slinkywinky/candidate_world_tick_sequence.hpp"
+#include "slinkywinky/reference_event_model.hpp"
+#include <iostream>
+#include <stdexcept>
+#include <thread>
+#include <vector>
+#include <utility>
+#include <string>
+using namespace slinkywinky::reference_compat;
+#define CHECK(x) do {if(!(x))throw std::runtime_error("R434 line "+std::to_string(__LINE__)+": " #x);}while(false)
+int main() {
+    CandidateWorldTickSequence gate;
+    std::vector<unsigned> events;
+    auto dispatch=[&](unsigned id) {events.push_back(id);return true;};
+    CHECK(gate.attach_world(8));
+    CHECK(!gate.attach_world(8));
+    CHECK(gate.begin_tick(8,1));
+    CHECK(!gate.event17(dispatch));  // order violation aborts tick
+    CHECK(gate.phase()==CandidateWorldTickSequence::Phase::Aborted);
+    CHECK(!gate.event16(dispatch) && events.empty());
+    CHECK(gate.abort_tick() && !gate.begin_tick(8,1));
+    CHECK(gate.begin_tick(8,2));
+    CHECK(gate.event16(dispatch) && gate.event17(dispatch));
+    CHECK(!gate.event18(dispatch)); // missing actual world-update step
+    CHECK(gate.abort_tick() && gate.begin_tick(8,3));
+    CHECK(gate.event16(dispatch) && gate.event17(dispatch));
+    unsigned updates=0;
+    CHECK(gate.run_world_update([&]{++updates;}));
+    CHECK(gate.event18(dispatch) && gate.rotation_gate(false,dispatch));
+    CHECK(gate.finish_tick());
+    CHECK((events==std::vector<unsigned>{16,17,16,17,18,13}));
+    CHECK(gate.last_receipt().tick==3 && gate.last_receipt().event13==1 &&
+          gate.last_receipt().world_update_completed && updates==1);
+    events.clear();
+    CHECK(gate.begin_tick(8,4));
+    CHECK(gate.event16(dispatch) && gate.event17(dispatch));
+    CHECK(gate.run_world_update([&]{++updates;}));
+    CHECK(gate.event18(dispatch) && gate.rotation_gate(true,dispatch));
+    CHECK(gate.finish_tick() && gate.last_receipt().event13_skipped_by_gate);
+    CHECK((events==std::vector<unsigned>{16,17,18}));
+    CHECK(gate.begin_tick(8,5));
+    bool foreign=false;
+    std::thread other([&]{foreign=gate.event16(dispatch);});
+    other.join();
+    CHECK(!foreign && gate.phase()==CandidateWorldTickSequence::Phase::Await16);
+    CHECK(gate.event16(dispatch) && !gate.event16(dispatch));
+    CHECK(gate.abort_tick() && gate.begin_tick(8,6));
+    bool threw=false;
+    try{gate.event16([](unsigned)->bool{throw std::runtime_error("callback");});}
+    catch(const std::runtime_error&){threw=true;}
+    CHECK(threw && gate.phase()==CandidateWorldTickSequence::Phase::Aborted);
+    CHECK(gate.abort_tick() && gate.begin_tick(8,7));
+    CHECK(gate.event16(dispatch) && gate.event17(dispatch));
+    threw=false;
+    try{gate.run_world_update([]{throw std::runtime_error("world");});}
+    catch(const std::runtime_error&){threw=true;}
+    CHECK(threw && gate.phase()==CandidateWorldTickSequence::Phase::Aborted);
+    CHECK(gate.abort_tick() && gate.lose_world());
+    CHECK(!gate.begin_tick(8,8) && !gate.attach_world(8));
+    CHECK(gate.attach_world(9) && !gate.begin_tick(8,1));
+    CHECK(gate.begin_tick(9,1));
+    CHECK(gate.event16(dispatch) && gate.event17(dispatch));
+    CHECK(gate.run_world_update([]{}));
+    CHECK(gate.event18(dispatch) && gate.rotation_gate(true,dispatch));
+    CHECK(gate.finish_tick() && gate.last_receipt().world_generation==9);
+
+    // Drive the existing EventReplay's real priority-ordered callbacks.
+    std::vector<std::pair<unsigned,std::size_t>> delivered;
+    EventReplay replay([&](const Delivery& d,bool&) {
+        delivered.emplace_back(d.event,d.recipient);
+    });
+    const auto slow=replay.add(ModuleSpec{"e16-low",0,{{16,1}},true});
+    const auto fast=replay.add(ModuleSpec{"e16-high",0,{{16,9}},true});
+    const auto move=replay.add(ModuleSpec{"e17",0,{{17,3}},true});
+    const auto anti=replay.add(ModuleSpec{"e18",2,{{18,0}},true});
+    const auto rotation=replay.add(ModuleSpec{"e13",0,{{13,0}},true});
+    CandidateWorldTickSequence admitted;
+    auto callback=[&](unsigned event){return replay.dispatch(event);};
+    CHECK(admitted.attach_world(88) && admitted.begin_tick(88,100));
+    CHECK(admitted.event16(callback) && admitted.event17(callback));
+    int worldCalls=0;
+    CHECK(admitted.run_world_update([&]{++worldCalls;}));
+    CHECK(admitted.event18(callback) && admitted.rotation_gate(false,callback));
+    CHECK(admitted.finish_tick() && worldCalls==1);
+    CHECK((delivered==std::vector<std::pair<unsigned,std::size_t>>{
+        {16,fast},{16,slow},{17,move},{18,anti},{13,rotation}}));
+    delivered.clear();
+    CHECK(admitted.begin_tick(88,101));
+    CHECK(admitted.event16(callback) && admitted.event17(callback));
+    CHECK(admitted.run_world_update([&]{++worldCalls;}));
+    CHECK(admitted.event18(callback) && admitted.rotation_gate(true,callback));
+    CHECK(admitted.finish_tick() && worldCalls==2);
+    CHECK((delivered==std::vector<std::pair<unsigned,std::size_t>>{
+        {16,fast},{16,slow},{17,move},{18,anti}}));
+    std::cout<<"R434_WORLD_TICK_PHASE_OWNER_GENERATION_AND_BRANCH_PASS\n";
+}
