@@ -51,16 +51,26 @@ public:
         return deliver(17u,Phase::Await17,Phase::AwaitWorldUpdate,
                        std::forward<Dispatch>(dispatch),current_.event17);
     }
-    // Real game-thread world-update must be supplied by admitted caller.
-    template<class Work> bool run_world_update(Work&& work) {
+    // R436: preserve the *real* WorldClient.updateEntities() call boundary.
+    // These are two separate calls on the SAME owner thread; a callback
+    // must not claim world-update completion until after Minecraft returns.
+    bool begin_world_update() noexcept {
         if(!admit(Phase::AwaitWorldUpdate))return false;
         phase_=Phase::ExecutingWorldUpdate;
-        try {std::forward<Work>(work)();}
-        catch(...) {phase_=Phase::Aborted;throw;}
-        if(phase_!=Phase::ExecutingWorldUpdate)return false;
+        return true;
+    }
+    bool complete_world_update() noexcept {
+        if(!admit(Phase::ExecutingWorldUpdate))return false;
         current_.world_update_completed=true;
         phase_=Phase::Await18;
         return true;
+    }
+    // Existing offline synchronous helper retains its tested behavior.
+    template<class Work> bool run_world_update(Work&& work) {
+        if(!begin_world_update())return false;
+        try {std::forward<Work>(work)();}
+        catch(...) {phase_=Phase::Aborted;throw;}
+        return complete_world_update();
     }
     template<class Dispatch> bool event18(Dispatch&& dispatch) {
         return deliver(18u,Phase::Await18,Phase::AwaitRotationGate,

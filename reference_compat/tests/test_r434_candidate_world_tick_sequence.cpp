@@ -92,5 +92,29 @@ int main() {
     CHECK(admitted.finish_tick() && worldCalls==2);
     CHECK((delivered==std::vector<std::pair<unsigned,std::size_t>>{
         {16,fast},{16,slow},{17,move},{18,anti}}));
+    // R436: two externally marked call sites must bracket the *actual*
+    // world-update operation. Event18 before return is always rejected.
+    CandidateWorldTickSequence external;
+    CHECK(external.attach_world(13) && external.begin_tick(13,1));
+    CHECK(external.event16(dispatch) && external.event17(dispatch));
+    CHECK(external.begin_world_update());
+    CHECK(external.phase()==CandidateWorldTickSequence::Phase::ExecutingWorldUpdate);
+    bool wrongOwnerComplete=true;
+    std::thread otherComplete([&]{wrongOwnerComplete=external.complete_world_update();});
+    otherComplete.join();
+    CHECK(!wrongOwnerComplete && 
+          external.phase()==CandidateWorldTickSequence::Phase::ExecutingWorldUpdate);
+    CHECK(external.complete_world_update());
+    CHECK(external.event18(dispatch) && external.rotation_gate(true,dispatch));
+    CHECK(external.finish_tick() && external.last_receipt().world_update_completed);
+    CHECK(external.last_receipt().event18==1);
+    CHECK(external.begin_tick(13,2));
+    CHECK(external.event16(dispatch) && external.event17(dispatch));
+    CHECK(external.begin_world_update());
+    CHECK(!external.event18(dispatch));  // early dispatch invalidates the tick
+    CHECK(external.phase()==CandidateWorldTickSequence::Phase::Aborted);
+    CHECK(!external.complete_world_update());
+    CHECK(external.abort_tick() && !external.begin_tick(13,2));
+    std::cout<<"R436_SPLIT_WORLD_UPDATE_NATIVE_OWNER_GATES_PASS\n";
     std::cout<<"R434_WORLD_TICK_PHASE_OWNER_GENERATION_AND_BRANCH_PASS\n";
 }
