@@ -9,15 +9,18 @@ on:
       - 'tools/verify_r423_candidate_dispatcher.py'
       - 'tools/verify_r431_world_tick_event_phases.py'
       - 'tools/verify_r432_native_hook_table.py'
+      - 'tools/verify_r433_post_update_rotation_phase.py'
       - 'docs/R423_CANDIDATE_EVENT18_DISPATCHER.md'
       - 'docs/R431_NATIVE_WORLD_TICK_PHASE.md'
       - 'docs/R432_NATIVE_HOOK_POINTER_TABLE.md'
+      - 'docs/R433_POST_UPDATE_ROTATION_PHASE.md'
   pull_request:
     paths:
       - '.github/workflows/r423-candidate-event18-dispatch.yml'
       - 'tools/verify_r423_candidate_dispatcher.py'
       - 'tools/verify_r431_world_tick_event_phases.py'
       - 'tools/verify_r432_native_hook_table.py'
+      - 'tools/verify_r433_post_update_rotation_phase.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,6 +36,8 @@ jobs:
         run: python3 tools/verify_r431_world_tick_event_phases.py --selftest
       - name: R432 original native hook pointer-table negative controls
         run: python3 tools/verify_r432_native_hook_table.py --selftest
+      - name: R433 original post-event18 conditional rotation phase
+        run: python3 tools/verify_r433_post_update_rotation_phase.py --selftest
       - name: Refuse redistribution of the user-owned candidate DLL
         shell: bash
         run: |
