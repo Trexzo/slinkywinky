@@ -43,7 +43,7 @@ def validate(log):
     return "R435_REAL_FORGE_189_RUN_TICK_WORLD_CALLSITE_PASS pairs="+str(len(phases)//2)
 def fixture():
     hit=lambda v:"[16:53:15] [Client thread/INFO]: [net.minecraft.client.Minecraft:runTick:2089]: "+v
-    return "\\n".join((AGENT,WOVEN,
+    return "\n".join((AGENT,WOVEN,
         hit(PRE),hit(POST),WORLD,ACTION,
         hit(PRE),hit(POST),hit(PRE),hit(POST),hit(PRE),hit(POST),
         CLEAN,hit(PRE),hit(POST),hit(PRE),hit(POST),hit(PRE),hit(POST),
@@ -66,7 +66,7 @@ def selftest():
         ok.replace("event18=SIMULATED","original_event18=VERIFIED"),
         ok.replace("original_injector=NOT_TESTED","original_injector=VERIFIED"),
         ok.replace("BUILD SUCCESSFUL",""),
-        ok.replace(PRE+"\n"+POST,POST+"\n"+PRE,1),
+        ok.replace(PRE+"\n",POST+"\n",1),
         ok.replace(CLEAN,CLEAN+"\n"+PRE+"\n"+POST),
         ok.replace("[Client thread/INFO]","[Worker thread/INFO]",1),
         ok.replace("[net.minecraft.client.Minecraft:runTick:",
