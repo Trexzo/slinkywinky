@@ -35,6 +35,8 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
     private static Thread r436OwnerThread;
     private static Object r436Client,r436World;
     private static long r436Generation,r436Tick,r436Completed;
+    // R437: no game field action can reuse a previously consumed E18 token.
+    private static long r437ConsumedEvent18Tick;
     private static boolean r436Inside,r436Closed,r436SuppressionLogged;
     private static native long[] nativeBeginWorldUpdate(long gen,long tick);
     private static native long[] nativeCompleteWorldUpdate(long gen,long tick);
@@ -151,6 +153,49 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
         ++r436Completed;
         System.out.println("R436_NATIVE_WORLD_POST gen="+r436Generation+
                            " tick="+r436Tick+" events=18 skip13=1 callbacks=3");
+    }
+
+
+    /**
+     * R437: first-party native EVENT 18 receipt from the real world update.
+     * This is an extra source-age and owner gate for the isolated R416 port,
+     * NOT a claim of the original Slinky event dispatcher.
+     */
+    public static synchronized long[] consumeEvent18ForWorld(Object minecraft) {
+        if(!"true".equals(System.getenv("GITHUB_ACTIONS")) ||
+           !Boolean.getBoolean("slinkywinky.r437Event18FieldGate") ||
+           !"1".equals(System.getenv("SLINKYWINKY_R437_EVENT18_FIELD_TEST")))
+            throw new IllegalStateException("R437 explicitly gated CI-only event receipt");
+        if(!r436Enabled) {
+            try {
+                Class<?> system=Class.forName(
+                    "dev.slinkywinky.forgegui.R435RunTickAgent",true,
+                    ClassLoader.getSystemClassLoader());
+                if(system==R435RunTickAgent.class)
+                    throw new IllegalStateException(
+                        "R437 system-native source session unavailable");
+                Method accepted=system.getMethod(
+                    "consumeEvent18ForWorld",Object.class);
+                return (long[])accepted.invoke(null,minecraft);
+            }catch(ReflectiveOperationException rejected) {
+                throw new IllegalStateException(
+                    "R437 cannot route to first-party native owner",
+                    rejected.getCause()==null?rejected:rejected.getCause());
+            }
+        }
+        r436CheckThread(minecraft);
+        if(r436Closed || r436Inside || r436Generation!=1 ||
+           r436CurrentWorld(minecraft)!=r436World ||
+           r436Tick<=0 || r436Completed<=0 ||
+           r436Tick!=r436Completed ||
+           r437ConsumedEvent18Tick>=r436Tick)
+            throw new IllegalStateException(
+                "R437 native E18 missing, stale, replayed or foreign");
+        r437ConsumedEvent18Tick=r436Tick; // consume before any possible game write
+        System.out.println("R437_FIRST_PARTY_NATIVE_EVENT18_CONSUMED gen="+
+                           r436Generation+" tick="+r436Tick+
+                           " original_hook=UNVERIFIED");
+        return new long[]{r436Generation,r436Tick,18L};
     }
 
     // Only the isolated R416 same-JNI-owner closing path is admitted here.

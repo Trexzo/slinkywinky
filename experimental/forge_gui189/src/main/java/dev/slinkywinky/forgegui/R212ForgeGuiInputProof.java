@@ -518,6 +518,37 @@ public final class R212ForgeGuiInputProof {
             r416Handoff=new NativeAntiDebuffFieldBridge(shared);
             shared.setAntiDebuffSettings(true,true);
             r416Seed(mc,100,0.625F,0.375F);
+            if(Boolean.getBoolean("slinkywinky.r437Event18FieldGate")) {
+                // In the R437 isolated profile the original R416 source
+                // observer is NOT sufficient. A genuine JNI event18 tick
+                // must already have completed on this client/world owner.
+                final int blindnessBefore=port.blindnessDuration();
+                final float portalBefore=port.timeInPortal();
+                final float previousBefore=port.prevTimeInPortal();
+                final long[] phase=
+                    R435RunTickAgent.consumeEvent18ForWorld(mc);
+                if(phase==null || phase.length!=3 ||
+                   phase[0]!=1L || phase[1]<=0L || phase[2]!=18L)
+                    throw new IllegalStateException(
+                        "R437 native event18 receipt unverified");
+                boolean replayDenied=false;
+                try {R435RunTickAgent.consumeEvent18ForWorld(mc);}
+                catch(IllegalStateException denied) {
+                    replayDenied=denied.getMessage()!=null &&
+                        denied.getMessage().contains(
+                            "R437 native E18 missing, stale, replayed or foreign");
+                }
+                if(!replayDenied ||
+                   port.blindnessDuration()!=blindnessBefore ||
+                   port.timeInPortal()!=portalBefore ||
+                   port.prevTimeInPortal()!=previousBefore)
+                    throw new IllegalStateException(
+                        "R437 duplicate native event changed game fields");
+                System.out.println(
+                    "R437_REAL_CALLSITE_EVENT18_EXTRA_FIELD_GATE_PASS "+
+                    "gen="+phase[0]+" tick="+phase[1]+
+                    " replay=DENIED original_hook=UNVERIFIED fields_unchanged=true");
+            }
             r416LastReceipt=r416SourceReceipt();
             final AntiDebuffFieldActions.Result result=
                 r416Apply(port,r416LastReceipt,true);
