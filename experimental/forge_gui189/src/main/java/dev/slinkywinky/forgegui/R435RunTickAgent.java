@@ -178,9 +178,14 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
                     "consumeEvent18ForWorld",Object.class);
                 return (long[])accepted.invoke(null,minecraft);
             }catch(ReflectiveOperationException rejected) {
+                final Throwable cause=rejected.getCause();
+                // Preserve the actual replay/foreign-world denial across
+                // Forge's child -> system Java agent reflection boundary.
+                if(cause instanceof IllegalStateException)
+                    throw (IllegalStateException)cause;
                 throw new IllegalStateException(
                     "R437 cannot route to first-party native owner",
-                    rejected.getCause()==null?rejected:rejected.getCause());
+                    cause==null?rejected:cause);
             }
         }
         r436CheckThread(minecraft);
