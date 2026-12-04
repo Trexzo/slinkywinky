@@ -100,7 +100,7 @@ def selftest():
       ok.replace("BUILD SUCCESSFUL",
                  "[16:53:15] [Client thread/INFO]: "+
                  "[net.minecraft.client.Minecraft:runTick:2089]: "+
-                 r435.PRE+"\\nBUILD SUCCESSFUL"),
+                 r435.PRE+"\nBUILD SUCCESSFUL"),
       ok.replace(LOAD,"ABSENT",1),ok.replace(PRE,"ABSENT",1),
       ok.replace(POST,"ABSENT",1),ok.replace(RETIRE,"ABSENT",1),
       ok.replace(SUPPRESS,"ABSENT",1),ok.replace(LOAD,LOAD+"\n"+LOAD,1),
