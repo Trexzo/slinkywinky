@@ -14,6 +14,9 @@ JAVA="R437_FIRST_PARTY_NATIVE_EVENT18_CONSUMED"
 DIRECT="R438_NATIVE_OWNER_DIRECT_FIELD_ACTION_PASS"
 WRITE="R416_SAME_JNI_OWNER_REAL_FIELDS_PASS"
 CPP_REPLAY="R438_CXX_DUPLICATE_EVENT18_DENIED_PASS"
+TITLE_SETTINGS="R443_TITLE_GUI_NATIVE_SETTINGS_PASS blindness=true nausea=true owner=R390"
+WORLD_SETTINGS="R443_REAL_WORLD_NATIVE_GUI_SETTINGS_RETAINED_PASS blindness=true nausea=true generation=0"
+FORGED_SETTINGS="R443_FORGED_ANTI_DEBUFF_SETTINGS_DENIED_PASS claim=UNCONSUMED fields_unchanged=true"
 PREWORLD="R442_PREWORLD_GUI_SELECTION_STAGED_PASS enabled=true native_event18_initial=true original_callback=UNVERIFIED"
 PREWORLD_DUP="R442_DUPLICATE_PREWORLD_SELECTION_DENIED_PASS"
 SYNC_ON="R441_NATIVE_GUI_SELECTION_SYNC_PASS gen=1 tick=1 enabled=true subscribers=1 original_owner=UNVERIFIED"
@@ -43,7 +46,8 @@ def validate(log):
         raise ValueError("R438 attempted legacy synthetic replay acceptance")
     for marker in list(EXPECT)+[SUB_TAMPER,LEGACY_NEG,
                                 SYNC_ON,SYNC_OFF,DUP_SYNC,DISABLED_CLAIM,
-                                PREWORLD,PREWORLD_DUP]:
+                                PREWORLD,PREWORLD_DUP,TITLE_SETTINGS,
+                                WORLD_SETTINGS,FORGED_SETTINGS]:
         if log.count(marker)!=1:
             raise ValueError("R438 missing/duplicate native field evidence "+marker)
     for marker,pattern in EXPECT.items():
@@ -57,6 +61,12 @@ def validate(log):
             if "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:" not in line:
                 raise ValueError("R438 field admission not GUI JNI world owner")
     for marker,owner in (
+        (TITLE_SETTINGS,
+         "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof$R401FourNativeScreen:fixtureNativeAntiDebuffSettingKeys:"),
+        (WORLD_SETTINGS,
+         "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r416WorldTick:"),
+        (FORGED_SETTINGS,
+         "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r443AssertForgedSettingsDenied:"),
         (PREWORLD,
          "[dev.slinkywinky.forgegui.R435RunTickAgent:stageAntiDebuffSelection:"),
         (PREWORLD_DUP,
@@ -66,6 +76,10 @@ def validate(log):
         if ("[Client thread/INFO]" not in line or owner not in line or
             not line.strip().endswith(marker)):
             raise ValueError("R442 preworld GUI owner evidence invalid")
+    if not (log.index(TITLE_SETTINGS)<log.index(PREWORLD)<
+            log.index(PREWORLD_DUP)<log.index(r435.PRE)<
+            log.index(WORLD_SETTINGS)):
+        raise ValueError("R443 settings not retained across GUI to world")
     if not (log.index(PREWORLD)<log.index(PREWORLD_DUP)<log.index(r435.PRE)):
         raise ValueError("R442 native selection was not staged before world update")
     # R441: both state transitions must originate on the authenticated
@@ -89,8 +103,9 @@ def validate(log):
     if cxx!=subscriber or cxx!=java or cxx!=direct or cxx!=("1","1"):
         raise ValueError("R438 cross-layer native generation/tick mismatch")
     if not (log.index("R436_NATIVE_WORLD_POST gen=1 tick=1 events=18")<
-            log.index(r435.WORLD)<log.index(SYNC_ON)<log.index(DUP_SYNC)<
-            log.index(SUB)<log.index(CXX)<log.index(JAVA)<
+            log.index(r435.WORLD)<log.index(WORLD_SETTINGS)<
+            log.index(SYNC_ON)<log.index(DUP_SYNC)<
+            log.index(FORGED_SETTINGS)<log.index(SUB)<log.index(CXX)<log.index(JAVA)<
             log.index(DIRECT)<log.index(CPP_REPLAY)<log.index(WRITE)<
             log.index(SUB_TAMPER)<log.index(BRIDGE_REPLAY)<log.index(UNPERMITTED)<
             log.index(SYNC_OFF)<log.index(DISABLED_CLAIM)<
@@ -109,12 +124,18 @@ def fixture():
     stage=lambda marker:base+"[dev.slinkywinky.forgegui.R435RunTickAgent:stageAntiDebuffSelection:166]: "+marker
     b=lambda marker:base+"[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r416WorldTick:620]: "+marker
     gui=lambda marker:base+"[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r401FourNativeTick:400]: "+marker
+    titleSettings=lambda marker:base+"[dev.slinkywinky.forgegui.R212ForgeGuiInputProof$R401FourNativeScreen:fixtureNativeAntiDebuffSettingKeys:1500]: "+marker
+    worldSettings=lambda marker:base+"[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r416WorldTick:555]: "+marker
+    forgedSettings=lambda marker:base+"[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r443AssertForgedSettingsDenied:490]: "+marker
     initial_line=next(x for x in src.splitlines() if r435.PRE in x)
     src=src.replace(initial_line,"\n".join(
-        [stage(PREWORLD),gui(PREWORLD_DUP),initial_line]),1)
+        [titleSettings(TITLE_SETTINGS),stage(PREWORLD),
+         gui(PREWORLD_DUP),initial_line]),1)
     claim=[
+        worldSettings(WORLD_SETTINGS),
         sync(SYNC_ON),
         b(DUP_SYNC),
+        forgedSettings(FORGED_SETTINGS),
         a(SUB+" gen=1 tick=1 recipient=1 original_callback=UNVERIFIED"),
         a(CXX+" gen=1 tick=1 one_shot=true original_hook=UNVERIFIED"),
         a(JAVA+" gen=1 tick=1 original_hook=UNVERIFIED"),
@@ -138,6 +159,11 @@ def selftest():
     ok=fixture()
     assert validate(ok).startswith("R438_REAL_NATIVE_CXX_EVENT18_FIELD_ACTION_PASS")
     negatives=[
+        ok.replace(TITLE_SETTINGS,"ABSENT",1),
+        ok.replace(WORLD_SETTINGS,"ABSENT",1),
+        ok.replace(FORGED_SETTINGS,"ABSENT",1),
+        ok.replace("R212ForgeGuiInputProof:r443AssertForgedSettingsDenied:",
+                   "ForeignOwner:r443AssertForgedSettingsDenied:",1),
         ok.replace(PREWORLD,"ABSENT",1),ok.replace(PREWORLD_DUP,"ABSENT",1),
         ok.replace("native_event18_initial=true",
                    "native_event18_initial=false",1),
