@@ -4,6 +4,7 @@
 #include "slinkywinky/windows_retained_menu_preview.hpp"
 #include "slinkywinky/gui_module_control_handoff.hpp"
 #include "slinkywinky/gui_anti_debuff_settings_handoff.hpp"
+#include "slinkywinky/world_effects_readonly_paint.hpp"
 #include "slinkywinky/menu_module_paint_receipt.hpp"
 #include "slinkywinky/menu_numeric_geometry.hpp"
 #include "slinkywinky/menu_dropdown_geometry.hpp"
@@ -195,12 +196,22 @@ bool WglRetainedMenuPreview::draw_all_from_native_with_anti_debuff_settings(
     return draw_authoritative(context,dc,width,height,std::nullopt,
         &source,{},expected_source_sequence,&settings);
 }
+bool WglRetainedMenuPreview::draw_world_effects_readonly(
+    HGLRC context,HDC dc,unsigned width,unsigned height,
+    const ModuleArrayListFeed& source,
+    const WorldEffectsReadOnlyReceipt& receipt,
+    std::uint64_t expected_source_sequence) {
+    if(expected_source_sequence==0 || !receipt.overridden)return false;
+    return draw_authoritative(context,dc,width,height,std::nullopt,
+        &source,{},expected_source_sequence,nullptr,&receipt);
+}
 bool WglRetainedMenuPreview::draw_authoritative(
     HGLRC context,HDC dc,unsigned width,unsigned height,
     std::optional<bool> acknowledged_sprint,
     const ModuleArrayListFeed* native_feed,
     std::string_view canonical,std::uint64_t expected_source_sequence,
-    const AntiDebuffGuiSettingsFeed* anti_settings) {
+    const AntiDebuffGuiSettingsFeed* anti_settings,
+    const WorldEffectsReadOnlyReceipt* world_effects) {
     // R185: foreign render callers must never mutate the pinned owner.
     if(!owner_thread())return false;
     // A refusal on the correct thread invalidates both the prior painted
@@ -212,6 +223,8 @@ bool WglRetainedMenuPreview::draw_authoritative(
         invalidate_painted_input();
         return false;
     };
+    if((anti_settings && world_effects) ||
+       (world_effects && !native_feed))return refuse_paint();
     if(!context || !dc ||
        width<320 || width>8192 || height<240 || height>8192 ||
        wglGetCurrentContext()!=context || wglGetCurrentDC()!=dc ||
@@ -232,7 +245,12 @@ bool WglRetainedMenuPreview::draw_authoritative(
             // R447: settings are painted on the identical verified WGL
             // frame as the native module-owner controls, never a later
             // local preview or a separate unpaired GL pass.
-            rendered=anti_settings ?
+            rendered=world_effects ?
+                host.draw_with_world_effects_readonly(
+                    menu_,&profile_,MenuGL11Mode::CompactOverlay,
+                    &navigation_,*native_feed,*world_effects,
+                    expected_source_sequence) :
+                anti_settings ?
                 host.draw_with_native_anti_debuff_settings(
                     menu_,&profile_,MenuGL11Mode::CompactOverlay,
                     &navigation_,*native_feed,*anti_settings,
@@ -274,6 +292,10 @@ bool WglRetainedMenuPreview::draw_authoritative(
         if(anti_settings &&
            !apply_anti_debuff_settings_paint_receipt(
                *rendered_frame,*native_feed,*anti_settings,
+               expected_source_sequence))return refuse_paint();
+        if(world_effects &&
+           !apply_world_effects_readonly_paint(
+               *rendered_frame,*native_feed,*world_effects,
                expected_source_sequence))return refuse_paint();
     }
     // R399.2: only AFTER a successful matching GL11 paint, the exact
