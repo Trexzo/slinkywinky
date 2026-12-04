@@ -44,6 +44,18 @@ struct MenuNativeAntiDebuffSettingsPaint {
     bool nausea=false;
 };
 
+inline bool operator==(const MenuNativeAntiDebuffSettingsPaint& a,
+                       const MenuNativeAntiDebuffSettingsPaint& b) noexcept {
+    return a.source_sequence==b.source_sequence &&
+           a.world_generation==b.world_generation &&
+           a.settings_revision==b.settings_revision &&
+           a.blindness==b.blindness && a.nausea==b.nausea;
+}
+inline bool operator!=(const MenuNativeAntiDebuffSettingsPaint& a,
+                       const MenuNativeAntiDebuffSettingsPaint& b) noexcept {
+    return !(a==b);
+}
+
 struct MenuRenderParameter {
     std::size_t catalog_index=0;
     std::string caption; // immutable, first-party ASCII formatted primary setting
