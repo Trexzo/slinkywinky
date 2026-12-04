@@ -154,6 +154,7 @@ def fixture():
     titleSettings=lambda marker:base+"[dev.slinkywinky.forgegui.R212ForgeGuiInputProof$R401FourNativeScreen:fixtureNativeAntiDebuffSettingKeys:1500]: "+marker
     worldSettings=lambda marker:base+"[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r416WorldTick:555]: "+marker
     forgedSettings=lambda marker:base+"[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r443AssertForgedSettingsDenied:490]: "+marker
+    worldGuiKey=lambda marker:base+"[dev.slinkywinky.forgegui.R212ForgeGuiInputProof$R444WorldSettingsScreen:keyTyped:1111]: "+marker
     initial_line=next(x for x in src.splitlines() if r435.PRE in x)
     src=src.replace(initial_line,"\n".join(
         [titleSettings(TITLE_SETTINGS),stage(PREWORLD),
@@ -177,6 +178,12 @@ def fixture():
     retire_line=next(x for x in src.splitlines() if r436.RETIRE in x)
     src=src.replace(retire_line,"\n".join([
         b(SUB_TAMPER),b(BRIDGE_REPLAY),b(UNPERMITTED),
+        worldGuiKey(GUI_NAUSEA_OFF),
+        a(SUB+" gen=1 tick=3 recipient=1 original_callback=UNVERIFIED"),
+        a(CXX+" gen=1 tick=3 one_shot=true original_hook=UNVERIFIED"),
+        a(JAVA+" gen=1 tick=3 original_hook=UNVERIFIED"),
+        b(FIELD_NAUSEA_OFF),worldGuiKey(GUI_NAUSEA_ON),
+        b(NAUSEA_REENABLED),
         sync(SYNC_OFF),b(DISABLED_CLAIM),b(LEGACY_NEG),retire_line
     ]),1)
     shutdown_line=next(x for x in src.splitlines() if SHUTDOWN in x)
@@ -193,6 +200,22 @@ def selftest():
         retire_line,retire_line+"\n"+sync_line,1)
     negatives=[
         stale_after_shutdown,
+        ok.replace(GUI_NAUSEA_OFF,"ABSENT",1),
+        ok.replace(GUI_NAUSEA_ON,"ABSENT",1),
+        ok.replace(FIELD_NAUSEA_OFF,"ABSENT",1),
+        ok.replace(NAUSEA_REENABLED,"ABSENT",1),
+        ok.replace("setting=nausea enabled=false blindness=true nausea=false",
+                   "setting=nausea enabled=false blindness=false nausea=false",1),
+        ok.replace("gen=1 tick=3 recipient=1 original_callback=UNVERIFIED",
+                   "gen=1 tick=4 recipient=1 original_callback=UNVERIFIED",1),
+        ok.replace("gen=1 tick=3 one_shot=true",
+                   "gen=1 tick=2 one_shot=true",1),
+        ok.replace("gen=1 tick=3 original_hook=UNVERIFIED",
+                   "gen=2 tick=3 original_hook=UNVERIFIED",1),
+        ok.replace("portal=retained original_hook=UNVERIFIED",
+                   "portal=cleared original_hook=UNVERIFIED",1),
+        ok.replace("R444WorldSettingsScreen:keyTyped:",
+                   "UnverifiedWorldScreen:keyTyped:",1),
         ok.replace(TITLE_SETTINGS,"ABSENT",1),
         ok.replace(WORLD_SETTINGS,"ABSENT",1),
         ok.replace(FORGED_SETTINGS,"ABSENT",1),
