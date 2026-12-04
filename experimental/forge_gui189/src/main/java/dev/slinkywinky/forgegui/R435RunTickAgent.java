@@ -32,6 +32,7 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
     // persistent R416 source-owned Anti Debuff module manager.
     private static volatile boolean r436Enabled;
     private static volatile boolean r438Enabled;
+    private static Boolean r441NativeSelected;
     private static boolean r436ForwardedOnce;
     private static Thread r436OwnerThread;
     private static Object r436Client,r436World;
@@ -148,15 +149,17 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
         if(!r436Inside || r436World!=r436CurrentWorld(minecraft))
             throw new IllegalStateException("R436 unpaired native world return");
         long[] post=nativeCompleteWorldUpdate(r436Generation,r436Tick);
+        final long callbacks=r438Enabled &&
+            Boolean.FALSE.equals(r441NativeSelected)?2L:3L;
         if(post==null || post.length!=8 || post[0]!=r436Generation ||
            post[1]!=r436Tick || post[2]!=1L || post[3]!=1L ||
            post[4]!=1L || post[5]!=0L || post[6]!=1L ||
-           post[7]!=3L)
+           post[7]!=callbacks)
             throw new IllegalStateException("R436 native post-event dispatch mismatch");
         r436Inside=false;
         ++r436Completed;
         System.out.println("R436_NATIVE_WORLD_POST gen="+r436Generation+
-                           " tick="+r436Tick+" events=18 skip13=1 callbacks=3");
+                           " tick="+r436Tick+" events=18 skip13=1 callbacks="+callbacks);
     }
 
 
@@ -275,6 +278,7 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
            ack[3]!=(selected?1L:0L))
             throw new IllegalStateException(
                 "R441 JNI-native Anti Debuff selection mismatch");
+        r441NativeSelected=Boolean.valueOf(selected);
         System.out.println("R441_NATIVE_GUI_SELECTION_SYNC_PASS gen="+
             r436Generation+" tick="+r436Tick+" enabled="+selected+
             " subscribers="+ack[3]+" original_owner=UNVERIFIED");
@@ -298,6 +302,7 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
             throw new IllegalStateException("R436 native teardown receipt mismatch");
         r436Closed=true;
         r436World=null;
+        r441NativeSelected=null;
         System.out.println("R436_NATIVE_WORLD_PHASE_RETIRED gen="+
                            r436Generation+" ticks="+r436Completed+
                            " native_owner=closed");
