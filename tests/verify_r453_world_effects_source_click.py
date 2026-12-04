@@ -79,7 +79,8 @@ def selftest():
         ok.replace(first[0],first[0].replace("blindness=false","blindness=true"),1),
         ok.replace(first[1],first[1].replace("nausea=true","nausea=false"),1),
         ok.replace(first[2],first[2].replace("setting=nausea","setting=blindness"),1),
-        ok.replace("original_hook=UNVERIFIED","original_hook=VERIFIED",1),
+        ok.replace(first[4],first[4].replace(
+            "original_hook=UNVERIFIED","original_hook=VERIFIED"),1),
         ok.replace(first[4],first[4].replace("native_owner=SAME_JNI_SESSION","native_owner=FOREIGN"),1),
         ok+"\nR453 original Java8 JNI Effects owner ACK inconsistent",
         ok.replace("BUILD SUCCESSFUL","BUILD FAILED",1),
