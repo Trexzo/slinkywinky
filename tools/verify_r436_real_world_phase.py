@@ -66,11 +66,14 @@ def validate(log):
         raise ValueError("R436 first post-retirement Minecraft tick not suppressed")
     cursor+=4
     suffix=names[cursor:]
-    if not suffix or len(suffix)%2 or suffix!=["mc_pre","mc_post"]*(len(suffix)//2):
+    # After the first suppressed post-retirement tick, shutdown may
+    # legitimately stop before another Minecraft.runTick(). An empty
+    # suffix proves clean termination, not a missing owner transition.
+    if len(suffix)%2 or suffix!=["mc_pre","mc_post"]*(len(suffix)//2):
         raise ValueError("R436 stale or extra native dispatch after retirement")
     return "R436_REAL_MINECRAFT_NATIVE_EVENT_PHASES_PASS ticks="+str(len(native_pre))
 
-def fixture():
+def fixture(extra_ticks=2):
     mc=lambda v:"[16:53:15] [Client thread/INFO]: [net.minecraft.client.Minecraft:runTick:2089]: "+v
     bridge=lambda v:"[16:53:15] [Client thread/INFO]: ["+OWNER+":beforeWorldUpdate:88]: "+v
     lines=[LOAD,r435.AGENT,r435.WOVEN]
@@ -81,16 +84,23 @@ def fixture():
                       mc(r435.POST)])
         if i==1:lines.extend([r435.WORLD,r435.ACTION])
     lines.extend([bridge(RETIRE+"1 ticks=4 native_owner=closed"),
-        r435.CLEAN,mc(r435.PRE),bridge(SUPPRESS),mc(r435.POST),
-        mc(r435.PRE),mc(r435.POST),mc(r435.PRE),mc(r435.POST),
-        "event18=SIMULATED","original_injector=NOT_TESTED",
-        "BUILD SUCCESSFUL"])
+        r435.CLEAN,mc(r435.PRE),bridge(SUPPRESS),mc(r435.POST)])
+    for _ in range(extra_ticks):
+        lines.extend([mc(r435.PRE),mc(r435.POST)])
+    lines.extend(["event18=SIMULATED","original_injector=NOT_TESTED",
+                  "BUILD SUCCESSFUL"])
     return "\n".join(lines)
 
 def selftest():
     ok=fixture()
-    assert validate(ok).endswith("ticks=4")
+    for extra_ticks in (0,1,2):
+        assert validate(fixture(extra_ticks)).endswith("ticks=4")
     forged=[
+      # Unpaired vanilla callsite after retirement must still fail.
+      ok.replace("BUILD SUCCESSFUL",
+                 "[16:53:15] [Client thread/INFO]: "+
+                 "[net.minecraft.client.Minecraft:runTick:2089]: "+
+                 r435.PRE+"\\nBUILD SUCCESSFUL"),
       ok.replace(LOAD,"ABSENT",1),ok.replace(PRE,"ABSENT",1),
       ok.replace(POST,"ABSENT",1),ok.replace(RETIRE,"ABSENT",1),
       ok.replace(SUPPRESS,"ABSENT",1),ok.replace(LOAD,LOAD+"\n"+LOAD,1),
