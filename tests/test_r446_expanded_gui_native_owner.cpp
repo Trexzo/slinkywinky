@@ -273,7 +273,110 @@ static void request_setting_and_ack(
     if(gui_error)std::rethrow_exception(gui_error);
     if(owner_error)std::rethrow_exception(owner_error);
 }
+// A GUI gesture for settings revision 1 is permanently stale as soon as
+// the authoritative module source advances to sequence 701. The owner
+// rejects it BEFORE configure_anti_debuff and keeps the healthy feed.
+static void stale_settings_source_negative() {
+    SprintObservationPreview native;
+    RecoveredSourcePolicyOwner policy;
+    CombinedModuleOwnerAdapter combined;
+    ModuleArrayListFeed source;
+    AntiDebuffGuiSettingsFeed settings;
+    CHECK(native.observe(observation(51u,1000u,true)).admitted);
+    CHECK(native.configure_anti_debuff(true,true));
+    CHECK(policy.transition(51u,true));
+    CHECK(combined.publish_expanded_on_owner(
+        native,policy,source,700u,true));
+    CHECK(settings.publish_on_owner(native,source,1u));
+    std::mutex mutex;
+    std::condition_variable cv;
+    bool pending=false,complete=false;
+    GuiAntiDebuffSettingsHandoff* channel=nullptr;
+    std::exception_ptr gui_error;
+    std::thread gui([&]{
+        try {
+            MenuState menu;
+            MenuProfileBridge profile(menu);
+            MenuNavigation navigation(menu,profile);
+            CHECK(navigation.select_tab(MenuTab::Visual));
+            const auto& catalog=official_module_catalog();
+            std::size_t module=catalog.size();
+            for(std::size_t i=0;i<catalog.size();++i)
+                if(std::string_view(catalog[i].name)=="Anti Debuff")
+                    module=i;
+            CHECK(module<catalog.size());
+            for(unsigned steps=0;steps<67u &&
+                (!navigation.visible_focus() ||
+                 *navigation.visible_focus()!=module);++steps)
+                CHECK(navigation.apply(MenuNavAction::NextRow));
+            CHECK(menu.toggle_expanded(module));
+            MenuRenderSession frames;
+            CHECK(frames.attach(447u,900u,630u));
+            auto frame=frames.next(menu,&profile,&navigation);
+            CHECK(frame);
+            CHECK(apply_all_native_owner_paint_receipts(
+                *frame,source,700u));
+            CHECK(apply_anti_debuff_settings_paint_receipt(
+                *frame,source,settings,700u));
+            MenuHit hit{};
+            hit.kind=MenuHitKind::RecoveredBooleanPreview;
+            hit.tab=MenuTab::Visual;
+            hit.catalog_index=module;
+            hit.control_index=widget("Blindness");
+            GuiAntiDebuffSettingsHandoff handoff;
+            CHECK(handoff.request_painted_boolean_toggle(
+                menu,navigation,*frame,hit,source,settings,700u));
+            {
+                std::lock_guard<std::mutex> guard(mutex);
+                channel=&handoff;pending=true;
+            }
+            cv.notify_all();
+            {
+                std::unique_lock<std::mutex> lock(mutex);
+                cv.wait(lock,[&]{return complete;});
+            }
+            CHECK(handoff.phase()==GuiModuleControlPhase::Retired);
+            CHECK(frames.detach());
+        }catch(...) {
+            gui_error=std::current_exception();
+            {
+                std::lock_guard<std::mutex> guard(mutex);
+                pending=true;
+            }
+            cv.notify_all();
+        }
+    });
+    {
+        std::unique_lock<std::mutex> lock(mutex);
+        cv.wait(lock,[&]{return pending;});
+    }
+    bool rejected=false;
+    if(!gui_error) {
+        auto updated=*source.latest();
+        updated.source_sequence=701u;
+        CHECK(source.publish(updated));
+        CHECK(channel);
+        rejected=!apply_gui_anti_debuff_settings_on_owner(
+            native,*channel,source,settings,2u);
+        CHECK(native.anti_debuff_settings()->blindness &&
+              native.anti_debuff_settings()->nausea);
+        CHECK(!source.retired() && source.latest() &&
+              source.latest()->source_sequence==701u);
+        CHECK(settings.latest() && settings.latest()->revision==1u);
+    }
+    {
+        std::lock_guard<std::mutex> guard(mutex);complete=true;
+    }
+    cv.notify_all();gui.join();
+    if(gui_error)std::rethrow_exception(gui_error);
+    CHECK(rejected);
+    CHECK(settings.retire_on_owner());
+    CHECK(combined.retire_on_owner(source));
+    CHECK(native.shutdown() && policy.retire());
+    std::cout<<"R447_STALE_SETTINGS_SOURCE_REJECTED_BEFORE_NATIVE_MUTATION_PASS\n";
+}
 int main() {
+    stale_settings_source_negative();
     SprintObservationPreview native;
     RecoveredSourcePolicyOwner policy;
     CombinedModuleOwnerAdapter combined;
@@ -317,7 +420,7 @@ int main() {
                             "Nausea",true);
     CHECK(effectsFeed.latest() && effectsFeed.latest()->revision==5u &&
           effectsFeed.latest()->blindness && effectsFeed.latest()->nausea);
-    std::cout<<"R447_CPP_SOURCE_EFFECT_WIDGET_TO_NATIVE_OWNER_ACK_PASS\\n";
+    std::cout<<"R447_CPP_SOURCE_EFFECT_WIDGET_TO_NATIVE_OWNER_ACK_PASS\n";
     CHECK(native.configure_anti_debuff(true,false));
     auto value=native.observe(observation(40,1001,true,true));
     CHECK(value.admitted && value.anti_debuff &&
