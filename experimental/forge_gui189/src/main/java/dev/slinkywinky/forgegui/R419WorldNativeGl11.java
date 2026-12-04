@@ -25,6 +25,14 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
     private static native boolean nativePublishWorld(
         long sequence,long generation,int requestedMask,int activeMask);
     private static native long[] nativeWorldView();
+    // R451: copy-only R450 Java8 owner state into the isolated WGL DLL.
+    // These exports can paint Effects but NEVER change native modules,
+    // settings, Minecraft fields, or grant an input/ACK capability.
+    private static native boolean nativePublishWorldEffects(
+        long sourceSequence,long generation,int requestedMask,int activeMask,
+        int settingsOverrideMask,long revision,
+        boolean overridden,boolean blindness,boolean nausea);
+    private static native long[] nativeWorldEffectsView();
     private static native boolean nativeCloseWorld();
     // R420: separate source-only native GL11 mouse edge admission. None
     // of these entrypoints loads in the ordinary R419 read-only profile.
@@ -50,6 +58,8 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
     private final boolean sourceControlEnabled;
     private boolean closed;
     private long pointerClock=42000L;
+    private long effectsRevision=0L,effectsSourceSequence=-1L;
+    private boolean effectsBlindness,effectsNausea;
 
     private static final class State {
         final int requestedMask,activeMask;
@@ -189,8 +199,51 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
     }
     public View paint(int width,int height) {
         checkOwner();
+        // One JNI owner read for four switches and both original Effects.
+        // The GL11 DLL is separate: all copied values remain strictly
+        // read-only and have no input or game-field-write entitlement.
+        final SprintObservationProbe.ExpandedOwnerEffectsSnapshot nativeState=
+            nativeOwner.expandedOwnerEffectsSnapshot();
+        if(nativeState.generation!=generation ||
+           (nativeState.activeMask&~nativeState.requestedMask)!=0)
+            throw new IllegalStateException(
+                "R451 world native settings source epoch drift");
+        if(nativeState.antiDebuffOverridden) {
+            final boolean changed=effectsRevision==0L ||
+                effectsSourceSequence!=sequence ||
+                effectsBlindness!=nativeState.blindness ||
+                effectsNausea!=nativeState.nausea;
+            if(changed && effectsRevision==Long.MAX_VALUE)
+                throw new IllegalStateException("R451 Effects receipt overflow");
+            final long candidate=changed?effectsRevision+1L:effectsRevision;
+            if(!nativePublishWorldEffects(
+                    sequence,generation,nativeState.requestedMask,
+                    nativeState.activeMask,nativeState.settingsOverrideMask,
+                    candidate,true,nativeState.blindness,nativeState.nausea))
+                throw new IllegalStateException(
+                    "R451 source-matched WGL Effects publication refused");
+            // Commit Java serial only AFTER the isolated renderer accepts
+            // the entire copy. An input source cannot mint this revision.
+            effectsRevision=candidate;
+            effectsSourceSequence=sequence;
+            effectsBlindness=nativeState.blindness;
+            effectsNausea=nativeState.nausea;
+        } else if(effectsRevision!=0L) {
+            throw new IllegalStateException(
+                "R451 native Effects owner unexpectedly lost override");
+        }
         if(!nativePaintWorld(width,height))
             throw new IllegalStateException("R419 GL11 real world paint refused");
+        if(nativeState.antiDebuffOverridden) {
+            final long[] shown=nativeWorldEffectsView();
+            if(shown==null || shown.length!=6 ||
+               shown[0]!=sequence || shown[1]!=generation ||
+               shown[2]!=effectsRevision || shown[3]!=1L ||
+               shown[4]!=(nativeState.blindness?1L:0L) ||
+               shown[5]!=(nativeState.nausea?1L:0L))
+                throw new IllegalStateException(
+                    "R451 real WGL Effects display diverged from native owner");
+        }
         return verifyView(ownerCopy(nativeOwner,generation),true);
     }
     // R419: reject replay, wrong generation, and an impossible "active
