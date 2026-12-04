@@ -157,11 +157,33 @@ int main() {
     CHECK(subscribed.request(anti_id,false) && subscribed.apply(true,true));
     CHECK(subscribed.handlers(18).empty());
     CHECK(subscribed.dispatch(18) && anti_calls==1);
+    // A disabled module leaves the world-update E18 *phase* intact
+    // while no E18 module callback is delivered. That must not abort
+    // subsequent owner ticks.
+    CandidateWorldTickSequence disabledPhase;
+    auto subscribedDispatch=[&](unsigned id){return subscribed.dispatch(id);};
+    CHECK(disabledPhase.attach_world(991));
+    CHECK(disabledPhase.begin_tick(991,1));
+    CHECK(disabledPhase.event16(subscribedDispatch));
+    CHECK(disabledPhase.event17(subscribedDispatch));
+    CHECK(disabledPhase.run_world_update([]{}));
+    CHECK(disabledPhase.event18(subscribedDispatch));
+    CHECK(disabledPhase.rotation_gate(true,subscribedDispatch));
+    CHECK(disabledPhase.finish_tick());
+    CHECK(disabledPhase.last_receipt().event18==1 && anti_calls==1);
     CHECK(subscribed.request(anti_id,true) && subscribed.apply(true,true));
     CHECK((subscribed.handlers(18)==std::vector<std::size_t>{anti_id}));
     CHECK(subscribed.dispatch(18) && anti_calls==2);
+    CHECK(disabledPhase.begin_tick(991,2));
+    CHECK(disabledPhase.event16(subscribedDispatch));
+    CHECK(disabledPhase.event17(subscribedDispatch));
+    CHECK(disabledPhase.run_world_update([]{}));
+    CHECK(disabledPhase.event18(subscribedDispatch));
+    CHECK(disabledPhase.rotation_gate(true,subscribedDispatch));
+    CHECK(disabledPhase.finish_tick() && anti_calls==3);
     subscribed.stop();
-    CHECK(!subscribed.dispatch(18) && anti_calls==2);
+    CHECK(!subscribed.dispatch(18) && anti_calls==3);
+    std::cout<<"R441_DISABLED_EVENT18_PHASE_CONTINUES_AND_REENABLE_PASS\n";
     std::cout<<"R439_DISTINCT_NATIVE_ANTI_DEBUFF_EVENT18_SUBSCRIPTION_PASS\n";
     std::cout<<"R438_NATIVE_EVENT18_ONE_SHOT_LEDGER_PASS\n";
     std::cout<<"R436_SPLIT_WORLD_UPDATE_NATIVE_OWNER_GATES_PASS\n";
