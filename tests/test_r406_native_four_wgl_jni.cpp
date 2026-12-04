@@ -34,6 +34,10 @@ JNIEXPORT jboolean JNICALL Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nat
 JNIEXPORT jboolean JNICALL Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePublishWorldEffects(JNIEnv*,jclass,jlong,jlong,jint,jint,jint,jlong,jboolean,jboolean,jboolean);
 JNIEXPORT jlongArray JNICALL Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectsView(JNIEnv*,jclass);
 JNIEXPORT jboolean JNICALL Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeCloseWorld(JNIEnv*,jclass);
+JNIEXPORT jboolean JNICALL Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeEnableWorldSourceInput(JNIEnv*,jclass);
+JNIEXPORT jintArray JNICALL Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldSourcePoint(JNIEnv*,jclass,jint,jint);
+JNIEXPORT jboolean JNICALL Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldMouseDown(JNIEnv*,jclass,jint,jint,jint,jint,jlong);
+JNIEXPORT jboolean JNICALL Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldCancel(JNIEnv*,jclass);
 }
 #define CHECK(x) do { if(!(x))throw std::runtime_error("R406: " #x); }while(false)
 namespace {
@@ -353,6 +357,32 @@ int main() {
         CHECK(updatedEffects[0]==3L && updatedEffects[1]==1L &&
               updatedEffects[2]==2L && updatedEffects[3]==1L &&
               updatedEffects[4]==0L && updatedEffects[5]==1L);
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeCloseWorld(
+            env,nullptr)==JNI_TRUE);
+        // R451: Minecraft's drawScreen can repaint while a real native
+        // source toggle mouse button is HELD. An identical Effects copy
+        // may repaint; a changed receipt must be refused until release.
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeOpenWorld(
+            env,nullptr,2L,1L,4,4)==JNI_TRUE);
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeEnableWorldSourceInput(
+            env,nullptr)==JNI_TRUE);
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePublishWorldEffects(
+            env,nullptr,2L,1L,4,4,8,1L,JNI_TRUE,JNI_TRUE,JNI_FALSE)==JNI_TRUE);
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePaintWorld(
+            env,nullptr,W,H)==JNI_TRUE);
+        const auto heldPt=jvm.coords(
+            Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldSourcePoint(
+                env,nullptr,W,H));
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldMouseDown(
+            env,nullptr,W,H,heldPt[0],heldPt[1],50000L)==JNI_TRUE);
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePublishWorldEffects(
+            env,nullptr,2L,1L,4,4,8,1L,JNI_TRUE,JNI_TRUE,JNI_FALSE)==JNI_TRUE);
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePaintWorld(
+            env,nullptr,W,H)==JNI_TRUE);
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePublishWorldEffects(
+            env,nullptr,2L,1L,4,4,8,2L,JNI_TRUE,JNI_FALSE,JNI_TRUE)==JNI_FALSE);
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldCancel(
+            env,nullptr)==JNI_TRUE);
         CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeCloseWorld(
             env,nullptr)==JNI_TRUE);
         std::cout<<"R451_WORLD_WGL_REAL_JNI_READONLY_EFFECTS_PASS "
