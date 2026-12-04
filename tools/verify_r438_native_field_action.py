@@ -26,6 +26,10 @@ DISABLED_CLAIM="R441_DISABLED_NATIVE_SUBSCRIBER_CLAIM_DENIED_PASS"
 SUB_TAMPER="R440_NATIVE_SUBSCRIBER_TAMPER_AND_LEGACY_DENIED_PASS"
 BRIDGE_REPLAY="R438_REPLAYED_NATIVE_PHASE_RECEIPT_DENIED_PASS"
 UNPERMITTED="R438_UNPERMITTED_NATIVE_PHASE_ACTION_DENIED_PASS"
+GUI_NAUSEA_OFF="R444_WORLD_NATIVE_SETTINGS_GUI_ACK setting=nausea enabled=false blindness=true nausea=false generation=1"
+GUI_NAUSEA_ON="R444_WORLD_NATIVE_SETTINGS_GUI_ACK setting=nausea enabled=true blindness=true nausea=true generation=1"
+FIELD_NAUSEA_OFF="R444_WORLD_GUI_NAUSEA_OFF_FIELD_ACTION_PASS gen=1 tick=3 blindness=0 portal=retained original_hook=UNVERIFIED"
+NAUSEA_REENABLED="R444_WORLD_GUI_NAUSEA_REENABLED_PASS blindness=true nausea=true generation=1"
 LEGACY_NEG="R416_DISABLED_NATIVE_OWNER_DENIED_PASS"
 SHUTDOWN="R416_GUI_TO_REAL_WORLD_CLEAN_SHUTDOWN_PASS"
 EXPECT={
@@ -47,19 +51,22 @@ def validate(log):
     for marker in list(EXPECT)+[SUB_TAMPER,LEGACY_NEG,
                                 SYNC_ON,SYNC_OFF,DUP_SYNC,DISABLED_CLAIM,
                                 PREWORLD,PREWORLD_DUP,TITLE_SETTINGS,
-                                WORLD_SETTINGS,FORGED_SETTINGS]:
-        if log.count(marker)!=1:
+                                WORLD_SETTINGS,FORGED_SETTINGS,
+                                GUI_NAUSEA_OFF,GUI_NAUSEA_ON,
+                                FIELD_NAUSEA_OFF,NAUSEA_REENABLED]:
+        required=2 if marker in (SUB,CXX,JAVA) else 1
+        if log.count(marker)!=required:
             raise ValueError("R438 missing/duplicate native field evidence "+marker)
     for marker,pattern in EXPECT.items():
-        line=next(x for x in log.splitlines() if marker in x)
-        if "[Client thread/INFO]" not in line or not re.search(pattern,line.strip()):
-            raise ValueError("R438 invalid origin/source/receipt "+marker)
-        if marker in (SUB,CXX,JAVA):
-            if "[dev.slinkywinky.forgegui.R435RunTickAgent:" not in line:
-                raise ValueError("R438 native source not system javaagent")
-        else:
-            if "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:" not in line:
-                raise ValueError("R438 field admission not GUI JNI world owner")
+        for line in (x for x in log.splitlines() if marker in x):
+            if "[Client thread/INFO]" not in line or not re.search(pattern,line.strip()):
+                raise ValueError("R438 invalid origin/source/receipt "+marker)
+            if marker in (SUB,CXX,JAVA):
+                if "[dev.slinkywinky.forgegui.R435RunTickAgent:" not in line:
+                    raise ValueError("R438 native source not system javaagent")
+            else:
+                if "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:" not in line:
+                    raise ValueError("R438 field admission not GUI JNI world owner")
     for marker,owner in (
         (TITLE_SETTINGS,
          "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof$R401FourNativeScreen:fixtureNativeAntiDebuffSettingKeys:"),
@@ -67,6 +74,14 @@ def validate(log):
          "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r416WorldTick:"),
         (FORGED_SETTINGS,
          "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r443AssertForgedSettingsDenied:"),
+        (GUI_NAUSEA_OFF,
+         "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof$R444WorldSettingsScreen:keyTyped:"),
+        (GUI_NAUSEA_ON,
+         "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof$R444WorldSettingsScreen:keyTyped:"),
+        (FIELD_NAUSEA_OFF,
+         "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r416WorldTick:"),
+        (NAUSEA_REENABLED,
+         "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r416WorldTick:"),
         (PREWORLD,
          "[dev.slinkywinky.forgegui.R435RunTickAgent:stageAntiDebuffSelection:"),
         (PREWORLD_DUP,
@@ -102,13 +117,24 @@ def validate(log):
     direct=re.search(EXPECT[DIRECT],next(x for x in log.splitlines() if DIRECT in x)).groups()
     if cxx!=subscriber or cxx!=java or cxx!=direct or cxx!=("1","1"):
         raise ValueError("R438 cross-layer native generation/tick mismatch")
+    # R444: two distinct C++ claims, each source-checked, from the same
+    # native subscriber; no claim can be reused across world ticks.
+    for marker in (SUB,CXX,JAVA):
+        lines=[x for x in log.splitlines() if marker in x]
+        matched=[re.search(EXPECT[marker],line).groups() for line in lines]
+        if matched!=[("1","1"),("1","3")]:
+            raise ValueError("R444 native event18 claims not tick1 then tick3")
     if not (log.index("R436_NATIVE_WORLD_POST gen=1 tick=1 events=18")<
             log.index(r435.WORLD)<log.index(WORLD_SETTINGS)<
             log.index(SYNC_ON)<log.index(DUP_SYNC)<
             log.index(FORGED_SETTINGS)<log.index(SUB)<log.index(CXX)<log.index(JAVA)<
             log.index(DIRECT)<log.index(CPP_REPLAY)<log.index(WRITE)<
             log.index(SUB_TAMPER)<log.index(BRIDGE_REPLAY)<log.index(UNPERMITTED)<
-            log.index(SYNC_OFF)<log.index(DISABLED_CLAIM)<
+            log.index(GUI_NAUSEA_OFF)<
+            log.rindex(SUB)<log.rindex(CXX)<log.rindex(JAVA)<
+            log.index(FIELD_NAUSEA_OFF)<log.index(GUI_NAUSEA_ON)<
+            log.index(NAUSEA_REENABLED)<log.index(SYNC_OFF)<
+            log.index(DISABLED_CLAIM)<
             log.index(LEGACY_NEG)<log.index(r436.RETIRE)<
             log.index(SHUTDOWN)):
         raise ValueError("R438 JNI claim, replay and owner-phase order")
