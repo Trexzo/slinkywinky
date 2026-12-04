@@ -747,6 +747,33 @@ bool WglRetainedMenuPreview::pointer(
         unsigned width,unsigned height,int x,int y,
         std::uint64_t monotonic_ms,bool exclusive_dispatch_attested,
         bool foreground_verified) {
+    return pointer_impl(phase,context,dc,width,height,x,y,
+        monotonic_ms,exclusive_dispatch_attested,foreground_verified,
+        nullptr,nullptr,nullptr,0);
+}
+bool WglRetainedMenuPreview::pointer_with_native_anti_debuff_settings(
+        RetainedPointerPhase phase,HGLRC context,HDC dc,
+        unsigned width,unsigned height,int x,int y,
+        std::uint64_t monotonic_ms,bool exclusive_dispatch_attested,
+        bool foreground_verified,
+        GuiAntiDebuffSettingsHandoff& handoff,
+        const ModuleArrayListFeed& source,
+        const AntiDebuffGuiSettingsFeed& settings,
+        std::uint64_t expected_source_sequence) {
+    if(!expected_source_sequence)return false;
+    return pointer_impl(phase,context,dc,width,height,x,y,
+        monotonic_ms,exclusive_dispatch_attested,foreground_verified,
+        &handoff,&source,&settings,expected_source_sequence);
+}
+bool WglRetainedMenuPreview::pointer_impl(
+        RetainedPointerPhase phase,HGLRC context,HDC dc,
+        unsigned width,unsigned height,int x,int y,
+        std::uint64_t monotonic_ms,bool exclusive_dispatch_attested,
+        bool foreground_verified,
+        GuiAntiDebuffSettingsHandoff* settings_handoff,
+        const ModuleArrayListFeed* authoritative_source,
+        const AntiDebuffGuiSettingsFeed* authoritative_settings,
+        std::uint64_t expected_source_sequence) {
     if(!owner_thread() || !active_ || drawn_frames_==0)
         return false;
     if(!context || !dc || context!=context_ || dc!=dc_ ||
@@ -1003,6 +1030,23 @@ bool WglRetainedMenuPreview::pointer(
         case MenuHitKind::ColorPopupClose:
             return menu_.close_color_popup(true);
         case MenuHitKind::RecoveredBooleanPreview:
+            // R448: an actual paired mouse Up against an owner-painted
+            // Anti Debuff effect must NEVER commit a local preview shadow.
+            // Queue the native request while the original painted frame is
+            // still alive, then the release scope retires hit geometry.
+            if(frame.native_anti_debuff_settings_paint &&
+               anti_debuff_source_boolean(hit->control_index)) {
+                if(!settings_handoff || !authoritative_source ||
+                   !authoritative_settings ||
+                   expected_source_sequence==0 ||
+                   frame.native_anti_debuff_settings_paint->source_sequence!=
+                       expected_source_sequence)
+                    return false;
+                return navigation_.focus_visible_row(hit->catalog_index) &&
+                    settings_handoff->request_painted_boolean_toggle(
+                        menu_,navigation_,frame,*hit,*authoritative_source,
+                        *authoritative_settings,expected_source_sequence);
+            }
             return navigation_.focus_visible_row(hit->catalog_index) &&
                    profile_.toggle_recovered_boolean(
                        hit->catalog_index,hit->control_index);
