@@ -388,6 +388,26 @@ public final class R212ForgeGuiInputProof {
             // Do not close the selected native session here.
             System.out.println("R416_SAME_JNI_OWNER_GUI_SELECTED_PASS "+
                 "id=1 canonical=Anti Debuff selected=true active=false");
+            if(r438Enabled()) {
+                // Use the acknowledged title-screen R390 JNI selection
+                // BEFORE any new world's event18 callback can be built.
+                R435RunTickAgent.stageAntiDebuffSelection(
+                    mc,selection.requested);
+                boolean duplicateStageDenied=false;
+                try {
+                    R435RunTickAgent.stageAntiDebuffSelection(
+                        mc,selection.requested);
+                }catch(IllegalStateException expected) {
+                    duplicateStageDenied=expected.getMessage()!=null &&
+                        expected.getMessage().contains(
+                            "R442 duplicate or foreign preworld GUI selection");
+                }
+                if(!duplicateStageDenied)
+                    throw new IllegalStateException(
+                        "R442 duplicate preworld owner admission accepted");
+                System.out.println(
+                    "R442_DUPLICATE_PREWORLD_SELECTION_DENIED_PASS");
+            }
             stage=3;
             mc.launchIntegratedServer("R416-local-only",
                 "R416 GUI-to-native singleplayer field acceptance",
