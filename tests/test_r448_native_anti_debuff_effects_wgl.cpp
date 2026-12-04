@@ -420,11 +420,20 @@ int main() {
         // values, original recovered hit identity and WGL context here.
         const auto liveFlags=settings.latest();
         CHECK(liveFlags && liveFlags->overridden);
+        // R447's combined owner publishes four native + three offline
+        // source rows, whereas R451's independently copied JNI renderer
+        // requires exactly the four native rows. Filter by the already
+        // verified canonical source order, WITHOUT altering the original
+        // native owner or its settings publication.
+        auto exactNativeCopy=worldCopy;
+        exactNativeCopy.source_sequence=liveFlags->source_sequence;
+        ModuleArrayListFeed exactNativeFeed;
+        CHECK(exactNativeFeed.publish(exactNativeCopy));
         const WorldEffectsReadOnlyReceipt identicalButUnprivileged{
             liveFlags->source_sequence,liveFlags->world_generation,
             liveFlags->revision,true,liveFlags->blindness,liveFlags->nausea};
         CHECK(worldVisual.draw_world_effects_readonly(
-            gl.gl,gl.dc,W,H,source,identicalButUnprivileged,
+            gl.gl,gl.dc,W,H,exactNativeFeed,identicalButUnprivileged,
             liveFlags->source_sequence));
         const auto* copyOnlyFrame=worldVisual.fixture_painted_frame(
             gl.gl,gl.dc,W,H);
@@ -440,7 +449,7 @@ int main() {
               forbiddenHit->control_index==blindness);
         GuiAntiDebuffSettingsHandoff forbiddenOwnerRequest;
         CHECK(!worldVisual.queue_painted_anti_debuff_setting(
-            forbiddenOwnerRequest,source,settings,gl.gl,gl.dc,W,H,
+            forbiddenOwnerRequest,exactNativeFeed,settings,gl.gl,gl.dc,W,H,
             *forbiddenHit,liveFlags->source_sequence));
         CHECK(forbiddenOwnerRequest.phase()==GuiModuleControlPhase::Idle);
         CHECK(native.anti_debuff_settings()->blindness==
@@ -448,6 +457,7 @@ int main() {
               native.anti_debuff_settings()->nausea==liveFlags->nausea);
         std::cout<<"R452_MATCHING_WORLD_COPY_CANNOT_AUTHORIZE_NATIVE_EFFECTS_PASS\\n";
         CHECK(worldVisual.close());
+        exactNativeFeed.retire();
         worldFeed.retire();
         std::cout<<"R451_REAL_WGL_COPY_ONLY_JAVA8_EFFECTS_READBACK_PASS "
                  <<"native_settings_mutations=0 original_hook=UNVERIFIED\\n";
