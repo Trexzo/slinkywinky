@@ -7,6 +7,7 @@
 #include <GL/gl.h>
 #include <jni.h>
 #include "slinkywinky/windows_retained_menu_preview.hpp"
+#include "slinkywinky/world_effects_readonly_paint.hpp"
 #include "slinkywinky/gui_module_control_handoff.hpp"
 #include "slinkywinky/menu_module_paint_receipt.hpp"
 #include "slinkywinky/menu_visual_geometry.hpp"
@@ -18,6 +19,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -37,6 +39,9 @@ struct Session {
     // R419: one read-only actual-world source publication has no mouse
     // or module-action entitlement. The R405 title screen remains gen=0.
     std::uint64_t world_generation=0;
+    // R451: independently copied R450 Java owner Effects receipt.
+    // Read-only WGL state, never a native settings authorizer.
+    std::optional<WorldEffectsReadOnlyReceipt> world_effects;
     bool world_read_only=false;
     // R420: the world GL11 session is read-only until its own exact
     // CI-only source-input admission; the old title JNI stays blocked.
@@ -480,10 +485,104 @@ Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePaintWorld(
         }
         if(owner_session->menu.tab()!=MenuTab::Visual)
             return JNI_FALSE;
+        if(owner_session->world_effects &&
+           owner_session->world_effects->source_sequence==
+               owner_session->source_sequence &&
+           owner_session->world_effects->world_generation==
+               owner_session->world_generation)
+            return owner_session->menu.draw_world_effects_readonly(
+                gl,dc,width,height,owner_session->feed,
+                *owner_session->world_effects,
+                owner_session->source_sequence) ? JNI_TRUE:JNI_FALSE;
         return owner_session->menu.draw_all_from_native_feed(
             gl,dc,width,height,owner_session->feed,
             owner_session->source_sequence) ? JNI_TRUE:JNI_FALSE;
     } catch(...) {return JNI_FALSE;}
+}
+// R451: Java R450 atomically read the native module owner plus independent
+// Effects options in ONE JNI owner call. This independent R419 GL11 DLL
+// receives a COPY and may ONLY paint it. No game field, toggle, JNI owner
+// settings or input is changed; mismatched module masks are refused.
+extern "C" JNIEXPORT jboolean JNICALL
+Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePublishWorldEffects(
+        JNIEnv*,jclass,jlong sequence,jlong generation,
+        jint requested,jint active,jint overrideMask,
+        jlong revision,jboolean overridden,jboolean blindness,
+        jboolean nausea) {
+    if(!owned() || !owner_session->world_read_only ||
+       owner_session->pending_id || owner_session->held_source_sequence ||
+       !world_masks_valid(sequence,generation,requested,active) ||
+       overrideMask<0 || overrideMask>15 ||
+       revision<=0 ||
+       (overridden!=JNI_TRUE) != ((overrideMask&8)==0) ||
+       overridden!=JNI_TRUE ||
+       static_cast<std::uint64_t>(sequence)!=owner_session->source_sequence ||
+       static_cast<std::uint64_t>(generation)!=owner_session->world_generation)
+        return JNI_FALSE;
+    const auto source=owner_session->feed.latest();
+    if(!source || !source->world_ready ||
+       source->source_sequence!=owner_session->source_sequence ||
+       source->world_generation!=owner_session->world_generation ||
+       source->modules.size()!=kNativeOwnerProbeNames.size() ||
+       !make_module_arraylist_display(*source))return JNI_FALSE;
+    unsigned currentRequested=0,currentActive=0;
+    for(std::size_t i=0;i<kNativeOwnerProbeNames.size();++i) {
+        const auto& row=source->modules[i];
+        if(std::string_view(row.canonical_name)!=kNativeOwnerProbeNames[i] ||
+           row.world_generation!=source->world_generation ||
+           (row.active_in_world && !row.requested_enabled))
+            return JNI_FALSE;
+        if(row.requested_enabled)currentRequested|=(1u<<i);
+        if(row.active_in_world)currentActive|=(1u<<i);
+    }
+    if(currentRequested!=static_cast<unsigned>(requested) ||
+       currentActive!=static_cast<unsigned>(active))return JNI_FALSE;
+    WorldEffectsReadOnlyReceipt next{
+        static_cast<std::uint64_t>(sequence),
+        static_cast<std::uint64_t>(generation),
+        static_cast<std::uint64_t>(revision),
+        true,blindness==JNI_TRUE,nausea==JNI_TRUE};
+    const auto old=owner_session->world_effects;
+    if(old) {
+        if(next.settings_revision==old->settings_revision) {
+            // Identical repeat publication is harmless; a different
+            // source or option cannot silently reuse the same receipt.
+            return next.source_sequence==old->source_sequence &&
+                   next.world_generation==old->world_generation &&
+                   next.blindness==old->blindness &&
+                   next.nausea==old->nausea ? JNI_TRUE:JNI_FALSE;
+        }
+        if(old->settings_revision==
+                std::numeric_limits<std::uint64_t>::max() ||
+           next.settings_revision!=old->settings_revision+1u)
+            return JNI_FALSE;
+    } else if(next.settings_revision!=1u)return JNI_FALSE;
+    owner_session->world_effects=next;
+    return JNI_TRUE;
+}
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectsView(
+        JNIEnv* env,jclass) {
+    if(!owned() || !owner_session->world_read_only ||
+       !owner_session->world_effects)return nullptr;
+    const auto& state=*owner_session->world_effects;
+    const auto source=owner_session->feed.latest();
+    if(!source ||
+       state.source_sequence!=source->source_sequence ||
+       state.world_generation!=source->world_generation)
+        return nullptr;
+    if(!env)return nullptr;
+    const jlong values[6]{
+        static_cast<jlong>(state.source_sequence),
+        static_cast<jlong>(state.world_generation),
+        static_cast<jlong>(state.settings_revision),
+        state.overridden?1L:0L,
+        state.blindness?1L:0L,
+        state.nausea?1L:0L
+    };
+    jlongArray out=env->NewLongArray(6);
+    if(out)env->SetLongArrayRegion(out,0,6,values);
+    return out;
 }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePublishWorld(
