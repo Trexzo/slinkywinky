@@ -1425,7 +1425,7 @@ public final class R212ForgeGuiInputProof {
                         "R453 original source settings owner lost world");
                 System.out.println(
                     "R453_REAL_FORGE_189_GUI_INPUT_NATIVE_EFFECTS_ACK "+
-                    "setting="+(candidate.settingIndex==0?"blindness":"nausea")+
+                    "id="+requestId+" setting="+(candidate.settingIndex==0?"blindness":"nausea")+
                     " enabled="+candidate.desired+
                     " blindness="+ack.blindness+" nausea="+ack.nausea+
                     " generation="+ack.generation+
@@ -1557,7 +1557,7 @@ public final class R212ForgeGuiInputProof {
                     "R453 paired original options did not round-trip");
             System.out.println(
                 "R453_ORIGINAL_EFFECTS_GAME_CALLBACK_ROUNDTRIP_PASS "+
-                "clicks=4 settings=2 native_owner=SAME_JNI_SESSION "+
+                "id="+requestId+" clicks=4 settings=2 native_owner=SAME_JNI_SESSION "+
                 "original_hook=UNVERIFIED");
         }
         void fixtureClick() {
