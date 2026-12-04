@@ -3,6 +3,7 @@
 // EventReplay has FIRST-PARTY OBSERVER callbacks, no gameplay mutators.
 #include <jni.h>
 #include "slinkywinky/candidate_world_tick_sequence.hpp"
+#include "slinkywinky/native_event18_claim_ledger.hpp"
 #include "slinkywinky/reference_event_model.hpp"
 #include <cstdint>
 #include <memory>
@@ -16,6 +17,7 @@ struct PhaseOwner final {
     CandidateWorldTickSequence phases;
     std::vector<unsigned> delivered;
     EventReplay engine;
+    NativeEvent18ClaimLedger event18_claims;
     std::uint64_t generation=0,tick=0,completed=0;
     PhaseOwner() : engine([this](const Delivery& d,bool&) {
         delivered.push_back(d.event); // value-only receipt
@@ -134,6 +136,26 @@ Java_dev_slinkywinky_forgegui_R435RunTickAgent_nativeCompleteWorldUpdate(
         static_cast<jlong>(owner_->delivered.size())});
 }
 
+
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_forgegui_R435RunTickAgent_nativeClaimEvent18(
+    JNIEnv* env,jclass,jlong generation,jlong tick) {
+    std::lock_guard<std::mutex> guard(mutex_);
+    if(!validEpoch(env,generation,tick))return nullptr;
+    auto& seq=owner_->phases;
+    if(owner_->completed!=static_cast<std::uint64_t>(tick) ||
+       !owner_->event18_claims.claim(
+         static_cast<std::uint64_t>(generation),
+         static_cast<std::uint64_t>(tick),seq.last_receipt(),
+         seq.phase()==CandidateWorldTickSequence::Phase::Idle,
+         owner_->generation!=0)) {
+        reject(env,"R438 native E18 missing, stale, replayed or foreign");
+        return nullptr;
+    }
+    return array(env,{generation,tick,18L,
+        static_cast<jlong>(owner_->completed)});
+}
+
 extern "C" JNIEXPORT jlongArray JNICALL
 Java_dev_slinkywinky_forgegui_R435RunTickAgent_nativeRetireWorld(
     JNIEnv* env,jclass,jlong generation,jlong tick) {
@@ -146,6 +168,7 @@ Java_dev_slinkywinky_forgegui_R435RunTickAgent_nativeRetireWorld(
     }
     jlongArray answer=array(env,{generation,tick,
                              static_cast<jlong>(owner_->completed)});
+    owner_->event18_claims.retire();
     owner_->engine.stop();
     owner_.reset(); // no JNI refs or gameplay state survive
     return answer;

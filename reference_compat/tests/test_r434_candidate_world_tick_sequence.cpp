@@ -1,4 +1,5 @@
 #include "slinkywinky/candidate_world_tick_sequence.hpp"
+#include "slinkywinky/native_event18_claim_ledger.hpp"
 #include "slinkywinky/reference_event_model.hpp"
 #include <iostream>
 #include <stdexcept>
@@ -115,6 +116,27 @@ int main() {
     CHECK(external.phase()==CandidateWorldTickSequence::Phase::Aborted);
     CHECK(!external.complete_world_update());
     CHECK(external.abort_tick() && !external.begin_tick(13,2));
+    // R438: native-owned E18 claim fails on wrong epoch, early phase,
+    // a duplicated claim, and after retirement. The C++ receipt, not
+    // a caller's "event18=true", is authoritative for this ledger.
+    NativeEvent18ClaimLedger claims;
+    const auto receipt=external.last_receipt();
+    CHECK(receipt.tick==1 && receipt.event18==1);
+    CHECK(!claims.claim(13,2,receipt,true,true));
+    CHECK(!claims.claim(14,1,receipt,true,true));
+    CHECK(!claims.claim(13,1,receipt,false,true));
+    CHECK(!claims.claim(13,1,receipt,true,false));
+    CHECK(claims.claim(13,1,receipt,true,true));
+    CHECK(claims.last_claimed_tick()==1);
+    CHECK(!claims.claim(13,1,receipt,true,true));
+    CandidateWorldTickSequence::Receipt incomplete=receipt;
+    incomplete.tick=2;
+    incomplete.world_update_completed=false;
+    CHECK(!claims.claim(13,2,incomplete,true,true));
+    claims.retire();
+    CHECK(claims.is_retired());
+    CHECK(!claims.claim(13,1,receipt,true,true));
+    std::cout<<"R438_NATIVE_EVENT18_ONE_SHOT_LEDGER_PASS\n";
     std::cout<<"R436_SPLIT_WORLD_UPDATE_NATIVE_OWNER_GATES_PASS\n";
     std::cout<<"R434_WORLD_TICK_PHASE_OWNER_GENERATION_AND_BRANCH_PASS\n";
 }

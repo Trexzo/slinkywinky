@@ -31,6 +31,7 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
     // R436 first-party test JNI engine; deliberately separate from the
     // persistent R416 source-owned Anti Debuff module manager.
     private static volatile boolean r436Enabled;
+    private static volatile boolean r438Enabled;
     private static boolean r436ForwardedOnce;
     private static Thread r436OwnerThread;
     private static Object r436Client,r436World;
@@ -41,6 +42,7 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
     private static native long[] nativeBeginWorldUpdate(long gen,long tick);
     private static native long[] nativeCompleteWorldUpdate(long gen,long tick);
     private static native long[] nativeRetireWorld(long gen,long tick);
+    private static native long[] nativeClaimEvent18(long gen,long tick);
 
     // R436.4: Forge's LaunchClassLoader may load a second bytecode copy of
     // this probe class. The -javaagent instance is actually owned by the
@@ -193,10 +195,20 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
            r436CurrentWorld(minecraft)!=r436World ||
            r436Tick<=0 || r436Completed<=0 ||
            r436Tick!=r436Completed ||
-           r437ConsumedEvent18Tick>=r436Tick)
+           (!r438Enabled && r437ConsumedEvent18Tick>=r436Tick))
             throw new IllegalStateException(
                 "R437 native E18 missing, stale, replayed or foreign");
-        r437ConsumedEvent18Tick=r436Tick; // consume before any possible game write
+        if(r438Enabled) {
+            final long[] nativeClaim=nativeClaimEvent18(r436Generation,r436Tick);
+            if(nativeClaim==null || nativeClaim.length!=4 ||
+               nativeClaim[0]!=r436Generation || nativeClaim[1]!=r436Tick ||
+               nativeClaim[2]!=18L || nativeClaim[3]!=r436Completed)
+                throw new IllegalStateException("R438 native claim receipt mismatch");
+            System.out.println("R438_CXX_NATIVE_EVENT18_CLAIMED gen="+
+                r436Generation+" tick="+r436Tick+
+                " one_shot=true original_hook=UNVERIFIED");
+        }
+        r437ConsumedEvent18Tick=r436Tick; // consume before game field action
         System.out.println("R437_FIRST_PARTY_NATIVE_EVENT18_CONSUMED gen="+
                            r436Generation+" tick="+r436Tick+
                            " original_hook=UNVERIFIED");
@@ -242,6 +254,9 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
         }catch(IOException e){throw new IllegalStateException("R435 invalid path",e);}
         r436Enabled="1".equals(System.getenv("SLINKYWINKY_R436_PHASE_TEST")) &&
                     Boolean.getBoolean("slinkywinky.r436NativePhaseTest");
+        r438Enabled=r436Enabled &&
+                    "1".equals(System.getenv("SLINKYWINKY_R438_NATIVE_FIELD_TEST")) &&
+                    Boolean.getBoolean("slinkywinky.r438NativeFieldTest");
         if(r436Enabled) {
             System.loadLibrary("slinkywinky_r436_phase");
             System.out.println("R436_CI_ONLY_NATIVE_PHASE_LIBRARY_LOADED");
