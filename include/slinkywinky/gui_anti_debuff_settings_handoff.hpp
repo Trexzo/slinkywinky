@@ -64,6 +64,18 @@ public:
            module->world_generation!=published->world_generation ||
            settings->world_generation!=published->world_generation ||
            native.generation()!=published->world_generation)return false;
+        // A settings receipt is admissible only when the SAME native
+        // owner independently reports the selected/active module bits.
+        // Never paint a coherent-looking but foreign module feed.
+        bool matched=false;
+        for(const auto& row:published->modules) {
+            if(row.canonical_name!="Anti Debuff")continue;
+            if(row.requested_enabled!=module->requested_enabled ||
+               row.active_in_world!=module->active_in_world)
+                return false;
+            matched=true;
+        }
+        if(!matched)return false;
         std::lock_guard<std::mutex> guard(mutex_);
         if(retired_ || revision<=last_revision_ ||
            (state_ && (published->world_generation<state_->world_generation ||
@@ -244,15 +256,29 @@ bool apply_gui_anti_debuff_settings_on_owner(
     const auto before=native.anti_debuff_settings();
     const auto module=native.control_state("Anti Debuff");
     const auto old=settings.latest();
-    if(!before || !module || !old || !before->overridden ||
+    const auto published=source.latest();
+    if(!before || !module || !old || !published ||
+       !anti_debuff_source_row(*published) || !before->overridden ||
        native.generation()!=request->world_generation ||
        module->world_generation!=request->world_generation ||
        before->world_generation!=request->world_generation ||
+       published->source_sequence!=request->source_sequence ||
+       published->world_generation!=request->world_generation ||
        old->revision!=request->revision ||
        before->blindness!=old->blindness ||
        before->nausea!=old->nausea ||
        response_revision<=request->revision ||
        response_revision==std::numeric_limits<std::uint64_t>::max()) {
+        handoff.retire();return false;
+    }
+    const auto row=std::find_if(
+        published->modules.begin(),published->modules.end(),
+        [](const ModuleArrayListState& entry) {
+            return entry.canonical_name=="Anti Debuff";
+        });
+    if(row==published->modules.end() ||
+       row->requested_enabled!=module->requested_enabled ||
+       row->active_in_world!=module->active_in_world) {
         handoff.retire();return false;
     }
     const bool blindness=request->setting==AntiDebuffGuiSetting::Blindness?
