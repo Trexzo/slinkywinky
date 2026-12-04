@@ -110,7 +110,7 @@ def fixture():
     b=lambda marker:base+"[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r416WorldTick:620]: "+marker
     gui=lambda marker:base+"[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r401FourNativeTick:400]: "+marker
     initial_line=next(x for x in src.splitlines() if r435.PRE in x)
-    src=src.replace(initial_line,"\\n".join(
+    src=src.replace(initial_line,"\n".join(
         [stage(PREWORLD),gui(PREWORLD_DUP),initial_line]),1)
     claim=[
         sync(SYNC_ON),
