@@ -2,6 +2,7 @@
 // Read-only JNI surface: NO key presses, game memory writes, hooks, packets,
 // player setters, or native library injection.
 #include "slinkywinky/sprint_observation_preview.hpp"
+#include "slinkywinky/native_expanded_owner_effects_snapshot.hpp"
 #include "slinkywinky/strafe_controller.hpp"
 #include <jni.h>
 #include <cstdint>
@@ -388,6 +389,48 @@ Java_dev_slinkywinky_SprintObservationProbe_nativeSetAntiDebuffSettings(
         throw_java(env, "java/lang/IllegalStateException",
                    "Anti Debuff settings refused or foreign native owner");
     }
+}
+
+// R450: ONE JNI owner-locked snapshot for all four native module bits
+// AND the two Anti Debuff settings. A Java GUI can no longer stitch
+// together independently timed per-module JNI calls. This only copies
+// owner state; it never authenticates the original Slinky dispatcher.
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_SprintObservationProbe_nativeExpandedOwnerEffects(
+    JNIEnv* env,jclass,jlong id) {
+    if(!env)return nullptr;
+    std::lock_guard<std::mutex> lock(g_sessions_mutex);
+    const auto it=g_sessions.find(id);
+    if(it==g_sessions.end()) {
+        throw_java(env,"java/lang/IllegalStateException",
+                   "R450 native owner session missing");
+        return nullptr;
+    }
+    const auto snapshot=slinkywinky::
+        native_expanded_owner_effects_snapshot(*it->second);
+    if(!snapshot ||
+       snapshot->world_generation>
+           static_cast<std::uint64_t>(std::numeric_limits<jlong>::max())) {
+        throw_java(env,"java/lang/IllegalStateException",
+                   "R450 foreign, retired or inconsistent native owner");
+        return nullptr;
+    }
+    // [ABI1,generation,requested,active,settingsOverrideMask,
+    //  AntiDebuffOverridden,Blindness,Nausea].
+    // The existing R211 3-state and R443 5-long APIs are unchanged.
+    const jlong values[8]={
+        1L,
+        static_cast<jlong>(snapshot->world_generation),
+        static_cast<jlong>(snapshot->requested_mask),
+        static_cast<jlong>(snapshot->active_mask),
+        static_cast<jlong>(snapshot->settings_override_mask),
+        snapshot->anti_debuff_overridden?1L:0L,
+        snapshot->blindness?1L:0L,
+        snapshot->nausea?1L:0L
+    };
+    jlongArray result=env->NewLongArray(8);
+    if(result)env->SetLongArrayRegion(result,0,8,values);
+    return result;
 }
 
 // R443: same native owner, independent of caller-supplied event settings.
