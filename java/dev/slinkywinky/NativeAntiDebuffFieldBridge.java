@@ -117,6 +117,19 @@ public final class NativeAntiDebuffFieldBridge implements AutoCloseable {
             nativeOwner.moduleState(SprintObservationProbe.ANTI_DEBUFF);
         if(!prior.requestedEnabled)
             throw new IllegalStateException("R390 module is not selected");
+        // R443: caller-provided setting flags are merely observations.
+        // Compare them with a fresh immutable readback from the same
+        // JNI module owner before invoking the one-use C++ phase claim.
+        final SprintObservationProbe.AntiDebuffSettingsSnapshot settings=
+            nativeOwner.antiDebuffSettings();
+        if(!settings.overridden ||
+           settings.generation!=prior.worldGeneration ||
+           (antiContext[2]!=0 && antiContext[2]!=1) ||
+           (antiContext[3]!=0 && antiContext[3]!=1) ||
+           antiContext[2]!=(settings.blindness?1:0) ||
+           antiContext[3]!=(settings.nausea?1:0))
+            throw new IllegalStateException(
+                "R443 external settings differ from native GUI owner");
         final Object world=gameFields.worldIdentity();
         final Object player=gameFields.playerIdentity();
         if(world==null || player==null || world==player)
