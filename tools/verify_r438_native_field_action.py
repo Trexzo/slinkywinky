@@ -109,7 +109,8 @@ def validate(log):
             log.index(DIRECT)<log.index(CPP_REPLAY)<log.index(WRITE)<
             log.index(SUB_TAMPER)<log.index(BRIDGE_REPLAY)<log.index(UNPERMITTED)<
             log.index(SYNC_OFF)<log.index(DISABLED_CLAIM)<
-            log.index(LEGACY_NEG)<log.index(SHUTDOWN)):
+            log.index(LEGACY_NEG)<log.index(r436.RETIRE)<
+            log.index(SHUTDOWN)):
         raise ValueError("R438 JNI claim, replay and owner-phase order")
     if "original_injector=NOT_TESTED" not in log or (
             "original_event18=SIMULATED" not in log):
@@ -147,18 +148,25 @@ def fixture():
     action_line=next(x for x in src.splitlines() if r435.ACTION in x)
     src=src.replace(action_line,"\n".join(claim),1)
     if src.count(r436.RETIRE)!=1:raise AssertionError("R438 fixture missing retirement")
-    shutdown_line=next(x for x in src.splitlines() if SHUTDOWN in x)
-    shutdown_line += " original_event18=SIMULATED original_injector=NOT_TESTED"
-    src=src.replace(next(x for x in src.splitlines() if SHUTDOWN in x),"\n".join([
+    retire_line=next(x for x in src.splitlines() if r436.RETIRE in x)
+    src=src.replace(retire_line,"\n".join([
         b(SUB_TAMPER),b(BRIDGE_REPLAY),b(UNPERMITTED),
-        sync(SYNC_OFF),b(DISABLED_CLAIM),b(LEGACY_NEG),shutdown_line
+        sync(SYNC_OFF),b(DISABLED_CLAIM),b(LEGACY_NEG),retire_line
     ]),1)
+    shutdown_line=next(x for x in src.splitlines() if SHUTDOWN in x)
+    src=src.replace(shutdown_line,shutdown_line+
+        " original_event18=SIMULATED original_injector=NOT_TESTED",1)
     return src
 
 def selftest():
     ok=fixture()
     assert validate(ok).startswith("R438_REAL_NATIVE_CXX_EVENT18_FIELD_ACTION_PASS")
+    sync_line=next(x for x in ok.splitlines() if SYNC_OFF in x)
+    retire_line=next(x for x in ok.splitlines() if r436.RETIRE in x)
+    stale_after_shutdown=ok.replace(sync_line+"\n","",1).replace(
+        retire_line,retire_line+"\n"+sync_line,1)
     negatives=[
+        stale_after_shutdown,
         ok.replace(TITLE_SETTINGS,"ABSENT",1),
         ok.replace(WORLD_SETTINGS,"ABSENT",1),
         ok.replace(FORGED_SETTINGS,"ABSENT",1),
