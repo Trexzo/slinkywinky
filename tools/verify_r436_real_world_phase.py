@@ -126,10 +126,8 @@ def selftest():
     forged=[
       disabled.replace("enabled=false subscribers=0",
                        "enabled=true subscribers=1",1),
-      disabled.replace("callbacks=2","callbacks=3",1)
-          if False else disabled.replace(
-              "tick=4 events=18 skip13=1 callbacks=2",
-              "tick=4 events=18 skip13=1 callbacks=3",1),
+      disabled.replace("tick=4 events=18 skip13=1 callbacks=2",
+                       "tick=4 events=18 skip13=1 callbacks=3",1),
       disabled.replace("syncAntiDebuffSelection:240",
                        "fakeOwner:240",1),
       # Unpaired vanilla callsite after retirement must still fail.
