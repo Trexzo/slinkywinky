@@ -125,8 +125,11 @@ public final class NativeAntiDebuffFieldBridge implements AutoCloseable {
         // Native C++ event18 phase receipt is consumed INSIDE the bridge,
         // before any downstream native policy decision or Minecraft write.
         final long[] phase=source.consume();
-        if(phase==null || phase.length!=3 ||
-           phase[0]!=clocks[1] || phase[1]<=0L ||
+        if(phase==null || phase.length!=4 ||
+           phase[3]!=1L)
+            throw new IllegalStateException(
+                "R440 foreign native Anti Debuff subscriber");
+        if(phase[0]!=clocks[1] || phase[1]<=0L ||
            phase[2]!=AntiDebuffFieldActions.SOURCE_EVENT ||
            (phaseGeneration>0 &&
              (phase[0]<phaseGeneration ||
