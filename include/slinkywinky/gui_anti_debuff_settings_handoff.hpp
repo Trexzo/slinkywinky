@@ -186,7 +186,12 @@ public:
         if(painted.recovered_boolean_overrides[released.control_index]!=
            std::optional<bool>(current_value))return false;
         std::lock_guard<std::mutex> guard(mutex_);
-        if(phase_!=GuiModuleControlPhase::Idle ||
+        // One retained GUI handoff serves successive independently
+        // acknowledged settings clicks. Pending/Dispatched requests and
+        // retired sessions must never be overwritten by a newer gesture.
+        if(phase_==GuiModuleControlPhase::Retired ||
+           phase_==GuiModuleControlPhase::Pending ||
+           phase_==GuiModuleControlPhase::Dispatched ||
            next_id_==std::numeric_limits<std::uint64_t>::max())return false;
         pending_=GuiAntiDebuffSettingsRequest{
             next_id_++,flags->source_sequence,flags->world_generation,
@@ -226,8 +231,10 @@ public:
         const auto now=source.latest();
         const auto flags=settings.latest();
         std::lock_guard<std::mutex> guard(mutex_);
-        if(module_owner_!=std::this_thread::get_id() ||
-           phase_!=GuiModuleControlPhase::Dispatched || !pending_ ||
+        // Foreign acknowledgement cannot retire an otherwise valid GUI
+        // session; it has no authority to alter the owner-owned phase.
+        if(module_owner_!=std::this_thread::get_id())return false;
+        if(phase_!=GuiModuleControlPhase::Dispatched || !pending_ ||
            pending_->id!=request_id || !now || !flags ||
            !anti_debuff_source_row(*now) ||
            now->source_sequence!=pending_->source_sequence ||
