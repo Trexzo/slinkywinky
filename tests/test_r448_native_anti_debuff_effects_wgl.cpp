@@ -1,0 +1,260 @@
+// R448 — disposable Win32 WGL: a REAL paired retained-menu mouse
+// release queues native Anti Debuff settings BEFORE its hit frame retires.
+// This is a first-party isolated GL11 fixture, NOT an original game hook.
+#define WIN32_LEAN_AND_MEAN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <GL/gl.h>
+#include "slinkywinky/windows_retained_menu_preview.hpp"
+#include "slinkywinky/gui_anti_debuff_settings_handoff.hpp"
+#include "slinkywinky/combined_module_owner_adapter.hpp"
+#include "slinkywinky/module_runtime_roster.hpp"
+#include "slinkywinky/menu_module_paint_receipt.hpp"
+#include "slinkywinky/menu_hit_test.hpp"
+#include "slinkywinky/sprint_observation_preview.hpp"
+#include <cstdint>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+using namespace slinkywinky;
+using namespace slinkywinky::reference_compat;
+#define CHECK(x) do {if(!(x))throw std::runtime_error(\
+    std::string("R448 line ")+std::to_string(__LINE__)+": " #x);}while(false)
+
+namespace {
+constexpr unsigned W=676u,H=630u;
+const wchar_t kClass[]=L"SlinkyWinky-R448-Isolated-Effects-WGL";
+LRESULT CALLBACK wndproc(HWND h,UINT message,WPARAM w,LPARAM l) {
+    return DefWindowProcW(h,message,w,l);
+}
+struct OwnedWgl {
+    HINSTANCE inst=GetModuleHandleW(nullptr);
+    HWND window=nullptr;
+    HDC dc=nullptr;
+    HGLRC gl=nullptr;
+    bool registered=false;
+    OwnedWgl() {
+        WNDCLASSW cls{};
+        cls.lpfnWndProc=wndproc;
+        cls.style=CS_OWNDC;
+        cls.hInstance=inst;
+        cls.lpszClassName=kClass;
+        registered=RegisterClassW(&cls)!=0;
+        CHECK(registered);
+        window=CreateWindowW(kClass,L"R448 owned WGL context",
+            WS_POPUP,0,0,W,H,nullptr,nullptr,inst,nullptr);
+        CHECK(window);
+        dc=GetDC(window);
+        CHECK(dc);
+        PIXELFORMATDESCRIPTOR descriptor{};
+        descriptor.nSize=sizeof(descriptor);
+        descriptor.nVersion=1;
+        descriptor.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|
+            PFD_DOUBLEBUFFER;
+        descriptor.iPixelType=PFD_TYPE_RGBA;
+        descriptor.cColorBits=24;
+        descriptor.cDepthBits=16;
+        descriptor.iLayerType=PFD_MAIN_PLANE;
+        const int chosen=ChoosePixelFormat(dc,&descriptor);
+        CHECK(chosen && SetPixelFormat(dc,chosen,&descriptor));
+        gl=wglCreateContext(dc);
+        CHECK(gl && wglMakeCurrent(dc,gl));
+        glViewport(0,0,W,H);
+        CHECK(glGetError()==GL_NO_ERROR);
+    }
+    ~OwnedWgl() {
+        wglMakeCurrent(nullptr,nullptr);
+        if(gl)wglDeleteContext(gl);
+        if(dc && window)ReleaseDC(window,dc);
+        if(window)DestroyWindow(window);
+        if(registered)UnregisterClassW(kClass,inst);
+    }
+};
+SprintObservedTick observation() {
+    SprintObservedTick value{};
+    value.observation.generation=50;
+    value.observation.time_ms=1000;
+    value.observation.flags=3u;
+    value.update.player_present=true;
+    value.update.player_sprinting=true;
+    value.movement.player_present=true;
+    value.movement.speed=0.1f;
+    value.movement.forward=-0.2f;
+    value.movement.strafe=0.1f;
+    return value;
+}
+std::size_t widget(std::string_view label) {
+    const auto& catalog=recovered_widget_catalog();
+    for(std::size_t i=0;i<catalog.size();++i)
+        if(std::string_view(catalog[i].module)=="Anti Debuff" &&
+           std::string_view(catalog[i].group)=="Effects" &&
+           std::string_view(catalog[i].label)==label &&
+           catalog[i].kind==RecoveredWidgetKind::Boolean)return i;
+    throw std::runtime_error("R448 missing original settings widget");
+}
+std::size_t module_index() {
+    const auto& catalog=official_module_catalog();
+    for(std::size_t i=0;i<catalog.size();++i)
+        if(std::string_view(catalog[i].name)=="Anti Debuff" &&
+           catalog[i].tab==MenuTab::Visual)return i;
+    throw std::runtime_error("R448 missing Anti Debuff Visual module");
+}
+std::pair<int,int> locate(const MenuRenderFrame& frame,
+        std::size_t module,std::size_t control) {
+    // Scan only this isolated bounded first-party window's source
+    // hit geometry, never an OS window or another application's pixels.
+    for(int y=141;y<600;y+=2) {
+        for(int x=100;x<655;x+=2) {
+            const auto hit=hit_test_menu(
+                frame,MenuPanelMode::CompactOverlay,x,y);
+            if(hit && hit->kind==MenuHitKind::RecoveredBooleanPreview &&
+               hit->catalog_index==module &&
+               hit->control_index==control)
+                return {x,y};
+        }
+    }
+    throw std::runtime_error("R448 source Boolean hit not visible");
+}
+void position_visual(WglRetainedMenuPreview& retained) {
+    CHECK(retained.apply(MenuNavAction::NextTab));
+    CHECK(retained.apply(MenuNavAction::NextTab));
+    CHECK(retained.tab()==MenuTab::Visual);
+    const auto target=module_index();
+    for(unsigned steps=0;steps<67u &&
+        retained.focused_row()!=std::optional<std::size_t>(target);++steps)
+        CHECK(retained.apply(MenuNavAction::NextRow));
+    CHECK(retained.focused_row()==std::optional<std::size_t>(target));
+    CHECK(retained.apply(MenuNavAction::ExpandFocused));
+}
+} // namespace
+
+int main() {
+    try {
+        OwnedWgl gl;
+        SprintObservationPreview native;
+        RecoveredSourcePolicyOwner policy;
+        CombinedModuleOwnerAdapter combined;
+        ModuleArrayListFeed source;
+        AntiDebuffGuiSettingsFeed settings;
+        CHECK(native.observe(observation()).admitted);
+        CHECK(native.configure_anti_debuff(true,true));
+        CHECK(policy.transition(50,true));
+        CHECK(combined.publish_expanded_on_owner(
+            native,policy,source,100u,true));
+        CHECK(settings.publish_on_owner(native,source,1u));
+        CHECK(settings.latest() && settings.latest()->overridden &&
+              settings.latest()->blindness &&
+              settings.latest()->nausea);
+        WglRetainedMenuPreview retained;
+        CHECK(retained.draw(gl.gl,gl.dc,W,H));
+        position_visual(retained);
+        MenuState mirror;
+        MenuProfileBridge mirrorProfile(mirror);
+        MenuNavigation mirrorNav(mirror,mirrorProfile);
+        CHECK(mirrorNav.select_tab(MenuTab::Visual));
+        const auto module=module_index();
+        for(unsigned steps=0;steps<67u &&
+            mirrorNav.visible_focus()!=std::optional<std::size_t>(module);++steps)
+            CHECK(mirrorNav.apply(MenuNavAction::NextRow));
+        CHECK(mirrorNav.visible_focus()==std::optional<std::size_t>(module));
+        CHECK(mirrorNav.apply(MenuNavAction::ExpandFocused));
+        MenuRenderSession geometry;
+        CHECK(geometry.attach(448u,W,H));
+        auto frame=geometry.next(mirror,&mirrorProfile,&mirrorNav);
+        CHECK(frame);
+        CHECK(apply_all_native_owner_paint_receipts(*frame,source,100u));
+        CHECK(apply_anti_debuff_settings_paint_receipt(
+            *frame,source,settings,100u));
+        const auto blindness=widget("Blindness");
+        const auto nausea=widget("Nausea");
+        const auto blindPt=locate(*frame,module,blindness);
+        const auto nauseaPt=locate(*frame,module,nausea);
+        CHECK(blindPt!=nauseaPt);
+        CHECK(retained.draw_all_from_native_with_anti_debuff_settings(
+            gl.gl,gl.dc,W,H,source,settings,100u));
+        auto painted=retained.fixture_painted_frame(gl.gl,gl.dc,W,H);
+        CHECK(painted && painted->native_anti_debuff_settings_paint &&
+              painted->native_anti_debuff_settings_paint->settings_revision==1u &&
+              painted->recovered_boolean_overrides[blindness]==
+                  std::optional<bool>(true) &&
+              painted->recovered_boolean_overrides[nausea]==
+                  std::optional<bool>(true));
+        std::uint64_t clock=1000;
+        // The old preview-only pointer MUST NOT convert an authoritative
+        // Effects press into a local Boolean preview edit.
+        CHECK(retained.pointer(RetainedPointerPhase::Down,
+            gl.gl,gl.dc,W,H,blindPt.first,blindPt.second,
+            clock++,true,true));
+        CHECK(!retained.pointer(RetainedPointerPhase::Up,
+            gl.gl,gl.dc,W,H,blindPt.first,blindPt.second,
+            clock++,true,true));
+        CHECK(native.anti_debuff_settings()->blindness &&
+              native.anti_debuff_settings()->nausea);
+        CHECK(!retained.fixture_painted_frame(gl.gl,gl.dc,W,H));
+        std::cout<<"R448_AUTH_NATIVE_EFFECT_ORDINARY_PREVIEW_CLICK_REFUSED_PASS\n";
+        // An explicitly admitted physical-pair owner now routes the SAME
+        // native-painted settings source geometry BEFORE frame invalidation.
+        auto toggle=[&](const std::pair<int,int>& pt,
+                        std::uint64_t before_revision,bool blindness_expected,
+                        bool nausea_expected) {
+            CHECK(retained.draw_all_from_native_with_anti_debuff_settings(
+                gl.gl,gl.dc,W,H,source,settings,100u));
+            const auto current=retained.fixture_painted_frame(gl.gl,gl.dc,W,H);
+            CHECK(current && current->native_anti_debuff_settings_paint &&
+                  current->native_anti_debuff_settings_paint->settings_revision==
+                      before_revision);
+            GuiAntiDebuffSettingsHandoff request;
+            clock+=601;
+            CHECK(retained.pointer_with_native_anti_debuff_settings(
+                RetainedPointerPhase::Down,gl.gl,gl.dc,W,H,
+                pt.first,pt.second,clock++,true,true,
+                request,source,settings,100u));
+            CHECK(retained.pointer_with_native_anti_debuff_settings(
+                RetainedPointerPhase::Up,gl.gl,gl.dc,W,H,
+                pt.first,pt.second,clock++,true,true,
+                request,source,settings,100u));
+            CHECK(request.phase()==GuiModuleControlPhase::Pending);
+            CHECK(!retained.fixture_painted_frame(gl.gl,gl.dc,W,H));
+            CHECK(apply_gui_anti_debuff_settings_on_owner(
+                native,request,source,settings,before_revision+1u));
+            CHECK(request.phase()==GuiModuleControlPhase::Acknowledged);
+            const auto flags=settings.latest();
+            const auto owner=native.anti_debuff_settings();
+            CHECK(flags && owner && flags->revision==before_revision+1u &&
+                  flags->blindness==blindness_expected &&
+                  flags->nausea==nausea_expected &&
+                  owner->blindness==flags->blindness &&
+                  owner->nausea==flags->nausea);
+            CHECK(source.latest() && source.latest()->source_sequence==100u);
+        };
+        toggle(blindPt,1u,false,true);
+        toggle(nauseaPt,2u,false,false);
+        toggle(blindPt,3u,true,false);
+        toggle(nauseaPt,4u,true,true);
+        CHECK(retained.draw_all_from_native_with_anti_debuff_settings(
+            gl.gl,gl.dc,W,H,source,settings,100u));
+        painted=retained.fixture_painted_frame(gl.gl,gl.dc,W,H);
+        CHECK(painted && painted->native_anti_debuff_settings_paint &&
+              painted->native_anti_debuff_settings_paint->settings_revision==5u &&
+              painted->recovered_boolean_overrides[blindness]==
+                  std::optional<bool>(true) &&
+              painted->recovered_boolean_overrides[nausea]==
+                  std::optional<bool>(true));
+        CHECK(retained.close());
+        CHECK(geometry.detach());
+        CHECK(settings.retire_on_owner());
+        CHECK(combined.retire_on_owner(source));
+        CHECK(native.shutdown() && policy.retire());
+        CHECK(glGetError()==GL_NO_ERROR);
+        std::cout<<"R448_REAL_WGL_PAIRED_EFFECT_GUI_TO_CPP_NATIVE_OWNER_PASS "
+                 <<"effects=2 receipt_revisions=5 preview_writes=0 "
+                 <<"original_hook=UNVERIFIED\n";
+    }catch(const std::exception& e) {
+        std::cerr<<e.what()<<'\n';
+        return 1;
+    }
+}
