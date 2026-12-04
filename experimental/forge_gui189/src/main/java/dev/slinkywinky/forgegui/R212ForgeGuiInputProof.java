@@ -596,8 +596,10 @@ public final class R212ForgeGuiInputProof {
                     if(accepted!=null)captured[0]=accepted.clone();
                     return accepted;
                 },true);
-                if(captured[0]==null || captured[0].length!=3)
-                    throw new IllegalStateException("R438 native claim absent");
+                if(captured[0]==null || captured[0].length!=4 ||
+                   captured[0][3]!=1L)
+                    throw new IllegalStateException(
+                        "R440 native Anti Debuff subscriber claim absent");
                 r438PreviousNativeClaim=captured[0].clone();
                 System.out.println(
                     "R438_NATIVE_OWNER_DIRECT_FIELD_ACTION_PASS gen="+
@@ -657,6 +659,19 @@ public final class R212ForgeGuiInputProof {
                     "R438 stale, replayed or foreign native phase receipt");
                 // Even a direct JNI claim for the already consumed tick
                 // must fail without modifying these seeded game fields.
+                // R440: a recipient-tampered claim must be denied before
+                // either player field is touched, independently of replay.
+                r438AssertDeniedUnchanged(port,() -> {
+                    final long[] wrong=r438PreviousNativeClaim.clone();
+                    wrong[3]=0L;
+                    return wrong;
+                },true,"R440 foreign native Anti Debuff subscriber");
+                r438AssertDeniedUnchanged(port,() ->
+                    new long[]{r438PreviousNativeClaim[0],
+                               r438PreviousNativeClaim[1],18L},
+                    true,"R440 foreign native Anti Debuff subscriber");
+                System.out.println(
+                    "R440_NATIVE_SUBSCRIBER_TAMPER_AND_LEGACY_DENIED_PASS");
                 System.out.println(
                     "R438_REPLAYED_NATIVE_PHASE_RECEIPT_DENIED_PASS");
             } else {
