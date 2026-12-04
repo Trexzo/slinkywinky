@@ -676,6 +676,23 @@ if(BUILD_TESTING)
     PRIVATE cxx_std_17)
   add_test(NAME r413_combined_legacy_three_plus_three_abi
     COMMAND slinkywinky_r413_combined_owner_abi_tests)
+  # R446: true four-state R390 native owner plus the three independent
+  # offline policy owners share the SOURCE-FOCUSED C++ ClickGUI handoff.
+  # Runs on every normal root CMake test build, not only the external PR2
+  # source checkout. The legacy R413 three-state ABI remains unchanged.
+  add_executable(slinkywinky_r446_expanded_gui_owner_tests
+    tests/test_r446_expanded_gui_native_owner.cpp)
+  target_include_directories(slinkywinky_r446_expanded_gui_owner_tests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include")
+  target_link_libraries(slinkywinky_r446_expanded_gui_owner_tests
+    PRIVATE slinkywinky_core)
+  target_compile_features(slinkywinky_r446_expanded_gui_owner_tests
+    PRIVATE cxx_std_17)
+  add_test(NAME r446_four_native_gui_plus_three_offline_owner
+    COMMAND slinkywinky_r446_expanded_gui_owner_tests)
+  set_tests_properties(r446_four_native_gui_plus_three_offline_owner
+    PROPERTIES TIMEOUT 20)
+
   # R399: the exact source-painted GL11 switch state is derived from the
   # independently published native owner's four canonical module receipts.
   add_executable(slinkywinky_r399_native_menu_paint_tests
