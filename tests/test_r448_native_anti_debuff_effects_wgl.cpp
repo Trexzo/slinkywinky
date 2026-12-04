@@ -256,6 +256,55 @@ int main() {
                   std::optional<bool>(true) &&
               painted->recovered_boolean_overrides[nausea]==
                   std::optional<bool>(true));
+        // R448: changing the authoritative module publication between
+        // physical Down and Up rejects the native request. The old
+        // painting cannot be re-used, and a refreshed receipt recovers.
+        GuiAntiDebuffSettingsHandoff staleSource;
+        clock+=601;
+        CHECK(retained.pointer_with_native_anti_debuff_settings(
+            RetainedPointerPhase::Down,gl.gl,gl.dc,W,H,
+            blindPt.first,blindPt.second,clock++,true,true,
+            staleSource,source,settings,100u));
+        auto advanced=*source.latest();
+        advanced.source_sequence=101u;
+        CHECK(source.publish(advanced));
+        CHECK(!retained.pointer_with_native_anti_debuff_settings(
+            RetainedPointerPhase::Up,gl.gl,gl.dc,W,H,
+            blindPt.first,blindPt.second,clock++,true,true,
+            staleSource,source,settings,100u));
+        CHECK(staleSource.phase()==GuiModuleControlPhase::Idle);
+        CHECK(native.anti_debuff_settings()->blindness &&
+              native.anti_debuff_settings()->nausea);
+        CHECK(!retained.draw_all_from_native_with_anti_debuff_settings(
+            gl.gl,gl.dc,W,H,source,settings,100u));
+        CHECK(settings.publish_on_owner(native,source,6u));
+        CHECK(retained.draw_all_from_native_with_anti_debuff_settings(
+            gl.gl,gl.dc,W,H,source,settings,101u));
+        painted=retained.fixture_painted_frame(gl.gl,gl.dc,W,H);
+        CHECK(painted && painted->native_anti_debuff_settings_paint &&
+              painted->native_anti_debuff_settings_paint->settings_revision==6u);
+        // Same immutable module source but newer native settings revision
+        // between Down and Up must also fail before any local preview
+        // write or new owner request is acknowledged.
+        GuiAntiDebuffSettingsHandoff staleSettings;
+        clock+=601;
+        CHECK(retained.pointer_with_native_anti_debuff_settings(
+            RetainedPointerPhase::Down,gl.gl,gl.dc,W,H,
+            nauseaPt.first,nauseaPt.second,clock++,true,true,
+            staleSettings,source,settings,101u));
+        CHECK(settings.publish_on_owner(native,source,7u));
+        CHECK(!retained.pointer_with_native_anti_debuff_settings(
+            RetainedPointerPhase::Up,gl.gl,gl.dc,W,H,
+            nauseaPt.first,nauseaPt.second,clock++,true,true,
+            staleSettings,source,settings,101u));
+        CHECK(staleSettings.phase()==GuiModuleControlPhase::Idle);
+        CHECK(native.anti_debuff_settings()->blindness &&
+              native.anti_debuff_settings()->nausea);
+        CHECK(retained.draw_all_from_native_with_anti_debuff_settings(
+            gl.gl,gl.dc,W,H,source,settings,101u));
+        painted=retained.fixture_painted_frame(gl.gl,gl.dc,W,H);
+        CHECK(painted && painted->native_anti_debuff_settings_paint &&
+              painted->native_anti_debuff_settings_paint->settings_revision==7u);
         CHECK(retained.close());
         CHECK(geometry.detach());
         CHECK(settings.retire_on_owner());
