@@ -14,6 +14,10 @@ JAVA="R437_FIRST_PARTY_NATIVE_EVENT18_CONSUMED"
 DIRECT="R438_NATIVE_OWNER_DIRECT_FIELD_ACTION_PASS"
 WRITE="R416_SAME_JNI_OWNER_REAL_FIELDS_PASS"
 CPP_REPLAY="R438_CXX_DUPLICATE_EVENT18_DENIED_PASS"
+SYNC_ON="R441_NATIVE_GUI_SELECTION_SYNC_PASS gen=1 tick=1 enabled=true subscribers=1 original_owner=UNVERIFIED"
+SYNC_OFF="R441_NATIVE_GUI_SELECTION_SYNC_PASS gen=1 tick=4 enabled=false subscribers=0 original_owner=UNVERIFIED"
+DUP_SYNC="R441_DUPLICATE_NATIVE_GUI_SYNC_DENIED_PASS"
+DISABLED_CLAIM="R441_DISABLED_NATIVE_SUBSCRIBER_CLAIM_DENIED_PASS"
 SUB_TAMPER="R440_NATIVE_SUBSCRIBER_TAMPER_AND_LEGACY_DENIED_PASS"
 BRIDGE_REPLAY="R438_REPLAYED_NATIVE_PHASE_RECEIPT_DENIED_PASS"
 UNPERMITTED="R438_UNPERMITTED_NATIVE_PHASE_ACTION_DENIED_PASS"
@@ -35,7 +39,8 @@ def validate(log):
         raise ValueError("R438 unexpectedly used the legacy R437 positive path")
     if "R416_REPLAYED_SOURCE_RECEIPT_DENIED_PASS" in log:
         raise ValueError("R438 attempted legacy synthetic replay acceptance")
-    for marker in list(EXPECT)+[SUB_TAMPER,LEGACY_NEG]:
+    for marker in list(EXPECT)+[SUB_TAMPER,LEGACY_NEG,
+                                SYNC_ON,SYNC_OFF,DUP_SYNC,DISABLED_CLAIM]:
         if log.count(marker)!=1:
             raise ValueError("R438 missing/duplicate native field evidence "+marker)
     for marker,pattern in EXPECT.items():
@@ -48,6 +53,20 @@ def validate(log):
         else:
             if "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:" not in line:
                 raise ValueError("R438 field admission not GUI JNI world owner")
+    # R441: both state transitions must originate on the authenticated
+    # Minecraft owner thread. Never infer subscriber state from a bare label.
+    for marker in (SYNC_ON,SYNC_OFF):
+        line=next(x for x in log.splitlines() if marker in x)
+        if ("[Client thread/INFO]" not in line or
+            "[dev.slinkywinky.forgegui.R435RunTickAgent:syncAntiDebuffSelection:"
+              not in line or not line.strip().endswith(marker)):
+            raise ValueError("R441 native selection was not owner-issued")
+    for marker in (DUP_SYNC,DISABLED_CLAIM):
+        line=next(x for x in log.splitlines() if marker in x)
+        if ("[Client thread/INFO]" not in line or
+            "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r416WorldTick:"
+              not in line or not line.strip().endswith(marker)):
+            raise ValueError("R441 negative selection not game-thread asserted")
     subscriber=re.search(EXPECT[SUB],next(x for x in log.splitlines() if SUB in x)).groups()
     cxx=re.search(EXPECT[CXX],next(x for x in log.splitlines() if CXX in x)).groups()
     java=re.search(EXPECT[JAVA],next(x for x in log.splitlines() if JAVA in x)).groups()
@@ -55,9 +74,11 @@ def validate(log):
     if cxx!=subscriber or cxx!=java or cxx!=direct or cxx!=("1","1"):
         raise ValueError("R438 cross-layer native generation/tick mismatch")
     if not (log.index("R436_NATIVE_WORLD_POST gen=1 tick=1 events=18")<
-            log.index(r435.WORLD)<log.index(SUB)<log.index(CXX)<log.index(JAVA)<
+            log.index(r435.WORLD)<log.index(SYNC_ON)<log.index(DUP_SYNC)<
+            log.index(SUB)<log.index(CXX)<log.index(JAVA)<
             log.index(DIRECT)<log.index(CPP_REPLAY)<log.index(WRITE)<
             log.index(SUB_TAMPER)<log.index(BRIDGE_REPLAY)<log.index(UNPERMITTED)<
+            log.index(SYNC_OFF)<log.index(DISABLED_CLAIM)<
             log.index(LEGACY_NEG)<log.index(SHUTDOWN)):
         raise ValueError("R438 JNI claim, replay and owner-phase order")
     if "original_injector=NOT_TESTED" not in log or (
@@ -71,6 +92,8 @@ def fixture():
     a=lambda marker:base+"[dev.slinkywinky.forgegui.R435RunTickAgent:consumeEvent18ForWorld:190]: "+marker
     b=lambda marker:base+"[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r416WorldTick:620]: "+marker
     claim=[
+        a(SYNC_ON),
+        b(DUP_SYNC),
         a(SUB+" gen=1 tick=1 recipient=1 original_callback=UNVERIFIED"),
         a(CXX+" gen=1 tick=1 one_shot=true original_hook=UNVERIFIED"),
         a(JAVA+" gen=1 tick=1 original_hook=UNVERIFIED"),
@@ -86,7 +109,7 @@ def fixture():
     shutdown_line += " original_event18=SIMULATED original_injector=NOT_TESTED"
     src=src.replace(next(x for x in src.splitlines() if SHUTDOWN in x),"\n".join([
         b(SUB_TAMPER),b(BRIDGE_REPLAY),b(UNPERMITTED),
-        b(LEGACY_NEG),shutdown_line
+        a(SYNC_OFF),b(DISABLED_CLAIM),b(LEGACY_NEG),shutdown_line
     ]),1)
     return src
 
@@ -94,6 +117,14 @@ def selftest():
     ok=fixture()
     assert validate(ok).startswith("R438_REAL_NATIVE_CXX_EVENT18_FIELD_ACTION_PASS")
     negatives=[
+        ok.replace(SYNC_ON,"ABSENT",1),ok.replace(SYNC_OFF,"ABSENT",1),
+        ok.replace(DUP_SYNC,"ABSENT",1),ok.replace(DISABLED_CLAIM,"ABSENT",1),
+        ok.replace("enabled=true subscribers=1",
+                   "enabled=false subscribers=0",1),
+        ok.replace("enabled=false subscribers=0",
+                   "enabled=true subscribers=1",1),
+        ok.replace("R435RunTickAgent:syncAntiDebuffSelection:",
+                   "UnverifiedAgent:syncAntiDebuffSelection:",1),
         ok.replace(SUB_TAMPER,"ABSENT",1),
         ok.replace(SUB,"ABSENT",1),
         ok.replace("recipient=1 original_callback=UNVERIFIED",
