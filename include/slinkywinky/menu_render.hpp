@@ -33,6 +33,17 @@ inline bool operator!=(const MenuNativeOwnerPaint& a,
     return !(a==b);
 }
 
+// R448: immutable per-frame confirmation that the original Anti Debuff
+// Effects controls came from the same authoritative native owner publication
+// as the painted switch. A preview-only frame has no such receipt.
+struct MenuNativeAntiDebuffSettingsPaint {
+    std::uint64_t source_sequence=0;
+    std::uint64_t world_generation=0;
+    std::uint64_t settings_revision=0;
+    bool blindness=false;
+    bool nausea=false;
+};
+
 struct MenuRenderParameter {
     std::size_t catalog_index=0;
     std::string caption; // immutable, first-party ASCII formatted primary setting
@@ -113,6 +124,8 @@ struct MenuRenderFrame {
     // R399: may contain up to four canonical JNI-backed native controls.
     // Always empty for ordinary preview/local profile rendering.
     std::vector<MenuNativeOwnerPaint> native_owner_paint;
+    std::optional<MenuNativeAntiDebuffSettingsPaint>
+        native_anti_debuff_settings_paint{};
     std::vector<MenuRenderParameter> parameters; // expanded visible rows only
     std::vector<MenuProfileCard> profile_cards; // inert, bounded render snapshot
     std::string profile_name_draft;
