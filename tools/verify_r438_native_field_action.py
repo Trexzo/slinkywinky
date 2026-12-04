@@ -249,6 +249,12 @@ def fixture():
         b(FIELD_NAUSEA_OFF),worldGuiKey(GUI_NAUSEA_ON),
         b(STALE_GUI_KEY),b(NAUSEA_REENABLED)])
     src=insert_after_tick(src,4,[
+        worldGuiKey(GUI_BLIND_OFF),b(STALE_GUI_KEY),
+        a(SUB+" gen=1 tick=4 recipient=1 original_callback=UNVERIFIED"),
+        a(CXX+" gen=1 tick=4 one_shot=true original_hook=UNVERIFIED"),
+        a(JAVA+" gen=1 tick=4 original_hook=UNVERIFIED"),
+        b(FIELD_BLIND_OFF),worldGuiKey(GUI_BLIND_ON),
+        b(STALE_GUI_KEY),b(BLIND_REENABLED),
         sync(SYNC_OFF),b(DISABLED_CLAIM),b(LEGACY_NEG)])
     if src.count(r436.RETIRE)!=1:
         raise AssertionError("R438 fixture missing retirement")
@@ -266,6 +272,20 @@ def selftest():
         retire_line,retire_line+"\n"+sync_line,1)
     negatives=[
         stale_after_shutdown,
+        ok.replace(GUI_BLIND_OFF,"ABSENT",1),
+        ok.replace(GUI_BLIND_ON,"ABSENT",1),
+        ok.replace(FIELD_BLIND_OFF,"ABSENT",1),
+        ok.replace(BLIND_REENABLED,"ABSENT",1),
+        ok.replace("setting=blindness enabled=false blindness=false nausea=true",
+                   "setting=blindness enabled=false blindness=false nausea=false",1),
+        ok.replace("gen=1 tick=4 recipient=1 original_callback=UNVERIFIED",
+                   "gen=1 tick=5 recipient=1 original_callback=UNVERIFIED",1),
+        ok.replace("gen=1 tick=4 one_shot=true original_hook=UNVERIFIED",
+                   "gen=1 tick=2 one_shot=true original_hook=UNVERIFIED",1),
+        ok.replace("gen=1 tick=4 original_hook=UNVERIFIED",
+                   "gen=2 tick=4 original_hook=UNVERIFIED",1),
+        ok.replace("blindness=retained portal=0 previous_portal=0",
+                   "blindness=0 portal=0 previous_portal=0",1),
         ok.replace("R436_NATIVE_WORLD_PRE gen=1 tick=3",
                    "R436_NATIVE_WORLD_PRE gen=1 tick=4",1),
         ok.replace("R436_NATIVE_WORLD_POST gen=1 tick=3",
