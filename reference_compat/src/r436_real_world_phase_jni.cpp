@@ -24,6 +24,10 @@ struct PhaseOwner final {
     std::size_t anti_debuff_recipient=kCandidateModules;
     std::size_t observed_event18_recipient=kCandidateModules;
     unsigned anti_debuff_event18_deliveries=0;
+    // R441: event-18 authorization requires an explicit GUI-owned
+    // selection from the existing R390 JNI module owner.
+    bool selection_synced=false;
+    std::uint64_t selection_tick=0;
     bool foreign_event18=false;
     PhaseOwner() : engine([this](const Delivery& d,bool&) {
         delivered.push_back(d.event);
@@ -164,6 +168,46 @@ Java_dev_slinkywinky_forgegui_R435RunTickAgent_nativeCompleteWorldUpdate(
 }
 
 
+// R441: synchronize the R390 GUI owner's acknowledged module state only
+// after a completed native event phase, never during dispatch or from
+// another thread. This first-party test bridge does not attest original
+// Slinky descriptor ownership.
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_forgegui_R435RunTickAgent_nativeSyncAntiDebuffEnabled(
+    JNIEnv* env,jclass,jlong generation,jlong tick,jboolean enabled) {
+    std::lock_guard<std::mutex> guard(mutex_);
+    if(!validEpoch(env,generation,tick))return nullptr;
+    auto& node=*owner_;
+    const bool target=enabled==JNI_TRUE;
+    if(node.phases.phase()!=CandidateWorldTickSequence::Phase::Idle ||
+       node.completed!=static_cast<std::uint64_t>(tick) ||
+       (node.selection_synced && node.selection_tick>=static_cast<std::uint64_t>(tick)) ||
+       node.anti_debuff_recipient>=node.engine.module_count()) {
+        reject(env,"R441 stale or unpaired native selection admission");
+        return nullptr;
+    }
+    const bool prior=node.engine.enabled(node.anti_debuff_recipient);
+    if(prior!=target) {
+        if(!node.engine.request(node.anti_debuff_recipient,target) ||
+           !node.engine.apply(true,true)) {
+            reject(env,"R441 Anti Debuff native subscriber transition denied");
+            return nullptr;
+        }
+    }
+    const auto& callbacks=node.engine.handlers(18u);
+    if(node.engine.enabled(node.anti_debuff_recipient)!=target ||
+       callbacks.size()!=(target?1u:0u) ||
+       (target && callbacks.front()!=node.anti_debuff_recipient)) {
+        reject(env,"R441 Anti Debuff subscriber state drift");
+        return nullptr;
+    }
+    node.selection_synced=true;
+    node.selection_tick=static_cast<std::uint64_t>(tick);
+    return array(env,{generation,tick,
+        static_cast<jlong>(target?1:0),
+        static_cast<jlong>(callbacks.size())});
+}
+
 extern "C" JNIEXPORT jlongArray JNICALL
 Java_dev_slinkywinky_forgegui_R435RunTickAgent_nativeClaimEvent18(
     JNIEnv* env,jclass,jlong generation,jlong tick) {
@@ -171,6 +215,8 @@ Java_dev_slinkywinky_forgegui_R435RunTickAgent_nativeClaimEvent18(
     if(!validEpoch(env,generation,tick))return nullptr;
     auto& seq=owner_->phases;
     if(owner_->completed!=static_cast<std::uint64_t>(tick) ||
+       !owner_->selection_synced ||
+       !owner_->engine.enabled(owner_->anti_debuff_recipient) ||
        owner_->foreign_event18 ||
        owner_->anti_debuff_event18_deliveries!=1u ||
        owner_->observed_event18_recipient!=owner_->anti_debuff_recipient ||
