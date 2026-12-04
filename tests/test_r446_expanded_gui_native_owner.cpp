@@ -152,6 +152,12 @@ int main() {
           roster->native_registered==66u &&
           roster->native_owner_reports==4u &&
           roster->offline_policy_reports==3u);
+    // A six-state legacy publication cannot switch a seven-state native
+    // GUI channel after admission. The valid seven-state source survives.
+    CHECK(!combined.publish_on_owner(native,policy,feed,101,true));
+    CHECK(!combined.retired() && !feed.retired() && feed.latest() &&
+          feed.latest()->source_sequence==100u &&
+          feed.latest()->modules.size()==7u);
     std::cout<<"R446_FOUR_NATIVE_PLUS_THREE_OFFLINE_FEED_PASS\n";
 
     std::uint64_t sequence=100;
