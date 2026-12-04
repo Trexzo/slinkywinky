@@ -642,7 +642,10 @@ public final class R212ForgeGuiInputProof {
                     "R416 same JNI GUI-selected native real-world action failed");
             System.out.println(
                 "R416_SAME_JNI_OWNER_REAL_FIELDS_PASS "+
-                "gui_id=1 native_generation=1 event18=SIMULATED "+
+                "gui_id=1 native_generation=1 "+
+                (r438Enabled()
+                  ? "event18=FIRST_PARTY_NATIVE original_event18=UNVERIFIED "
+                  : "event18=SIMULATED ")+
                 "blindness=0 portal=0 previous_portal=0");
             break;
         }
