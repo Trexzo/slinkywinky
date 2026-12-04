@@ -256,6 +256,9 @@ private:
     MenuProfileBridge profile_;
     MenuNavigation navigation_;
     MenuMouseGesture pointer_gesture_;
+    // R449: pin a Down to the preview-only or native-settings input
+    // mode. A different API must not take over its held pointer on Up.
+    std::optional<bool> held_native_settings_pointer_mode_{};
     MenuRenderSession pointer_frames_;
     // R180: immutable snapshot of the WGL frame actually painted.
     // Never expose hover geometry from navigation that has not been drawn.
