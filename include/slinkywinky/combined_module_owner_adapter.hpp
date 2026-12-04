@@ -76,7 +76,8 @@ private:
                           const RecoveredSourcePolicyOwner& policy,
                           ModuleArrayListFeed& feed,std::uint64_t sequence,
                           bool world_ready) {
-        if(!on_owner() || retired_)return false;
+        if(!on_owner() || retired_ ||
+           (mode_expanded_ && *mode_expanded_!=Expanded))return false;
         try {
             auto state=copy_state_mode<Expanded>(native,policy,sequence,world_ready);
             if(!state || sequence<=last_sequence_ ||
@@ -86,6 +87,7 @@ private:
             }
             last_sequence_=sequence;
             last_generation_=state->world_generation;
+            mode_expanded_=Expanded;
             return true;
         }catch(...) {
             retire_on_owner(feed);
@@ -99,7 +101,8 @@ private:
                           RecoveredSourcePolicyOwner& policy,
                           GuiModuleControlHandoff& gui,ModuleArrayListFeed& feed,
                           std::uint64_t response_sequence,bool world_ready) {
-        if(!on_owner() || retired_)return false;
+        if(!on_owner() || retired_ ||
+           !mode_expanded_ || *mode_expanded_!=Expanded)return false;
         try {
             const auto request=gui.take_on_module_owner_if_current(feed);
             if(!request)return false;
@@ -131,9 +134,9 @@ private:
             }
             bool accepted=false;
             const std::string_view name(request->canonical_name);
-            // The R211 owner still exports only the original THREE states.
-            // Anti Debuff's fourth JNI GUI control belongs to a distinct
-            // R397 owner and must never be dispatched via this older ABI.
+            // Legacy mode excludes Anti Debuff; R446 expanded mode admits
+            // the fourth native owner only with its full four-row snapshot.
+            // Never infer owner identity from the GUI's preview flag.
             if((Expanded && module_control_name_in(name,kNativeOwnerProbeNames)) ||
                (!Expanded && module_control_name_in(name,kLegacyThreeOwnerNames))) {
                 // Template call has the actual PR2's R211 request signature.
@@ -289,6 +292,10 @@ private:
     const std::thread::id owner_;
     std::uint64_t last_sequence_=0;
     std::uint64_t last_generation_=0;
+    // R446: the first successful source publication fixes this instance's
+    // ABI mode. Legacy three-state and expanded four-state producers cannot
+    // silently reinterpret the same immutable GUI source stream.
+    std::optional<bool> mode_expanded_{};
     bool retired_=false;
 };
 } // namespace slinkywinky
