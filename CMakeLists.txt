@@ -1309,6 +1309,24 @@ if(WIN32)
       target_compile_definitions(slinkywinky_gl11_state_tests PRIVATE SW_R91_TEST_JNI_OVERLAY=1)
     endif()
     add_test(NAME isolated_wgl_menu_state_restore COMMAND slinkywinky_gl11_state_tests)
+    # R448: actual owned WGL frame, source-indexed Effects widget hits
+    # and paired mouse-release-to-native-owner ACK. No Minecraft hook/JVM.
+    add_executable(slinkywinky_r448_anti_debuff_effects_wgl_tests
+      tests/test_r448_native_anti_debuff_effects_wgl.cpp)
+    target_include_directories(
+      slinkywinky_r448_anti_debuff_effects_wgl_tests PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include")
+    target_link_libraries(
+      slinkywinky_r448_anti_debuff_effects_wgl_tests PRIVATE
+      slinkywinky_menu_gl11 opengl32 user32 gdi32)
+    target_compile_features(
+      slinkywinky_r448_anti_debuff_effects_wgl_tests PRIVATE cxx_std_17)
+    add_test(NAME r448_real_wgl_anti_debuff_effects_paired_native_ack
+      COMMAND slinkywinky_r448_anti_debuff_effects_wgl_tests)
+    set_tests_properties(
+      r448_real_wgl_anti_debuff_effects_paired_native_ack
+      PROPERTIES TIMEOUT 25)
+
     add_executable(slinkywinky_retained_pointer_tests
       tests/test_windows_retained_pointer.cpp)
     target_link_libraries(slinkywinky_retained_pointer_tests PRIVATE
