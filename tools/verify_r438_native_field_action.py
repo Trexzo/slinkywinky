@@ -210,6 +210,10 @@ def fixture():
     worldSettings=lambda marker:base+"[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r416WorldTick:555]: "+marker
     forgedSettings=lambda marker:base+"[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r443AssertForgedSettingsDenied:490]: "+marker
     worldGuiKey=lambda marker:base+"[dev.slinkywinky.forgegui.R212ForgeGuiInputProof$R444WorldSettingsScreen:keyTyped:1111]: "+marker
+    # R452: post-close negative events originate in the game owner's
+    # r444WorldSettingsKey gate, not the normal world-tick source.
+    # Preserve strict validation and fix only the artificial fixture.
+    staleGuiKey=lambda marker:base+"[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r444WorldSettingsKey:1122]: "+marker
     initial_line=next(x for x in src.splitlines() if r435.PRE in x)
     src=src.replace(initial_line,"\n".join(
         [titleSettings(TITLE_SETTINGS),stage(PREWORLD),
@@ -242,19 +246,19 @@ def fixture():
         return "\n".join(lines[:index]+added+lines[index:])
     src=insert_after_tick(src,2,[b(SUB_TAMPER),b(BRIDGE_REPLAY)])
     src=insert_after_tick(src,3,[
-        b(UNPERMITTED),worldGuiKey(GUI_NAUSEA_OFF),b(STALE_GUI_KEY),
+        b(UNPERMITTED),worldGuiKey(GUI_NAUSEA_OFF),staleGuiKey(STALE_GUI_KEY),
         a(SUB+" gen=1 tick=3 recipient=1 original_callback=UNVERIFIED"),
         a(CXX+" gen=1 tick=3 one_shot=true original_hook=UNVERIFIED"),
         a(JAVA+" gen=1 tick=3 original_hook=UNVERIFIED"),
         b(FIELD_NAUSEA_OFF),worldGuiKey(GUI_NAUSEA_ON),
-        b(STALE_GUI_KEY),b(NAUSEA_REENABLED)])
+        staleGuiKey(STALE_GUI_KEY),b(NAUSEA_REENABLED)])
     src=insert_after_tick(src,4,[
-        worldGuiKey(GUI_BLIND_OFF),b(STALE_GUI_KEY),
+        worldGuiKey(GUI_BLIND_OFF),staleGuiKey(STALE_GUI_KEY),
         a(SUB+" gen=1 tick=4 recipient=1 original_callback=UNVERIFIED"),
         a(CXX+" gen=1 tick=4 one_shot=true original_hook=UNVERIFIED"),
         a(JAVA+" gen=1 tick=4 original_hook=UNVERIFIED"),
         b(FIELD_BLIND_OFF),worldGuiKey(GUI_BLIND_ON),
-        b(STALE_GUI_KEY),b(BLIND_REENABLED),
+        staleGuiKey(STALE_GUI_KEY),b(BLIND_REENABLED),
         sync(SYNC_OFF),b(DISABLED_CLAIM),b(LEGACY_NEG)])
     if src.count(r436.RETIRE)!=1:
         raise AssertionError("R438 fixture missing retirement")
