@@ -89,6 +89,23 @@ public:
         return true;
     }
 
+    // R443: immutable same-owner settings state, never a GUI preview
+    // shadow or external field-action request.
+    struct AntiDebuffSettingsSnapshot {
+        bool overridden=false;
+        bool blindness=false;
+        bool nausea=false;
+        std::uint64_t world_generation=0;
+    };
+    std::optional<AntiDebuffSettingsSnapshot>
+    anti_debuff_settings() const noexcept {
+        if (stopped_ || std::this_thread::get_id()!=owner_)
+            return std::nullopt;
+        return AntiDebuffSettingsSnapshot{
+            anti_debuff_override_,anti_debuff_blindness_,
+            anti_debuff_nausea_,generation_};
+    }
+
     // R388: settings are owned by this same session. A GUI may request
     // changes but a proposal is never a game-field write or an event proof.
     bool configure_anti_debuff(bool blindness, bool nausea) noexcept {
