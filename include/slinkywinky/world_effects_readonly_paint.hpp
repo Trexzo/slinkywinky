@@ -90,7 +90,8 @@ inline bool apply_world_effects_readonly_paint(
     if(widgets!=3u)return false;
     frame.native_anti_debuff_settings_paint=MenuNativeAntiDebuffSettingsPaint{
         receipt.source_sequence,receipt.world_generation,
-        receipt.settings_revision,receipt.blindness,receipt.nausea};
+        receipt.settings_revision,receipt.blindness,receipt.nausea,
+        MenuAntiDebuffPaintOrigin::WorldReadOnlyCopy};
     return true;
 }
 } // namespace slinkywinky
