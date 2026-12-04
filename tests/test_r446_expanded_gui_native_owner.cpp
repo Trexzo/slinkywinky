@@ -2,6 +2,8 @@
 // three OFFLINE-only policy owners share the candidate C++ menu GUI handoff.
 // No Minecraft hooks, native DLL injection, packets or game-field writes.
 #include "slinkywinky/combined_module_owner_adapter.hpp"
+#include "slinkywinky/gui_anti_debuff_settings_handoff.hpp"
+#include "slinkywinky/menu_module_paint_receipt.hpp"
 #include "slinkywinky/module_runtime_roster.hpp"
 #include "slinkywinky/menu_profile.hpp"
 #include "slinkywinky/menu_navigation.hpp"
@@ -135,6 +137,142 @@ static void request_and_ack(SprintObservationPreview& native,
     if(gui_error)std::rethrow_exception(gui_error);
     if(owner_error)std::rethrow_exception(owner_error);
 }
+static std::size_t widget(const char* label) {
+    const auto& catalog=recovered_widget_catalog();
+    for(std::size_t i=0;i<catalog.size();++i)
+        if(std::string_view(catalog[i].module)=="Anti Debuff" &&
+           std::string_view(catalog[i].group)=="Effects" &&
+           std::string_view(catalog[i].label)==label &&
+           catalog[i].kind==RecoveredWidgetKind::Boolean)return i;
+    throw std::runtime_error("R447 missing recovered original effects widget");
+}
+static void request_setting_and_ack(
+        SprintObservationPreview& native,ModuleArrayListFeed& module_feed,
+        AntiDebuffGuiSettingsFeed& settings_feed,
+        std::uint64_t revision,const char* label,bool expected_target,
+        bool negative_probe=false) {
+    std::mutex mutex;
+    std::condition_variable cv;
+    bool pending=false,complete=false;
+    GuiAntiDebuffSettingsHandoff* handoff=nullptr;
+    std::exception_ptr gui_error,owner_error;
+    const auto widget_id=widget(label);
+    std::thread gui([&]{
+        try {
+            MenuState menu;
+            MenuProfileBridge profile(menu);
+            MenuNavigation navigation(menu,profile);
+            CHECK(navigation.select_tab(MenuTab::Visual));
+            const auto& catalog=official_module_catalog();
+            std::size_t found=catalog.size();
+            for(std::size_t i=0;i<catalog.size();++i)
+                if(std::string_view(catalog[i].name)=="Anti Debuff") {
+                    found=i;break;
+                }
+            CHECK(found<catalog.size());
+            for(unsigned steps=0;steps<67u &&
+                (!navigation.visible_focus() ||
+                 *navigation.visible_focus()!=found);++steps)
+                CHECK(navigation.apply(MenuNavAction::NextRow));
+            CHECK(navigation.visible_focus() &&
+                  *navigation.visible_focus()==found);
+            CHECK(menu.toggle_expanded(found));
+            MenuRenderSession frames;
+            CHECK(frames.attach(447u,900u,630u));
+            auto frame=frames.next(menu,&profile,&navigation);
+            CHECK(frame);
+            const auto current=module_feed.latest();
+            CHECK(current);
+            CHECK(apply_all_native_owner_paint_receipts(
+                *frame,module_feed,current->source_sequence));
+            CHECK(apply_anti_debuff_settings_paint_receipt(
+                *frame,module_feed,settings_feed,current->source_sequence));
+            const auto flags=settings_feed.latest();
+            CHECK(flags && flags->revision==revision);
+            const auto selected=anti_debuff_source_boolean(widget_id);
+            CHECK(selected);
+            const bool before=*selected==AntiDebuffGuiSetting::Blindness?
+                flags->blindness:flags->nausea;
+            CHECK(before!=expected_target &&
+                  frame->recovered_boolean_overrides[widget_id]==
+                    std::optional<bool>(before));
+            GuiAntiDebuffSettingsHandoff channel;
+            MenuHit hit{};
+            hit.kind=MenuHitKind::RecoveredBooleanPreview;
+            hit.tab=MenuTab::Visual;
+            hit.catalog_index=found;
+            hit.control_index=widget_id;
+            if(negative_probe) {
+                auto forged=*frame;
+                forged.recovered_boolean_overrides[widget_id]=!before;
+                CHECK(!channel.request_painted_boolean_toggle(
+                    menu,navigation,forged,hit,module_feed,settings_feed,
+                    current->source_sequence));
+                hit.control_index=widget("Nausea");
+                if(std::string_view(label)=="Nausea")
+                    hit.control_index=widget("Blindness");
+                CHECK(!channel.request_painted_boolean_toggle(
+                    menu,navigation,*frame,hit,module_feed,settings_feed,
+                    current->source_sequence+1u));
+                hit.control_index=widget_id;
+                CHECK(channel.phase()==GuiModuleControlPhase::Idle);
+            }
+            CHECK(channel.request_painted_boolean_toggle(
+                menu,navigation,*frame,hit,module_feed,settings_feed,
+                current->source_sequence));
+            CHECK(channel.phase()==GuiModuleControlPhase::Pending);
+            CHECK(!menu.recovered_boolean_override(widget_id).has_value());
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                handoff=&channel;pending=true;
+            }
+            cv.notify_all();
+            {
+                std::unique_lock<std::mutex> lock(mutex);
+                cv.wait(lock,[&]{return complete;});
+            }
+            CHECK(channel.phase()==GuiModuleControlPhase::Acknowledged);
+            // The local GUI preview never becomes an authority receipt.
+            CHECK(!menu.recovered_boolean_override(widget_id));
+            CHECK(frames.detach());
+        }catch(...) {
+            gui_error=std::current_exception();
+            {
+                std::lock_guard<std::mutex> lock(mutex);pending=true;
+            }
+            cv.notify_all();
+        }
+    });
+    {
+        std::unique_lock<std::mutex> lock(mutex);
+        cv.wait(lock,[&]{return pending;});
+    }
+    if(!gui_error) {
+        try {
+            CHECK(handoff);
+            const auto current=module_feed.latest();
+            CHECK(current && !current->modules.empty());
+            CHECK(apply_gui_anti_debuff_settings_on_owner(
+                native,*handoff,module_feed,settings_feed,revision+1u));
+            const auto state=native.anti_debuff_settings();
+            const auto confirmed=settings_feed.latest();
+            CHECK(state && confirmed && confirmed->revision==revision+1u &&
+                  confirmed->source_sequence==current->source_sequence);
+            CHECK((std::string_view(label)=="Blindness"?
+                    state->blindness:state->nausea)==expected_target);
+            CHECK(confirmed->blindness==state->blindness &&
+                  confirmed->nausea==state->nausea);
+            CHECK(module_feed.latest()->source_sequence==
+                  current->source_sequence);
+        }catch(...){owner_error=std::current_exception();}
+    }
+    {
+        std::lock_guard<std::mutex> lock(mutex);complete=true;
+    }
+    cv.notify_all();gui.join();
+    if(gui_error)std::rethrow_exception(gui_error);
+    if(owner_error)std::rethrow_exception(owner_error);
+}
 int main() {
     SprintObservationPreview native;
     RecoveredSourcePolicyOwner policy;
@@ -164,6 +302,22 @@ int main() {
     request_and_ack(native,policy,combined,feed,sequence++,true,
                     MenuTab::Visual,"Anti Debuff",true);
     CHECK(native.control_state("Anti Debuff")->active_in_world);
+    CHECK(native.configure_anti_debuff(true,true));
+    AntiDebuffGuiSettingsFeed effectsFeed;
+    CHECK(effectsFeed.publish_on_owner(native,feed,1u));
+    request_setting_and_ack(native,feed,effectsFeed,1u,
+                            "Blindness",false,true);
+    request_setting_and_ack(native,feed,effectsFeed,2u,
+                            "Nausea",false,true);
+    CHECK(!native.anti_debuff_settings()->blindness &&
+          !native.anti_debuff_settings()->nausea);
+    request_setting_and_ack(native,feed,effectsFeed,3u,
+                            "Blindness",true);
+    request_setting_and_ack(native,feed,effectsFeed,4u,
+                            "Nausea",true);
+    CHECK(effectsFeed.latest() && effectsFeed.latest()->revision==5u &&
+          effectsFeed.latest()->blindness && effectsFeed.latest()->nausea);
+    std::cout<<"R447_CPP_SOURCE_EFFECT_WIDGET_TO_NATIVE_OWNER_ACK_PASS\\n";
     CHECK(native.configure_anti_debuff(true,false));
     auto value=native.observe(observation(40,1001,true,true));
     CHECK(value.admitted && value.anti_debuff &&
