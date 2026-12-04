@@ -304,7 +304,17 @@ public final class SprintObservationProbeSmoke {
                       session.expandedModuleStates()[3].moduleName),
                   "R389 legacy ABI or four-module owner catalogue drift");
             session.setModuleEnabled(SprintObservationProbe.ANTI_DEBUFF,true);
+            SprintObservationProbe.AntiDebuffSettingsSnapshot original=
+                session.antiDebuffSettings();
+            check(!original.overridden && !original.blindness &&
+                  !original.nausea && original.generation==0,
+                  "R443 initial native settings snapshot not default OFF");
             session.setAntiDebuffSettings(true,false);
+            final SprintObservationProbe.AntiDebuffSettingsSnapshot blind=
+                session.antiDebuffSettings();
+            check(blind.overridden && blind.blindness && !blind.nausea &&
+                  blind.generation==0,
+                  "R443 initial blindness settings native readback invalid");
             final int[] inWorld = {3,0,0,0,0,0,0,0};
             final int[] extra = {1,0,0,0,-1};
             final float[] slow = {1.0f,1.0f,1.0f};
@@ -333,6 +343,11 @@ public final class SprintObservationProbeSmoke {
                   "invalid event poisoned owner clock or settings");
 
             session.setAntiDebuffSettings(false,true);
+            final SprintObservationProbe.AntiDebuffSettingsSnapshot nausea=
+                session.antiDebuffSettings();
+            check(nausea.overridden && !nausea.blindness && nausea.nausea &&
+                  nausea.generation==60,
+                  "R443 nausea-only JNI readback differs");
             decision=session.observeFourModules(new long[]{9002,60},inWorld,
                 new double[6],new float[2],new float[3],extra,slow,
                 new int[]{18,1,1,1,0});
@@ -365,16 +380,25 @@ public final class SprintObservationProbeSmoke {
                   !decision.clearBlindnessDuration &&
                   session.moduleState(SprintObservationProbe.ANTI_DEBUFF).worldGeneration==62,
                   "world re-entry did not restore native module selection");
+            final SprintObservationProbe.AntiDebuffSettingsSnapshot retained=
+                session.antiDebuffSettings();
+            check(retained.overridden && !retained.blindness &&
+                  retained.nausea && retained.generation==62,
+                  "R443 native GUI options did not survive world transition");
 
-            final boolean[] foreignDenied={false};
+            final boolean[] foreignDenied={false,false};
             Thread outsider=new Thread(() -> {
                 try {session.setAntiDebuffSettings(true,true);}
                 catch(IllegalStateException expected){foreignDenied[0]=true;}
+                try {session.antiDebuffSettings();}
+                catch(IllegalStateException expected){foreignDenied[1]=true;}
             });
             outsider.start(); outsider.join();
-            check(foreignDenied[0],
-                  "foreign thread changed canonical Anti Debuff settings");
+            check(foreignDenied[0] && foreignDenied[1],
+                  "foreign thread observed or changed Anti Debuff settings");
         }
+        System.out.println("R443_JAVA8_NATIVE_ANTI_DEBUFF_SETTINGS_SNAPSHOT_PASS "+
+            "default=OFF transition=1 foreign_readback=DENIED");
         System.out.println("R389_JAVA8_FOUR_MODULE_NATIVE_OWNER_PASS " +
             "native_event18=POLICY_ONLY original_hook=UNVERIFIED " +
             "toggle=1 settings=1 world_reentry=1 foreign_owner_refused=1");
