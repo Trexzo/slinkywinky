@@ -78,7 +78,8 @@ def fixture():
     src=src.replace(action_line,"\n".join(claim),1)
     if src.count(r436.RETIRE)!=1:raise AssertionError("R438 fixture missing retirement")
     shutdown_line=next(x for x in src.splitlines() if SHUTDOWN in x)
-    src=src.replace(shutdown_line,"\n".join([
+    shutdown_line += " original_event18=SIMULATED original_injector=NOT_TESTED"
+    src=src.replace(next(x for x in src.splitlines() if SHUTDOWN in x),"\n".join([
         b(BRIDGE_REPLAY),b(UNPERMITTED),
         b(LEGACY_NEG),shutdown_line
     ]),1)
