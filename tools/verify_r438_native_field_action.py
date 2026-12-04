@@ -32,7 +32,7 @@ def validate(log):
         raise ValueError("R438 unexpectedly used the legacy R437 positive path")
     if "R416_REPLAYED_SOURCE_RECEIPT_DENIED_PASS" in log:
         raise ValueError("R438 attempted legacy synthetic replay acceptance")
-    for marker in list(EXPECT)+(LEGACY_NEG,):
+    for marker in list(EXPECT)+[LEGACY_NEG]:
         if log.count(marker)!=1:
             raise ValueError("R438 missing/duplicate native field evidence "+marker)
     for marker,pattern in EXPECT.items():
