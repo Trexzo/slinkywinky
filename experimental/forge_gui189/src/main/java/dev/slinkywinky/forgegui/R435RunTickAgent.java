@@ -43,6 +43,8 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
     private static native long[] nativeCompleteWorldUpdate(long gen,long tick);
     private static native long[] nativeRetireWorld(long gen,long tick);
     private static native long[] nativeClaimEvent18(long gen,long tick);
+    private static native long[] nativeSyncAntiDebuffEnabled(
+        long gen,long tick,boolean enabled);
 
     // R436.4: Forge's LaunchClassLoader may load a second bytecode copy of
     // this probe class. The -javaagent instance is actually owned by the
@@ -225,6 +227,57 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
         return r438Enabled
             ? new long[]{r436Generation,r436Tick,18L,nativeClaimRecipient}
             : new long[]{r436Generation,r436Tick,18L};
+    }
+
+    /**
+     * R441: GUI JNI module owner -> distinct first-party native event
+     * dispatcher. The call site must obtain enabled from the acknowledged
+     * R390 module state, not from its painted GUI state or a test constant.
+     * The owner thread, world and completed native tick must all agree.
+     */
+    public static synchronized void syncAntiDebuffSelection(
+            Object minecraft,boolean selected) {
+        if(!r436Enabled) {
+            if(!"1".equals(System.getenv("SLINKYWINKY_R438_NATIVE_FIELD_TEST")))
+                throw new IllegalStateException("R441 native synchronization not enabled");
+            try {
+                Class<?> system=Class.forName(
+                    "dev.slinkywinky.forgegui.R435RunTickAgent",true,
+                    ClassLoader.getSystemClassLoader());
+                if(system==R435RunTickAgent.class)
+                    throw new IllegalStateException("R441 native owner unavailable");
+                Method accepted=system.getMethod(
+                    "syncAntiDebuffSelection",Object.class,Boolean.TYPE);
+                accepted.invoke(null,minecraft,Boolean.valueOf(selected));
+                return;
+            }catch(ReflectiveOperationException rejected) {
+                final Throwable cause=rejected.getCause();
+                if(cause instanceof IllegalStateException)
+                    throw (IllegalStateException)cause;
+                throw new IllegalStateException(
+                    "R441 cannot route GUI selection to native owner",
+                    cause==null?rejected:cause);
+            }
+        }
+        if(!r438Enabled)
+            throw new IllegalStateException("R441 requires native claim acceptance");
+        r436CheckThread(minecraft);
+        if(r436Closed || r436Inside || r436Generation!=1 ||
+           r436CurrentWorld(minecraft)!=r436World ||
+           r436Tick<=0 || r436Completed!=r436Tick)
+            throw new IllegalStateException(
+                "R441 stale or foreign Minecraft selection owner");
+        final long[] ack=nativeSyncAntiDebuffEnabled(
+            r436Generation,r436Tick,selected);
+        if(ack==null || ack.length!=4 ||
+           ack[0]!=r436Generation || ack[1]!=r436Tick ||
+           ack[2]!=(selected?1L:0L) ||
+           ack[3]!=(selected?1L:0L))
+            throw new IllegalStateException(
+                "R441 JNI-native Anti Debuff selection mismatch");
+        System.out.println("R441_NATIVE_GUI_SELECTION_SYNC_PASS gen="+
+            r436Generation+" tick="+r436Tick+" enabled="+selected+
+            " subscribers="+ack[3]+" original_owner=UNVERIFIED");
     }
 
     // Only the isolated R416 same-JNI-owner closing path is admitted here.
