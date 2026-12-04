@@ -152,7 +152,10 @@ public:
            !painted.native_anti_debuff_settings_paint)
             return false;
         const auto& paintedSettings=*painted.native_anti_debuff_settings_paint;
-        if(paintedSettings.source_sequence!=flags->source_sequence ||
+        // R452: source-IDENTICAL read-only Forge/WGL copies are NOT
+        // native owner receipts, irrespective of matching data/geometry.
+        if(paintedSettings.origin!=MenuAntiDebuffPaintOrigin::NativeOwner ||
+           paintedSettings.source_sequence!=flags->source_sequence ||
            paintedSettings.world_generation!=flags->world_generation ||
            paintedSettings.settings_revision!=flags->revision ||
            paintedSettings.blindness!=flags->blindness ||
@@ -366,7 +369,8 @@ inline bool apply_anti_debuff_settings_paint_receipt(
     frame.native_anti_debuff_settings_paint=
         MenuNativeAntiDebuffSettingsPaint{
             flags->source_sequence,flags->world_generation,flags->revision,
-            flags->blindness,flags->nausea};
+            flags->blindness,flags->nausea,
+            MenuAntiDebuffPaintOrigin::NativeOwner};
     const auto& widgets=recovered_widget_catalog();
     unsigned bound=0;
     for(std::size_t i=0;i<widgets.size();++i) {
