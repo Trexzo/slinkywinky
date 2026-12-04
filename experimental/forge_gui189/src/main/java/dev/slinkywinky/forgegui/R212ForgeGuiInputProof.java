@@ -785,6 +785,40 @@ public final class R212ForgeGuiInputProof {
                     "R438 missing or contradictory native event18 admission");
                 System.out.println(
                     "R438_UNPERMITTED_NATIVE_PHASE_ACTION_DENIED_PASS");
+                // R444: a genuine in-world Minecraft GuiScreen keyboard
+                // callback changes the retained R390 owner's Nausea
+                // option; the next distinct C++ event18 phase must clear
+                // blindness without touching either portal field.
+                r444WorldSettingsKey(mc,'n',Keyboard.KEY_N);
+                final SprintObservationProbe.AntiDebuffSettingsSnapshot noNausea=
+                    nativeSprint.antiDebuffSettings();
+                if(!noNausea.overridden || !noNausea.blindness ||
+                   noNausea.nausea || noNausea.generation!=1L)
+                    throw new IllegalStateException(
+                        "R444 world GUI nausea-off state was not acknowledged");
+                r416Seed(mc,93,0.6875F,0.3125F);
+                final AntiDebuffFieldActions.Result changed=r438Apply(
+                    port,() -> R435RunTickAgent.consumeEvent18ForWorld(mc),true);
+                if(!changed.admitted || !changed.blindnessDurationCleared ||
+                   changed.portalFieldsCleared || port.blindnessDuration()!=0 ||
+                   port.timeInPortal()!=0.6875F ||
+                   port.prevTimeInPortal()!=0.3125F)
+                    throw new IllegalStateException(
+                        "R444 nausea OFF changed portal fields or blocked blindness");
+                System.out.println(
+                    "R444_WORLD_GUI_NAUSEA_OFF_FIELD_ACTION_PASS "+
+                    "gen=1 tick=3 blindness=0 portal=retained "+
+                    "original_hook=UNVERIFIED");
+                r444WorldSettingsKey(mc,'n',Keyboard.KEY_N);
+                final SprintObservationProbe.AntiDebuffSettingsSnapshot restored=
+                    nativeSprint.antiDebuffSettings();
+                if(!restored.overridden || !restored.blindness ||
+                   !restored.nausea || restored.generation!=1L)
+                    throw new IllegalStateException(
+                        "R444 in-world original settings restoration absent");
+                System.out.println(
+                    "R444_WORLD_GUI_NAUSEA_REENABLED_PASS "+
+                    "blindness=true nausea=true generation=1");
             } else {
                 r416AssertDeniedUnchanged(port,r416SourceReceipt(),false,
                     "R393 missing or contradictory native event-18 field admission");
