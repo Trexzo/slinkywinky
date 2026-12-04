@@ -29,6 +29,7 @@ UNPERMITTED="R438_UNPERMITTED_NATIVE_PHASE_ACTION_DENIED_PASS"
 GUI_NAUSEA_OFF="R444_WORLD_NATIVE_SETTINGS_GUI_ACK setting=nausea enabled=false blindness=true nausea=false generation=1"
 GUI_NAUSEA_ON="R444_WORLD_NATIVE_SETTINGS_GUI_ACK setting=nausea enabled=true blindness=true nausea=true generation=1"
 FIELD_NAUSEA_OFF="R444_WORLD_GUI_NAUSEA_OFF_FIELD_ACTION_PASS gen=1 tick=3 blindness=0 portal=retained original_hook=UNVERIFIED"
+STALE_GUI_KEY="R444_CLOSED_WORLD_SETTINGS_GUI_KEY_REJECTED_PASS native_state_unchanged=true"
 NAUSEA_REENABLED="R444_WORLD_GUI_NAUSEA_REENABLED_PASS blindness=true nausea=true generation=1"
 LEGACY_NEG="R416_DISABLED_NATIVE_OWNER_DENIED_PASS"
 SHUTDOWN="R416_GUI_TO_REAL_WORLD_CLEAN_SHUTDOWN_PASS"
@@ -53,8 +54,8 @@ def validate(log):
                                 PREWORLD,PREWORLD_DUP,TITLE_SETTINGS,
                                 WORLD_SETTINGS,FORGED_SETTINGS,
                                 GUI_NAUSEA_OFF,GUI_NAUSEA_ON,
-                                FIELD_NAUSEA_OFF,NAUSEA_REENABLED]:
-        required=2 if marker in (SUB,CXX,JAVA) else 1
+                                FIELD_NAUSEA_OFF,NAUSEA_REENABLED,STALE_GUI_KEY]:
+        required=2 if marker in (SUB,CXX,JAVA,STALE_GUI_KEY) else 1
         if log.count(marker)!=required:
             raise ValueError("R438 missing/duplicate native field evidence "+marker)
     for marker,pattern in EXPECT.items():
@@ -91,6 +92,18 @@ def validate(log):
         if ("[Client thread/INFO]" not in line or owner not in line or
             not line.strip().endswith(marker)):
             raise ValueError("R442 preworld GUI owner evidence invalid")
+    stale_lines=[x for x in log.splitlines() if STALE_GUI_KEY in x]
+    if (len(stale_lines)!=2 or any(
+        "[Client thread/INFO]" not in line or
+        "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r444WorldSettingsKey:"
+            not in line or not line.strip().endswith(STALE_GUI_KEY)
+        for line in stale_lines)):
+        raise ValueError("R444 post-close settings input not rejected")
+    if not (log.index(GUI_NAUSEA_OFF)<log.index(STALE_GUI_KEY)<
+            log.rindex(JAVA)<log.index(FIELD_NAUSEA_OFF)<
+            log.index(GUI_NAUSEA_ON)<log.rindex(STALE_GUI_KEY)<
+            log.index(NAUSEA_REENABLED)):
+        raise ValueError("R444 stale GuiScreen refused in wrong phase")
     if not (log.index(TITLE_SETTINGS)<log.index(PREWORLD)<
             log.index(PREWORLD_DUP)<log.index(r435.PRE)<
             log.index(WORLD_SETTINGS)):
@@ -178,12 +191,12 @@ def fixture():
     retire_line=next(x for x in src.splitlines() if r436.RETIRE in x)
     src=src.replace(retire_line,"\n".join([
         b(SUB_TAMPER),b(BRIDGE_REPLAY),b(UNPERMITTED),
-        worldGuiKey(GUI_NAUSEA_OFF),
+        worldGuiKey(GUI_NAUSEA_OFF),b(STALE_GUI_KEY),
         a(SUB+" gen=1 tick=3 recipient=1 original_callback=UNVERIFIED"),
         a(CXX+" gen=1 tick=3 one_shot=true original_hook=UNVERIFIED"),
         a(JAVA+" gen=1 tick=3 original_hook=UNVERIFIED"),
         b(FIELD_NAUSEA_OFF),worldGuiKey(GUI_NAUSEA_ON),
-        b(NAUSEA_REENABLED),
+        b(STALE_GUI_KEY),b(NAUSEA_REENABLED),
         sync(SYNC_OFF),b(DISABLED_CLAIM),b(LEGACY_NEG),retire_line
     ]),1)
     shutdown_line=next(x for x in src.splitlines() if SHUTDOWN in x)
@@ -200,6 +213,7 @@ def selftest():
         retire_line,retire_line+"\n"+sync_line,1)
     negatives=[
         stale_after_shutdown,
+        ok.replace(STALE_GUI_KEY,"ABSENT",1),
         ok.replace(GUI_NAUSEA_OFF,"ABSENT",1),
         ok.replace(GUI_NAUSEA_ON,"ABSENT",1),
         ok.replace(FIELD_NAUSEA_OFF,"ABSENT",1),
