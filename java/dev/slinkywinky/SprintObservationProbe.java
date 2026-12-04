@@ -42,6 +42,7 @@ public final class SprintObservationProbe implements AutoCloseable {
         int[] antiDebuffContext);
     private static native void nativeSetAntiDebuffSettings(
         long handle, boolean blindness, boolean nausea);
+    private static native long[] nativeAntiDebuffSettings(long handle);
 
     public static final class Decision {
         public final boolean admitted, worldReady, sessionTransition;
@@ -255,11 +256,39 @@ public final class SprintObservationProbe implements AutoCloseable {
         return states;
     }
 
+    /** R443: immutable JNI owner state; GUI preview flags are not authority. */
+    public static final class AntiDebuffSettingsSnapshot {
+        public final boolean overridden,blindness,nausea;
+        public final long generation;
+        private AntiDebuffSettingsSnapshot(long[] state) {
+            if(state==null || state.length!=5 || state[0]!=1 ||
+               state[4]<0 ||
+               (state[1]!=0 && state[1]!=1) ||
+               (state[2]!=0 && state[2]!=1) ||
+               (state[3]!=0 && state[3]!=1) ||
+               (state[1]==0 && (state[2]!=0 || state[3]!=0)))
+                throw new IllegalStateException(
+                    "R443 malformed native Anti Debuff settings snapshot");
+            overridden=state[1]==1;
+            blindness=state[2]==1;
+            nausea=state[3]==1;
+            generation=state[4];
+        }
+    }
+    public synchronized AntiDebuffSettingsSnapshot antiDebuffSettings() {
+        assertOwner();
+        assertOpen();
+        return new AntiDebuffSettingsSnapshot(nativeAntiDebuffSettings(handle));
+    }
     public synchronized void setAntiDebuffSettings(
             boolean blindness, boolean nausea) {
         assertOwner();
         assertOpen();
         nativeSetAntiDebuffSettings(handle, blindness, nausea);
+        final AntiDebuffSettingsSnapshot selected=antiDebuffSettings();
+        if(!selected.overridden || selected.blindness!=blindness ||
+           selected.nausea!=nausea)
+            throw new IllegalStateException("R443 Anti Debuff settings ACK mismatch");
     }
 
     public synchronized void setNoSlowSettings(
