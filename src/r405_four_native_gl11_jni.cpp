@@ -42,6 +42,7 @@ struct Session {
     // R451: independently copied R450 Java owner Effects receipt.
     // Read-only WGL state, never a native settings authorizer.
     std::optional<WorldEffectsReadOnlyReceipt> world_effects;
+    bool world_effects_expanded=false; // read-only source UI, no game input
     bool world_read_only=false;
     // R420: the world GL11 session is read-only until its own exact
     // CI-only source-input admission; the old title JNI stays blocked.
@@ -489,11 +490,28 @@ Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePaintWorld(
            owner_session->world_effects->source_sequence==
                owner_session->source_sequence &&
            owner_session->world_effects->world_generation==
-               owner_session->world_generation)
+               owner_session->world_generation) {
+            // The original Boolean widgets are only visibly painted if
+            // Anti Debuff is expanded in the real retained WGL menu.
+            // Source-only navigation is allowed here, not gameplay input.
+            if(!owner_session->world_effects_expanded) {
+                constexpr std::size_t antiIndex=27u;
+                for(std::size_t n=0;n<official_module_catalog().size() &&
+                    owner_session->menu.focused_row()!=
+                        std::optional<std::size_t>(antiIndex);++n)
+                    if(!owner_session->menu.apply(
+                            MenuNavAction::NextRow))return JNI_FALSE;
+                if(owner_session->menu.focused_row()!=
+                        std::optional<std::size_t>(antiIndex) ||
+                   !owner_session->menu.apply(
+                        MenuNavAction::ExpandFocused))return JNI_FALSE;
+                owner_session->world_effects_expanded=true;
+            }
             return owner_session->menu.draw_world_effects_readonly(
                 gl,dc,width,height,owner_session->feed,
                 *owner_session->world_effects,
                 owner_session->source_sequence) ? JNI_TRUE:JNI_FALSE;
+        }
         return owner_session->menu.draw_all_from_native_feed(
             gl,dc,width,height,owner_session->feed,
             owner_session->source_sequence) ? JNI_TRUE:JNI_FALSE;
