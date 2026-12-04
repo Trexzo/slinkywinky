@@ -67,6 +67,9 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
     private final boolean sourceControlEnabled;
     private boolean closed;
     private long pointerClock=42000L;
+    // R453: Effects events use genuine monotonic elapsed milliseconds.
+    // R420's original scripted test clock remains unchanged.
+    private final long effectClockStartNanos=System.nanoTime();
     private long effectsRevision=0L,effectsSourceSequence=-1L;
     private boolean effectsBlindness,effectsNausea;
     private EffectSourceRequest pendingEffectRequest;
@@ -345,10 +348,21 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
     }
     // R453: explicitly opted-in Minecraft-owned click route. The
     // legacy R420 switch still receives all non-Effects pointer edges.
+    private long effectEventClock() {
+        final long elapsed=System.nanoTime()-effectClockStartNanos;
+        if(elapsed<0L || pointerClock==Long.MAX_VALUE)
+            throw new IllegalStateException("R453 elapsed clock invalid");
+        final long elapsedMs=elapsed/1000000L;
+        if(elapsedMs>Long.MAX_VALUE-42000L)
+            throw new IllegalStateException("R453 elapsed clock overflow");
+        final long natural=42000L+elapsedMs;
+        pointerClock=Math.max(natural,pointerClock+1L);
+        return pointerClock;
+    }
     public boolean effectMouseDown(int width,int height,int x,int y) {
         checkOwner();
         return r453Enabled() && sourceControlEnabled &&
-            nativeWorldEffectMouseDown(width,height,x,y,++pointerClock);
+            nativeWorldEffectMouseDown(width,height,x,y,effectEventClock());
     }
     public EffectSourceRequest effectMouseUp(
             int width,int height,int x,int y) {
@@ -358,7 +372,7 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
             throw new IllegalStateException(
                 "R453 unowned or outstanding Effects mouse release");
         final EffectSourceRequest candidate=new EffectSourceRequest(
-            nativeWorldEffectMouseUp(width,height,x,y,++pointerClock));
+            nativeWorldEffectMouseUp(width,height,x,y,effectEventClock()));
         // A WGL hit and read-only receipt are *not* gameplay authority.
         // This checks a separate, same-thread owner before returning an
         // untrusted proposal to the actual in-world GuiScreen callback.
