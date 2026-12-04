@@ -35,6 +35,8 @@ enum class RetainedPointerPhase : unsigned char {
     Down, Move, Up, Cancel
 };
 class GuiModuleControlHandoff;
+class GuiAntiDebuffSettingsHandoff;
+class AntiDebuffGuiSettingsFeed;
 class WglRetainedMenuPreview final {
 public:
     WglRetainedMenuPreview();
@@ -60,6 +62,13 @@ public:
         HGLRC context,HDC dc,unsigned width,unsigned height,
         const ModuleArrayListFeed& feed,
         std::uint64_t expected_source_sequence);
+    // R447: native-source WGL rendering of the two recovered original
+    // Anti Debuff settings. Local preview and click geometry stay inert.
+    bool draw_all_from_native_with_anti_debuff_settings(
+        HGLRC context,HDC dc,unsigned width,unsigned height,
+        const ModuleArrayListFeed& modules,
+        const AntiDebuffGuiSettingsFeed& settings,
+        std::uint64_t expected_source_sequence);
     bool apply(MenuNavAction action);
     // R210: opt-in source-focused request only, after a separately admitted
     // exclusive GUI gesture; never called by passive original input hooks.
@@ -74,6 +83,15 @@ public:
         const ModuleArrayListFeed& source,HGLRC context,HDC dc,
         unsigned width,unsigned height,const MenuHit& released,
         std::uint64_t expected_source_sequence);
+    // R447: an externally authenticated paired Boolean release from the
+    // actual WGL-painted source frame may request one native Effects edit.
+    // The true module owner still has to revalidate and ACK it.
+    bool queue_painted_anti_debuff_setting(
+        GuiAntiDebuffSettingsHandoff& handoff,
+        const ModuleArrayListFeed& source,
+        const AntiDebuffGuiSettingsFeed& settings,
+        HGLRC context,HDC dc,unsigned width,unsigned height,
+        const MenuHit& released,std::uint64_t expected_source_sequence);
     // R407: physical Minecraft GUI pointer may select a visible native
     // switch directly, but ONLY from the actual source-stamped WGL frame.
     // Focus changes alone preserve hit geometry; no preview or game write.
@@ -211,7 +229,8 @@ private:
         HGLRC context,HDC dc,unsigned width,unsigned height,
         std::optional<bool> acknowledged_sprint,
         const ModuleArrayListFeed* native_feed,
-        std::string_view canonical,std::uint64_t expected_source_sequence);
+        std::string_view canonical,std::uint64_t expected_source_sequence,
+        const AntiDebuffGuiSettingsFeed* anti_settings=nullptr);
     MenuState menu_;
     MenuProfileBridge profile_;
     MenuNavigation navigation_;
