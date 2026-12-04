@@ -37,6 +37,7 @@ enum class RetainedPointerPhase : unsigned char {
 class GuiModuleControlHandoff;
 class GuiAntiDebuffSettingsHandoff;
 class AntiDebuffGuiSettingsFeed;
+struct WorldEffectsReadOnlyReceipt;
 class WglRetainedMenuPreview final {
 public:
     WglRetainedMenuPreview();
@@ -68,6 +69,13 @@ public:
         HGLRC context,HDC dc,unsigned width,unsigned height,
         const ModuleArrayListFeed& modules,
         const AntiDebuffGuiSettingsFeed& settings,
+        std::uint64_t expected_source_sequence);
+    // R451: copy-only Java8 world Effects are read-only WGL paint.
+    // Cannot enter the R447 native settings request/ACK channel.
+    bool draw_world_effects_readonly(
+        HGLRC context,HDC dc,unsigned width,unsigned height,
+        const ModuleArrayListFeed& modules,
+        const WorldEffectsReadOnlyReceipt& receipt,
         std::uint64_t expected_source_sequence);
     bool apply(MenuNavAction action);
     // R210: opt-in source-focused request only, after a separately admitted
@@ -251,7 +259,8 @@ private:
         std::optional<bool> acknowledged_sprint,
         const ModuleArrayListFeed* native_feed,
         std::string_view canonical,std::uint64_t expected_source_sequence,
-        const AntiDebuffGuiSettingsFeed* anti_settings=nullptr);
+        const AntiDebuffGuiSettingsFeed* anti_settings=nullptr,
+        const WorldEffectsReadOnlyReceipt* world_effects=nullptr);
     MenuState menu_;
     MenuProfileBridge profile_;
     MenuNavigation navigation_;
