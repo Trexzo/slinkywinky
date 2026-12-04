@@ -676,6 +676,17 @@ if(BUILD_TESTING)
     PRIVATE cxx_std_17)
   add_test(NAME r413_combined_legacy_three_plus_three_abi
     COMMAND slinkywinky_r413_combined_owner_abi_tests)
+  # R451: copy-only Java8 world Effects paint has no settings mutation
+  # or native-owner ACK. Core source validation runs without Windows/Java.
+  add_executable(slinkywinky_r451_world_effects_readonly_tests
+    tests/test_r451_world_effects_readonly_paint.cpp)
+  target_link_libraries(slinkywinky_r451_world_effects_readonly_tests
+    PRIVATE slinkywinky_core)
+  target_compile_features(slinkywinky_r451_world_effects_readonly_tests
+    PRIVATE cxx_std_17)
+  add_test(NAME r451_world_effects_readonly_source_paint
+    COMMAND slinkywinky_r451_world_effects_readonly_tests)
+
   # R450: the Java8 JNI transport must snapshot four native modules
   # and both Anti Debuff settings under the SAME C++ owner read. Always-on
   # CTest does not depend on the JVM or Windows graphics.
