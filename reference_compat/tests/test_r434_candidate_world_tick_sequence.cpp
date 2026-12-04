@@ -136,6 +136,36 @@ int main() {
     claims.retire();
     CHECK(claims.is_retired());
     CHECK(!claims.claim(13,1,receipt,true,true));
+    // R442: an original-like descriptor starting disabled must not
+    // receive any event18 callbacks merely because the phase is fired.
+    unsigned coldCalls=0;
+    EventReplay coldStart([&](const Delivery& d,bool&) {
+        if(d.event==18u)++coldCalls;
+    });
+    coldStart.add(ModuleSpec{"R436-Observed-Phase",0,
+                            {{16,30},{17,20},{13,0}},true});
+    const auto coldAnti=coldStart.add(
+        ModuleSpec{"Anti Debuff",2,{{18,0}},false});
+    CHECK(!coldStart.enabled(coldAnti) && coldStart.handlers(18).empty());
+    CandidateWorldTickSequence coldWorld;
+    auto coldDispatch=[&](unsigned event){return coldStart.dispatch(event);};
+    CHECK(coldWorld.attach_world(992) && coldWorld.begin_tick(992,1));
+    CHECK(coldWorld.event16(coldDispatch));
+    CHECK(coldWorld.event17(coldDispatch));
+    CHECK(coldWorld.run_world_update([]{}));
+    CHECK(coldWorld.event18(coldDispatch));
+    CHECK(coldWorld.rotation_gate(true,coldDispatch));
+    CHECK(coldWorld.finish_tick() && coldCalls==0);
+    CHECK(coldStart.request(coldAnti,true) && coldStart.apply(true,true));
+    CHECK(coldWorld.begin_tick(992,2));
+    CHECK(coldWorld.event16(coldDispatch));
+    CHECK(coldWorld.event17(coldDispatch));
+    CHECK(coldWorld.run_world_update([]{}));
+    CHECK(coldWorld.event18(coldDispatch));
+    CHECK(coldWorld.rotation_gate(true,coldDispatch));
+    CHECK(coldWorld.finish_tick() && coldCalls==1);
+    coldStart.stop();
+    std::cout<<"R442_PREWORLD_DISABLED_SUBSCRIBER_SUPPRESSES_FIRST_E18_PASS\n";
     // R439: model the recovered Anti Debuff event-18 descriptor as a
     // separate owner callback, not as the generic event phase observer.
     std::size_t anti_id=kCandidateModules;
