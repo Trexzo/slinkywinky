@@ -8,6 +8,7 @@
 #include <jni.h>
 #include "slinkywinky/windows_retained_menu_preview.hpp"
 #include "slinkywinky/world_effects_readonly_paint.hpp"
+#include "slinkywinky/gui_anti_debuff_settings_handoff.hpp"
 #include "slinkywinky/gui_module_control_handoff.hpp"
 #include "slinkywinky/menu_module_paint_receipt.hpp"
 #include "slinkywinky/menu_visual_geometry.hpp"
@@ -50,6 +51,10 @@ struct Session {
     std::uint64_t held_source_sequence=0;
     std::uint64_t held_ms=0;
     std::size_t held_index=67u;
+    // R453: sentinel means no original Effects Boolean is held.
+    // R420 module toggle ownership remains an independent input kind.
+    std::size_t held_effect_control=
+        std::numeric_limits<std::size_t>::max();
     MenuTab held_tab=MenuTab::Count;
     HGLRC held_gl=nullptr;
     HDC held_dc=nullptr;
@@ -118,6 +123,8 @@ void release_held() noexcept {
     owner_session->held_source_sequence=0;
     owner_session->held_ms=0;
     owner_session->held_index=67u;
+    owner_session->held_effect_control=
+        std::numeric_limits<std::size_t>::max();
     owner_session->held_tab=MenuTab::Count;
     owner_session->held_gl=nullptr;
     owner_session->held_dc=nullptr;
@@ -126,6 +133,37 @@ const MenuRenderFrame* painted(HGLRC gl,HDC dc,jint w,jint h) noexcept {
     if(!owned() || !owner_session->configured)return nullptr;
     return owner_session->menu.fixture_painted_frame(
         gl,dc,static_cast<unsigned>(w),static_cast<unsigned>(h));
+}
+// R453: this is a copy-only source hit receipt, NOT a settings
+// capability. The original-game JNI owner validates before changing.
+bool read_only_effect_frame(
+        const MenuRenderFrame& frame,int x,int y,
+        std::size_t* hit_index=nullptr) noexcept {
+    if(frame.tab!=MenuTab::Visual ||
+       !frame.native_anti_debuff_settings_paint ||
+       frame.native_anti_debuff_settings_paint->origin!=
+           MenuAntiDebuffPaintOrigin::WorldReadOnlyCopy ||
+       !owner_session->world_effects ||
+       frame.native_anti_debuff_settings_paint->source_sequence!=
+           owner_session->source_sequence ||
+       frame.native_anti_debuff_settings_paint->world_generation!=
+           owner_session->world_generation ||
+       frame.native_anti_debuff_settings_paint->settings_revision!=
+           owner_session->world_effects->settings_revision ||
+       frame.native_anti_debuff_settings_paint->blindness!=
+           owner_session->world_effects->blindness ||
+       frame.native_anti_debuff_settings_paint->nausea!=
+           owner_session->world_effects->nausea ||
+       owner_session->world_effects->source_sequence!=
+           owner_session->source_sequence)return false;
+    const auto hit=hit_test_menu(
+        frame,MenuPanelMode::CompactOverlay,x,y);
+    if(!hit || hit->kind!=MenuHitKind::RecoveredBooleanPreview ||
+       hit->catalog_index!=27u ||
+       !anti_debuff_source_boolean(hit->control_index))
+        return false;
+    if(hit_index)*hit_index=hit->control_index;
+    return true;
 }
 bool world_masks_valid(
         jlong seq,jlong generation,jint requested,jint active) noexcept {
