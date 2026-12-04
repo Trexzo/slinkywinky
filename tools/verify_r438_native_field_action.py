@@ -14,6 +14,7 @@ JAVA="R437_FIRST_PARTY_NATIVE_EVENT18_CONSUMED"
 DIRECT="R438_NATIVE_OWNER_DIRECT_FIELD_ACTION_PASS"
 WRITE="R416_SAME_JNI_OWNER_REAL_FIELDS_PASS"
 CPP_REPLAY="R438_CXX_DUPLICATE_EVENT18_DENIED_PASS"
+SUB_TAMPER="R440_NATIVE_SUBSCRIBER_TAMPER_AND_LEGACY_DENIED_PASS"
 BRIDGE_REPLAY="R438_REPLAYED_NATIVE_PHASE_RECEIPT_DENIED_PASS"
 UNPERMITTED="R438_UNPERMITTED_NATIVE_PHASE_ACTION_DENIED_PASS"
 LEGACY_NEG="R416_DISABLED_NATIVE_OWNER_DENIED_PASS"
@@ -34,7 +35,7 @@ def validate(log):
         raise ValueError("R438 unexpectedly used the legacy R437 positive path")
     if "R416_REPLAYED_SOURCE_RECEIPT_DENIED_PASS" in log:
         raise ValueError("R438 attempted legacy synthetic replay acceptance")
-    for marker in list(EXPECT)+[LEGACY_NEG]:
+    for marker in list(EXPECT)+[SUB_TAMPER,LEGACY_NEG]:
         if log.count(marker)!=1:
             raise ValueError("R438 missing/duplicate native field evidence "+marker)
     for marker,pattern in EXPECT.items():
@@ -56,7 +57,7 @@ def validate(log):
     if not (log.index("R436_NATIVE_WORLD_POST gen=1 tick=1 events=18")<
             log.index(r435.WORLD)<log.index(SUB)<log.index(CXX)<log.index(JAVA)<
             log.index(DIRECT)<log.index(CPP_REPLAY)<log.index(WRITE)<
-            log.index(BRIDGE_REPLAY)<log.index(UNPERMITTED)<
+            log.index(SUB_TAMPER)<log.index(BRIDGE_REPLAY)<log.index(UNPERMITTED)<
             log.index(LEGACY_NEG)<log.index(SHUTDOWN)):
         raise ValueError("R438 JNI claim, replay and owner-phase order")
     if "original_injector=NOT_TESTED" not in log or (
@@ -84,7 +85,7 @@ def fixture():
     shutdown_line=next(x for x in src.splitlines() if SHUTDOWN in x)
     shutdown_line += " original_event18=SIMULATED original_injector=NOT_TESTED"
     src=src.replace(next(x for x in src.splitlines() if SHUTDOWN in x),"\n".join([
-        b(BRIDGE_REPLAY),b(UNPERMITTED),
+        b(SUB_TAMPER),b(BRIDGE_REPLAY),b(UNPERMITTED),
         b(LEGACY_NEG),shutdown_line
     ]),1)
     return src
@@ -93,6 +94,7 @@ def selftest():
     ok=fixture()
     assert validate(ok).startswith("R438_REAL_NATIVE_CXX_EVENT18_FIELD_ACTION_PASS")
     negatives=[
+        ok.replace(SUB_TAMPER,"ABSENT",1),
         ok.replace(SUB,"ABSENT",1),
         ok.replace("recipient=1 original_callback=UNVERIFIED",
                    "recipient=0 original_callback=UNVERIFIED",1),
