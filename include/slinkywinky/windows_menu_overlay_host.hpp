@@ -22,6 +22,7 @@ namespace slinkywinky {
  * changed HGLRC/HDC can be accepted; stale tokens never reopen it.
  */
 class MenuNavigation;
+class AntiDebuffGuiSettingsFeed;
 class WglMenuOverlayHost {
 public:
     bool open(HGLRC context,HDC dc,unsigned width,unsigned height) noexcept;
@@ -50,6 +51,14 @@ public:
               MenuGL11Mode mode,const MenuNavigation* navigation,
               const ModuleArrayListFeed& source,
               std::uint64_t expected_source_sequence);
+    // R447: both original Anti Debuff source settings are painted from
+    // the same retained native owner, not from inert widget previews.
+    bool draw_with_native_anti_debuff_settings(
+        const MenuState& menu,const MenuProfileBridge* profile,
+        MenuGL11Mode mode,const MenuNavigation* navigation,
+        const ModuleArrayListFeed& source,
+        const AntiDebuffGuiSettingsFeed& settings,
+        std::uint64_t expected_source_sequence);
     // R208: render ONLY a validated owner-published module-state feed.
     // No ClickGUI preview flags and no synthetic active toggles.
     bool draw_active_modules(const ModuleArrayListFeed& feed);
