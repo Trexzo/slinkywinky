@@ -6,6 +6,17 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+// R451.19: Win32 compatibility header defines 'near' and 'far' as
+// preprocessor macros, even with NOMINMAX. They corrupt the independent
+// first-party source planning headers transitively included below.
+// Scope the cleanup to this disposable WGL test translation unit.
+// Do NOT rename or modify the recovered algorithms themselves.
+#ifdef near
+#undef near
+#endif
+#ifdef far
+#undef far
+#endif
 #include <GL/gl.h>
 #include "slinkywinky/windows_retained_menu_preview.hpp"
 #include "slinkywinky/gui_anti_debuff_settings_handoff.hpp"
