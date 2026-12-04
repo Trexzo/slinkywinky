@@ -150,6 +150,11 @@ bool MenuMouseGesture::equivalent_frame(
        frame.appearance.scale!=original.appearance.scale ||
        frame.visible.size()!=original.visible.size() ||
        frame.native_owner_paint!=original.native_owner_paint ||
+       // R449: an Effects widget may have identical pixel geometry but
+       // a different authoritative native revision or sibling value.
+       // Refuse the held gesture before any mouse-up owner request.
+       frame.native_anti_debuff_settings_paint!=
+           original.native_anti_debuff_settings_paint ||
        frame.parameters.size()!=original.parameters.size() ||
        frame.profile_cards.size()!=original.profile_cards.size())
         return false;
