@@ -203,6 +203,38 @@ int main() {
         // settings changes, so do not allocate a disposable handoff
         // for every click. IDs and owner thread remain persistent.
         GuiAntiDebuffSettingsHandoff request;
+        // R449: a physical Down admitted by the authoritative input
+        // method cannot finish in the older preview-only mouse Up path.
+        CHECK(retained.draw_all_from_native_with_anti_debuff_settings(
+            gl.gl,gl.dc,W,H,source,settings,100u));
+        clock+=601;
+        CHECK(retained.pointer_with_native_anti_debuff_settings(
+            RetainedPointerPhase::Down,gl.gl,gl.dc,W,H,
+            blindPt.first,blindPt.second,clock++,true,true,
+            request,source,settings,100u));
+        CHECK(!retained.pointer(RetainedPointerPhase::Up,
+            gl.gl,gl.dc,W,H,blindPt.first,blindPt.second,
+            clock++,true,true));
+        CHECK(request.phase()==GuiModuleControlPhase::Idle);
+        CHECK(!retained.fixture_painted_frame(gl.gl,gl.dc,W,H));
+        // The inverse transition is equally forbidden: a preview-only
+        // Down cannot be promoted into an authoritative request on Up.
+        CHECK(retained.draw_all_from_native_with_anti_debuff_settings(
+            gl.gl,gl.dc,W,H,source,settings,100u));
+        clock+=601;
+        CHECK(retained.pointer(RetainedPointerPhase::Down,
+            gl.gl,gl.dc,W,H,nauseaPt.first,nauseaPt.second,
+            clock++,true,true));
+        CHECK(!retained.pointer_with_native_anti_debuff_settings(
+            RetainedPointerPhase::Up,gl.gl,gl.dc,W,H,
+            nauseaPt.first,nauseaPt.second,clock++,true,true,
+            request,source,settings,100u));
+        CHECK(request.phase()==GuiModuleControlPhase::Idle);
+        CHECK(native.anti_debuff_settings()->blindness &&
+              native.anti_debuff_settings()->nausea);
+        CHECK(settings.latest() && settings.latest()->revision==1u);
+        CHECK(!retained.fixture_painted_frame(gl.gl,gl.dc,W,H));
+        std::cout<<"R449_WGL_MIXED_NATIVE_PREVIEW_HELD_GESTURE_REFUSED_PASS\n";
         auto toggle=[&](const std::pair<int,int>& pt,
                         std::uint64_t before_revision,bool blindness_expected,
                         bool nausea_expected) {
