@@ -160,6 +160,19 @@ public:
                  unsigned width,unsigned height,int x,int y,
                  std::uint64_t monotonic_ms,bool exclusive_dispatch_attested,
                  bool foreground_verified);
+    // R448: same certified press/move/release choreography, but a release
+    // on native-painted Anti Debuff/Effects must enqueue an exact source-
+    // stamped settings request BEFORE its paint snapshot gets retired.
+    // No original Minecraft mouse hook is installed by this method.
+    bool pointer_with_native_anti_debuff_settings(
+        RetainedPointerPhase phase,HGLRC context,HDC dc,
+        unsigned width,unsigned height,int x,int y,
+        std::uint64_t monotonic_ms,bool exclusive_dispatch_attested,
+        bool foreground_verified,
+        GuiAntiDebuffSettingsHandoff& handoff,
+        const ModuleArrayListFeed& source,
+        const AntiDebuffGuiSettingsFeed& settings,
+        std::uint64_t expected_source_sequence);
     // R175: actual original-foreground window passive physical cursor to
     // source-validated *visual* hover. NEVER presses, releases or gameplay.
     // R189: production source hover requires all physical mouse buttons
@@ -225,6 +238,14 @@ public:
     WglRetainedMenuPreview(const WglRetainedMenuPreview&)=delete;
     WglRetainedMenuPreview& operator=(const WglRetainedMenuPreview&)=delete;
 private:
+    bool pointer_impl(RetainedPointerPhase phase,HGLRC context,HDC dc,
+        unsigned width,unsigned height,int x,int y,
+        std::uint64_t monotonic_ms,bool exclusive_dispatch_attested,
+        bool foreground_verified,
+        GuiAntiDebuffSettingsHandoff* settings_handoff,
+        const ModuleArrayListFeed* authoritative_source,
+        const AntiDebuffGuiSettingsFeed* authoritative_settings,
+        std::uint64_t expected_source_sequence);
     bool draw_authoritative(
         HGLRC context,HDC dc,unsigned width,unsigned height,
         std::optional<bool> acknowledged_sprint,
