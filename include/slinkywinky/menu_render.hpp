@@ -33,15 +33,23 @@ inline bool operator!=(const MenuNativeOwnerPaint& a,
     return !(a==b);
 }
 
-// R448: immutable per-frame confirmation that the original Anti Debuff
-// Effects controls came from the same authoritative native owner publication
-// as the painted switch. A preview-only frame has no such receipt.
+// R452: provenance is a SECURITY boundary, not a visual style.
+// An independently copied Forge/WGL display may match every settings
+// value but it cannot request changes from the original C++ owner.
+enum class MenuAntiDebuffPaintOrigin : unsigned char {
+    Unverified=0,
+    NativeOwner=1,
+    WorldReadOnlyCopy=2
+};
+// Immutable per-frame source/setting receipt. Preview-only frames have no
+// receipt at all; read-only copied receipts cannot authorize native edits.
 struct MenuNativeAntiDebuffSettingsPaint {
     std::uint64_t source_sequence=0;
     std::uint64_t world_generation=0;
     std::uint64_t settings_revision=0;
     bool blindness=false;
     bool nausea=false;
+    MenuAntiDebuffPaintOrigin origin=MenuAntiDebuffPaintOrigin::Unverified;
 };
 
 inline bool operator==(const MenuNativeAntiDebuffSettingsPaint& a,
@@ -49,7 +57,8 @@ inline bool operator==(const MenuNativeAntiDebuffSettingsPaint& a,
     return a.source_sequence==b.source_sequence &&
            a.world_generation==b.world_generation &&
            a.settings_revision==b.settings_revision &&
-           a.blindness==b.blindness && a.nausea==b.nausea;
+           a.blindness==b.blindness && a.nausea==b.nausea &&
+           a.origin==b.origin;
 }
 inline bool operator!=(const MenuNativeAntiDebuffSettingsPaint& a,
                        const MenuNativeAntiDebuffSettingsPaint& b) noexcept {
