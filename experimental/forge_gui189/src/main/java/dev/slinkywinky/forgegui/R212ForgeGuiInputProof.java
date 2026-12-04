@@ -1056,6 +1056,105 @@ public final class R212ForgeGuiInputProof {
         mc.shutdown();
     }
 
+    // R444: use a real Minecraft-owned in-world GuiScreen keyboard
+    // callback to change the two original module settings on the SAME
+    // retained native JNI owner. Scripted key delivery is CI-only.
+    private static final class R444WorldSettingsScreen extends GuiScreen {
+        private final R212ForgeGuiInputProof host;
+        private final Object expectedWorld,expectedPlayer;
+        private final Thread expectedThread;
+        R444WorldSettingsScreen(R212ForgeGuiInputProof host,Minecraft mc) {
+            this.host=host;
+            expectedWorld=mc.theWorld;
+            expectedPlayer=mc.thePlayer;
+            expectedThread=Thread.currentThread();
+        }
+        private void requireOwner() {
+            if(mc==null || mc.currentScreen!=this ||
+               Thread.currentThread()!=expectedThread ||
+               Thread.currentThread()!=host.clientOwner ||
+               !mc.isCallingFromMinecraftThread() || !mc.isSingleplayer() ||
+               mc.theWorld!=expectedWorld || mc.thePlayer!=expectedPlayer ||
+               host.nativeSprint==null || host.finished)
+                throw new IllegalStateException(
+                    "R444 foreign in-world Anti Debuff settings screen");
+        }
+        @Override public void drawScreen(int x,int y,float partial) {
+            requireOwner();
+            drawDefaultBackground();
+            drawCenteredString(fontRendererObj,"Anti Debuff settings",
+                width/2,height/2-12,0xFFFFFF);
+            super.drawScreen(x,y,partial);
+        }
+        @Override protected void keyTyped(char ch,int code)
+                throws IOException {
+            requireOwner();
+            if(code!=Keyboard.KEY_B && code!=Keyboard.KEY_N) {
+                super.keyTyped(ch,code);
+                return;
+            }
+            final SprintObservationProbe.ControlState selected=
+                host.nativeSprint.retainedLocalWorldSession().moduleState(
+                    SprintObservationProbe.ANTI_DEBUFF);
+            if(!selected.requestedEnabled || !selected.activeInWorld ||
+               selected.worldGeneration!=1L)
+                throw new IllegalStateException(
+                    "R444 settings key without active native module owner");
+            final SprintObservationProbe.AntiDebuffSettingsSnapshot before=
+                host.nativeSprint.antiDebuffSettings();
+            if(!before.overridden || before.generation!=1L)
+                throw new IllegalStateException(
+                    "R444 native settings not attached to current world");
+            final boolean blindness=code==Keyboard.KEY_B
+                ?!before.blindness:before.blindness;
+            final boolean nausea=code==Keyboard.KEY_N
+                ?!before.nausea:before.nausea;
+            final SprintObservationProbe.AntiDebuffSettingsSnapshot after=
+                host.nativeSprint.configureAntiDebuffSettings(blindness,nausea);
+            if(!after.overridden || after.generation!=1L ||
+               after.blindness!=blindness || after.nausea!=nausea)
+                throw new IllegalStateException(
+                    "R444 in-world GUI/native settings acknowledgement drift");
+            System.out.println("R444_WORLD_NATIVE_SETTINGS_GUI_ACK setting="+
+                (code==Keyboard.KEY_B?"blindness":"nausea")+
+                " enabled="+(code==Keyboard.KEY_B?blindness:nausea)+
+                " blindness="+blindness+" nausea="+nausea+
+                " generation=1");
+        }
+        void fixtureKey(char ch,int code) {
+            requireOwner();
+            if(!Boolean.getBoolean("slinkywinky.r438NativeFieldTest"))
+                throw new IllegalStateException("R444 settings fixture disabled");
+            try {keyTyped(ch,code);}
+            catch(IOException rejected) {
+                throw new IllegalStateException(
+                    "R444 Minecraft keyboard callback failed",rejected);
+            }
+        }
+        @Override public boolean doesGuiPauseGame(){return true;}
+    }
+
+    private void r444WorldSettingsKey(Minecraft mc,char ch,int code) {
+        if(!r438Enabled() || Thread.currentThread()!=clientOwner ||
+           !mc.isCallingFromMinecraftThread() || !mc.isSingleplayer() ||
+           mc.currentScreen!=null || mc.theWorld!=r416World ||
+           mc.thePlayer!=r416Player || nativeSprint==null)
+            throw new IllegalStateException(
+                "R444 missing native Minecraft world settings owner");
+        final R444WorldSettingsScreen screen=new R444WorldSettingsScreen(this,mc);
+        mc.displayGuiScreen(screen);
+        if(mc.currentScreen!=screen)
+            throw new IllegalStateException("R444 settings screen not admitted");
+        try {
+            screen.fixtureKey(ch,code);
+            screen.drawScreen(screen.width/2,screen.height/2,0.0F);
+        } finally {
+            if(mc.currentScreen==screen)mc.displayGuiScreen(null);
+        }
+        if(mc.currentScreen!=null)
+            throw new IllegalStateException("R444 settings GuiScreen not retired");
+    }
+
     private void r418ClickWorldScreen(
             Minecraft mc,long id,boolean target) {
         if(!r418Enabled() || clientOwner!=Thread.currentThread() ||
