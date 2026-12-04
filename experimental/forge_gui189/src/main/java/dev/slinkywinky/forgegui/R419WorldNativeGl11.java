@@ -118,8 +118,18 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
     }
     private static State ownerCopy(
             SprintObservationProbe owner,long generation) {
+        // R450: one JNI acquisition for all module requested/active bits
+        // and both independent Anti Debuff settings. A multi-call read
+        // could observe a different owner generation between modules.
+        final SprintObservationProbe.ExpandedOwnerEffectsSnapshot receipt=
+            owner.expandedOwnerEffectsSnapshot();
+        if(receipt.generation!=generation ||
+           ((receipt.settingsOverrideMask&8)!=0)!=
+               receipt.antiDebuffOverridden)
+            throw new IllegalStateException(
+                "R450 incoherent native world/effects generation");
         final SprintObservationProbe.ControlState[] states=
-            owner.expandedModuleStates();
+            receipt.moduleStates();
         if(states==null || states.length!=NAMES.length)
             throw new IllegalStateException("R419 native state roster drift");
         int requested=0,active=0;
@@ -133,6 +143,10 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
             if(row.requestedEnabled)requested|=(1<<i);
             if(row.activeInWorld)active|=(1<<i);
         }
+        if(receipt.requestedMask!=requested ||
+           receipt.activeMask!=active)
+            throw new IllegalStateException(
+                "R450 four native world module bitmask drift");
         return new State(requested,active);
     }
     private void checkOwner() {
