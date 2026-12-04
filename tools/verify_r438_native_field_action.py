@@ -137,6 +137,17 @@ def validate(log):
         matched=[re.search(EXPECT[marker],line).groups() for line in lines]
         if matched!=[("1","1"),("1","3")]:
             raise ValueError("R444 native event18 claims not tick1 then tick3")
+    if not (log.index("R436_NATIVE_WORLD_POST gen=1 tick=2 events=18")<
+            log.index(SUB_TAMPER)<log.index(BRIDGE_REPLAY)<
+            log.index("R436_NATIVE_WORLD_PRE gen=1 tick=3") and
+            log.index("R436_NATIVE_WORLD_POST gen=1 tick=3 events=18")<
+            log.index(UNPERMITTED)<log.index(GUI_NAUSEA_OFF)<
+            log.index(NAUSEA_REENABLED)<
+            log.index("R436_NATIVE_WORLD_PRE gen=1 tick=4") and
+            log.index("R436_NATIVE_WORLD_POST gen=1 tick=4 events=18")<
+            log.index(SYNC_OFF)<log.index(DISABLED_CLAIM)<
+            log.index(LEGACY_NEG)<log.index(r436.RETIRE)):
+        raise ValueError("R444 owner actions outside their real game tick")
     if not (log.index("R436_NATIVE_WORLD_POST gen=1 tick=1 events=18")<
             log.index(r435.WORLD)<log.index(WORLD_SETTINGS)<
             log.index(SYNC_ON)<log.index(DUP_SYNC)<
@@ -187,18 +198,29 @@ def fixture():
     if src.count(r435.ACTION)!=1:raise AssertionError("R438 fixture missing R416 field pass")
     action_line=next(x for x in src.splitlines() if r435.ACTION in x)
     src=src.replace(action_line,"\n".join(claim),1)
-    if src.count(r436.RETIRE)!=1:raise AssertionError("R438 fixture missing retirement")
-    retire_line=next(x for x in src.splitlines() if r436.RETIRE in x)
-    src=src.replace(retire_line,"\n".join([
-        b(SUB_TAMPER),b(BRIDGE_REPLAY),b(UNPERMITTED),
-        worldGuiKey(GUI_NAUSEA_OFF),b(STALE_GUI_KEY),
+    # Place each proof at the matching Minecraft tick boundary rather
+    # than fabricating one contiguous test transcript near world teardown.
+    def insert_after_tick(source,tick,added):
+        lines=source.splitlines()
+        native_post=r436.POST+"1 tick="+str(tick)+" events=18"
+        matching=[i for i,line in enumerate(lines) if native_post in line]
+        if len(matching)!=1 or matching[0]+1>=len(lines) or (
+            not lines[matching[0]+1].endswith(r435.POST)):
+            raise AssertionError("R444 fixture missing paired Minecraft tick "+str(tick))
+        index=matching[0]+2
+        return "\n".join(lines[:index]+added+lines[index:])
+    src=insert_after_tick(src,2,[b(SUB_TAMPER),b(BRIDGE_REPLAY)])
+    src=insert_after_tick(src,3,[
+        b(UNPERMITTED),worldGuiKey(GUI_NAUSEA_OFF),b(STALE_GUI_KEY),
         a(SUB+" gen=1 tick=3 recipient=1 original_callback=UNVERIFIED"),
         a(CXX+" gen=1 tick=3 one_shot=true original_hook=UNVERIFIED"),
         a(JAVA+" gen=1 tick=3 original_hook=UNVERIFIED"),
         b(FIELD_NAUSEA_OFF),worldGuiKey(GUI_NAUSEA_ON),
-        b(STALE_GUI_KEY),b(NAUSEA_REENABLED),
-        sync(SYNC_OFF),b(DISABLED_CLAIM),b(LEGACY_NEG),retire_line
-    ]),1)
+        b(STALE_GUI_KEY),b(NAUSEA_REENABLED)])
+    src=insert_after_tick(src,4,[
+        sync(SYNC_OFF),b(DISABLED_CLAIM),b(LEGACY_NEG)])
+    if src.count(r436.RETIRE)!=1:
+        raise AssertionError("R438 fixture missing retirement")
     shutdown_line=next(x for x in src.splitlines() if SHUTDOWN in x)
     src=src.replace(shutdown_line,shutdown_line+
         " original_event18=SIMULATED original_injector=NOT_TESTED",1)
@@ -213,6 +235,10 @@ def selftest():
         retire_line,retire_line+"\n"+sync_line,1)
     negatives=[
         stale_after_shutdown,
+        ok.replace("R436_NATIVE_WORLD_PRE gen=1 tick=3",
+                   "R436_NATIVE_WORLD_PRE gen=1 tick=4",1),
+        ok.replace("R436_NATIVE_WORLD_POST gen=1 tick=3",
+                   "R436_NATIVE_WORLD_POST gen=1 tick=4",1),
         ok.replace(STALE_GUI_KEY,"ABSENT",1),
         ok.replace(GUI_NAUSEA_OFF,"ABSENT",1),
         ok.replace(GUI_NAUSEA_ON,"ABSENT",1),
