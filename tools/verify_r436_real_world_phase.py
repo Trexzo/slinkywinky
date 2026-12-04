@@ -13,7 +13,8 @@ SUPPRESS="R436_AFTER_REVOKE_SUPPRESSED"
 ORIGIN="[Client thread/INFO]"
 OWNER="dev.slinkywinky.forgegui.R435RunTickAgent"
 PRE_RE=re.compile(r"R436_NATIVE_WORLD_PRE gen=(\d+) tick=(\d+) events=16,17 callbacks=2$")
-POST_RE=re.compile(r"R436_NATIVE_WORLD_POST gen=(\d+) tick=(\d+) events=18 skip13=1 callbacks=3$")
+POST_RE=re.compile(r"R436_NATIVE_WORLD_POST gen=(\d+) tick=(\d+) events=18 skip13=1 callbacks=(2|3)$")
+SYNC_RE=re.compile(r"R441_NATIVE_GUI_SELECTION_SYNC_PASS gen=(\d+) tick=(\d+) enabled=(true|false) subscribers=([01]) original_owner=UNVERIFIED$")
 RETIRE_RE=re.compile(r"R436_NATIVE_WORLD_PHASE_RETIRED gen=(\d+) ticks=(\d+) native_owner=closed$")
 
 def validate(log):
@@ -48,8 +49,26 @@ def validate(log):
         raise ValueError("R436 native tick pair count")
     for number,(first,last) in enumerate(zip(native_pre,native_post),1):
         a,b=PRE_RE.search(first),POST_RE.search(last)
-        if not a or not b or a.groups()!=b.groups() or a.groups()!=("1",str(number)):
+        if not a or not b or a.groups()!=b.groups()[:2] or a.groups()!=("1",str(number)):
             raise ValueError("R436 native generation/tick or callback sequence")
+        # A registered event18 subscriber is mandatory until an exact
+        # native-owner sync explicitly disables it. Subsequent phase
+        # dispatch may still complete with only the 16/17 observers.
+        earlier=log[:log.index(last)]
+        sync_lines=[line for line in earlier.splitlines()
+                    if "R441_NATIVE_GUI_SELECTION_SYNC_PASS" in line]
+        selected=True
+        if sync_lines:
+            last_sync=sync_lines[-1]
+            found=SYNC_RE.search(last_sync)
+            if (not found or ORIGIN not in last_sync or
+                "["+OWNER+":syncAntiDebuffSelection:" not in last_sync or
+                found.group(1)!="1" or int(found.group(2))>=number or
+                found.group(4)!=("1" if found.group(3)=="true" else "0")):
+                raise ValueError("R441 native selection origin/state mismatch")
+            selected=found.group(3)=="true"
+        if int(b.group(3))!=(3 if selected else 2):
+            raise ValueError("R441 native callback count differs from selected module")
     retired_line=next((line for event,line in sequence if event=="retire"),"")
     match=RETIRE_RE.search(retired_line)
     if not match or match.groups()!=("1",str(len(native_pre))):
@@ -73,16 +92,23 @@ def validate(log):
         raise ValueError("R436 stale or extra native dispatch after retirement")
     return "R436_REAL_MINECRAFT_NATIVE_EVENT_PHASES_PASS ticks="+str(len(native_pre))
 
-def fixture(extra_ticks=2):
+def fixture(extra_ticks=2,disable_before_last=False):
     mc=lambda v:"[16:53:15] [Client thread/INFO]: [net.minecraft.client.Minecraft:runTick:2089]: "+v
     bridge=lambda v:"[16:53:15] [Client thread/INFO]: ["+OWNER+":beforeWorldUpdate:88]: "+v
     lines=[LOAD,r435.AGENT,r435.WOVEN]
     for i in range(1,5):
         lines.extend([mc(r435.PRE),
                       bridge(PRE+"1 tick="+str(i)+" events=16,17 callbacks=2"),
-                      bridge(POST+"1 tick="+str(i)+" events=18 skip13=1 callbacks=3"),
+                      bridge(POST+"1 tick="+str(i)+" events=18 skip13=1 callbacks="+
+                             ("2" if disable_before_last and i==4 else "3")),
                       mc(r435.POST)])
         if i==1:lines.extend([r435.WORLD,r435.ACTION])
+        if disable_before_last and i==3:
+            lines.append("[16:53:15] [Client thread/INFO]: ["+
+                         OWNER+":syncAntiDebuffSelection:240]: "+
+                         "R441_NATIVE_GUI_SELECTION_SYNC_PASS "+
+                         "gen=1 tick=3 enabled=false subscribers=0 "+
+                         "original_owner=UNVERIFIED")
     lines.extend([bridge(RETIRE+"1 ticks=4 native_owner=closed"),
         r435.CLEAN,mc(r435.PRE),bridge(SUPPRESS),mc(r435.POST)])
     for _ in range(extra_ticks):
@@ -95,7 +121,17 @@ def selftest():
     ok=fixture()
     for extra_ticks in (0,1,2):
         assert validate(fixture(extra_ticks)).endswith("ticks=4")
+    disabled=fixture(disable_before_last=True)
+    assert validate(disabled).endswith("ticks=4")
     forged=[
+      disabled.replace("enabled=false subscribers=0",
+                       "enabled=true subscribers=1",1),
+      disabled.replace("callbacks=2","callbacks=3",1)
+          if False else disabled.replace(
+              "tick=4 events=18 skip13=1 callbacks=2",
+              "tick=4 events=18 skip13=1 callbacks=3",1),
+      disabled.replace("syncAntiDebuffSelection:240",
+                       "fakeOwner:240",1),
       # Unpaired vanilla callsite after retirement must still fail.
       ok.replace("BUILD SUCCESSFUL",
                  "[16:53:15] [Client thread/INFO]: "+
