@@ -52,7 +52,7 @@ def validate(log):
         raise ValueError("R438 cross-layer native generation/tick mismatch")
     if not (log.index("R436_NATIVE_WORLD_POST gen=1 tick=1 events=18")<
             log.index(r435.WORLD)<log.index(CXX)<log.index(JAVA)<
-            log.index(DIRECT)<log.index(WRITE)<log.index(CPP_REPLAY)<
+            log.index(DIRECT)<log.index(CPP_REPLAY)<log.index(WRITE)<
             log.index(BRIDGE_REPLAY)<log.index(UNPERMITTED)<
             log.index(LEGACY_NEG)<log.index(SHUTDOWN)):
         raise ValueError("R438 JNI claim, replay and owner-phase order")
@@ -70,8 +70,8 @@ def fixture():
         a(CXX+" gen=1 tick=1 one_shot=true original_hook=UNVERIFIED"),
         a(JAVA+" gen=1 tick=1 original_hook=UNVERIFIED"),
         b(DIRECT+" gen=1 tick=1 synthetic_source=NOT_REQUIRED original_hook=UNVERIFIED"),
-        b(WRITE+" gui_id=1 native_generation=1 event18=FIRST_PARTY_NATIVE original_event18=UNVERIFIED blindness=0 portal=0 previous_portal=0"),
-        b(CPP_REPLAY+" fields_unchanged=true")
+        b(CPP_REPLAY+" fields_unchanged=true"),
+        b(WRITE+" gui_id=1 native_generation=1 event18=FIRST_PARTY_NATIVE original_event18=UNVERIFIED blindness=0 portal=0 previous_portal=0")
     ]
     if src.count(r435.ACTION)!=1:raise AssertionError("R438 fixture missing R416 field pass")
     action_line=next(x for x in src.splitlines() if r435.ACTION in x)
