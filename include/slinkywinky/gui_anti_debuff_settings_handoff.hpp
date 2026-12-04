@@ -145,7 +145,16 @@ public:
            flags->source_sequence!=expected_source_sequence ||
            current->source_sequence!=expected_source_sequence ||
            flags->world_generation!=current->world_generation ||
-           !anti_debuff_source_row(*current))return false;
+           !anti_debuff_source_row(*current) ||
+           !painted.native_anti_debuff_settings_paint)
+            return false;
+        const auto& paintedSettings=*painted.native_anti_debuff_settings_paint;
+        if(paintedSettings.source_sequence!=flags->source_sequence ||
+           paintedSettings.world_generation!=flags->world_generation ||
+           paintedSettings.settings_revision!=flags->revision ||
+           paintedSettings.blindness!=flags->blindness ||
+           paintedSettings.nausea!=flags->nausea)
+            return false;
         bool painted_module=false;
         for(const auto& row:painted.visible) {
             if(row.catalog_index==released.catalog_index &&
@@ -332,7 +341,16 @@ inline bool apply_anti_debuff_settings_paint_receipt(
            row.source_sequence==expected_source_sequence)
             owner_painted=true;
     }
-    if(!owner_painted)return false;
+    if(!owner_painted ||
+       frame.native_anti_debuff_settings_paint)
+        return false;
+    // R448: carry an immutable source-settings receipt on the precise WGL
+    // frame. The physical release handler must inspect this receipt BEFORE
+    // it can choose between native and local-preview dispatch.
+    frame.native_anti_debuff_settings_paint=
+        MenuNativeAntiDebuffSettingsPaint{
+            flags->source_sequence,flags->world_generation,flags->revision,
+            flags->blindness,flags->nausea};
     const auto& widgets=recovered_widget_catalog();
     unsigned bound=0;
     for(std::size_t i=0;i<widgets.size();++i) {
