@@ -31,6 +31,10 @@ GUI_NAUSEA_ON="R444_WORLD_NATIVE_SETTINGS_GUI_ACK setting=nausea enabled=true bl
 FIELD_NAUSEA_OFF="R444_WORLD_GUI_NAUSEA_OFF_FIELD_ACTION_PASS gen=1 tick=3 blindness=0 portal=retained original_hook=UNVERIFIED"
 STALE_GUI_KEY="R444_CLOSED_WORLD_SETTINGS_GUI_KEY_REJECTED_PASS native_state_unchanged=true"
 NAUSEA_REENABLED="R444_WORLD_GUI_NAUSEA_REENABLED_PASS blindness=true nausea=true generation=1"
+GUI_BLIND_OFF="R444_WORLD_NATIVE_SETTINGS_GUI_ACK setting=blindness enabled=false blindness=false nausea=true generation=1"
+GUI_BLIND_ON="R444_WORLD_NATIVE_SETTINGS_GUI_ACK setting=blindness enabled=true blindness=true nausea=true generation=1"
+FIELD_BLIND_OFF="R445_WORLD_GUI_BLINDNESS_OFF_FIELD_ACTION_PASS gen=1 tick=4 blindness=retained portal=0 previous_portal=0 original_hook=UNVERIFIED"
+BLIND_REENABLED="R445_WORLD_GUI_BLINDNESS_REENABLED_PASS blindness=true nausea=true generation=1"
 LEGACY_NEG="R416_DISABLED_NATIVE_OWNER_DENIED_PASS"
 SHUTDOWN="R416_GUI_TO_REAL_WORLD_CLEAN_SHUTDOWN_PASS"
 EXPECT={
@@ -54,8 +58,11 @@ def validate(log):
                                 PREWORLD,PREWORLD_DUP,TITLE_SETTINGS,
                                 WORLD_SETTINGS,FORGED_SETTINGS,
                                 GUI_NAUSEA_OFF,GUI_NAUSEA_ON,
-                                FIELD_NAUSEA_OFF,NAUSEA_REENABLED,STALE_GUI_KEY]:
-        required=2 if marker in (SUB,CXX,JAVA,STALE_GUI_KEY) else 1
+                                FIELD_NAUSEA_OFF,NAUSEA_REENABLED,
+                                GUI_BLIND_OFF,GUI_BLIND_ON,
+                                FIELD_BLIND_OFF,BLIND_REENABLED,STALE_GUI_KEY]:
+        required=4 if marker==STALE_GUI_KEY else (
+            3 if marker in (SUB,CXX,JAVA) else 1)
         if log.count(marker)!=required:
             raise ValueError("R438 missing/duplicate native field evidence "+marker)
     for marker,pattern in EXPECT.items():
@@ -83,6 +90,14 @@ def validate(log):
          "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r416WorldTick:"),
         (NAUSEA_REENABLED,
          "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r416WorldTick:"),
+        (GUI_BLIND_OFF,
+         "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof$R444WorldSettingsScreen:keyTyped:"),
+        (GUI_BLIND_ON,
+         "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof$R444WorldSettingsScreen:keyTyped:"),
+        (FIELD_BLIND_OFF,
+         "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r416WorldTick:"),
+        (BLIND_REENABLED,
+         "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r416WorldTick:"),
         (PREWORLD,
          "[dev.slinkywinky.forgegui.R435RunTickAgent:stageAntiDebuffSelection:"),
         (PREWORLD_DUP,
@@ -93,17 +108,27 @@ def validate(log):
             not line.strip().endswith(marker)):
             raise ValueError("R442 preworld GUI owner evidence invalid")
     stale_lines=[x for x in log.splitlines() if STALE_GUI_KEY in x]
-    if (len(stale_lines)!=2 or any(
+    if (len(stale_lines)!=4 or any(
         "[Client thread/INFO]" not in line or
         "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r444WorldSettingsKey:"
             not in line or not line.strip().endswith(STALE_GUI_KEY)
         for line in stale_lines)):
-        raise ValueError("R444 post-close settings input not rejected")
-    if not (log.index(GUI_NAUSEA_OFF)<log.index(STALE_GUI_KEY)<
-            log.rindex(JAVA)<log.index(FIELD_NAUSEA_OFF)<
-            log.index(GUI_NAUSEA_ON)<log.rindex(STALE_GUI_KEY)<
-            log.index(NAUSEA_REENABLED)):
-        raise ValueError("R444 stale GuiScreen refused in wrong phase")
+        raise ValueError("R445 post-close settings input not rejected")
+    def claim_pos(marker,tick):
+        exact=marker+" gen=1 tick="+str(tick)+" "
+        if log.count(exact)!=1:
+            raise ValueError("R445 missing/duplicate native tick claim "+exact)
+        return log.index(exact)
+    stale=[m.start() for m in re.finditer(re.escape(STALE_GUI_KEY),log)]
+    if not (log.index(GUI_NAUSEA_OFF)<stale[0]<
+            claim_pos(SUB,3)<claim_pos(CXX,3)<claim_pos(JAVA,3)<
+            log.index(FIELD_NAUSEA_OFF)<log.index(GUI_NAUSEA_ON)<
+            stale[1]<log.index(NAUSEA_REENABLED)<
+            log.index(GUI_BLIND_OFF)<stale[2]<
+            claim_pos(SUB,4)<claim_pos(CXX,4)<claim_pos(JAVA,4)<
+            log.index(FIELD_BLIND_OFF)<log.index(GUI_BLIND_ON)<
+            stale[3]<log.index(BLIND_REENABLED)):
+        raise ValueError("R445 source claims, GUI settings and close order drift")
     if not (log.index(TITLE_SETTINGS)<log.index(PREWORLD)<
             log.index(PREWORLD_DUP)<log.index(r435.PRE)<
             log.index(WORLD_SETTINGS)):
@@ -130,13 +155,14 @@ def validate(log):
     direct=re.search(EXPECT[DIRECT],next(x for x in log.splitlines() if DIRECT in x)).groups()
     if cxx!=subscriber or cxx!=java or cxx!=direct or cxx!=("1","1"):
         raise ValueError("R438 cross-layer native generation/tick mismatch")
-    # R444: two distinct C++ claims, each source-checked, from the same
-    # native subscriber; no claim can be reused across world ticks.
+    # R445: three distinct native event18 claims from the same source
+    # subscriber. The two independent settings are each tested against
+    # a *new* native event18 phase; no claim can be reused across ticks.
     for marker in (SUB,CXX,JAVA):
         lines=[x for x in log.splitlines() if marker in x]
         matched=[re.search(EXPECT[marker],line).groups() for line in lines]
-        if matched!=[("1","1"),("1","3")]:
-            raise ValueError("R444 native event18 claims not tick1 then tick3")
+        if matched!=[("1","1"),("1","3"),("1","4")]:
+            raise ValueError("R445 native claims not ticks 1,3,4")
     if not (log.index("R436_NATIVE_WORLD_POST gen=1 tick=2 events=18")<
             log.index(SUB_TAMPER)<log.index(BRIDGE_REPLAY)<
             log.index("R436_NATIVE_WORLD_PRE gen=1 tick=3") and
@@ -145,7 +171,9 @@ def validate(log):
             log.index(NAUSEA_REENABLED)<
             log.index("R436_NATIVE_WORLD_PRE gen=1 tick=4") and
             log.index("R436_NATIVE_WORLD_POST gen=1 tick=4 events=18")<
-            log.index(SYNC_OFF)<log.index(DISABLED_CLAIM)<
+            log.index(GUI_BLIND_OFF)<log.index(FIELD_BLIND_OFF)<
+            log.index(BLIND_REENABLED)<log.index(SYNC_OFF)<
+            log.index(DISABLED_CLAIM)<
             log.index(LEGACY_NEG)<log.index(r436.RETIRE)):
         raise ValueError("R444 owner actions outside their real game tick")
     if not (log.index("R436_NATIVE_WORLD_POST gen=1 tick=1 events=18")<
@@ -155,9 +183,12 @@ def validate(log):
             log.index(DIRECT)<log.index(CPP_REPLAY)<log.index(WRITE)<
             log.index(SUB_TAMPER)<log.index(BRIDGE_REPLAY)<log.index(UNPERMITTED)<
             log.index(GUI_NAUSEA_OFF)<
-            log.rindex(SUB)<log.rindex(CXX)<log.rindex(JAVA)<
+            claim_pos(SUB,3)<claim_pos(CXX,3)<claim_pos(JAVA,3)<
             log.index(FIELD_NAUSEA_OFF)<log.index(GUI_NAUSEA_ON)<
-            log.index(NAUSEA_REENABLED)<log.index(SYNC_OFF)<
+            log.index(NAUSEA_REENABLED)<log.index(GUI_BLIND_OFF)<
+            claim_pos(SUB,4)<claim_pos(CXX,4)<claim_pos(JAVA,4)<
+            log.index(FIELD_BLIND_OFF)<log.index(GUI_BLIND_ON)<
+            log.index(BLIND_REENABLED)<log.index(SYNC_OFF)<
             log.index(DISABLED_CLAIM)<
             log.index(LEGACY_NEG)<log.index(r436.RETIRE)<
             log.index(SHUTDOWN)):
