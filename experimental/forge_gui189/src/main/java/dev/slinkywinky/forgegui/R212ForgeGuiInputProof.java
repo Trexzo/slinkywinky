@@ -832,6 +832,44 @@ public final class R212ForgeGuiInputProof {
                 // using the SAME module manager selected by the title GUI.
                 r418ClickWorldScreen(mc,2L,false);
             } else {
+                if(r438Enabled()) {
+                    // R445: complementary independent-setting case. A real
+                    // in-world GuiScreen disables only Blindness, while a
+                    // NEW native event18 claim must clear both portal
+                    // fields without touching the seeded potion duration.
+                    r444WorldSettingsKey(mc,'b',Keyboard.KEY_B);
+                    final SprintObservationProbe.AntiDebuffSettingsSnapshot noBlind=
+                        nativeSprint.antiDebuffSettings();
+                    if(!noBlind.overridden || noBlind.blindness ||
+                       !noBlind.nausea || noBlind.generation!=1L)
+                        throw new IllegalStateException(
+                            "R445 in-world Blindness-OFF JNI settings ACK absent");
+                    r416Seed(mc,71,0.8125F,0.1875F);
+                    final AntiDebuffFieldActions.Result nauseaOnly=r438Apply(
+                        port,() -> R435RunTickAgent.consumeEvent18ForWorld(mc),true);
+                    if(!nauseaOnly.admitted ||
+                       nauseaOnly.blindnessDurationCleared ||
+                       !nauseaOnly.portalFieldsCleared ||
+                       port.blindnessDuration()!=71 ||
+                       port.timeInPortal()!=0.0F ||
+                       port.prevTimeInPortal()!=0.0F)
+                        throw new IllegalStateException(
+                            "R445 Blindness OFF changed potion or blocked Nausea");
+                    System.out.println(
+                        "R445_WORLD_GUI_BLINDNESS_OFF_FIELD_ACTION_PASS "+
+                        "gen=1 tick=4 blindness=retained portal=0 "+
+                        "previous_portal=0 original_hook=UNVERIFIED");
+                    r444WorldSettingsKey(mc,'b',Keyboard.KEY_B);
+                    final SprintObservationProbe.AntiDebuffSettingsSnapshot restored=
+                        nativeSprint.antiDebuffSettings();
+                    if(!restored.overridden || !restored.blindness ||
+                       !restored.nausea || restored.generation!=1L)
+                        throw new IllegalStateException(
+                            "R445 original Blindness setting was not restored");
+                    System.out.println(
+                        "R445_WORLD_GUI_BLINDNESS_REENABLED_PASS "+
+                        "blindness=true nausea=true generation=1");
+                }
                 shared.setModuleEnabled(SprintObservationProbe.ANTI_DEBUFF,false);
                 if(shared.moduleState(SprintObservationProbe.ANTI_DEBUFF)
                         .requestedEnabled)
