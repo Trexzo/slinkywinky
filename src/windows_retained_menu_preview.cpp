@@ -3,6 +3,7 @@
 #endif
 #include "slinkywinky/windows_retained_menu_preview.hpp"
 #include "slinkywinky/gui_module_control_handoff.hpp"
+#include "slinkywinky/gui_anti_debuff_settings_handoff.hpp"
 #include "slinkywinky/menu_module_paint_receipt.hpp"
 #include "slinkywinky/menu_numeric_geometry.hpp"
 #include "slinkywinky/menu_dropdown_geometry.hpp"
@@ -184,11 +185,21 @@ bool WglRetainedMenuPreview::draw_all_from_native_feed(
     return draw_authoritative(context,dc,width,height,
         std::nullopt,&feed,{},expected_source_sequence);
 }
+bool WglRetainedMenuPreview::draw_all_from_native_with_anti_debuff_settings(
+    HGLRC context,HDC dc,unsigned width,unsigned height,
+    const ModuleArrayListFeed& source,
+    const AntiDebuffGuiSettingsFeed& settings,
+    std::uint64_t expected_source_sequence) {
+    if(expected_source_sequence==0)return false;
+    return draw_authoritative(context,dc,width,height,std::nullopt,
+        &source,{},expected_source_sequence,&settings);
+}
 bool WglRetainedMenuPreview::draw_authoritative(
     HGLRC context,HDC dc,unsigned width,unsigned height,
     std::optional<bool> acknowledged_sprint,
     const ModuleArrayListFeed* native_feed,
-    std::string_view canonical,std::uint64_t expected_source_sequence) {
+    std::string_view canonical,std::uint64_t expected_source_sequence,
+    const AntiDebuffGuiSettingsFeed* anti_settings) {
     // R185: foreign render callers must never mutate the pinned owner.
     if(!owner_thread())return false;
     // A refusal on the correct thread invalidates both the prior painted
@@ -217,14 +228,19 @@ bool WglRetainedMenuPreview::draw_authoritative(
     bool rendered=false;
     try {
         if(native_feed) {
-            // R399: only the already admitted and source-sequenced owner
-            // state can change the painted switch. Local hit bounds remain
-            // the unchanged first-party retained MenuRenderFrame snapshot.
-            rendered=canonical.empty() ?
-                host.draw(menu_,&profile_,MenuGL11Mode::CompactOverlay,
-                    &navigation_,*native_feed,expected_source_sequence) :
-                host.draw(menu_,&profile_,MenuGL11Mode::CompactOverlay,
-                    &navigation_,*native_feed,canonical,expected_source_sequence);
+            // R447: settings are painted on the identical verified WGL
+            // frame as the native module-owner controls, never a later
+            // local preview or a separate unpaired GL pass.
+            rendered=anti_settings ?
+                host.draw_with_native_anti_debuff_settings(
+                    menu_,&profile_,MenuGL11Mode::CompactOverlay,
+                    &navigation_,*native_feed,*anti_settings,
+                    expected_source_sequence) :
+                canonical.empty() ?
+                    host.draw(menu_,&profile_,MenuGL11Mode::CompactOverlay,
+                        &navigation_,*native_feed,expected_source_sequence) :
+                    host.draw(menu_,&profile_,MenuGL11Mode::CompactOverlay,
+                        &navigation_,*native_feed,canonical,expected_source_sequence);
         } else {
             rendered=host.draw(menu_,&profile_,MenuGL11Mode::CompactOverlay,
                                &navigation_,acknowledged_sprint);
@@ -254,6 +270,10 @@ bool WglRetainedMenuPreview::draw_authoritative(
             apply_native_owner_paint_receipt(
                 *rendered_frame,*native_feed,canonical,expected_source_sequence);
         if(!admitted)return refuse_paint();
+        if(anti_settings &&
+           !apply_anti_debuff_settings_paint_receipt(
+               *rendered_frame,*native_feed,*anti_settings,
+               expected_source_sequence))return refuse_paint();
     }
     // R399.2: only AFTER a successful matching GL11 paint, the exact
     // authoritative source receipt is copied into the input hit snapshot.
@@ -303,6 +323,25 @@ bool WglRetainedMenuPreview::queue_painted_native_hit(
         return false;
     return handoff.request_painted_native_toggle(
         menu_,navigation_,source,*last_drawn_frame_,released,
+        expected_source_sequence);
+}
+// R447: only the externally attested paired GUI-release hit in the exact
+// last source-painted WGL frame may become a native settings request.
+bool WglRetainedMenuPreview::queue_painted_anti_debuff_setting(
+        GuiAntiDebuffSettingsHandoff& handoff,
+        const ModuleArrayListFeed& source,
+        const AntiDebuffGuiSettingsFeed& settings,
+        HGLRC context,HDC dc,unsigned width,unsigned height,
+        const MenuHit& released,std::uint64_t expected_source_sequence) {
+    if(!owner_thread() || !active_ || !last_drawn_frame_ ||
+       expected_source_sequence==0 ||
+       menu_.modal_input_owned() || pointer_gesture_.pending() ||
+       !context || !dc || context!=context_ || dc!=dc_ ||
+       width!=width_ || height!=height_ ||
+       wglGetCurrentContext()!=context || wglGetCurrentDC()!=dc ||
+       !exact_current_viewport(width,height))return false;
+    return handoff.request_painted_boolean_toggle(
+        menu_,navigation_,*last_drawn_frame_,released,source,settings,
         expected_source_sequence);
 }
 // R407: native pointer source determines focus, not the pre-click keyboard
