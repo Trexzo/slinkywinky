@@ -214,7 +214,18 @@ static void request_setting_and_ack(
                 CHECK(!channel.request_painted_boolean_toggle(
                     menu,navigation,*frame,hit,module_feed,settings_feed,
                     current->source_sequence+1u));
+                // A source control index from a different module or
+                // widget kind must not be mistaken for either Effect.
+                hit.control_index=0u; // Aim Assist Mode / dropdown
+                CHECK(!channel.request_painted_boolean_toggle(
+                    menu,navigation,*frame,hit,module_feed,settings_feed,
+                    current->source_sequence));
                 hit.control_index=widget_id;
+                hit.catalog_index=0u; // forged module row
+                CHECK(!channel.request_painted_boolean_toggle(
+                    menu,navigation,*frame,hit,module_feed,settings_feed,
+                    current->source_sequence));
+                hit.catalog_index=found;
                 CHECK(channel.phase()==GuiModuleControlPhase::Idle);
             }
             CHECK(channel.request_painted_boolean_toggle(
