@@ -217,7 +217,12 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
         System.out.println("R437_FIRST_PARTY_NATIVE_EVENT18_CONSUMED gen="+
                            r436Generation+" tick="+r436Tick+
                            " original_hook=UNVERIFIED");
-        return new long[]{r436Generation,r436Tick,18L};
+        // R440: preserve the native EventReplay Anti Debuff recipient
+        // in the actual field admission token. R437 legacy receipts
+        // remain three words and cannot masquerade as R440 claims.
+        return r438Enabled
+            ? new long[]{r436Generation,r436Tick,18L,1L}
+            : new long[]{r436Generation,r436Tick,18L};
     }
 
     // Only the isolated R416 same-JNI-owner closing path is admitted here.
