@@ -63,6 +63,7 @@ public final class R212ForgeGuiInputProof {
     private NativeAntiDebuffFieldBridge r416Handoff;
     private SourceRuntimePreview.Receipt r416LastReceipt;
     private long r416SourceTick=1L,r416Clock=41600L;
+    private long[] r438PreviousNativeClaim;
     private int r416WorldPhase;
     private Object r416World,r416Player;
     // R421: deliberately retain one read-only old-world Port for the
@@ -460,6 +461,42 @@ public final class R212ForgeGuiInputProof {
     // interpolates portal distortion BETWEEN real client ticks. Refusal
     // tests must compare a same-callback before/after snapshot, not seeded
     // values from a previous tick. Also require the exact rejection gate.
+    // R438: true native claim goes through the *same* JNI-selected R390
+    // policy and original Java field action, never SourceRuntimePreview.
+    private boolean r438Enabled() {
+        return Boolean.getBoolean("slinkywinky.r438NativeFieldTest");
+    }
+    private AntiDebuffFieldActions.Result r438Apply(
+            R416LocalAntiDebuffPort port,
+            NativeAntiDebuffFieldBridge.NativePhaseClaim claim,
+            boolean permitted) {
+        final int[] context={18,1,1,1,port.blindnessEffectPresent()?1:0};
+        return r416Handoff.applyNativePhaseClaim(claim,
+            new long[]{r416Clock++,1L},
+            new int[]{3,0,0,0,0,0,0,0},new double[6],
+            new float[2],new float[3],
+            new int[]{1,0,0,0,-1},new float[]{1,1,1},
+            context,port,permitted);
+    }
+    private void r438AssertDeniedUnchanged(
+            R416LocalAntiDebuffPort port,
+            NativeAntiDebuffFieldBridge.NativePhaseClaim claim,
+            boolean permitted,String rejection) {
+        final int before=port.blindnessEffectPresent()?port.blindnessDuration():-1;
+        final float portal=port.timeInPortal(),previous=port.prevTimeInPortal();
+        boolean denied=false;
+        try {r438Apply(port,claim,permitted);}
+        catch(IllegalStateException failure) {
+            denied=failure.getMessage()!=null &&
+                   failure.getMessage().contains(rejection);
+        }
+        if(!denied || before!=
+            (port.blindnessEffectPresent()?port.blindnessDuration():-1) ||
+            port.timeInPortal()!=portal || port.prevTimeInPortal()!=previous)
+            throw new IllegalStateException(
+                "R438 rejected event18 modified Minecraft fields or wrong gate");
+    }
+
     private void r416AssertDeniedUnchanged(
             R416LocalAntiDebuffPort port,
             SourceRuntimePreview.Receipt receipt,boolean local,
@@ -518,7 +555,8 @@ public final class R212ForgeGuiInputProof {
             r416Handoff=new NativeAntiDebuffFieldBridge(shared);
             shared.setAntiDebuffSettings(true,true);
             r416Seed(mc,100,0.625F,0.375F);
-            if(Boolean.getBoolean("slinkywinky.r437Event18FieldGate")) {
+            if(Boolean.getBoolean("slinkywinky.r437Event18FieldGate")
+                    && !r438Enabled()) {
                 // In the R437 isolated profile the original R416 source
                 // observer is NOT sufficient. A genuine JNI event18 tick
                 // must already have completed on this client/world owner.
@@ -549,9 +587,48 @@ public final class R212ForgeGuiInputProof {
                     "gen="+phase[0]+" tick="+phase[1]+
                     " replay=DENIED original_hook=UNVERIFIED fields_unchanged=true");
             }
-            r416LastReceipt=r416SourceReceipt();
-            final AntiDebuffFieldActions.Result result=
-                r416Apply(port,r416LastReceipt,true);
+            final AntiDebuffFieldActions.Result result;
+            if(r438Enabled()) {
+                final long[][] captured={null};
+                result=r438Apply(port,() -> {
+                    final long[] accepted=
+                        R435RunTickAgent.consumeEvent18ForWorld(mc);
+                    if(accepted!=null)captured[0]=accepted.clone();
+                    return accepted;
+                },true);
+                if(captured[0]==null || captured[0].length!=3)
+                    throw new IllegalStateException("R438 native claim absent");
+                r438PreviousNativeClaim=captured[0].clone();
+                System.out.println(
+                    "R438_NATIVE_OWNER_DIRECT_FIELD_ACTION_PASS gen="+
+                    r438PreviousNativeClaim[0]+" tick="+
+                    r438PreviousNativeClaim[1]+
+                    " synthetic_source=NOT_REQUIRED original_hook=UNVERIFIED");
+            } else {
+                // Older test-only R416/R437 flows still verify the legacy
+                // synthetic source receipt and replay refusal.
+                r416LastReceipt=r416SourceReceipt();
+                result=r416Apply(port,r416LastReceipt,true);
+            }
+            if(r438Enabled()) {
+                final int blindness=port.blindnessDuration();
+                final float portal=port.timeInPortal();
+                final float previous=port.prevTimeInPortal();
+                boolean refused=false;
+                try {R435RunTickAgent.consumeEvent18ForWorld(mc);}
+                catch(IllegalStateException expected) {
+                    refused=expected.getMessage()!=null &&
+                        expected.getMessage().contains(
+                            "R438 native E18 missing, stale, replayed or foreign");
+                }
+                if(!refused || blindness!=port.blindnessDuration() ||
+                    portal!=port.timeInPortal() ||
+                    previous!=port.prevTimeInPortal())
+                    throw new IllegalStateException(
+                        "R438 duplicate C++ claim changed real player fields");
+                System.out.println(
+                    "R438_CXX_DUPLICATE_EVENT18_DENIED_PASS fields_unchanged=true");
+            }
             final SprintObservationProbe.ControlState after=
                 shared.moduleState(SprintObservationProbe.ANTI_DEBUFF);
             if(!result.admitted || !result.blindnessDurationCleared ||
@@ -571,15 +648,33 @@ public final class R212ForgeGuiInputProof {
         }
         case 1: {
             r416Seed(mc,80,0.5F,0.25F);
-            r416AssertDeniedUnchanged(port,r416LastReceipt,true,
-                "R393 stale, replayed or foreign native source receipt");
-            System.out.println("R416_REPLAYED_SOURCE_RECEIPT_DENIED_PASS");
+            if(r438Enabled()) {
+                r438AssertDeniedUnchanged(port,
+                    () -> r438PreviousNativeClaim.clone(),true,
+                    "R438 stale, replayed or foreign native phase receipt");
+                // Even a direct JNI claim for the already consumed tick
+                // must fail without modifying these seeded game fields.
+                System.out.println(
+                    "R438_REPLAYED_NATIVE_PHASE_RECEIPT_DENIED_PASS");
+            } else {
+                r416AssertDeniedUnchanged(port,r416LastReceipt,true,
+                    "R393 stale, replayed or foreign native source receipt");
+                System.out.println("R416_REPLAYED_SOURCE_RECEIPT_DENIED_PASS");
+            }
             break;
         }
         case 2: {
-            r416AssertDeniedUnchanged(port,r416SourceReceipt(),false,
-                "R393 missing or contradictory native event-18 field admission");
-            System.out.println("R416_UNPERMITTED_WORLD_ACTION_DENIED_PASS");
+            if(r438Enabled()) {
+                r438AssertDeniedUnchanged(port,
+                    () -> R435RunTickAgent.consumeEvent18ForWorld(mc),false,
+                    "R438 missing or contradictory native event18 admission");
+                System.out.println(
+                    "R438_UNPERMITTED_NATIVE_PHASE_ACTION_DENIED_PASS");
+            } else {
+                r416AssertDeniedUnchanged(port,r416SourceReceipt(),false,
+                    "R393 missing or contradictory native event-18 field admission");
+                System.out.println("R416_UNPERMITTED_WORLD_ACTION_DENIED_PASS");
+            }
             break;
         }
         case 3: {

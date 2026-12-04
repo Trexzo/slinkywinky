@@ -19,6 +19,13 @@ public final class NativeAntiDebuffFieldBridge implements AutoCloseable {
     // R393: source event18 receipt lease. A reused or cross-generation receipt
     // must never authorize a second player field mutation.
     private long sourceWorld, sourcePlayer, sourceGeneration, lastSourceTick;
+    // R438: separate source-age lease for authenticated R436 C++ E18 claims.
+    // The legacy SourceRuntimePreview lease remains for older R416 tests.
+    private Object phaseWorld,phasePlayer;
+    private long phaseGeneration,lastPhaseTick;
+    public interface NativePhaseClaim {
+        long[] consume(); // must invoke trusted test-only JNI claim, not forge a boolean
+    }
 
     public NativeAntiDebuffFieldBridge(SprintObservationProbe ownerSession) {
         if (ownerSession == null)
@@ -80,6 +87,70 @@ public final class NativeAntiDebuffFieldBridge implements AutoCloseable {
         sourcePlayer = sourceReceipt.player;
         lastSourceTick = sourceReceipt.tick;
 
+        return applyAcknowledgedNativePolicy(clocks,flags,coordinates,
+            rotation,movement,moduleContext,passiveNoSlowSettings,
+            antiContext,gameFields);
+    }
+
+    /**
+     * R438: isolated first-party REAL-CALLSITE native Event18 claim path.
+     * The claim provider is invoked only after owner/context admission.
+     * The native C++ ledger authorizes the tick exactly once; a raw Java
+     * boolean or SourceRuntimePreview receipt cannot substitute for it.
+     * This is first-party CI only, not an original Slinky callback.
+     */
+    public AntiDebuffFieldActions.Result applyNativePhaseClaim(
+            NativePhaseClaim source,long[] clocks, int[] flags, double[] coordinates,
+            float[] rotation, float[] movement,
+            int[] moduleContext, float[] passiveNoSlowSettings,
+            int[] antiContext, AntiDebuffFieldActions.Port gameFields,
+            boolean permittedLocalSingleplayer) {
+        checkOwner();
+        if(!permittedLocalSingleplayer || source==null ||
+           gameFields==null || clocks==null || clocks.length!=2 ||
+           clocks[1]<=0 || antiContext==null || antiContext.length!=5 ||
+           antiContext[0]!=AntiDebuffFieldActions.SOURCE_EVENT ||
+           antiContext[1]!=1)
+            throw new IllegalStateException(
+                "R438 missing or contradictory native event18 admission");
+        final SprintObservationProbe.ControlState prior=
+            nativeOwner.moduleState(SprintObservationProbe.ANTI_DEBUFF);
+        if(!prior.requestedEnabled)
+            throw new IllegalStateException("R390 module is not selected");
+        final Object world=gameFields.worldIdentity();
+        final Object player=gameFields.playerIdentity();
+        if(world==null || player==null || world==player)
+            throw new IllegalStateException("R438 foreign world/player owner");
+
+        // Native C++ event18 phase receipt is consumed INSIDE the bridge,
+        // before any downstream native policy decision or Minecraft write.
+        final long[] phase=source.consume();
+        if(phase==null || phase.length!=3 ||
+           phase[0]!=clocks[1] || phase[1]<=0L ||
+           phase[2]!=AntiDebuffFieldActions.SOURCE_EVENT ||
+           (phaseGeneration>0 &&
+             (phase[0]<phaseGeneration ||
+              (phase[0]==phaseGeneration &&
+               (phase[1]<=lastPhaseTick || phaseWorld!=world ||
+                phasePlayer!=player)))))
+            throw new IllegalStateException(
+                "R438 stale, replayed or foreign native phase receipt");
+        phaseGeneration=phase[0];
+        lastPhaseTick=phase[1];
+        phaseWorld=world;
+        phasePlayer=player;
+        return applyAcknowledgedNativePolicy(clocks,flags,coordinates,
+            rotation,movement,moduleContext,passiveNoSlowSettings,
+            antiContext,gameFields);
+    }
+
+    // One JNI-selected module policy and Java field-action implementation
+    // shared by both legacy synthetic and R438 authentic native phases.
+    private AntiDebuffFieldActions.Result applyAcknowledgedNativePolicy(
+            long[] clocks, int[] flags, double[] coordinates,
+            float[] rotation, float[] movement,
+            int[] moduleContext, float[] passiveNoSlowSettings,
+            int[] antiContext, AntiDebuffFieldActions.Port gameFields) {
         // Require an explicit selection BEFORE dispatch. An arbitrary native
         // proposal or GUI visual state cannot authorize a field write.
         SprintObservationProbe.ControlState prior =
@@ -111,11 +182,14 @@ public final class NativeAntiDebuffFieldBridge implements AutoCloseable {
         return actions.apply(gameFields, clocks[1],
             AntiDebuffFieldActions.SOURCE_EVENT, true, true,
             decision.clearBlindnessDuration, decision.clearPortalFields);
+
     }
 
     @Override public void close() {
         checkOwner();
         actions.retire();
+        phaseWorld=phasePlayer=null;
+        phaseGeneration=lastPhaseTick=0L;
         closed = true;
         // The native session belongs to the caller. Never close it here.
     }

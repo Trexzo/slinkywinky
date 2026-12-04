@@ -65,9 +65,17 @@ def r436PhaseProof=System.getenv('SLINKYWINKY_R436_PHASE_TEST') == '1'
 // R436 real-world CI session. Ordinary sessions remain unchanged.
 def r437Event18FieldProof =
     System.getenv('SLINKYWINKY_R437_EVENT18_FIELD_TEST') == '1'
+// R438 only: C++ one-shot Event18 claim replaces synthetic positive
+// Anti Debuff event admission, but retains legacy regression fixtures.
+def r438NativeFieldProof =
+    System.getenv('SLINKYWINKY_R438_NATIVE_FIELD_TEST') == '1'
 // R435: explicitly gated real Minecraft runTick bytecode evidence.
 def r435WorldCallsiteProof =
     System.getenv('SLINKYWINKY_R435_WORLD_CALLSITE_TEST') == '1'
+if (r438NativeFieldProof && (!r437Event18FieldProof ||
+        !r436PhaseProof || !r416WorldProof ||
+        System.getenv('GITHUB_ACTIONS') != 'true'))
+    throw new GradleException('R438 requires R437 first-party world owner')
 if (r437Event18FieldProof && (!r436PhaseProof ||
         !r416WorldProof ||
         System.getenv('GITHUB_ACTIONS') != 'true'))
@@ -189,6 +197,8 @@ if (r435WorldCallsiteProof) {
             test.systemProperty 'slinkywinky.r436NativePhaseTest','true'
             if (r437Event18FieldProof)
                 test.systemProperty 'slinkywinky.r437Event18FieldGate','true'
+            if (r438NativeFieldProof)
+                test.systemProperty 'slinkywinky.r438NativeFieldTest','true'
         }
     }
 }
