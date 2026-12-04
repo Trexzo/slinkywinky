@@ -86,6 +86,12 @@ public final class R212ForgeGuiInputProof {
         return r419Enabled() &&
             Boolean.getBoolean("slinkywinky.r420SourceWorldInput");
     }
+    // R453: isolated CI-only same-owner Effects click acceptance.
+    // Original standalone game hooks remain unverified and disabled.
+    private static boolean r453Enabled() {
+        return r420Enabled() &&
+            Boolean.getBoolean("slinkywinky.r453EffectsWorldInput");
+    }
     private static boolean r421Enabled() {
         return r420Enabled() &&
             Boolean.getBoolean("slinkywinky.r421WorldUnloadingTrial");
@@ -1264,6 +1270,7 @@ public final class R212ForgeGuiInputProof {
             // Minecraft client/GL11 thread, before and after a JNI ACK.
             // These are scripted in-process calls, not physical input.
             screen.fixturePaint();
+            if(r453Enabled())screen.fixtureEffectRoundTrip();
             screen.fixtureClick();
             screen.fixturePaint();
             if(!screen.acknowledged())
@@ -1307,7 +1314,7 @@ public final class R212ForgeGuiInputProof {
         private Thread owner;
         private GuiButton control;
         private R419WorldNativeGl11 worldGl11;
-        private boolean accepted,r420Held;
+        private boolean accepted,r420Held,r453Held;
         R418WorldControlScreen(R212ForgeGuiInputProof host,
                 Object world,Object player,long id,boolean target) {
             this.host=host;this.world=world;this.player=player;
@@ -1380,9 +1387,16 @@ public final class R212ForgeGuiInputProof {
                 return;
             }
             requireOwner();
-            if(button!=0 || accepted || r420Held || worldGl11==null)
+            if(button!=0 || accepted || r420Held || r453Held ||
+               worldGl11==null)
                 throw new IllegalStateException(
                     "R420 invalid native source mouse down phase");
+            if(r453Enabled() &&
+               worldGl11.effectMouseDown(mc.displayWidth,mc.displayHeight,
+                    mouseX,mouseY)) {
+                r453Held=true;
+                return;
+            }
             worldGl11.mouseDown(mc.displayWidth,mc.displayHeight,
                 mouseX,mouseY);
             r420Held=true;
@@ -1394,9 +1408,30 @@ public final class R212ForgeGuiInputProof {
                 return;
             }
             requireOwner();
-            if(button!=0 || !r420Held || accepted || worldGl11==null)
+            if(button!=0 || accepted || worldGl11==null ||
+               (r420Held==r453Held))
                 throw new IllegalStateException(
-                    "R420 invalid native source mouse release phase");
+                    "R420/R453 invalid native source mouse release phase");
+            if(r453Held) {
+                r453Held=false;
+                final R419WorldNativeGl11.EffectSourceRequest candidate=
+                    worldGl11.effectMouseUp(
+                        mc.displayWidth,mc.displayHeight,mouseX,mouseY);
+                final SprintObservationProbe.AntiDebuffSettingsSnapshot ack=
+                    worldGl11.acknowledgeEffectSourceRequest(
+                        candidate,host.nativeSprint);
+                if(ack.generation!=1L || !ack.overridden)
+                    throw new IllegalStateException(
+                        "R453 original source settings owner lost world");
+                System.out.println(
+                    "R453_REAL_FORGE_189_GUI_INPUT_NATIVE_EFFECTS_ACK "+
+                    "setting="+(candidate.settingIndex==0?"blindness":"nausea")+
+                    " enabled="+candidate.desired+
+                    " blindness="+ack.blindness+" nausea="+ack.nausea+
+                    " generation="+ack.generation+
+                    " source=paired_gl11_minecraft_callback");
+                return;
+            }
             r420Held=false;
             final R419WorldNativeGl11.SourceRequest source=
                 worldGl11.mouseUp(mc.displayWidth,mc.displayHeight,
@@ -1478,14 +1513,52 @@ public final class R212ForgeGuiInputProof {
                 " source=jni_world_snapshot");
         }
         @Override public void onGuiClosed() {
-            if(r420Held && worldGl11!=null) {
+            if((r420Held || r453Held) && worldGl11!=null) {
                 worldGl11.cancelPointer();
-                r420Held=false;
+                r420Held=r453Held=false;
             }
             if(worldGl11!=null) {
                 worldGl11.close();worldGl11=null;
             }
             super.onGuiClosed();
+        }
+        void fixtureEffectRoundTrip() {
+            requireOwner();
+            if(!r453Enabled() || accepted || worldGl11==null)
+                throw new IllegalStateException("R453 fixture not admitted");
+            final SprintObservationProbe.AntiDebuffSettingsSnapshot original=
+                host.nativeSprint.antiDebuffSettings();
+            if(!original.overridden || original.generation!=1L)
+                throw new IllegalStateException(
+                    "R453 original native options source missing");
+            // Four authentic GuiScreen mouse callbacks, no synthetic
+            // native owner setting writes and no OS mouse injection.
+            // Each click passes the actual WGL painted control hit.
+            for(int kind=0;kind<2;++kind)for(int repeat=0;repeat<2;++repeat) {
+                drawScreen(width/2,height/2,0.0F);
+                final int[] pixel=worldGl11.fixtureEffectPoint(
+                    mc.displayWidth,mc.displayHeight,kind);
+                try {
+                    mouseClicked(pixel[0],pixel[1],0);
+                    mouseReleased(pixel[0],pixel[1],0);
+                }catch(IOException failure) {
+                    throw new IllegalStateException(
+                        "R453 owned Minecraft callback rejected",failure);
+                }
+                drawScreen(width/2,height/2,0.0F);
+            }
+            final SprintObservationProbe.AntiDebuffSettingsSnapshot finalState=
+                host.nativeSprint.antiDebuffSettings();
+            if(!finalState.overridden ||
+               finalState.blindness!=original.blindness ||
+               finalState.nausea!=original.nausea ||
+               finalState.generation!=original.generation)
+                throw new IllegalStateException(
+                    "R453 paired original options did not round-trip");
+            System.out.println(
+                "R453_ORIGINAL_EFFECTS_GAME_CALLBACK_ROUNDTRIP_PASS "+
+                "clicks=4 settings=2 native_owner=SAME_JNI_SESSION "+
+                "original_hook=UNVERIFIED");
         }
         void fixtureClick() {
             requireOwner();
