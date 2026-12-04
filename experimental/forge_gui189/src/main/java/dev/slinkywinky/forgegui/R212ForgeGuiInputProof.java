@@ -470,10 +470,22 @@ public final class R212ForgeGuiInputProof {
             throw new IllegalStateException("R416 synthetic e18 source refused");
         return result;
     }
+    // R443: derive both original settings from the retained native GUI
+    // session, never from a caller-selected boolean or world-test constant.
+    private int[] r443NativeAntiDebuffContext(R416LocalAntiDebuffPort port) {
+        final SprintObservationProbe.AntiDebuffSettingsSnapshot flags=
+            nativeSprint.antiDebuffSettings();
+        if(!flags.overridden)
+            throw new IllegalStateException(
+                "R443 native GUI did not configure original Anti Debuff settings");
+        return new int[]{18,1,flags.blindness?1:0,flags.nausea?1:0,
+                         port.blindnessEffectPresent()?1:0};
+    }
+
     private AntiDebuffFieldActions.Result r416Apply(
             R416LocalAntiDebuffPort port,
             SourceRuntimePreview.Receipt receipt,boolean permitted) {
-        final int[] context={18,1,1,1,port.blindnessEffectPresent()?1:0};
+        final int[] context=r443NativeAntiDebuffContext(port);
         return r416Handoff.applyNativeSourceReceipt(
             receipt,new long[]{r416Clock++,1L},
             new int[]{3,0,0,0,0,0,0,0},
@@ -494,7 +506,7 @@ public final class R212ForgeGuiInputProof {
             R416LocalAntiDebuffPort port,
             NativeAntiDebuffFieldBridge.NativePhaseClaim claim,
             boolean permitted) {
-        final int[] context={18,1,1,1,port.blindnessEffectPresent()?1:0};
+        final int[] context=r443NativeAntiDebuffContext(port);
         return r416Handoff.applyNativePhaseClaim(claim,
             new long[]{r416Clock++,1L},
             new int[]{3,0,0,0,0,0,0,0},new double[6],
@@ -502,6 +514,39 @@ public final class R212ForgeGuiInputProof {
             new int[]{1,0,0,0,-1},new float[]{1,1,1},
             context,port,permitted);
     }
+    private void r443AssertForgedSettingsDenied(
+            R416LocalAntiDebuffPort port) {
+        final int oldDuration=port.blindnessEffectPresent()
+            ?port.blindnessDuration():-1;
+        final float oldPortal=port.timeInPortal();
+        final float oldPrevPortal=port.prevTimeInPortal();
+        final int[] foreign=r443NativeAntiDebuffContext(port);
+        foreign[2]=foreign[2]==1?0:1;
+        boolean denied=false;
+        try {
+            r416Handoff.applyNativePhaseClaim(
+                () -> {throw new AssertionError(
+                    "R443 forged settings consumed native event18 claim");},
+                new long[]{r416Clock++,1L},new int[]{3,0,0,0,0,0,0,0},
+                new double[6],new float[2],new float[3],
+                new int[]{1,0,0,0,-1},new float[]{1,1,1},
+                foreign,port,true);
+        } catch(IllegalStateException expected) {
+            denied=expected.getMessage()!=null &&
+                expected.getMessage().contains(
+                    "R443 external settings differ from native GUI owner");
+        }
+        if(!denied || oldDuration!=
+           (port.blindnessEffectPresent()?port.blindnessDuration():-1) ||
+           port.timeInPortal()!=oldPortal ||
+           port.prevTimeInPortal()!=oldPrevPortal)
+            throw new IllegalStateException(
+                "R443 forged setting request modified local player fields");
+        System.out.println(
+            "R443_FORGED_ANTI_DEBUFF_SETTINGS_DENIED_PASS claim=UNCONSUMED "+
+            "fields_unchanged=true");
+    }
+
     private void r438AssertDeniedUnchanged(
             R416LocalAntiDebuffPort port,
             NativeAntiDebuffFieldBridge.NativePhaseClaim claim,
@@ -640,6 +685,7 @@ public final class R212ForgeGuiInputProof {
             }
             final AntiDebuffFieldActions.Result result;
             if(r438Enabled()) {
+                r443AssertForgedSettingsDenied(port);
                 final long[][] captured={null};
                 result=r438Apply(port,() -> {
                     final long[] accepted=
