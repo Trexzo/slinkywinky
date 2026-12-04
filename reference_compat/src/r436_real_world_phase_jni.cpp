@@ -29,7 +29,8 @@ struct PhaseOwner final {
     bool selection_synced=false;
     std::uint64_t selection_tick=0;
     bool foreign_event18=false;
-    PhaseOwner() : engine([this](const Delivery& d,bool&) {
+    PhaseOwner(bool initial_enabled,bool source_owner_staged)
+      : engine([this](const Delivery& d,bool&) {
         delivered.push_back(d.event);
         if(d.event==18u) {
             ++anti_debuff_event18_deliveries;
@@ -43,7 +44,11 @@ struct PhaseOwner final {
         engine.add(ModuleSpec{"R436-Observed-Phase",0,
             {{16,30},{17,20},{13,0}},true});
         anti_debuff_recipient=engine.add(ModuleSpec{"Anti Debuff",2,
-            {{18,0}},true});
+            {{18,0}},initial_enabled});
+        // Only a title-screen owner acknowledgement can authorize
+        // initial event delivery in R442 mode. Legacy R436 leaves
+        // this false; R441 post-update synchronization remains valid.
+        selection_synced=source_owner_staged;
     }
     bool dispatch(unsigned event) {
         return engine.dispatch(event) && !foreign_event18;
@@ -84,14 +89,20 @@ bool validEpoch(JNIEnv* env,jlong generation,jlong tick) {
 
 extern "C" JNIEXPORT jlongArray JNICALL
 Java_dev_slinkywinky_forgegui_R435RunTickAgent_nativeBeginWorldUpdate(
-    JNIEnv* env,jclass,jlong generation,jlong tick) {
+    JNIEnv* env,jclass,jlong generation,jlong tick,
+    jboolean initial_enabled,jboolean owner_staged) {
     std::lock_guard<std::mutex> guard(mutex_);
     if(generation<=0 || tick<=0) {
         reject(env,"R436 invalid game epoch");
         return nullptr;
     }
     if(!owner_) {
-        owner_=std::make_unique<PhaseOwner>();
+        // R442: native descriptor subscription exists only if the
+        // authoritative GUI selection was staged before the first
+        // actual Minecraft world update. Legacy R436 uses its original
+        // test configuration but does not gain claim authority.
+        owner_=std::make_unique<PhaseOwner>(
+            initial_enabled==JNI_TRUE,owner_staged==JNI_TRUE);
         if(!owner_->phases.attach_world(static_cast<std::uint64_t>(generation))) {
             reject(env,"R436 cannot attach first world generation");
             owner_.reset();
