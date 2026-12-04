@@ -90,9 +90,10 @@ def fixture():
     src=r436.fixture()
     base="[16:53:15] [Client thread/INFO]: "
     a=lambda marker:base+"[dev.slinkywinky.forgegui.R435RunTickAgent:consumeEvent18ForWorld:190]: "+marker
+    sync=lambda marker:base+"[dev.slinkywinky.forgegui.R435RunTickAgent:syncAntiDebuffSelection:240]: "+marker
     b=lambda marker:base+"[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r416WorldTick:620]: "+marker
     claim=[
-        a(SYNC_ON),
+        sync(SYNC_ON),
         b(DUP_SYNC),
         a(SUB+" gen=1 tick=1 recipient=1 original_callback=UNVERIFIED"),
         a(CXX+" gen=1 tick=1 one_shot=true original_hook=UNVERIFIED"),
@@ -109,7 +110,7 @@ def fixture():
     shutdown_line += " original_event18=SIMULATED original_injector=NOT_TESTED"
     src=src.replace(next(x for x in src.splitlines() if SHUTDOWN in x),"\n".join([
         b(SUB_TAMPER),b(BRIDGE_REPLAY),b(UNPERMITTED),
-        a(SYNC_OFF),b(DISABLED_CLAIM),b(LEGACY_NEG),shutdown_line
+        sync(SYNC_OFF),b(DISABLED_CLAIM),b(LEGACY_NEG),shutdown_line
     ]),1)
     return src
 
