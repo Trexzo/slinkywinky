@@ -19,13 +19,31 @@ struct PhaseOwner final {
     EventReplay engine;
     NativeEvent18ClaimLedger event18_claims;
     std::uint64_t generation=0,tick=0,completed=0;
+    // R439: the E18 callback must belong to a distinct Anti Debuff
+    // descriptor, not to the generic R436 phase observer.
+    std::size_t anti_debuff_recipient=kCandidateModules;
+    std::size_t observed_event18_recipient=kCandidateModules;
+    unsigned anti_debuff_event18_deliveries=0;
+    bool foreign_event18=false;
     PhaseOwner() : engine([this](const Delivery& d,bool&) {
-        delivered.push_back(d.event); // value-only receipt
+        delivered.push_back(d.event);
+        if(d.event==18u) {
+            ++anti_debuff_event18_deliveries;
+            observed_event18_recipient=d.recipient;
+            if(d.recipient!=anti_debuff_recipient ||
+               phases.phase()!=CandidateWorldTickSequence::Phase::Dispatching ||
+               delivered!=std::vector<unsigned>{16u,17u,18u})
+                foreign_event18=true;
+        }
     }) {
         engine.add(ModuleSpec{"R436-Observed-Phase",0,
-            {{16,30},{17,20},{18,10},{13,0}},true});
+            {{16,30},{17,20},{13,0}},true});
+        anti_debuff_recipient=engine.add(ModuleSpec{"Anti Debuff",2,
+            {{18,0}},true});
     }
-    bool dispatch(unsigned event) { return engine.dispatch(event); }
+    bool dispatch(unsigned event) {
+        return engine.dispatch(event) && !foreign_event18;
+    }
 };
 std::mutex mutex_;
 std::unique_ptr<PhaseOwner> owner_;
@@ -85,6 +103,9 @@ Java_dev_slinkywinky_forgegui_R435RunTickAgent_nativeBeginWorldUpdate(
     }
     owner_->tick=static_cast<std::uint64_t>(tick);
     owner_->delivered.clear();
+    owner_->anti_debuff_event18_deliveries=0;
+    owner_->observed_event18_recipient=kCandidateModules;
+    owner_->foreign_event18=false;
     auto& seq=owner_->phases;
     auto dispatch=[](unsigned event){return owner_->dispatch(event);};
     if(!seq.begin_tick(owner_->generation,owner_->tick) ||
@@ -119,6 +140,12 @@ Java_dev_slinkywinky_forgegui_R435RunTickAgent_nativeCompleteWorldUpdate(
     }
     const auto& receipt=seq.last_receipt();
     if(owner_->delivered!=std::vector<unsigned>{16u,17u,18u} ||
+       owner_->foreign_event18 ||
+       owner_->anti_debuff_event18_deliveries!=1u ||
+       owner_->observed_event18_recipient!=owner_->anti_debuff_recipient ||
+       owner_->engine.handlers(18).size()!=1u ||
+       owner_->engine.handlers(18).front()!=owner_->anti_debuff_recipient ||
+       !owner_->engine.enabled(owner_->anti_debuff_recipient) ||
        !receipt.world_update_completed ||
        receipt.event16!=1 || receipt.event17!=1 ||
        receipt.event18!=1 || receipt.event13!=0 ||
@@ -144,6 +171,10 @@ Java_dev_slinkywinky_forgegui_R435RunTickAgent_nativeClaimEvent18(
     if(!validEpoch(env,generation,tick))return nullptr;
     auto& seq=owner_->phases;
     if(owner_->completed!=static_cast<std::uint64_t>(tick) ||
+       owner_->foreign_event18 ||
+       owner_->anti_debuff_event18_deliveries!=1u ||
+       owner_->observed_event18_recipient!=owner_->anti_debuff_recipient ||
+       !owner_->engine.enabled(owner_->anti_debuff_recipient) ||
        !owner_->event18_claims.claim(
          static_cast<std::uint64_t>(generation),
          static_cast<std::uint64_t>(tick),seq.last_receipt(),
@@ -153,7 +184,8 @@ Java_dev_slinkywinky_forgegui_R435RunTickAgent_nativeClaimEvent18(
         return nullptr;
     }
     return array(env,{generation,tick,18L,
-        static_cast<jlong>(owner_->completed)});
+        static_cast<jlong>(owner_->completed),
+        static_cast<jlong>(owner_->anti_debuff_recipient)});
 }
 
 extern "C" JNIEXPORT jlongArray JNICALL
