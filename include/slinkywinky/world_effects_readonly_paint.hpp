@@ -77,9 +77,11 @@ inline bool apply_world_effects_readonly_paint(
         if(widget.kind!=RecoveredWidgetKind::Boolean)return false;
         const std::string_view label(widget.label);
         if(label=="Blindness") {
+            if(widgets&1u)return false;
             frame.recovered_boolean_overrides[i]=receipt.blindness;
             widgets|=1u;
         } else if(label=="Nausea") {
+            if(widgets&2u)return false;
             frame.recovered_boolean_overrides[i]=receipt.nausea;
             widgets|=2u;
         } else return false;
