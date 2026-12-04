@@ -770,6 +770,113 @@ Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldSourcePoint(
     }
     return nullptr;
 }
+// R453: synthetic fixture locator only. A value returned by this helper
+// is never an input event; the real original Minecraft GuiScreen must still
+// provide a physical paired Down/Up before Java can propose an edit.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectPoint(
+        JNIEnv* env,jclass,jint width,jint height,jint kind) {
+    if(!owned() || !owner_session->world_read_only ||
+       !owner_session->world_source_control ||
+       owner_session->held_source_sequence || owner_session->pending_id ||
+       kind<0 || kind>1 || width>1024 || height>768)
+        return nullptr;
+    HGLRC gl=nullptr;HDC dc=nullptr;
+    if(!surface(width,height,gl,dc))return nullptr;
+    const auto* frame=painted(gl,dc,width,height);
+    if(!frame)return nullptr;
+    for(int y=141;y<height-20;y+=2)for(int x=100;x<width-15;x+=2) {
+        std::size_t control=0;
+        if(!read_only_effect_frame(*frame,x,y,&control))continue;
+        const auto setting=anti_debuff_source_boolean(control);
+        if(!setting || static_cast<int>(*setting)!=kind)continue;
+        const jint point[2]{x,y};
+        jintArray out=env->NewIntArray(2);
+        if(out)env->SetIntArrayRegion(out,0,2,point);
+        return out;
+    }
+    return nullptr;
+}
+// R453: original hit-test is only a request CANDIDATE. This separate
+// DLL cannot run the Java8 native module owner's settings setter.
+extern "C" JNIEXPORT jboolean JNICALL
+Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectMouseDown(
+        JNIEnv*,jclass,jint width,jint height,jint x,jint y,jlong ms) {
+    if(!owned() || !owner_session->world_read_only ||
+       !owner_session->world_source_control ||
+       owner_session->held_source_sequence || owner_session->pending_id ||
+       ms<=0)return JNI_FALSE;
+    HGLRC gl=nullptr;HDC dc=nullptr;
+    if(!surface(width,height,gl,dc))return JNI_FALSE;
+    const auto* frame=painted(gl,dc,width,height);
+    std::size_t index=0;
+    if(!frame || !read_only_effect_frame(*frame,x,y,&index) ||
+       !owner_session->mouse.press(*frame,MenuPanelMode::CompactOverlay,
+           x,y,static_cast<std::uint64_t>(ms),true))
+        return JNI_FALSE;
+    owner_session->held_effect_control=index;
+    owner_session->held_index=67u;
+    owner_session->held_tab=MenuTab::Visual;
+    owner_session->held_source_sequence=owner_session->source_sequence;
+    owner_session->held_ms=static_cast<std::uint64_t>(ms);
+    owner_session->held_gl=gl;
+    owner_session->held_dc=dc;
+    return JNI_TRUE;
+}
+// [sourceSeq,worldGen,settingsRevision,option0Blind1Nausea,
+//  previousBlindness,previousNausea,desired]. Not an ACK.
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectMouseUp(
+        JNIEnv* env,jclass,jint width,jint height,jint x,jint y,jlong ms) {
+    if(!owned() || !owner_session->world_read_only ||
+       !owner_session->world_source_control ||
+       !owner_session->held_source_sequence ||
+       owner_session->held_effect_control==
+           std::numeric_limits<std::size_t>::max() ||
+       owner_session->held_tab!=MenuTab::Visual)return nullptr;
+    HGLRC gl=nullptr;HDC dc=nullptr;
+    if(!surface(width,height,gl,dc) || gl!=owner_session->held_gl ||
+       dc!=owner_session->held_dc || ms<=0 ||
+       static_cast<std::uint64_t>(ms)<=owner_session->held_ms) {
+        release_held();return nullptr;
+    }
+    const auto* frame=painted(gl,dc,width,height);
+    const auto control=owner_session->held_effect_control;
+    if(!frame || owner_session->held_source_sequence!=
+            owner_session->source_sequence ||
+       !read_only_effect_frame(*frame,x,y) ||
+       !owner_session->world_effects) {
+        release_held();return nullptr;
+    }
+    const auto receipt=*owner_session->world_effects;
+    const auto hit=owner_session->mouse.release(
+        *frame,MenuPanelMode::CompactOverlay,x,y,
+        static_cast<std::uint64_t>(ms),true);
+    release_held(); // no lingering C++ owner-like permission
+    if(!hit || hit->kind!=MenuHitKind::RecoveredBooleanPreview ||
+       hit->catalog_index!=27u ||
+       hit->control_index!=control ||
+       !anti_debuff_source_boolean(control) ||
+       receipt.source_sequence!=owner_session->source_sequence ||
+       receipt.world_generation!=owner_session->world_generation)
+        return nullptr;
+    const auto setting=*anti_debuff_source_boolean(control);
+    const bool old=setting==AntiDebuffGuiSetting::Blindness ?
+        receipt.blindness:receipt.nausea;
+    const jlong values[7]{
+        static_cast<jlong>(receipt.source_sequence),
+        static_cast<jlong>(receipt.world_generation),
+        static_cast<jlong>(receipt.settings_revision),
+        setting==AntiDebuffGuiSetting::Blindness?0L:1L,
+        receipt.blindness?1L:0L,
+        receipt.nausea?1L:0L,
+        old?0L:1L
+    };
+    jlongArray out=env->NewLongArray(7);
+    if(out)env->SetLongArrayRegion(out,0,7,values);
+    return out;
+}
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldMouseDown(
         JNIEnv*,jclass,jint width,jint height,jint px,jint py,jlong ms) {
