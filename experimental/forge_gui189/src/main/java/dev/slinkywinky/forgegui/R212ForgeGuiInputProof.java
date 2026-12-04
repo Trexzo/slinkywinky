@@ -381,6 +381,10 @@ public final class R212ForgeGuiInputProof {
             for(R213NativeSprintBridge.Ack other:nativeSprint.expandedSnapshot())
                 if(!"Anti Debuff".equals(other.module) && other.requested)
                     throw new IllegalStateException("R416 unrelated GUI module enabled");
+            // R443: both actual original settings are selected through
+            // this title-screen's keyboard callbacks and confirmed by
+            // the SAME native JNI owner as the GUI module toggle.
+            r401Screen.fixtureNativeAntiDebuffSettingKeys();
             r401Screen.fixtureVanillaEscape();
             if(mc.currentScreen!=savedScreen)
                 throw new IllegalStateException("R416 vanilla screen not restored");
@@ -573,7 +577,15 @@ public final class R212ForgeGuiInputProof {
                     "R416 GL11 GUI selection not retained by JNI world owner");
             r416Source=new SourceRuntimePreview();
             r416Handoff=new NativeAntiDebuffFieldBridge(shared);
-            shared.setAntiDebuffSettings(true,true);
+            final SprintObservationProbe.AntiDebuffSettingsSnapshot settings=
+                shared.antiDebuffSettings();
+            if(!settings.overridden || !settings.blindness ||
+               !settings.nausea || settings.generation!=0L)
+                throw new IllegalStateException(
+                    "R443 title GUI settings not retained by live native owner");
+            System.out.println(
+                "R443_REAL_WORLD_NATIVE_GUI_SETTINGS_RETAINED_PASS "+
+                "blindness=true nausea=true generation=0");
             if(r438Enabled()) {
                 // Source of truth is the JNI owner's ACK, not GUI paint.
                 R435RunTickAgent.syncAntiDebuffSelection(
@@ -1493,8 +1505,59 @@ public final class R212ForgeGuiInputProof {
         @Override protected void keyTyped(char ch,int code)
                 throws IOException {
             requireOwner();
+            if(r416Enabled() &&
+               (code==Keyboard.KEY_B || code==Keyboard.KEY_N)) {
+                if(!host.nativeSprint.snapshot("Anti Debuff").requested)
+                    throw new IllegalStateException(
+                        "R443 GUI settings without selected Anti Debuff");
+                final SprintObservationProbe.AntiDebuffSettingsSnapshot state=
+                    host.nativeSprint.antiDebuffSettings();
+                final boolean nextBlind=code==Keyboard.KEY_B
+                    ?!state.blindness:state.blindness;
+                final boolean nextNausea=code==Keyboard.KEY_N
+                    ?!state.nausea:state.nausea;
+                final SprintObservationProbe.AntiDebuffSettingsSnapshot ack=
+                    host.nativeSprint.configureAntiDebuffSettings(
+                        nextBlind,nextNausea);
+                if(!ack.overridden || ack.blindness!=nextBlind ||
+                   ack.nausea!=nextNausea || ack.generation!=0L)
+                    throw new IllegalStateException(
+                        "R443 GUI settings JNI readback mismatch");
+                System.out.println("R443_TITLE_GUI_NATIVE_SETTINGS_ACK "+
+                    "key="+(code==Keyboard.KEY_B?"blindness":"nausea")+
+                    " blindness="+ack.blindness+" nausea="+ack.nausea);
+                return;
+            }
             if(code==Keyboard.KEY_ESCAPE)mc.displayGuiScreen(prior);
             else super.keyTyped(ch,code);
+        }
+        void fixtureNativeAntiDebuffSettingKeys() {
+            requireOwner();
+            if(!r416Enabled())
+                throw new IllegalStateException(
+                    "R443 source GUI settings fixture not enabled");
+            final SprintObservationProbe.AntiDebuffSettingsSnapshot before=
+                host.nativeSprint.antiDebuffSettings();
+            if(before.overridden || before.blindness || before.nausea ||
+               before.generation!=0L)
+                throw new IllegalStateException(
+                    "R443 initial native settings not at defaults");
+            try {
+                keyTyped('b',Keyboard.KEY_B);
+                keyTyped('n',Keyboard.KEY_N);
+            } catch(IOException fail) {
+                throw new IllegalStateException(
+                    "R443 source-owned keyboard callback rejected",fail);
+            }
+            final SprintObservationProbe.AntiDebuffSettingsSnapshot ack=
+                host.nativeSprint.antiDebuffSettings();
+            if(!ack.overridden || !ack.blindness || !ack.nausea ||
+               ack.generation!=0L)
+                throw new IllegalStateException(
+                    "R443 final title GUI/native settings mismatch");
+            System.out.println(
+                "R443_TITLE_GUI_NATIVE_SETTINGS_PASS "+
+                "blindness=true nausea=true owner=R390");
         }
         void fixtureVanillaButtonClick(String canonical) {
             requireOwner();
