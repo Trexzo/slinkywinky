@@ -1187,6 +1187,27 @@ public final class R212ForgeGuiInputProof {
         }
         if(mc.currentScreen!=null)
             throw new IllegalStateException("R444 settings GuiScreen not retired");
+        // R444: a stale screen cannot emit another native settings request
+        // after vanilla screen ownership has been revoked.
+        final SprintObservationProbe.AntiDebuffSettingsSnapshot retained=
+            nativeSprint.antiDebuffSettings();
+        boolean staleRejected=false;
+        try {screen.fixtureKey(ch,code);}
+        catch(IllegalStateException expected) {
+            staleRejected=expected.getMessage()!=null &&
+                expected.getMessage().contains(
+                    "R444 foreign in-world Anti Debuff settings screen");
+        }
+        final SprintObservationProbe.AntiDebuffSettingsSnapshot after=
+            nativeSprint.antiDebuffSettings();
+        if(!staleRejected || retained.blindness!=after.blindness ||
+           retained.nausea!=after.nausea ||
+           retained.generation!=after.generation)
+            throw new IllegalStateException(
+                "R444 closed in-world settings GUI accepted a stale key");
+        System.out.println(
+            "R444_CLOSED_WORLD_SETTINGS_GUI_KEY_REJECTED_PASS "+
+            "native_state_unchanged=true");
     }
 
     private void r418ClickWorldScreen(
