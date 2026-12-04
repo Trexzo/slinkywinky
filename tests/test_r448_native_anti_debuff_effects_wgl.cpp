@@ -9,6 +9,7 @@
 #include <GL/gl.h>
 #include "slinkywinky/windows_retained_menu_preview.hpp"
 #include "slinkywinky/gui_anti_debuff_settings_handoff.hpp"
+#include "slinkywinky/world_effects_readonly_paint.hpp"
 #include "slinkywinky/combined_module_owner_adapter.hpp"
 #include "slinkywinky/module_runtime_roster.hpp"
 #include "slinkywinky/menu_module_paint_receipt.hpp"
@@ -338,6 +339,73 @@ int main() {
         CHECK(painted && painted->native_anti_debuff_settings_paint &&
               painted->native_anti_debuff_settings_paint->settings_revision==7u);
         CHECK(retained.close());
+        // R451: a different Java8/Forge JNI DLL can only carry a
+        // COPY of the exact R450 native owner Effects state. Verify its
+        // real GL11 source presentation separately from the native
+        // settings request/ACK integration exercised above.
+        const auto liveSource=source.latest();
+        CHECK(liveSource && liveSource->world_ready);
+        ModuleArrayListSnapshot worldCopy;
+        worldCopy.source_sequence=451u;
+        worldCopy.world_generation=liveSource->world_generation;
+        worldCopy.world_ready=true;
+        for(const auto canonical:kNativeOwnerProbeNames) {
+            const auto selected=std::find_if(
+                liveSource->modules.begin(),liveSource->modules.end(),
+                [canonical](const ModuleArrayListState& row){
+                    return std::string_view(row.canonical_name)==canonical;
+                });
+            CHECK(selected!=liveSource->modules.end());
+            worldCopy.modules.push_back(*selected);
+        }
+        ModuleArrayListFeed worldFeed;
+        CHECK(worldFeed.publish(worldCopy));
+        WglRetainedMenuPreview worldVisual;
+        CHECK(worldVisual.draw(gl.gl,gl.dc,W,H));
+        position_visual(worldVisual);
+        const WorldEffectsReadOnlyReceipt transported{
+            451u,worldCopy.world_generation,1u,true,false,true};
+        CHECK(worldVisual.draw_world_effects_readonly(
+            gl.gl,gl.dc,W,H,worldFeed,transported,451u));
+        const auto shown=worldVisual.fixture_painted_frame(
+            gl.gl,gl.dc,W,H);
+        CHECK(shown && shown->native_anti_debuff_settings_paint &&
+              shown->native_anti_debuff_settings_paint->settings_revision==1u &&
+              shown->recovered_boolean_overrides[blindness]==
+                  std::optional<bool>(false) &&
+              shown->recovered_boolean_overrides[nausea]==
+                  std::optional<bool>(true));
+        const auto copyPoint=locate(*shown,module,nausea);
+        clock+=601;
+        CHECK(worldVisual.pointer(RetainedPointerPhase::Down,
+            gl.gl,gl.dc,W,H,copyPoint.first,copyPoint.second,
+            clock++,true,true));
+        CHECK(!worldVisual.pointer(RetainedPointerPhase::Up,
+            gl.gl,gl.dc,W,H,copyPoint.first,copyPoint.second,
+            clock++,true,true));
+        CHECK(!worldVisual.fixture_painted_frame(gl.gl,gl.dc,W,H));
+        CHECK(!worldVisual.draw_world_effects_readonly(
+            gl.gl,gl.dc,W,H,worldFeed,transported,452u));
+        auto newer=worldCopy;
+        newer.source_sequence=452u;
+        CHECK(worldFeed.publish(newer));
+        const WorldEffectsReadOnlyReceipt newerCopy{
+            452u,worldCopy.world_generation,2u,true,true,false};
+        CHECK(worldVisual.draw_world_effects_readonly(
+            gl.gl,gl.dc,W,H,worldFeed,newerCopy,452u));
+        const auto latestShown=worldVisual.fixture_painted_frame(
+            gl.gl,gl.dc,W,H);
+        CHECK(latestShown && latestShown->native_anti_debuff_settings_paint &&
+              latestShown->native_anti_debuff_settings_paint->
+                  settings_revision==2u &&
+              latestShown->recovered_boolean_overrides[blindness]==
+                  std::optional<bool>(true) &&
+              latestShown->recovered_boolean_overrides[nausea]==
+                  std::optional<bool>(false));
+        CHECK(worldVisual.close());
+        worldFeed.retire();
+        std::cout<<"R451_REAL_WGL_COPY_ONLY_JAVA8_EFFECTS_READBACK_PASS "
+                 <<"native_settings_mutations=0 original_hook=UNVERIFIED\\n";
         CHECK(geometry.detach());
         CHECK(settings.retire_on_owner());
         CHECK(combined.retire_on_owner(source));
