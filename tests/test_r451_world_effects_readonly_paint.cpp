@@ -62,6 +62,8 @@ int main() {
     CHECK(apply_world_effects_readonly_paint(
         *frame,feed,effects,451u));
     CHECK(frame->native_anti_debuff_settings_paint &&
+          frame->native_anti_debuff_settings_paint->origin==
+              MenuAntiDebuffPaintOrigin::WorldReadOnlyCopy &&
           frame->native_anti_debuff_settings_paint->settings_revision==1u &&
           frame->native_anti_debuff_settings_paint->blindness &&
           !frame->native_anti_debuff_settings_paint->nausea);
