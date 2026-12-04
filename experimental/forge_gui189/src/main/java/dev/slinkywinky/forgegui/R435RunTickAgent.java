@@ -198,6 +198,7 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
            (!r438Enabled && r437ConsumedEvent18Tick>=r436Tick))
             throw new IllegalStateException(
                 "R437 native E18 missing, stale, replayed or foreign");
+        long nativeClaimRecipient=-1L;
         if(r438Enabled) {
             final long[] nativeClaim=nativeClaimEvent18(r436Generation,r436Tick);
             if(nativeClaim==null || nativeClaim.length!=5 ||
@@ -205,6 +206,7 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
                nativeClaim[2]!=18L || nativeClaim[3]!=r436Completed ||
                nativeClaim[4]!=1L)
                 throw new IllegalStateException("R439 Anti Debuff subscriber mismatch");
+            nativeClaimRecipient=nativeClaim[4];
             System.out.println("R439_NATIVE_ANTI_DEBUFF_EVENT18_SUBSCRIBER_PASS gen="+
                 r436Generation+" tick="+r436Tick+
                 " recipient="+nativeClaim[4]+
@@ -221,7 +223,7 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
         // in the actual field admission token. R437 legacy receipts
         // remain three words and cannot masquerade as R440 claims.
         return r438Enabled
-            ? new long[]{r436Generation,r436Tick,18L,1L}
+            ? new long[]{r436Generation,r436Tick,18L,nativeClaimRecipient}
             : new long[]{r436Generation,r436Tick,18L};
     }
 
