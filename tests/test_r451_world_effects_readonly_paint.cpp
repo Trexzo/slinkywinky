@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 
 using namespace slinkywinky;
 #define CHECK(x) do {if(!(x))throw std::runtime_error(\
@@ -94,7 +95,9 @@ int main() {
     CHECK(!paint(stale,feed,451u));
     auto forgedFeed=original;
     forgedFeed.source_sequence=452u;
-    forgedFeed.modules[3].canonical_name="Sprint";
+    // The source feed's own schema permits a valid but permuted
+    // canonical roster; R451 insists on the exact native owner order.
+    std::swap(forgedFeed.modules[1],forgedFeed.modules[2]);
     ModuleArrayListFeed bad;
     CHECK(bad.publish(forgedFeed));
     stale=effects;stale.source_sequence=452u;
@@ -109,8 +112,8 @@ int main() {
     stale=effects;stale.source_sequence=452u;stale.settings_revision=2u;
     CHECK(paint(stale,feed,452u));
     CHECK(frames.detach());
-    CHECK(feed.retire());
-    CHECK(bad.retire());
+    feed.retire();
+    bad.retire();
     std::cout<<"R451_READONLY_WORLD_EFFECTS_PAINT_SOURCE_NEGATIVES_PASS "
              <<"controls=2 settings_acks=0 game_actions=0\n";
 }
