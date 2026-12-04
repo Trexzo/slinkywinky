@@ -136,6 +136,33 @@ int main() {
     claims.retire();
     CHECK(claims.is_retired());
     CHECK(!claims.claim(13,1,receipt,true,true));
+    // R439: model the recovered Anti Debuff event-18 descriptor as a
+    // separate owner callback, not as the generic event phase observer.
+    std::size_t anti_id=kCandidateModules;
+    unsigned anti_calls=0;
+    EventReplay subscribed([&](const Delivery& d,bool&) {
+        if(d.event==18u) {
+            CHECK(d.recipient==anti_id);
+            ++anti_calls;
+        }
+    });
+    const auto phase_id=subscribed.add(ModuleSpec{"R436-Observed-Phase",0,
+        {{16,30},{17,20},{13,0}},true});
+    anti_id=subscribed.add(ModuleSpec{"Anti Debuff",2,{{18,0}},true});
+    CHECK(phase_id!=anti_id && anti_id==1);
+    CHECK((subscribed.handlers(18)==std::vector<std::size_t>{anti_id}));
+    CHECK((subscribed.handlers(16)==std::vector<std::size_t>{phase_id}));
+    CHECK(subscribed.dispatch(16) && subscribed.dispatch(17));
+    CHECK(subscribed.dispatch(18) && anti_calls==1);
+    CHECK(subscribed.request(anti_id,false) && subscribed.apply(true,true));
+    CHECK(subscribed.handlers(18).empty());
+    CHECK(subscribed.dispatch(18) && anti_calls==1);
+    CHECK(subscribed.request(anti_id,true) && subscribed.apply(true,true));
+    CHECK((subscribed.handlers(18)==std::vector<std::size_t>{anti_id}));
+    CHECK(subscribed.dispatch(18) && anti_calls==2);
+    subscribed.stop();
+    CHECK(!subscribed.dispatch(18) && anti_calls==2);
+    std::cout<<"R439_DISTINCT_NATIVE_ANTI_DEBUFF_EVENT18_SUBSCRIPTION_PASS\n";
     std::cout<<"R438_NATIVE_EVENT18_ONE_SHOT_LEDGER_PASS\n";
     std::cout<<"R436_SPLIT_WORLD_UPDATE_NATIVE_OWNER_GATES_PASS\n";
     std::cout<<"R434_WORLD_TICK_PHASE_OWNER_GENERATION_AND_BRANCH_PASS\n";
