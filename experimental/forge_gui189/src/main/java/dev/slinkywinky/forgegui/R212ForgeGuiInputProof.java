@@ -554,6 +554,25 @@ public final class R212ForgeGuiInputProof {
             r416Source=new SourceRuntimePreview();
             r416Handoff=new NativeAntiDebuffFieldBridge(shared);
             shared.setAntiDebuffSettings(true,true);
+            if(r438Enabled()) {
+                // Source of truth is the JNI owner's ACK, not GUI paint.
+                R435RunTickAgent.syncAntiDebuffSelection(
+                    mc,before.requestedEnabled);
+                boolean duplicateSyncDenied=false;
+                try {
+                    R435RunTickAgent.syncAntiDebuffSelection(
+                        mc,before.requestedEnabled);
+                }catch(IllegalStateException expected) {
+                    duplicateSyncDenied=expected.getMessage()!=null &&
+                        expected.getMessage().contains(
+                            "R441 stale or unpaired native selection admission");
+                }
+                if(!duplicateSyncDenied)
+                    throw new IllegalStateException(
+                        "R441 duplicate native selection was accepted");
+                System.out.println(
+                    "R441_DUPLICATE_NATIVE_GUI_SYNC_DENIED_PASS");
+            }
             r416Seed(mc,100,0.625F,0.375F);
             if(Boolean.getBoolean("slinkywinky.r437Event18FieldGate")
                     && !r438Enabled()) {
@@ -705,6 +724,32 @@ public final class R212ForgeGuiInputProof {
                 if(shared.moduleState(SprintObservationProbe.ANTI_DEBUFF)
                         .requestedEnabled)
                     throw new IllegalStateException("R416 native disable rejected");
+                if(r438Enabled()) {
+                    final SprintObservationProbe.ControlState off=
+                        shared.moduleState(SprintObservationProbe.ANTI_DEBUFF);
+                    R435RunTickAgent.syncAntiDebuffSelection(
+                        mc,off.requestedEnabled);
+                    final int duration=port.blindnessEffectPresent()
+                        ?port.blindnessDuration():-1;
+                    final float portal=port.timeInPortal();
+                    final float previous=port.prevTimeInPortal();
+                    boolean disabledClaimDenied=false;
+                    try {R435RunTickAgent.consumeEvent18ForWorld(mc);}
+                    catch(IllegalStateException expected) {
+                        disabledClaimDenied=expected.getMessage()!=null &&
+                            expected.getMessage().contains(
+                                "R438 native E18 missing, stale, replayed or foreign");
+                    }
+                    if(!disabledClaimDenied ||
+                       duration!=(port.blindnessEffectPresent()
+                           ?port.blindnessDuration():-1) ||
+                       portal!=port.timeInPortal() ||
+                       previous!=port.prevTimeInPortal())
+                        throw new IllegalStateException(
+                            "R441 disabled native subscriber authorized a write");
+                    System.out.println(
+                        "R441_DISABLED_NATIVE_SUBSCRIBER_CLAIM_DENIED_PASS");
+                }
                 r416AssertDeniedUnchanged(port,r416SourceReceipt(),true,
                     "R390 module is not selected");
                 System.out.println("R416_DISABLED_NATIVE_OWNER_DENIED_PASS");
