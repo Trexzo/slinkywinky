@@ -43,6 +43,9 @@ public final class SprintObservationProbe implements AutoCloseable {
     private static native void nativeSetAntiDebuffSettings(
         long handle, boolean blindness, boolean nausea);
     private static native long[] nativeAntiDebuffSettings(long handle);
+    // R450: one native lock and one first-party owner snapshot across all
+    // four module bits plus both Effects settings, not five JNI reads.
+    private static native long[] nativeExpandedOwnerEffects(long handle);
 
     public static final class Decision {
         public final boolean admitted, worldReady, sessionTransition;
@@ -244,16 +247,68 @@ public final class SprintObservationProbe implements AutoCloseable {
         return result;
     }
 
-    // R389: copy-only native acknowledgement, not preview UI state.
-    public synchronized ControlState[] expandedModuleStates() {
+    // R450: immutable owner-coherent four-module + native settings state.
+    // The JNI snapshot is one locked read on the actual native owner
+    // thread. This is not a GUI authority or an original event-hook proof.
+    public static final class ExpandedOwnerEffectsSnapshot {
+        public final long generation;
+        public final int requestedMask,activeMask,settingsOverrideMask;
+        public final boolean antiDebuffOverridden,blindness,nausea;
+        private final ControlState[] states;
+
+        private ExpandedOwnerEffectsSnapshot(long[] values) {
+            if(values==null || values.length!=8 || values[0]!=1 ||
+               values[1]<0 || values[2]<0 || values[2]>15 ||
+               values[3]<0 || values[3]>15 ||
+               values[4]<0 || values[4]>15 ||
+               (values[3]&~values[2])!=0 ||
+               (values[5]!=0 && values[5]!=1) ||
+               (values[6]!=0 && values[6]!=1) ||
+               (values[7]!=0 && values[7]!=1) ||
+               ((values[4]&8)!=0)!=(values[5]==1) ||
+               (values[5]==0 && (values[6]!=0 || values[7]!=0)))
+                throw new IllegalStateException(
+                    "R450 malformed atomic native owner/effects snapshot");
+            generation=values[1];
+            requestedMask=(int)values[2];
+            activeMask=(int)values[3];
+            settingsOverrideMask=(int)values[4];
+            antiDebuffOverridden=values[5]==1;
+            blindness=values[6]==1;
+            nausea=values[7]==1;
+            final String[] names=expandedControlledModuleNames();
+            states=new ControlState[names.length];
+            for(int i=0;i<states.length;++i) {
+                final int bit=1<<i;
+                states[i]=new ControlState(new long[]{
+                    1L,
+                    (requestedMask&bit)!=0 ? 1L:0L,
+                    (activeMask&bit)!=0 ? 1L:0L,
+                    (settingsOverrideMask&bit)!=0 ? 1L:0L,
+                    generation},names[i]);
+            }
+        }
+        public ControlState[] moduleStates() {
+            return states.clone();
+        }
+        public AntiDebuffSettingsSnapshot antiDebuffSettings() {
+            return new AntiDebuffSettingsSnapshot(new long[]{
+                1L,antiDebuffOverridden?1L:0L,
+                blindness?1L:0L,nausea?1L:0L,generation});
+        }
+    }
+
+    public synchronized ExpandedOwnerEffectsSnapshot expandedOwnerEffectsSnapshot() {
         assertOwner();
         assertOpen();
-        String[] names = expandedControlledModuleNames();
-        ControlState[] states = new ControlState[names.length];
-        for (int i = 0; i < names.length; ++i)
-            states[i] = new ControlState(
-                nativeModuleControlState(handle, names[i]), names[i]);
-        return states;
+        return new ExpandedOwnerEffectsSnapshot(
+            nativeExpandedOwnerEffects(handle));
+    }
+
+    // R389 compatibility: same four canonical names and ControlState ABI.
+    // R450 tightens it to one JNI snapshot instead of four timed reads.
+    public synchronized ControlState[] expandedModuleStates() {
+        return expandedOwnerEffectsSnapshot().moduleStates();
     }
 
     /** R443: immutable JNI owner state; GUI preview flags are not authority. */
