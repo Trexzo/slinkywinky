@@ -437,6 +437,12 @@ int main() {
                 env,nullptr,W,H,nauseaPoint[0],nauseaPoint[1],62001L));
         const std::array<jlong,7> expectedNausea{{2,1,1,1,1,1,0}};
         CHECK(nauseaCandidate==expectedNausea);
+        // R453: a held Effects click exceeding the shared 1500 ms
+        // physical-gesture limit cannot request an owner settings edit.
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectMouseDown(
+            env,nullptr,W,H,blindPoint[0],blindPoint[1],70000L)==JNI_TRUE);
+        CHECK(!Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectMouseUp(
+            env,nullptr,W,H,blindPoint[0],blindPoint[1],71501L));
         const auto unmodifiedOwnerCopy=jvm.read<6>(
             Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectsView(
                 env,nullptr));
@@ -445,7 +451,7 @@ int main() {
         CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeCloseWorld(
             env,nullptr)==JNI_TRUE);
         std::cout<<"R453_WGL_PAIRED_ORIGINAL_EFFECTS_SOURCE_CANDIDATE_PASS "
-                 <<"options=2 orphan=DENIED setting_owner_writes=0\\n";
+                 <<"options=2 orphan=DENIED long_hold=DENIED setting_owner_writes=0\\n";
         std::cout<<"R451_WORLD_WGL_REAL_JNI_READONLY_EFFECTS_PASS "
                  <<"settings_writes=0 stale_source=DENIED reload=VERIFIED\\n";
         std::cout<<"R406_WGL_REAL_JNI_FOUR_NATIVE_SWITCH_ROUNDTRIP_PASS"
