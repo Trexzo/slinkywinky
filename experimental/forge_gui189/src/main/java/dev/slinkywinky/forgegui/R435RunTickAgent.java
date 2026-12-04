@@ -33,6 +33,7 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
     private static volatile boolean r436Enabled;
     private static volatile boolean r438Enabled;
     private static Boolean r441NativeSelected;
+    private static Boolean r442StagedEnabled;
     private static boolean r436ForwardedOnce;
     private static Thread r436OwnerThread;
     private static Object r436Client,r436World;
@@ -40,7 +41,8 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
     // R437: no game field action can reuse a previously consumed E18 token.
     private static long r437ConsumedEvent18Tick;
     private static boolean r436Inside,r436Closed,r436SuppressionLogged;
-    private static native long[] nativeBeginWorldUpdate(long gen,long tick);
+    private static native long[] nativeBeginWorldUpdate(
+        long gen,long tick,boolean initialEnabled,boolean ownerStaged);
     private static native long[] nativeCompleteWorldUpdate(long gen,long tick);
     private static native long[] nativeRetireWorld(long gen,long tick);
     private static native long[] nativeClaimEvent18(long gen,long tick);
@@ -100,6 +102,64 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
         }
     }
 
+    /**
+     * R442: the already acknowledged title-screen GUI native owner
+     * registers the initial E18 selection BEFORE world event dispatch.
+     * This is still CI-only first-party instrumentation.
+     */
+    public static synchronized void stageAntiDebuffSelection(
+            Object minecraft,boolean selected) {
+        if(!r436Enabled) {
+            if(!"1".equals(System.getenv("SLINKYWINKY_R438_NATIVE_FIELD_TEST")))
+                throw new IllegalStateException("R442 preworld admission not enabled");
+            try {
+                Class<?> system=Class.forName(
+                    "dev.slinkywinky.forgegui.R435RunTickAgent",true,
+                    ClassLoader.getSystemClassLoader());
+                if(system==R435RunTickAgent.class)
+                    throw new IllegalStateException("R442 system agent absent");
+                Method accepted=system.getMethod(
+                    "stageAntiDebuffSelection",Object.class,Boolean.TYPE);
+                accepted.invoke(null,minecraft,Boolean.valueOf(selected));
+                return;
+            }catch(ReflectiveOperationException rejected) {
+                final Throwable cause=rejected.getCause();
+                if(cause instanceof IllegalStateException)
+                    throw (IllegalStateException)cause;
+                throw new IllegalStateException(
+                    "R442 preworld GUI owner forwarding denied",
+                    cause==null?rejected:cause);
+            }
+        }
+        if(!r438Enabled || minecraft==null || r436Closed || r436Inside ||
+           r436World!=null || r442StagedEnabled!=null ||
+           (r436OwnerThread!=null &&
+               (Thread.currentThread()!=r436OwnerThread ||
+                minecraft!=r436Client)))
+            throw new IllegalStateException(
+                "R442 duplicate or foreign preworld GUI selection");
+        try {
+            Method check=minecraft.getClass().getMethod(
+                "isCallingFromMinecraftThread");
+            Field world=minecraft.getClass().getField("theWorld");
+            if(!Boolean.TRUE.equals(check.invoke(minecraft)) ||
+               world.get(minecraft)!=null)
+                throw new IllegalStateException(
+                    "R442 source GUI selection was not on the title thread");
+        }catch(ReflectiveOperationException rejected) {
+            throw new IllegalStateException(
+                "R442 unable to authenticate preworld Minecraft owner",
+                rejected);
+        }
+        r436OwnerThread=Thread.currentThread();
+        r436Client=minecraft;
+        r442StagedEnabled=Boolean.valueOf(selected);
+        r441NativeSelected=Boolean.valueOf(selected);
+        System.out.println("R442_PREWORLD_GUI_SELECTION_STAGED_PASS enabled="+
+            selected+" native_event18_initial="+selected+
+            " original_callback=UNVERIFIED");
+    }
+
     /** Called directly from the bytecode before the real invokevirtual. */
     public static synchronized void beforeWorldUpdate(Object minecraft) {
         if(!r436Enabled) {
@@ -127,8 +187,13 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
             // A new world must not inherit the previous JNI lease.
             throw new IllegalStateException("R436 unexpected unretired world transition");
         }
+        if(r438Enabled && r442StagedEnabled==null)
+            throw new IllegalStateException(
+                "R442 missing GUI owner selection before event18");
         ++r436Tick;
-        long[] pre=nativeBeginWorldUpdate(r436Generation,r436Tick);
+        long[] pre=nativeBeginWorldUpdate(r436Generation,r436Tick,
+            !r438Enabled || Boolean.TRUE.equals(r442StagedEnabled),
+            r438Enabled && r442StagedEnabled!=null);
         if(pre==null || pre.length!=5 || pre[0]!=r436Generation ||
            pre[1]!=r436Tick || pre[2]!=16L || pre[3]!=17L ||
            pre[4]!=2L)
@@ -303,6 +368,7 @@ public final class R435RunTickAgent implements ClassFileTransformer, Opcodes {
         r436Closed=true;
         r436World=null;
         r441NativeSelected=null;
+        r442StagedEnabled=null;
         System.out.println("R436_NATIVE_WORLD_PHASE_RETIRED gen="+
                            r436Generation+" ticks="+r436Completed+
                            " native_owner=closed");
