@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""R438: a C++ one-shot E18 claim admits the positive world field action.
+
+First-party CI callback, NOT the original Slinky native injector.
+"""
+import argparse
+from pathlib import Path
+import re
+import verify_r436_real_world_phase as r436
+import verify_r435_world_callsite as r435
+CXX="R438_CXX_NATIVE_EVENT18_CLAIMED"
+JAVA="R437_FIRST_PARTY_NATIVE_EVENT18_CONSUMED"
+DIRECT="R438_NATIVE_OWNER_DIRECT_FIELD_ACTION_PASS"
+WRITE="R416_SAME_JNI_OWNER_REAL_FIELDS_PASS"
+CPP_REPLAY="R438_CXX_DUPLICATE_EVENT18_DENIED_PASS"
+BRIDGE_REPLAY="R438_REPLAYED_NATIVE_PHASE_RECEIPT_DENIED_PASS"
+UNPERMITTED="R438_UNPERMITTED_NATIVE_PHASE_ACTION_DENIED_PASS"
+LEGACY_NEG="R416_DISABLED_NATIVE_OWNER_DENIED_PASS"
+SHUTDOWN="R416_GUI_TO_REAL_WORLD_CLEAN_SHUTDOWN_PASS"
+EXPECT={
+ CXX:r"R438_CXX_NATIVE_EVENT18_CLAIMED gen=(\d+) tick=(\d+) one_shot=true original_hook=UNVERIFIED$",
+ JAVA:r"R437_FIRST_PARTY_NATIVE_EVENT18_CONSUMED gen=(\d+) tick=(\d+) original_hook=UNVERIFIED$",
+ DIRECT:r"R438_NATIVE_OWNER_DIRECT_FIELD_ACTION_PASS gen=(\d+) tick=(\d+) synthetic_source=NOT_REQUIRED original_hook=UNVERIFIED$",
+ WRITE:r"R416_SAME_JNI_OWNER_REAL_FIELDS_PASS gui_id=1 native_generation=1 event18=FIRST_PARTY_NATIVE original_event18=UNVERIFIED blindness=0 portal=0 previous_portal=0$",
+ CPP_REPLAY:r"R438_CXX_DUPLICATE_EVENT18_DENIED_PASS fields_unchanged=true$",
+ BRIDGE_REPLAY:r"R438_REPLAYED_NATIVE_PHASE_RECEIPT_DENIED_PASS$",
+ UNPERMITTED:r"R438_UNPERMITTED_NATIVE_PHASE_ACTION_DENIED_PASS$",
+}
+def validate(log):
+    r436.validate(log)
+    if "R437_REAL_CALLSITE_EVENT18_EXTRA_FIELD_GATE_PASS" in log:
+        raise ValueError("R438 unexpectedly used the legacy R437 positive path")
+    if "R416_REPLAYED_SOURCE_RECEIPT_DENIED_PASS" in log:
+        raise ValueError("R438 attempted legacy synthetic replay acceptance")
+    for marker in list(EXPECT)+(LEGACY_NEG,):
+        if log.count(marker)!=1:
+            raise ValueError("R438 missing/duplicate native field evidence "+marker)
+    for marker,pattern in EXPECT.items():
+        line=next(x for x in log.splitlines() if marker in x)
+        if "[Client thread/INFO]" not in line or not re.search(pattern,line.strip()):
+            raise ValueError("R438 invalid origin/source/receipt "+marker)
+        if marker in (CXX,JAVA):
+            if "[dev.slinkywinky.forgegui.R435RunTickAgent:" not in line:
+                raise ValueError("R438 native source not system javaagent")
+        else:
+            if "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:" not in line:
+                raise ValueError("R438 field admission not GUI JNI world owner")
+    cxx=re.search(EXPECT[CXX],next(x for x in log.splitlines() if CXX in x)).groups()
+    java=re.search(EXPECT[JAVA],next(x for x in log.splitlines() if JAVA in x)).groups()
+    direct=re.search(EXPECT[DIRECT],next(x for x in log.splitlines() if DIRECT in x)).groups()
+    if cxx!=java or cxx!=direct or cxx!=("1","1"):
+        raise ValueError("R438 cross-layer native generation/tick mismatch")
+    if not (log.index("R436_NATIVE_WORLD_POST gen=1 tick=1 events=18")<
+            log.index(r435.WORLD)<log.index(CXX)<log.index(JAVA)<
+            log.index(DIRECT)<log.index(WRITE)<log.index(CPP_REPLAY)<
+            log.index(BRIDGE_REPLAY)<log.index(UNPERMITTED)<
+            log.index(LEGACY_NEG)<log.index(SHUTDOWN)):
+        raise ValueError("R438 JNI claim, replay and owner-phase order")
+    if "original_injector=NOT_TESTED" not in log or (
+            "original_event18=SIMULATED" not in log):
+        raise ValueError("R438 original-client provenance incorrectly elevated")
+    return "R438_REAL_NATIVE_CXX_EVENT18_FIELD_ACTION_PASS gen=1 tick=1 replay=DENIED source=FIRST_PARTY_NATIVE"
+
+def fixture():
+    src=r436.fixture()
+    base="[16:53:15] [Client thread/INFO]: "
+    a=lambda marker:base+"[dev.slinkywinky.forgegui.R435RunTickAgent:consumeEvent18ForWorld:190]: "+marker
+    b=lambda marker:base+"[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r416WorldTick:620]: "+marker
+    claim=[
+        a(CXX+" gen=1 tick=1 one_shot=true original_hook=UNVERIFIED"),
+        a(JAVA+" gen=1 tick=1 original_hook=UNVERIFIED"),
+        b(DIRECT+" gen=1 tick=1 synthetic_source=NOT_REQUIRED original_hook=UNVERIFIED"),
+        b(WRITE+" gui_id=1 native_generation=1 event18=FIRST_PARTY_NATIVE original_event18=UNVERIFIED blindness=0 portal=0 previous_portal=0"),
+        b(CPP_REPLAY+" fields_unchanged=true")
+    ]
+    if src.count(r435.ACTION)!=1:raise AssertionError("R438 fixture missing R416 field pass")
+    action_line=next(x for x in src.splitlines() if r435.ACTION in x)
+    src=src.replace(action_line,"\n".join(claim),1)
+    if src.count(r436.RETIRE)!=1:raise AssertionError("R438 fixture missing retirement")
+    shutdown_line=next(x for x in src.splitlines() if SHUTDOWN in x)
+    src=src.replace(shutdown_line,"\n".join([
+        b(BRIDGE_REPLAY),b(UNPERMITTED),
+        b(LEGACY_NEG),shutdown_line
+    ]),1)
+    return src
+
+def selftest():
+    ok=fixture()
+    assert validate(ok).startswith("R438_REAL_NATIVE_CXX_EVENT18_FIELD_ACTION_PASS")
+    negatives=[
+        ok.replace(CXX,"ABSENT",1),ok.replace(JAVA,"ABSENT",1),
+        ok.replace(DIRECT,"ABSENT",1),ok.replace(WRITE,"ABSENT",1),
+        ok.replace(CPP_REPLAY,"ABSENT",1),ok.replace(BRIDGE_REPLAY,"ABSENT",1),
+        ok.replace(UNPERMITTED,"ABSENT",1),
+        ok.replace(CXX,CXX+"\n"+CXX,1),
+        ok.replace("one_shot=true","one_shot=false",1),
+        ok.replace("synthetic_source=NOT_REQUIRED","synthetic_source=REQUIRED",1),
+        ok.replace("event18=FIRST_PARTY_NATIVE","event18=SIMULATED",1),
+        ok.replace("gen=1 tick=1 synthetic_source=",
+                   "gen=1 tick=2 synthetic_source=",1),
+        ok.replace("gen=1 tick=1 one_shot=",
+                   "gen=2 tick=1 one_shot=",1),
+        ok.replace("original_hook=UNVERIFIED","original_hook=VERIFIED",1),
+        ok.replace("fields_unchanged=true","fields_unchanged=false",1),
+        ok.replace("original_injector=NOT_TESTED","original_injector=VERIFIED",1),
+        ok.replace("R436_NATIVE_WORLD_POST gen=1 tick=1 events=18",
+                   "R436_NATIVE_WORLD_POST gen=1 tick=2 events=18",1),
+        ok.replace("[Client thread/INFO]: [dev.slinkywinky.forgegui.R435RunTickAgent:consume",
+                   "[Worker thread/INFO]: [dev.slinkywinky.forgegui.R435RunTickAgent:consume",1),
+        ok.replace("R212ForgeGuiInputProof:r416WorldTick:620",
+                   "ForgedWorldOwner:r416WorldTick:620",1),
+        ok.replace("BUILD SUCCESSFUL","BUILD FAILED",1),
+        ok.replace(SHUTDOWN,"SHUTDOWN_ABSENT",1)
+    ]
+    for n,forged in enumerate(negatives):
+        try:validate(forged)
+        except ValueError:continue
+        raise AssertionError("R438 forged native admission accepted "+str(n))
+    print("R438_NATIVE_FIELD_%d_NEGATIVE_CONTROLS_PASS"%len(negatives))
+if __name__=="__main__":
+    cli=argparse.ArgumentParser()
+    args=cli.add_mutually_exclusive_group(required=True)
+    args.add_argument("--selftest",action="store_true")
+    args.add_argument("--log",type=Path)
+    opt=cli.parse_args()
+    if opt.selftest:selftest()
+    else:print(validate(opt.log.read_text(encoding="utf-8",errors="replace")))
