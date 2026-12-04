@@ -422,7 +422,8 @@ int main() {
         const auto blindCandidate=jvm.read<7>(
             Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectMouseUp(
                 env,nullptr,W,H,blindPoint[0],blindPoint[1],60001L));
-        CHECK(blindCandidate==std::array<jlong,7>{{2,1,1,0,1,1,0}});
+        const std::array<jlong,7> expectedBlind{{2,1,1,0,1,1,0}};
+        CHECK(blindCandidate==expectedBlind);
         CHECK(!Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectMouseUp(
             env,nullptr,W,H,blindPoint[0],blindPoint[1],60002L));
         CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectMouseDown(
@@ -434,11 +435,13 @@ int main() {
         const auto nauseaCandidate=jvm.read<7>(
             Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectMouseUp(
                 env,nullptr,W,H,nauseaPoint[0],nauseaPoint[1],62001L));
-        CHECK(nauseaCandidate==std::array<jlong,7>{{2,1,1,1,1,1,0}});
+        const std::array<jlong,7> expectedNausea{{2,1,1,1,1,1,0}};
+        CHECK(nauseaCandidate==expectedNausea);
         const auto unmodifiedOwnerCopy=jvm.read<6>(
             Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectsView(
                 env,nullptr));
-        CHECK(unmodifiedOwnerCopy==std::array<jlong,6>{{2,1,1,1,1,1}});
+        const std::array<jlong,6> expectedUnmodified{{2,1,1,1,1,1}};
+        CHECK(unmodifiedOwnerCopy==expectedUnmodified);
         CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeCloseWorld(
             env,nullptr)==JNI_TRUE);
         std::cout<<"R453_WGL_PAIRED_ORIGINAL_EFFECTS_SOURCE_CANDIDATE_PASS "
