@@ -15,6 +15,7 @@ OWNER="dev.slinkywinky.forgegui.R435RunTickAgent"
 PRE_RE=re.compile(r"R436_NATIVE_WORLD_PRE gen=(\d+) tick=(\d+) events=16,17 callbacks=2$")
 POST_RE=re.compile(r"R436_NATIVE_WORLD_POST gen=(\d+) tick=(\d+) events=18 skip13=1 callbacks=(2|3)$")
 SYNC_RE=re.compile(r"R441_NATIVE_GUI_SELECTION_SYNC_PASS gen=(\d+) tick=(\d+) enabled=(true|false) subscribers=([01]) original_owner=UNVERIFIED$")
+PREWORLD_RE=re.compile(r"R442_PREWORLD_GUI_SELECTION_STAGED_PASS enabled=(true|false) native_event18_initial=(true|false) original_callback=UNVERIFIED$")
 RETIRE_RE=re.compile(r"R436_NATIVE_WORLD_PHASE_RETIRED gen=(\d+) ticks=(\d+) native_owner=closed$")
 
 def validate(log):
@@ -58,6 +59,16 @@ def validate(log):
         sync_lines=[line for line in earlier.splitlines()
                     if "R441_NATIVE_GUI_SELECTION_SYNC_PASS" in line]
         selected=True
+        stages=[line for line in earlier.splitlines()
+                if "R442_PREWORLD_GUI_SELECTION_STAGED_PASS" in line]
+        if stages:
+            staged=PREWORLD_RE.search(stages[-1])
+            if (len(stages)!=1 or not staged or
+                staged.group(1)!=staged.group(2) or
+                ORIGIN not in stages[-1] or
+                "["+OWNER+":stageAntiDebuffSelection:" not in stages[-1]):
+                raise ValueError("R442 preworld selection provenance mismatch")
+            selected=staged.group(1)=="true"
         if sync_lines:
             last_sync=sync_lines[-1]
             found=SYNC_RE.search(last_sync)
@@ -92,15 +103,23 @@ def validate(log):
         raise ValueError("R436 stale or extra native dispatch after retirement")
     return "R436_REAL_MINECRAFT_NATIVE_EVENT_PHASES_PASS ticks="+str(len(native_pre))
 
-def fixture(extra_ticks=2,disable_before_last=False):
+def fixture(extra_ticks=2,disable_before_last=False,
+            preworld_disabled=False):
     mc=lambda v:"[16:53:15] [Client thread/INFO]: [net.minecraft.client.Minecraft:runTick:2089]: "+v
     bridge=lambda v:"[16:53:15] [Client thread/INFO]: ["+OWNER+":beforeWorldUpdate:88]: "+v
     lines=[LOAD,r435.AGENT,r435.WOVEN]
+    if preworld_disabled:
+        lines.append("[16:53:15] [Client thread/INFO]: ["+
+                     OWNER+":stageAntiDebuffSelection:166]: "+
+                     "R442_PREWORLD_GUI_SELECTION_STAGED_PASS "+
+                     "enabled=false native_event18_initial=false "+
+                     "original_callback=UNVERIFIED")
     for i in range(1,5):
         lines.extend([mc(r435.PRE),
                       bridge(PRE+"1 tick="+str(i)+" events=16,17 callbacks=2"),
                       bridge(POST+"1 tick="+str(i)+" events=18 skip13=1 callbacks="+
-                             ("2" if disable_before_last and i==4 else "3")),
+                             ("2" if preworld_disabled or
+                                   (disable_before_last and i==4) else "3")),
                       mc(r435.POST)])
         if i==1:lines.extend([r435.WORLD,r435.ACTION])
         if disable_before_last and i==3:
@@ -123,7 +142,15 @@ def selftest():
         assert validate(fixture(extra_ticks)).endswith("ticks=4")
     disabled=fixture(disable_before_last=True)
     assert validate(disabled).endswith("ticks=4")
+    cold=fixture(preworld_disabled=True)
+    assert validate(cold).endswith("ticks=4")
     forged=[
+      cold.replace("native_event18_initial=false",
+                   "native_event18_initial=true",1),
+      cold.replace("R435RunTickAgent:stageAntiDebuffSelection:",
+                   "ForeignAgent:stageAntiDebuffSelection:",1),
+      cold.replace("tick=1 events=18 skip13=1 callbacks=2",
+                   "tick=1 events=18 skip13=1 callbacks=3",1),
       disabled.replace("enabled=false subscribers=0",
                        "enabled=true subscribers=1",1),
       disabled.replace("tick=4 events=18 skip13=1 callbacks=2",
