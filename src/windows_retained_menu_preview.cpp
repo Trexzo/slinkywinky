@@ -130,6 +130,7 @@ void WglRetainedMenuPreview::invalidate_painted_input() noexcept {
     // Caller must already own the pinned render thread. A foreign thread
     // cannot revoke this instance's legitimate painted snapshot.
     pointer_gesture_.cancel();
+    held_native_settings_pointer_mode_.reset();
     menu_.cancel_numeric_drag_preview();
     last_drawn_frame_.reset();
     menu_.set_numeric_hover(std::nullopt);
@@ -783,6 +784,7 @@ bool WglRetainedMenuPreview::pointer_impl(
         return false;
     }
     if(phase==RetainedPointerPhase::Cancel) {
+        held_native_settings_pointer_mode_.reset();
         menu_.cancel_numeric_drag_preview();
         return pointer_gesture_.cancel();
     }
@@ -807,6 +809,15 @@ bool WglRetainedMenuPreview::pointer_impl(
        phase!=RetainedPointerPhase::Up) {
         pointer_gesture_.cancel();
         menu_.cancel_numeric_drag_preview();
+        return false;
+    }
+    // R449: an input edge may not be transferred from preview-only to
+    // native settings, nor vice versa, after the physical button is down.
+    // The WGL frame and gesture are revoked on any mixed-mode release.
+    if(phase!=RetainedPointerPhase::Down &&
+       held_native_settings_pointer_mode_ &&
+       *held_native_settings_pointer_mode_!=(settings_handoff!=nullptr)) {
+        invalidate_painted_input();
         return false;
     }
     const auto& frame=*last_drawn_frame_;
@@ -836,10 +847,12 @@ bool WglRetainedMenuPreview::pointer_impl(
         return true;
     };
     if(phase==RetainedPointerPhase::Down) {
+        held_native_settings_pointer_mode_.reset();
         if(!pointer_gesture_.press(frame,mode,x,y,monotonic_ms,true)) {
             menu_.cancel_numeric_drag_preview();
             return false;
         }
+        held_native_settings_pointer_mode_=settings_handoff!=nullptr;
         // R224: establish a render-only preview for the source-identified
         // numeric widget. The actual profile and module state remain
         // unchanged until a verified Up.
@@ -882,6 +895,7 @@ bool WglRetainedMenuPreview::pointer_impl(
     }
     const auto hit=pointer_gesture_.release(
         frame,mode,x,y,monotonic_ms,true);
+    held_native_settings_pointer_mode_.reset();
     if(!hit) {
         menu_.cancel_numeric_drag_preview();
         return false;
