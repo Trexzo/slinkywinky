@@ -138,7 +138,8 @@ public:
            !menu.expanded(released.catalog_index))
             return false;
         const auto setting=anti_debuff_source_boolean(released.control_index);
-        const auto current=source.latest(),flags=settings.latest();
+        const auto current=source.latest();
+        const auto flags=settings.latest();
         if(!setting || !current || !flags ||
            !flags->overridden ||
            flags->source_sequence!=expected_source_sequence ||
@@ -184,7 +185,8 @@ public:
     std::optional<GuiAntiDebuffSettingsRequest> take_on_owner_if_current(
             const ModuleArrayListFeed& source,
             const AntiDebuffGuiSettingsFeed& settings) {
-        const auto current=source.latest(),flags=settings.latest();
+        const auto current=source.latest();
+        const auto flags=settings.latest();
         std::lock_guard<std::mutex> guard(mutex_);
         if(phase_!=GuiModuleControlPhase::Pending || !pending_)return std::nullopt;
         if(module_owner_!=std::thread::id{} &&
@@ -208,7 +210,8 @@ public:
     bool acknowledge_on_owner(std::uint64_t request_id,
             const ModuleArrayListFeed& source,
             const AntiDebuffGuiSettingsFeed& settings) {
-        const auto now=source.latest(),flags=settings.latest();
+        const auto now=source.latest();
+        const auto flags=settings.latest();
         std::lock_guard<std::mutex> guard(mutex_);
         if(module_owner_!=std::this_thread::get_id() ||
            phase_!=GuiModuleControlPhase::Dispatched || !pending_ ||
@@ -304,7 +307,8 @@ inline bool apply_anti_debuff_settings_paint_receipt(
         MenuRenderFrame& frame,const ModuleArrayListFeed& modules,
         const AntiDebuffGuiSettingsFeed& settings,
         std::uint64_t expected_source_sequence) {
-    const auto source=modules.latest(),flags=settings.latest();
+    const auto source=modules.latest();
+    const auto flags=settings.latest();
     if(frame.is_placeholder || frame.tab!=MenuTab::Visual ||
        !source || !flags || !flags->overridden ||
        flags->source_sequence!=expected_source_sequence ||
