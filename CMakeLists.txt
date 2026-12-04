@@ -676,6 +676,20 @@ if(BUILD_TESTING)
     PRIVATE cxx_std_17)
   add_test(NAME r413_combined_legacy_three_plus_three_abi
     COMMAND slinkywinky_r413_combined_owner_abi_tests)
+  # R450: the Java8 JNI transport must snapshot four native modules
+  # and both Anti Debuff settings under the SAME C++ owner read. Always-on
+  # CTest does not depend on the JVM or Windows graphics.
+  add_executable(slinkywinky_r450_atomic_owner_effects_tests
+    tests/test_r450_atomic_expanded_owner_effects.cpp)
+  target_include_directories(slinkywinky_r450_atomic_owner_effects_tests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include")
+  target_link_libraries(slinkywinky_r450_atomic_owner_effects_tests PRIVATE
+    slinkywinky_core)
+  target_compile_features(slinkywinky_r450_atomic_owner_effects_tests
+    PRIVATE cxx_std_17)
+  add_test(NAME r450_native_four_owner_effects_atomic_snapshot
+    COMMAND slinkywinky_r450_atomic_owner_effects_tests)
+
   # R446: true four-state R390 native owner plus the three independent
   # offline policy owners share the SOURCE-FOCUSED C++ ClickGUI handoff.
   # Runs on every normal root CMake test build, not only the external PR2
