@@ -28,6 +28,12 @@ JNIEXPORT jboolean JNICALL Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nati
 JNIEXPORT jlongArray JNICALL Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeView(JNIEnv*,jclass);
 JNIEXPORT jboolean JNICALL Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeMouseCancel(JNIEnv*,jclass);
 JNIEXPORT jboolean JNICALL Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeClose(JNIEnv*,jclass);
+JNIEXPORT jboolean JNICALL Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeOpenWorld(JNIEnv*,jclass,jlong,jlong,jint,jint);
+JNIEXPORT jboolean JNICALL Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePaintWorld(JNIEnv*,jclass,jint,jint);
+JNIEXPORT jboolean JNICALL Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePublishWorld(JNIEnv*,jclass,jlong,jlong,jint,jint);
+JNIEXPORT jboolean JNICALL Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePublishWorldEffects(JNIEnv*,jclass,jlong,jlong,jint,jint,jint,jlong,jboolean,jboolean,jboolean);
+JNIEXPORT jlongArray JNICALL Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectsView(JNIEnv*,jclass);
+JNIEXPORT jboolean JNICALL Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeCloseWorld(JNIEnv*,jclass);
 }
 #define CHECK(x) do { if(!(x))throw std::runtime_error("R406: " #x); }while(false)
 namespace {
@@ -302,6 +308,55 @@ int main() {
             env,nullptr)==JNI_TRUE);
         CHECK(!Java_dev_slinkywinky_forgegui_R405NativeFourGl11_nativeView(
             env,nullptr));
+        // R451: exercise the independent R419-world DLL's REAL exported
+        // JNI read-only Effects publication, not just its C++ helpers.
+        // This is a private disposable WGL context/JVM, never a game.
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeOpenWorld(
+            env,nullptr,2L,1L,4,4)==JNI_TRUE);
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePublishWorldEffects(
+            env,nullptr,3L,1L,4,4,8,1L,JNI_TRUE,JNI_TRUE,JNI_FALSE)==JNI_FALSE);
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePublishWorldEffects(
+            env,nullptr,2L,2L,4,4,8,1L,JNI_TRUE,JNI_TRUE,JNI_FALSE)==JNI_FALSE);
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePublishWorldEffects(
+            env,nullptr,2L,1L,5,4,8,1L,JNI_TRUE,JNI_TRUE,JNI_FALSE)==JNI_FALSE);
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePublishWorldEffects(
+            env,nullptr,2L,1L,4,4,0,1L,JNI_TRUE,JNI_TRUE,JNI_FALSE)==JNI_FALSE);
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePublishWorldEffects(
+            env,nullptr,2L,1L,4,4,8,2L,JNI_TRUE,JNI_TRUE,JNI_FALSE)==JNI_FALSE);
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePublishWorldEffects(
+            env,nullptr,2L,1L,4,4,8,1L,JNI_TRUE,JNI_TRUE,JNI_FALSE)==JNI_TRUE);
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePublishWorldEffects(
+            env,nullptr,2L,1L,4,4,8,1L,JNI_TRUE,JNI_TRUE,JNI_FALSE)==JNI_TRUE);
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePublishWorldEffects(
+            env,nullptr,2L,1L,4,4,8,1L,JNI_TRUE,JNI_FALSE,JNI_TRUE)==JNI_FALSE);
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePaintWorld(
+            env,nullptr,W,H)==JNI_TRUE);
+        const auto firstEffects=jvm.read<6>(
+            Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectsView(
+                env,nullptr));
+        CHECK(firstEffects[0]==2L && firstEffects[1]==1L &&
+              firstEffects[2]==1L && firstEffects[3]==1L &&
+              firstEffects[4]==1L && firstEffects[5]==0L);
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePublishWorld(
+            env,nullptr,3L,1L,4,4)==JNI_TRUE);
+        CHECK(!Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectsView(
+            env,nullptr)); // stale source sequence not painted as current
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePublishWorldEffects(
+            env,nullptr,3L,1L,4,4,8,1L,JNI_TRUE,JNI_TRUE,JNI_FALSE)==JNI_FALSE);
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePublishWorldEffects(
+            env,nullptr,3L,1L,4,4,8,2L,JNI_TRUE,JNI_FALSE,JNI_TRUE)==JNI_TRUE);
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePaintWorld(
+            env,nullptr,W,H)==JNI_TRUE);
+        const auto updatedEffects=jvm.read<6>(
+            Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectsView(
+                env,nullptr));
+        CHECK(updatedEffects[0]==3L && updatedEffects[1]==1L &&
+              updatedEffects[2]==2L && updatedEffects[3]==1L &&
+              updatedEffects[4]==0L && updatedEffects[5]==1L);
+        CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeCloseWorld(
+            env,nullptr)==JNI_TRUE);
+        std::cout<<"R451_WORLD_WGL_REAL_JNI_READONLY_EFFECTS_PASS "
+                 <<"settings_writes=0 stale_source=DENIED reload=VERIFIED\\n";
         std::cout<<"R406_WGL_REAL_JNI_FOUR_NATIVE_SWITCH_ROUNDTRIP_PASS"
                  <<" requests=8 names=4 source_epochs=9"
                  <<" mismatch_release_denied=1 orphan_up_denied=1"
