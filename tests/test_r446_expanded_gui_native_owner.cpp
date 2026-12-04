@@ -1,0 +1,218 @@
+// R446: the *real* first-party native four-state owner plus the existing
+// three OFFLINE-only policy owners share the candidate C++ menu GUI handoff.
+// No Minecraft hooks, native DLL injection, packets or game-field writes.
+#include "slinkywinky/combined_module_owner_adapter.hpp"
+#include "slinkywinky/module_runtime_roster.hpp"
+#include "slinkywinky/menu_profile.hpp"
+#include "slinkywinky/menu_navigation.hpp"
+#include "slinkywinky/sprint_observation_preview.hpp"
+#include <condition_variable>
+#include <exception>
+#include <iostream>
+#include <mutex>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <vector>
+
+using namespace slinkywinky;
+using namespace slinkywinky::reference_compat;
+#define CHECK(x) do {if(!(x))throw std::runtime_error(\
+    std::string("R446 line ")+std::to_string(__LINE__)+": " #x);}while(false)
+
+static SprintObservedTick observation(
+        std::uint64_t gen,std::uint64_t ms,bool ready,
+        bool event18=false) {
+    SprintObservedTick value{};
+    value.observation.generation=gen;
+    value.observation.time_ms=ms;
+    value.observation.flags=ready?3u:0u;
+    value.update.player_present=ready;
+    value.movement.player_present=ready;
+    if(ready) {
+        value.update.player_sprinting=true;
+        value.movement.speed=0.1f;
+        value.movement.forward=-0.2f;
+        value.movement.strafe=0.1f;
+        if(event18) {
+            value.anti_debuff=AntiDebuffInput{false,false,true};
+            value.anti_debuff_event_authenticated=true;
+        }
+    }
+    return value;
+}
+static const ModuleArrayListState& row(
+        const ModuleArrayListSnapshot& value,const char* canonical) {
+    for(const auto& item:value.modules)
+        if(item.canonical_name==canonical)return item;
+    throw std::runtime_error("R446 native owner source row missing");
+}
+
+static void request_and_ack(SprintObservationPreview& native,
+        RecoveredSourcePolicyOwner& policy,
+        CombinedModuleOwnerAdapter& combined,ModuleArrayListFeed& feed,
+        std::uint64_t source_sequence,bool world_ready,
+        MenuTab tab,const char* canonical,bool target) {
+    std::mutex mutex;
+    std::condition_variable cv;
+    bool pending=false,complete=false;
+    GuiModuleControlHandoff* handoff=nullptr;
+    std::exception_ptr gui_error,owner_error;
+    std::thread gui([&]{
+        try {
+            MenuState menu;
+            MenuProfileBridge profile(menu);
+            MenuNavigation navigation(menu,profile);
+            CHECK(navigation.select_tab(tab));
+            std::size_t steps=0;
+            while((!navigation.visible_focus() ||
+                   std::string(official_module_catalog()[
+                       *navigation.visible_focus()].name)!=canonical) &&
+                  steps++<67u)
+                CHECK(navigation.apply(MenuNavAction::NextRow));
+            CHECK(navigation.visible_focus());
+            CHECK(std::string(official_module_catalog()[
+                *navigation.visible_focus()].name)==canonical);
+            GuiModuleControlHandoff channel;
+            CHECK(channel.request_focused_toggle(
+                menu,navigation,feed,source_sequence));
+            auto requested=channel.view();
+            CHECK(requested.phase==GuiModuleControlPhase::Pending);
+            CHECK(requested.request && requested.request->id==1 &&
+                  requested.request->canonical_name==canonical &&
+                  requested.request->enable==target &&
+                  requested.request->observed_source_sequence==source_sequence);
+            // The preview may diverge; it NEVER authorizes native mutation.
+            CHECK(menu.toggle_preview(*navigation.visible_focus()));
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                handoff=&channel;pending=true;
+            }
+            cv.notify_all();
+            {
+                std::unique_lock<std::mutex> lock(mutex);
+                cv.wait(lock,[&]{return complete;});
+            }
+            const auto response=channel.view();
+            CHECK(response.phase==GuiModuleControlPhase::Acknowledged &&
+                  response.last_confirmed_active==(target&&world_ready));
+        }catch(...) {
+            gui_error=std::current_exception();
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                pending=true;
+            }
+            cv.notify_all();
+        }
+    });
+    {
+        std::unique_lock<std::mutex> lock(mutex);
+        cv.wait(lock,[&]{return pending;});
+    }
+    if(!gui_error) {
+        try {
+            CHECK(handoff);
+            CHECK(combined.apply_expanded_request_on_owner(
+                native,policy,*handoff,feed,source_sequence+1u,world_ready));
+            const auto value=feed.latest();
+            CHECK(value && value->source_sequence==source_sequence+1u &&
+                  value->modules.size()==7u);
+            const auto& targetRow=row(*value,canonical);
+            CHECK(targetRow.requested_enabled==target);
+            CHECK(targetRow.active_in_world==(target&&world_ready));
+            const auto report=make_module_runtime_roster(*value);
+            CHECK(report && report->source_reported==7u &&
+                  report->native_owner_reports==4u &&
+                  report->offline_policy_reports==3u);
+        }catch(...){owner_error=std::current_exception();}
+    }
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        complete=true;
+    }
+    cv.notify_all();
+    gui.join();
+    if(gui_error)std::rethrow_exception(gui_error);
+    if(owner_error)std::rethrow_exception(owner_error);
+}
+int main() {
+    SprintObservationPreview native;
+    RecoveredSourcePolicyOwner policy;
+    CombinedModuleOwnerAdapter combined;
+    ModuleArrayListFeed feed;
+    CHECK(native.observe(observation(40,1000,true)).admitted);
+    CHECK(policy.transition(40,true));
+    CHECK(combined.publish_expanded_on_owner(native,policy,feed,100,true));
+    auto snapshot=feed.latest();
+    CHECK(snapshot && snapshot->modules.size()==7u &&
+          !row(*snapshot,"Anti Debuff").requested_enabled &&
+          row(*snapshot,"Sprint").requested_enabled);
+    auto roster=make_module_runtime_roster(*snapshot);
+    CHECK(roster && roster->source_reported==7u &&
+          roster->native_registered==66u &&
+          roster->native_owner_reports==4u &&
+          roster->offline_policy_reports==3u);
+    std::cout<<"R446_FOUR_NATIVE_PLUS_THREE_OFFLINE_FEED_PASS\n";
+
+    std::uint64_t sequence=100;
+    request_and_ack(native,policy,combined,feed,sequence++,true,
+                    MenuTab::Visual,"Anti Debuff",true);
+    CHECK(native.control_state("Anti Debuff")->active_in_world);
+    CHECK(native.configure_anti_debuff(true,false));
+    auto value=native.observe(observation(40,1001,true,true));
+    CHECK(value.admitted && value.anti_debuff &&
+          value.anti_debuff->proposed_blindness_duration.has_value() &&
+          !value.anti_debuff->proposed_time_in_portal.has_value());
+    request_and_ack(native,policy,combined,feed,sequence++,true,
+                    MenuTab::Move,"No Slow",true);
+    request_and_ack(native,policy,combined,feed,sequence++,true,
+                    MenuTab::Move,"Safe Walk",true);
+    CHECK(policy.selected(RecoveredSourceModule::SafeWalk));
+    request_and_ack(native,policy,combined,feed,sequence++,true,
+                    MenuTab::Visual,"Anti Debuff",false);
+    CHECK(!native.control_state("Anti Debuff")->active_in_world);
+    value=native.observe(observation(40,1002,true,true));
+    CHECK(value.admitted && !value.anti_debuff);
+    std::cout<<"R446_CPP_GUI_ANTIDEBUFF_TOGGLE_ACTUAL_NATIVE_OWNER_PASS\n";
+
+    // Disabled modules remain selected only when requested. A new world
+    // must publish new generation data; old active flags never leak.
+    CHECK(native.observe(observation(41,1003,false)).admitted);
+    CHECK(policy.transition(41,false));
+    CHECK(combined.publish_expanded_on_owner(native,policy,feed,105,false));
+    CHECK(make_module_arraylist_display(*feed.latest())->active_names.empty());
+    CHECK(row(*feed.latest(),"No Slow").requested_enabled);
+    request_and_ack(native,policy,combined,feed,105,false,
+                    MenuTab::Visual,"Anti Debuff",true);
+    CHECK(native.control_state("Anti Debuff")->requested_enabled &&
+          !native.control_state("Anti Debuff")->active_in_world);
+    CHECK(native.configure_anti_debuff(false,true));
+    CHECK(native.observe(observation(42,1004,true,true)).admitted);
+    CHECK(policy.transition(42,true));
+    CHECK(combined.publish_expanded_on_owner(native,policy,feed,107,true));
+    const auto settings=native.anti_debuff_settings();
+    CHECK(settings && settings->overridden &&
+          !settings->blindness && settings->nausea &&
+          settings->world_generation==42u);
+    const auto newWorld=native.observe(observation(42,1005,true,true));
+    CHECK(newWorld.admitted && newWorld.anti_debuff &&
+          !newWorld.anti_debuff->proposed_blindness_duration.has_value() &&
+          newWorld.anti_debuff->proposed_time_in_portal.has_value() &&
+          newWorld.anti_debuff->proposed_prev_time_in_portal.has_value());
+    CHECK(row(*feed.latest(),"Anti Debuff").active_in_world);
+    std::cout<<"R446_CPP_GUI_ANTIDEBUFF_SELECTION_AND_OPTIONS_WORLD_REENTRY_PASS\n";
+
+    bool foreign=false;
+    std::thread outsider([&]{
+        foreign=combined.publish_expanded_on_owner(
+            native,policy,feed,108,true);
+    });
+    outsider.join();
+    CHECK(!foreign && !combined.retired() && !feed.retired());
+    CHECK(policy.transition(43,false)); // Native owner remains generation42.
+    CHECK(!combined.publish_expanded_on_owner(
+        native,policy,feed,108,false));
+    CHECK(combined.retired() && feed.retired() && !feed.latest());
+    CHECK(native.shutdown() && policy.retire());
+    std::cout<<"R446_EXPANDED_OWNER_FAILURE_QUARANTINES_CROSS_GENERATION_FEED_PASS\n";
+}
