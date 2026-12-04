@@ -528,7 +528,6 @@ Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePublishWorldEffects(
         jlong revision,jboolean overridden,jboolean blindness,
         jboolean nausea) {
     if(!owned() || !owner_session->world_read_only ||
-       owner_session->pending_id || owner_session->held_source_sequence ||
        !world_masks_valid(sequence,generation,requested,active) ||
        overrideMask<0 || overrideMask>15 ||
        revision<=0 ||
@@ -561,6 +560,17 @@ Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativePublishWorldEffects(
         static_cast<std::uint64_t>(revision),
         true,blindness==JNI_TRUE,nausea==JNI_TRUE};
     const auto old=owner_session->world_effects;
+    if(owner_session->held_source_sequence || owner_session->pending_id) {
+        // Original Minecraft draws between physical mouse Down/Up.
+        // Permit ONLY an identical read-only repaint. A changed
+        // source/settings revision cannot hijack a held native toggle.
+        return old &&
+               next.source_sequence==old->source_sequence &&
+               next.world_generation==old->world_generation &&
+               next.settings_revision==old->settings_revision &&
+               next.blindness==old->blindness &&
+               next.nausea==old->nausea ? JNI_TRUE:JNI_FALSE;
+    }
     if(old) {
         if(next.settings_revision==old->settings_revision) {
             // Identical repeat publication is harmless; a different
