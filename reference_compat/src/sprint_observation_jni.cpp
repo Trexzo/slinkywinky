@@ -390,6 +390,36 @@ Java_dev_slinkywinky_SprintObservationProbe_nativeSetAntiDebuffSettings(
     }
 }
 
+// R443: same native owner, independent of caller-supplied event settings.
+// No frame mutation and no original-Slinky runtime authentication claim.
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_SprintObservationProbe_nativeAntiDebuffSettings(
+    JNIEnv* env,jclass,jlong id) {
+    std::lock_guard<std::mutex> lock(g_sessions_mutex);
+    const auto it=g_sessions.find(id);
+    if(it==g_sessions.end()) {
+        throw_java(env,"java/lang/IllegalStateException",
+                   "R443 Anti Debuff settings owner absent");
+        return nullptr;
+    }
+    const auto settings=it->second->anti_debuff_settings();
+    if(!settings) {
+        throw_java(env,"java/lang/IllegalStateException",
+                   "R443 foreign or retired settings owner");
+        return nullptr;
+    }
+    const jlong values[5]={
+        1L,
+        settings->overridden?1L:0L,
+        settings->blindness?1L:0L,
+        settings->nausea?1L:0L,
+        static_cast<jlong>(settings->world_generation)
+    };
+    jlongArray out=env->NewLongArray(5);
+    if(out)env->SetLongArrayRegion(out,0,5,values);
+    return out;
+}
+
 extern "C" JNIEXPORT jlongArray JNICALL
 Java_dev_slinkywinky_SprintObservationProbe_nativeModuleControlState(
     JNIEnv* env, jclass, jlong id, jstring name) {
