@@ -19,6 +19,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 using namespace slinkywinky;
 using namespace slinkywinky::reference_compat;
@@ -198,6 +199,10 @@ int main() {
         std::cout<<"R448_AUTH_NATIVE_EFFECT_ORDINARY_PREVIEW_CLICK_REFUSED_PASS\n";
         // An explicitly admitted physical-pair owner now routes the SAME
         // native-painted settings source geometry BEFORE frame invalidation.
+        // The real GUI keeps one request channel across successive
+        // settings changes, so do not allocate a disposable handoff
+        // for every click. IDs and owner thread remain persistent.
+        GuiAntiDebuffSettingsHandoff request;
         auto toggle=[&](const std::pair<int,int>& pt,
                         std::uint64_t before_revision,bool blindness_expected,
                         bool nausea_expected) {
@@ -207,7 +212,6 @@ int main() {
             CHECK(current && current->native_anti_debuff_settings_paint &&
                   current->native_anti_debuff_settings_paint->settings_revision==
                       before_revision);
-            GuiAntiDebuffSettingsHandoff request;
             clock+=601;
             CHECK(retained.pointer_with_native_anti_debuff_settings(
                 RetainedPointerPhase::Down,gl.gl,gl.dc,W,H,
@@ -218,6 +222,14 @@ int main() {
                 pt.first,pt.second,clock++,true,true,
                 request,source,settings,100u));
             CHECK(request.phase()==GuiModuleControlPhase::Pending);
+            bool foreignAck=false;
+            std::thread outsider([&]{
+                foreignAck=request.acknowledge_on_owner(
+                    0u,source,settings);
+            });
+            outsider.join();
+            CHECK(!foreignAck &&
+                  request.phase()==GuiModuleControlPhase::Pending);
             CHECK(!retained.fixture_painted_frame(gl.gl,gl.dc,W,H));
             CHECK(apply_gui_anti_debuff_settings_on_owner(
                 native,request,source,settings,before_revision+1u));
