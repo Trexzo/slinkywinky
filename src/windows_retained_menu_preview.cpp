@@ -411,6 +411,7 @@ bool WglRetainedMenuPreview::apply(MenuNavAction action) {
         return false;
     // Navigation invalidates held gestures AND the last-painted hit surface.
     pointer_gesture_.cancel();
+    held_native_settings_pointer_mode_.reset();
     menu_.cancel_numeric_drag_preview();
     last_drawn_frame_.reset();
     if(!navigation_.apply(action)) {
@@ -664,6 +665,7 @@ bool WglRetainedMenuPreview::fixture_drain_release(
     // The preview's synthetic mouse gesture was canceled on close.
     // Never call pointer(), hit-test, or update the native profile here.
     pointer_gesture_.cancel();
+    held_native_settings_pointer_mode_.reset();
     return true;
 }
 
@@ -801,6 +803,7 @@ bool WglRetainedMenuPreview::pointer_impl(
     if(!exclusive_dispatch_attested || !foreground_verified ||
        !monotonic_ms || !pointer_frames_.attached() || !last_drawn_frame_) {
         pointer_gesture_.cancel(); // Fail closed on lost ownership/focus.
+        held_native_settings_pointer_mode_.reset();
         menu_.cancel_numeric_drag_preview();
         return false;
     }
@@ -808,6 +811,7 @@ bool WglRetainedMenuPreview::pointer_impl(
        phase!=RetainedPointerPhase::Move &&
        phase!=RetainedPointerPhase::Up) {
         pointer_gesture_.cancel();
+        held_native_settings_pointer_mode_.reset();
         menu_.cancel_numeric_drag_preview();
         return false;
     }
@@ -1338,6 +1342,7 @@ bool WglRetainedMenuPreview::close() noexcept {
     // Every frame uses a stack-local WGL host that is already closed.
     // Drop all held input and the owner-bound snapshot epoch.
     pointer_gesture_.cancel();
+    held_native_settings_pointer_mode_.reset();
     menu_.cancel_numeric_drag_preview();
     last_drawn_frame_.reset();
     if(!pointer_frames_.detach())return false;
