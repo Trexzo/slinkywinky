@@ -143,13 +143,20 @@ Java_dev_slinkywinky_forgegui_R435RunTickAgent_nativeCompleteWorldUpdate(
         return nullptr;
     }
     const auto& receipt=seq.last_receipt();
-    if(owner_->delivered!=std::vector<unsigned>{16u,17u,18u} ||
+    // The phase event is dispatched on every world update, but module
+    // callbacks only execute while the GUI-owned subscription is enabled.
+    // A disabled module must not make the entire game tick invalid.
+    const bool active=owner_->engine.enabled(owner_->anti_debuff_recipient);
+    std::vector<unsigned> expected={16u,17u};
+    if(active)expected.push_back(18u);
+    const auto& callbacks=owner_->engine.handlers(18u);
+    if(owner_->delivered!=expected ||
        owner_->foreign_event18 ||
-       owner_->anti_debuff_event18_deliveries!=1u ||
-       owner_->observed_event18_recipient!=owner_->anti_debuff_recipient ||
-       owner_->engine.handlers(18).size()!=1u ||
-       owner_->engine.handlers(18).front()!=owner_->anti_debuff_recipient ||
-       !owner_->engine.enabled(owner_->anti_debuff_recipient) ||
+       owner_->anti_debuff_event18_deliveries!=(active?1u:0u) ||
+       owner_->observed_event18_recipient!=
+           (active?owner_->anti_debuff_recipient:kCandidateModules) ||
+       callbacks.size()!=(active?1u:0u) ||
+       (active && callbacks.front()!=owner_->anti_debuff_recipient) ||
        !receipt.world_update_completed ||
        receipt.event16!=1 || receipt.event17!=1 ||
        receipt.event18!=1 || receipt.event13!=0 ||
@@ -220,7 +227,6 @@ Java_dev_slinkywinky_forgegui_R435RunTickAgent_nativeClaimEvent18(
        owner_->foreign_event18 ||
        owner_->anti_debuff_event18_deliveries!=1u ||
        owner_->observed_event18_recipient!=owner_->anti_debuff_recipient ||
-       !owner_->engine.enabled(owner_->anti_debuff_recipient) ||
        !owner_->event18_claims.claim(
          static_cast<std::uint64_t>(generation),
          static_cast<std::uint64_t>(tick),seq.last_receipt(),
