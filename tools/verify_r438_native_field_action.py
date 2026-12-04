@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import verify_r436_real_world_phase as r436
 import verify_r435_world_callsite as r435
+SUB="R439_NATIVE_ANTI_DEBUFF_EVENT18_SUBSCRIBER_PASS"
 CXX="R438_CXX_NATIVE_EVENT18_CLAIMED"
 JAVA="R437_FIRST_PARTY_NATIVE_EVENT18_CONSUMED"
 DIRECT="R438_NATIVE_OWNER_DIRECT_FIELD_ACTION_PASS"
@@ -18,6 +19,7 @@ UNPERMITTED="R438_UNPERMITTED_NATIVE_PHASE_ACTION_DENIED_PASS"
 LEGACY_NEG="R416_DISABLED_NATIVE_OWNER_DENIED_PASS"
 SHUTDOWN="R416_GUI_TO_REAL_WORLD_CLEAN_SHUTDOWN_PASS"
 EXPECT={
+ SUB:r"R439_NATIVE_ANTI_DEBUFF_EVENT18_SUBSCRIBER_PASS gen=(\\d+) tick=(\\d+) recipient=1 original_callback=UNVERIFIED$",
  CXX:r"R438_CXX_NATIVE_EVENT18_CLAIMED gen=(\d+) tick=(\d+) one_shot=true original_hook=UNVERIFIED$",
  JAVA:r"R437_FIRST_PARTY_NATIVE_EVENT18_CONSUMED gen=(\d+) tick=(\d+) original_hook=UNVERIFIED$",
  DIRECT:r"R438_NATIVE_OWNER_DIRECT_FIELD_ACTION_PASS gen=(\d+) tick=(\d+) synthetic_source=NOT_REQUIRED original_hook=UNVERIFIED$",
@@ -39,19 +41,20 @@ def validate(log):
         line=next(x for x in log.splitlines() if marker in x)
         if "[Client thread/INFO]" not in line or not re.search(pattern,line.strip()):
             raise ValueError("R438 invalid origin/source/receipt "+marker)
-        if marker in (CXX,JAVA):
+        if marker in (SUB,CXX,JAVA):
             if "[dev.slinkywinky.forgegui.R435RunTickAgent:" not in line:
                 raise ValueError("R438 native source not system javaagent")
         else:
             if "[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:" not in line:
                 raise ValueError("R438 field admission not GUI JNI world owner")
+    subscriber=re.search(EXPECT[SUB],next(x for x in log.splitlines() if SUB in x)).groups()
     cxx=re.search(EXPECT[CXX],next(x for x in log.splitlines() if CXX in x)).groups()
     java=re.search(EXPECT[JAVA],next(x for x in log.splitlines() if JAVA in x)).groups()
     direct=re.search(EXPECT[DIRECT],next(x for x in log.splitlines() if DIRECT in x)).groups()
-    if cxx!=java or cxx!=direct or cxx!=("1","1"):
+    if cxx!=subscriber or cxx!=java or cxx!=direct or cxx!=("1","1"):
         raise ValueError("R438 cross-layer native generation/tick mismatch")
     if not (log.index("R436_NATIVE_WORLD_POST gen=1 tick=1 events=18")<
-            log.index(r435.WORLD)<log.index(CXX)<log.index(JAVA)<
+            log.index(r435.WORLD)<log.index(SUB)<log.index(CXX)<log.index(JAVA)<
             log.index(DIRECT)<log.index(CPP_REPLAY)<log.index(WRITE)<
             log.index(BRIDGE_REPLAY)<log.index(UNPERMITTED)<
             log.index(LEGACY_NEG)<log.index(SHUTDOWN)):
@@ -67,6 +70,7 @@ def fixture():
     a=lambda marker:base+"[dev.slinkywinky.forgegui.R435RunTickAgent:consumeEvent18ForWorld:190]: "+marker
     b=lambda marker:base+"[dev.slinkywinky.forgegui.R212ForgeGuiInputProof:r416WorldTick:620]: "+marker
     claim=[
+        a(SUB+" gen=1 tick=1 recipient=1 original_callback=UNVERIFIED"),
         a(CXX+" gen=1 tick=1 one_shot=true original_hook=UNVERIFIED"),
         a(JAVA+" gen=1 tick=1 original_hook=UNVERIFIED"),
         b(DIRECT+" gen=1 tick=1 synthetic_source=NOT_REQUIRED original_hook=UNVERIFIED"),
@@ -89,6 +93,9 @@ def selftest():
     ok=fixture()
     assert validate(ok).startswith("R438_REAL_NATIVE_CXX_EVENT18_FIELD_ACTION_PASS")
     negatives=[
+        ok.replace(SUB,"ABSENT",1),
+        ok.replace("recipient=1 original_callback=UNVERIFIED",
+                   "recipient=0 original_callback=UNVERIFIED",1),
         ok.replace(CXX,"ABSENT",1),ok.replace(JAVA,"ABSENT",1),
         ok.replace(DIRECT,"ABSENT",1),ok.replace(WRITE,"ABSENT",1),
         ok.replace(CPP_REPLAY,"ABSENT",1),ok.replace(BRIDGE_REPLAY,"ABSENT",1),
