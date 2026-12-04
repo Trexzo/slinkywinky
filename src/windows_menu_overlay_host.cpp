@@ -6,6 +6,7 @@
 #include "slinkywinky/menu_navigation.hpp"
 #include "slinkywinky/menu_module_paint_receipt.hpp"
 #include "slinkywinky/gui_anti_debuff_settings_handoff.hpp"
+#include "slinkywinky/world_effects_readonly_paint.hpp"
 #include <GL/gl.h>
 #include <limits>
 
@@ -175,6 +176,39 @@ bool WglMenuOverlayHost::draw_with_native_anti_debuff_settings(
            *frame,feed,expected_source_sequence) ||
        !apply_anti_debuff_settings_paint_receipt(
            *frame,feed,settings,expected_source_sequence))return false;
+    const auto focus=navigation?navigation->visible_focus():
+                              std::optional<std::size_t>{};
+    const auto picker=menu.color_popup_model();
+    return draw_menu_gl11(*frame,context_,dc_,mode,focus,
+                          picker?&*picker:nullptr);
+}
+
+// R451: distinct read-only renderer for a COPY of the R450 Java8 owner
+// snapshot crossing into the isolated R419 WGL proof DLL. Never expose
+// this receipt through the R447 native settings request/ACK interface.
+bool WglMenuOverlayHost::draw_with_world_effects_readonly(
+        const MenuState& menu,const MenuProfileBridge* profile,
+        MenuGL11Mode mode,const MenuNavigation* navigation,
+        const ModuleArrayListFeed& feed,
+        const WorldEffectsReadOnlyReceipt& receipt,
+        std::uint64_t expected_source_sequence) {
+    if(!current() || mode!=MenuGL11Mode::CompactOverlay ||
+       expected_source_sequence==0)return false;
+    GLint viewport[4]{};
+    glGetIntegerv(GL_VIEWPORT,viewport);
+    if(viewport[0]!=0 || viewport[1]!=0 ||
+       viewport[2]!=static_cast<GLint>(width_) ||
+       viewport[3]!=static_cast<GLint>(height_))return false;
+    const auto source=feed.latest();
+    if(!source || source->source_sequence!=expected_source_sequence ||
+       !make_module_arraylist_display(*source))return false;
+    auto frame=session_.next(menu,profile,navigation);
+    if(!frame ||
+       !apply_all_native_owner_paint_receipts(
+           *frame,feed,expected_source_sequence) ||
+       !apply_world_effects_readonly_paint(
+           *frame,feed,receipt,expected_source_sequence))
+        return false;
     const auto focus=navigation?navigation->visible_focus():
                               std::optional<std::size_t>{};
     const auto picker=menu.color_popup_model();
