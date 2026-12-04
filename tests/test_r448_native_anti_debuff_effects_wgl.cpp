@@ -413,6 +413,40 @@ int main() {
                   std::optional<bool>(true) &&
               latestShown->recovered_boolean_overrides[nausea]==
                   std::optional<bool>(false));
+        // R452: even if a copied world Effects display carries every
+        // exact source and settings bit of the REAL native module owner,
+        // it must NOT become an R447 settings-request authorization.
+        // Match native source sequence, generation, revision, BOTH
+        // values, original recovered hit identity and WGL context here.
+        const auto liveFlags=settings.latest();
+        CHECK(liveFlags && liveFlags->overridden);
+        const WorldEffectsReadOnlyReceipt identicalButUnprivileged{
+            liveFlags->source_sequence,liveFlags->world_generation,
+            liveFlags->revision,true,liveFlags->blindness,liveFlags->nausea};
+        CHECK(worldVisual.draw_world_effects_readonly(
+            gl.gl,gl.dc,W,H,source,identicalButUnprivileged,
+            liveFlags->source_sequence));
+        const auto* copyOnlyFrame=worldVisual.fixture_painted_frame(
+            gl.gl,gl.dc,W,H);
+        CHECK(copyOnlyFrame && copyOnlyFrame->native_anti_debuff_settings_paint &&
+              copyOnlyFrame->native_anti_debuff_settings_paint->origin==
+                  MenuAntiDebuffPaintOrigin::WorldReadOnlyCopy);
+        const auto forbiddenPoint=locate(*copyOnlyFrame,module,blindness);
+        const auto forbiddenHit=hit_test_menu(*copyOnlyFrame,
+            MenuPanelMode::CompactOverlay,
+            forbiddenPoint.first,forbiddenPoint.second);
+        CHECK(forbiddenHit &&
+              forbiddenHit->kind==MenuHitKind::RecoveredBooleanPreview &&
+              forbiddenHit->control_index==blindness);
+        GuiAntiDebuffSettingsHandoff forbiddenOwnerRequest;
+        CHECK(!worldVisual.queue_painted_anti_debuff_setting(
+            forbiddenOwnerRequest,source,settings,gl.gl,gl.dc,W,H,
+            *forbiddenHit,liveFlags->source_sequence));
+        CHECK(forbiddenOwnerRequest.phase()==GuiModuleControlPhase::Idle);
+        CHECK(native.anti_debuff_settings()->blindness==
+                  liveFlags->blindness &&
+              native.anti_debuff_settings()->nausea==liveFlags->nausea);
+        std::cout<<"R452_MATCHING_WORLD_COPY_CANNOT_AUTHORIZE_NATIVE_EFFECTS_PASS\\n";
         CHECK(worldVisual.close());
         worldFeed.retire();
         std::cout<<"R451_REAL_WGL_COPY_ONLY_JAVA8_EFFECTS_READBACK_PASS "
