@@ -54,6 +54,7 @@ inline bool apply_world_effects_readonly_paint(
         if(row.catalog_index>=catalog.size() ||
            std::string_view(catalog[row.catalog_index].name)!="Anti Debuff" ||
            catalog[row.catalog_index].tab!=MenuTab::Visual ||
+           !row.expanded ||
            ++paintedRows!=1)return false;
         nativeIndex=row.catalog_index;
     }
