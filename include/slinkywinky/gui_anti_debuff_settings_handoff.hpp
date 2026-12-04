@@ -107,6 +107,9 @@ struct GuiAntiDebuffSettingsRequest {
     std::uint64_t id=0,source_sequence=0,world_generation=0,revision=0;
     AntiDebuffGuiSetting setting=AntiDebuffGuiSetting::Blindness;
     bool desired=false;
+    // R448: a one-option edit must not silently change its sibling.
+    bool prior_blindness=false;
+    bool prior_nausea=false;
 };
 class GuiAntiDebuffSettingsHandoff final {
 public:
@@ -187,7 +190,8 @@ public:
            next_id_==std::numeric_limits<std::uint64_t>::max())return false;
         pending_=GuiAntiDebuffSettingsRequest{
             next_id_++,flags->source_sequence,flags->world_generation,
-            flags->revision,*setting,!current_value};
+            flags->revision,*setting,!current_value,
+            flags->blindness,flags->nausea};
         phase_=GuiModuleControlPhase::Pending;
         return true;
     }
@@ -207,8 +211,8 @@ public:
            flags->world_generation!=pending_->world_generation ||
            current->world_generation!=pending_->world_generation ||
            flags->revision!=pending_->revision ||
-           ((pending_->setting==AntiDebuffGuiSetting::Blindness?
-             flags->blindness:flags->nausea)==pending_->desired)) {
+           flags->blindness!=pending_->prior_blindness ||
+           flags->nausea!=pending_->prior_nausea) {
             phase_=GuiModuleControlPhase::Retired;pending_.reset();
             return std::nullopt;
         }
@@ -231,9 +235,14 @@ public:
            now->world_generation!=pending_->world_generation ||
            flags->world_generation!=pending_->world_generation ||
            !flags->overridden ||
-           flags->revision<=pending_->revision ||
-           (pending_->setting==AntiDebuffGuiSetting::Blindness?
-            flags->blindness:flags->nausea)!=pending_->desired) {
+           pending_->revision==std::numeric_limits<std::uint64_t>::max() ||
+           flags->revision!=pending_->revision+1u ||
+           flags->blindness!=(pending_->setting==
+               AntiDebuffGuiSetting::Blindness?
+               pending_->desired:pending_->prior_blindness) ||
+           flags->nausea!=(pending_->setting==
+               AntiDebuffGuiSetting::Nausea?
+               pending_->desired:pending_->prior_nausea)) {
             phase_=GuiModuleControlPhase::Retired;pending_.reset();
             return false;
         }
@@ -279,8 +288,8 @@ bool apply_gui_anti_debuff_settings_on_owner(
        old->revision!=request->revision ||
        before->blindness!=old->blindness ||
        before->nausea!=old->nausea ||
-       response_revision<=request->revision ||
-       response_revision==std::numeric_limits<std::uint64_t>::max()) {
+       request->revision==std::numeric_limits<std::uint64_t>::max() ||
+       response_revision!=request->revision+1u) {
         handoff.retire();return false;
     }
     const auto row=std::find_if(
