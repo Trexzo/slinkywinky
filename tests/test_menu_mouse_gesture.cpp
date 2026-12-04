@@ -234,7 +234,7 @@ void all_modes(MenuPanelMode mode) {
     auto nativePaint=*reopened;
     nativePaint.native_anti_debuff_settings_paint=
         MenuNativeAntiDebuffSettingsPaint{
-            61u,17u,5u,true,true};
+            61u,17u,5u,true,true,MenuAntiDebuffPaintOrigin::NativeOwner};
     auto sameNative=nativePaint;
     ++sameNative.sequence;
     MenuMouseGesture nativeGesture;
@@ -252,6 +252,15 @@ void all_modes(MenuPanelMode mode) {
     siblingChange.native_anti_debuff_settings_paint->nausea=false;
     CHECK(!nativeGesture.release(
         siblingChange,mode,body.x,body.y,9230,true));
+    // R452: copied world display with exactly matching binary values
+    // is still a different source input AUTHORITY. Holding across
+    // that transition invalidates the pressed native-owner gesture.
+    CHECK(nativeGesture.press(nativePaint,mode,body.x,body.y,9500,true));
+    auto worldCopy=nativePaint;
+    worldCopy.native_anti_debuff_settings_paint->origin=
+        MenuAntiDebuffPaintOrigin::WorldReadOnlyCopy;
+    CHECK(!nativeGesture.release(
+        worldCopy,mode,body.x,body.y,9530,true));
     CHECK(nativeGesture.press(nativePaint,mode,body.x,body.y,9800,true));
     auto changedGeneration=nativePaint;
     ++changedGeneration.native_anti_debuff_settings_paint->world_generation;
