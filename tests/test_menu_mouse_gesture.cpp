@@ -226,6 +226,43 @@ void all_modes(MenuPanelMode mode) {
     CHECK(gate.release(*reopened,differentMode,differentBody.x,differentBody.y,7180,true));
     CHECK(gate.press(*reopened,differentMode,differentBody.x,differentBody.y,7200,true));
     CHECK(!gate.release(*reopened,differentMode,differentBody.x,differentBody.y,7220,true));
+
+    // R449: render geometry alone cannot authenticate a native Settings
+    // click. A newer native revision or sibling setting value during the
+    // same physical press makes the release terminally stale, even if its
+    // widget hit rectangle and source module switch are unchanged.
+    auto nativePaint=*reopened;
+    nativePaint.native_anti_debuff_settings_paint=
+        MenuNativeAntiDebuffSettingsPaint{
+            61u,17u,5u,true,true};
+    auto sameNative=nativePaint;
+    ++sameNative.sequence;
+    MenuMouseGesture nativeGesture;
+    CHECK(nativeGesture.press(nativePaint,mode,body.x,body.y,8000,true));
+    CHECK(nativeGesture.release(
+        sameNative,mode,body.x,body.y,8030,true));
+    CHECK(nativeGesture.press(nativePaint,mode,body.x,body.y,8600,true));
+    auto newerRevision=nativePaint;
+    ++newerRevision.native_anti_debuff_settings_paint->settings_revision;
+    CHECK(!nativeGesture.release(
+        newerRevision,mode,body.x,body.y,8630,true));
+    CHECK(!nativeGesture.pending());
+    CHECK(nativeGesture.press(nativePaint,mode,body.x,body.y,9200,true));
+    auto siblingChange=nativePaint;
+    siblingChange.native_anti_debuff_settings_paint->nausea=false;
+    CHECK(!nativeGesture.release(
+        siblingChange,mode,body.x,body.y,9230,true));
+    CHECK(nativeGesture.press(nativePaint,mode,body.x,body.y,9800,true));
+    auto changedGeneration=nativePaint;
+    ++changedGeneration.native_anti_debuff_settings_paint->world_generation;
+    CHECK(!nativeGesture.release(
+        changedGeneration,mode,body.x,body.y,9830,true));
+    CHECK(nativeGesture.press(nativePaint,mode,body.x,body.y,10400,true));
+    auto previewRepaint=nativePaint;
+    previewRepaint.native_anti_debuff_settings_paint.reset();
+    CHECK(!nativeGesture.release(
+        previewRepaint,mode,body.x,body.y,10430,true));
+
     CHECK(frames.detach());
 }
 }
