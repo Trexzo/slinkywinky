@@ -31,6 +31,15 @@ int wmain(int argc, wchar_t** argv) {
     const bool list = argc == 3 && std::wstring(argv[1]) == L"list";
     const bool attach = (argc == 4 || argc == 5) && std::wstring(argv[1]) == L"attach";
     const std::wstring option = argc == 5 ? argv[4] : L"";
+    // R465: the Java 8 dynamic-JVMTI breakpoint path cannot establish
+    // an authenticated tick. In attach-test mode it previously fell
+    // through to the ordinary "probe" and produced a false success.
+    // Refuse this legacy option BEFORE spawning Java or touching any JVM.
+    if (attach && option == L"--tick-probe") {
+        std::wcerr << L"R465_UNSUPPORTED_LATE_JVMTI_TICK_PROBE: "
+                      L"use the separately gated Java 8 --hook-probe Instrumentation path\n";
+        return 2;
+    }
     const bool source_option=option == L"--source-tick-readonly" ||
                              option == L"--source-tick-readonly=600" ||
                              option == L"--source-click-readonly" ||
@@ -65,8 +74,7 @@ int wmain(int argc, wchar_t** argv) {
         if(option==operator_options[i])operator_slot=i;
     const bool operator_command=operator_slot>=0;
     if ((!list && !attach) || (attach && !numeric(argv[2])) ||
-        (argc == 5 && option != L"--tick-probe" &&
-         option != L"--instrument-probe" && !hook_option && !stop_option && !render_preflight && !render_callback && !render_context && !render_window_audit && !render_overlay && !render_multiframe && !render_retained && !render_operator && !render_visibility && !manual_visibility &&
+        (argc == 5 && option != L"--instrument-probe" && !hook_option && !stop_option && !render_preflight && !render_callback && !render_context && !render_window_audit && !render_overlay && !render_multiframe && !render_retained && !render_operator && !render_visibility && !manual_visibility &&
          !toggle_visibility && !stop_visibility && !operator_command)) {
         std::wcerr << L"Usage: slinkywinky_loader.exe list JDK8_HOME\n"
                    << L"   or: slinkywinky_loader.exe attach PID JDK8_HOME [--hook-probe[=120|600|continuous]|--source-tick-readonly[=600]|--source-click-readonly[=600]|--source-network-readonly[=600]|--stop-observation|--render-preflight|--render-callback=8|--render-context=8|--render-window-audit=8|--render-overlay=8|--render-overlay=72|--render-retained=72|--render-menu=operator|--render-visibility=72|--render-visibility=manual|--toggle-visibility|--stop-visibility|--menu-next-tab|--menu-previous-tab|--menu-next-row|--menu-previous-row|--menu-expand|--menu-toggle-preview|--menu-increase|--menu-decrease|--menu-stop]\n";

@@ -29,7 +29,14 @@ public final class AttachMain {
             }
             if ((args.length != 3 && args.length != 4) || !"attach".equals(args[0]))
                 throw new IllegalArgumentException("Usage: list | attach PID ABSOLUTE_DLL");
-            final boolean tickProbe = args.length == 4 && "--tick-probe".equals(args[3]);
+            // Direct Java callers must obey the same boundary as the
+            // Windows loader, including a test-mode PID that might otherwise
+            // accept a plain "probe" and misreport tick-hook installation.
+            if (args.length == 4 && "--tick-probe".equals(args[3]))
+                throw new IllegalArgumentException(
+                    "R465_UNSUPPORTED_LATE_JVMTI_TICK_PROBE: use the gated --hook-probe Instrumentation path");
+            final boolean tickProbe = false; // legacy branch cannot be selected
+
             final boolean instrumentProbe = args.length == 4 && "--instrument-probe".equals(args[3]);
             final boolean renderPreflight = args.length == 4 && "--render-preflight".equals(args[3]);
             final boolean renderCallback = args.length == 4 && "--render-callback=8".equals(args[3]);

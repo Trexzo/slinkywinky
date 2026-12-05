@@ -541,6 +541,22 @@ try:
                              denied_test.stdout + denied_test.stderr)
     print("PASS: R359 source mode requires independent consent, exact spelling and original JVM")
 
+    # R465: a legacy tick argument must never be converted into a regular
+    # native probe success in the test-bypass mode or production mode.
+    for synthetic_test in (True, False):
+        gate_env = env.copy()
+        if not synthetic_test:
+            gate_env.pop("SLINKYWINKY_ATTACH_TEST", None)
+        disabled_tick = subprocess.run(
+            [str(loader), "attach", str(target.pid), str(home), "--tick-probe"],
+            capture_output=True, text=True, env=gate_env, timeout=15)
+        if (disabled_tick.returncode == 0 or
+                "R465_UNSUPPORTED_LATE_JVMTI_TICK_PROBE" not in disabled_tick.stderr or
+                "ATTACH_RESULT=SUCCESS" in disabled_tick.stdout):
+            raise AssertionError("R465 unsupported JVMTI option bypassed loader denial: " +
+                                 disabled_tick.stdout + disabled_tick.stderr)
+    print("R465_STANDALONE_LATE_JVMTI_TICK_OPTION_REJECTED test_and_production=1")
+
     result = subprocess.run([str(loader), "attach", str(target.pid), str(home)],
                             capture_output=True, text=True, env=env, timeout=22)
     print(result.stdout, result.stderr)
