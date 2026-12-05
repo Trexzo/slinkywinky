@@ -82,12 +82,51 @@ public final class OriginalNoHurtCam189Port implements NoHurtCamFieldActions.Por
             worldField,playerField,maxHurtTime,game,world,player);
     }
 
+    /**
+     * R470: RESTORATION-ONLY capability pinned to the original old player.
+     * Live reads/writes still reject a swapped world, but our previously
+     * written MAX sentinel must be restored on that old player.
+     * Only a previously admitted owner may pass this to actions.close().
+     */
+    public NoHurtCamFieldActions.Port restorationPort() {
+        checkOwner();
+        return new NoHurtCamFieldActions.Port() {
+            @Override public Object worldIdentity(){checkOwner();return world;}
+            @Override public Object playerIdentity(){checkOwner();return player;}
+            @Override public int readMaxHurtTime() {
+                checkOwner();
+                try {
+                    int value=maxHurtTime.getInt(player);
+                    if(value<0)throw new IllegalStateException("Negative old maxHurtTime");
+                    return value;
+                }catch(IllegalAccessException error){
+                    throw new IllegalStateException("Old No Hurt Cam read refused",error);
+                }
+            }
+            @Override public void writeMaxHurtTime(int value) {
+                checkOwner();
+                // This lease cannot write another sentinel or target the
+                // newly installed game player.
+                if(value<0 || value==Integer.MAX_VALUE)
+                    throw new IllegalArgumentException("Invalid restoration-only value");
+                try {maxHurtTime.setInt(player,value);}
+                catch(IllegalAccessException error){
+                    throw new IllegalStateException("Old No Hurt Cam restore refused",error);
+                }
+            }
+        };
+    }
+
+    private void checkOwner(){
+        if(Thread.currentThread()!=owner)
+            throw new IllegalStateException("Foreign original No Hurt Cam callback");
+    }
+
     /** The identity is deliberately strong only for a bounded render lease;
      * callers must release NoHurtCamFieldActions before dropping this Port.
      */
     private void checkOwnerAndEpoch() {
-        if(Thread.currentThread()!=owner)
-            throw new IllegalStateException("Foreign original No Hurt Cam callback");
+        checkOwner();
         try {
             final Object current=singleton.invoke(null);
             if(current!=game || current==null ||

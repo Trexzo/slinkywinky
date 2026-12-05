@@ -15,7 +15,7 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         if(!valid)throw new AssertionError(message);
     }
 
-    private static final class IsolatedSource extends ClassLoader {
+    static final class IsolatedSource extends ClassLoader {
         final Map<String,byte[]> classes;
         IsolatedSource(Map<String,byte[]> classes){
             super(R469OriginalNoHurtCamPortSmoke.class.getClassLoader());
@@ -60,6 +60,25 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         writer.visitEnd();
         return writer.toByteArray();
     }
+    // R470 disposable bfk.a and ave.av call chain, never shipped in agent.
+    private static byte[] renderer(){
+        ClassWriter writer=new ClassWriter(0);
+        writer.visit(V1_8,ACC_PUBLIC|ACC_SUPER,"bfk",null,"java/lang/Object",null);
+        constructor(writer,"java/lang/Object");
+        MethodVisitor frame=writer.visitMethod(ACC_PUBLIC,"a","(FJ)V",null,null);
+        frame.visitCode();
+        frame.visitMethodInsn(INVOKESTATIC,
+            "dev/slinkywinky/instrument/R470OriginalNoHurtCamRenderTransactionSmoke",
+            "onEntry","()V",false);
+        frame.visitMethodInsn(INVOKESTATIC,
+            "dev/slinkywinky/instrument/R470OriginalNoHurtCamRenderTransactionSmoke",
+            "onExit","()V",false);
+        frame.visitInsn(RETURN);
+        frame.visitMaxs(0,4);
+        frame.visitEnd();
+        writer.visitEnd();
+        return writer.toByteArray();
+    }
     private static byte[] minecraft(){
         ClassWriter writer=new ClassWriter(0);
         writer.visit(V1_8,ACC_PUBLIC|ACC_SUPER,"ave",null,"java/lang/Object",null);
@@ -74,6 +93,17 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         getter.visitInsn(ARETURN);
         getter.visitMaxs(1,0);
         getter.visitEnd();
+        MethodVisitor draw=writer.visitMethod(ACC_PUBLIC,"av","()V",null,null);
+        draw.visitCode();
+        draw.visitTypeInsn(NEW,"bfk");
+        draw.visitInsn(DUP);
+        draw.visitMethodInsn(INVOKESPECIAL,"bfk","<init>","()V",false);
+        draw.visitInsn(FCONST_0);
+        draw.visitInsn(LCONST_0);
+        draw.visitMethodInsn(INVOKEVIRTUAL,"bfk","a","(FJ)V",false);
+        draw.visitInsn(RETURN);
+        draw.visitMaxs(4,1);
+        draw.visitEnd();
         writer.visitEnd();
         return writer.toByteArray();
     }
@@ -83,9 +113,10 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         bytes.put("pr",living(wrongType,omit));
         bytes.put("bew",simple("bew","pr"));
         bytes.put("ave",minecraft());
+        bytes.put("bfk",renderer());
         return new IsolatedSource(bytes);
     }
-    private static final class Fixture {
+    static final class Fixture {
         final IsolatedSource loader;
         final Class<?> gameClass;
         final Object game,originalPlayer,originalWorld;
