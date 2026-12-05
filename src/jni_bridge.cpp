@@ -273,13 +273,15 @@ Java_dev_slinkywinky_instrument_InstrumentationProbe_nativePollStopSignal(
 }
 /** R41-R45: real, read-only client observations; all gameplay settings remain OFF. */
 extern "C" JNIEXPORT jint JNICALL
-Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeObserveFrame(
+Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeObserveFrameWithSprint(
     JNIEnv* env,jclass,jlong handle,jlong time,jlong generation,jint flags,
     jdoubleArray xyz,jfloatArray angles,jboolean sprint_known,jboolean sprinting) {
     if(!xyz || !angles || env->GetArrayLength(xyz)!=6 ||
        env->GetArrayLength(angles)!=2 || time<0 || generation<=0 ||
        (sprint_known!=JNI_FALSE && sprint_known!=JNI_TRUE) ||
        (sprinting!=JNI_FALSE && sprinting!=JNI_TRUE) ||
+       (sprinting==JNI_TRUE && sprint_known!=JNI_TRUE) ||
+       (sprint_known==JNI_TRUE && (flags&3)!=3) ||
        (flags&~7)!=0 || ((flags&2) && !(flags&1)) ||
        ((flags&4) && ((flags&3)!=3))) return 0;
     jdouble points[6];jfloat camera[2];
@@ -343,6 +345,18 @@ Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeObserveFrame(
     }
 #endif
     return 1;
+}
+
+/** R467.1 ABI compatibility: unchanged six-argument native symbol.
+ * Old clients have NO source-certified sprint bit. Unverified is not false
+ * gameplay evidence; it remains "unknown" in the R466/R467 owner receipt.
+ */
+extern "C" JNIEXPORT jint JNICALL
+Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeObserveFrame(
+    JNIEnv* env,jclass cls,jlong handle,jlong time,jlong generation,jint flags,
+    jdoubleArray xyz,jfloatArray angles) {
+    return Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeObserveFrameWithSprint(
+        env,cls,handle,time,generation,flags,xyz,angles,JNI_FALSE,JNI_FALSE);
 }
 
 /** R43: long-lived context, created and destroyed on the exact game thread. */

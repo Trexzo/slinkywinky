@@ -22,11 +22,66 @@ public final class NativeObservationSmoke {
         Method observe=api.getDeclaredMethod("nativeObserveFrame",
                             long.class,long.class,long.class,int.class,
                             double[].class,float[].class);
+        Method withSprint=api.getDeclaredMethod("nativeObserveFrameWithSprint",
+                            long.class,long.class,long.class,int.class,
+                            double[].class,float[].class,boolean.class,boolean.class);
+        Method sprintSource=api.getDeclaredMethod("nativeReadOriginalSprintSource",long.class);
+        Method sprintOwner=api.getDeclaredMethod("nativeReadOriginalSprintOwner",long.class);
         Method close=api.getDeclaredMethod("nativeCloseObservation",long.class);
         Method status=api.getDeclaredMethod("nativeReadObservationStatus",long.class);
         Method published=api.getDeclaredMethod("nativeReadPublishedStatus",long.class);
         open.setAccessible(true);observe.setAccessible(true);close.setAccessible(true);
         status.setAccessible(true);published.setAccessible(true);
+        withSprint.setAccessible(true);sprintSource.setAccessible(true);
+        sprintOwner.setAccessible(true);
+        // R467.1: verify BOTH exact JNI symbols on a disposable process.
+        // The richer source path may observe true Sprint, but NEVER select
+        // or activate the Sprint module. Invalid observations cannot commit
+        // an intermediate tick before the native owner rejects them.
+        final long rich=((Long)open.invoke(null)).longValue();
+        check(rich!=0,"R467.1 JNI enriched observation context");
+        double[] worldCoordinates={1,2,3,4,5,6};
+        float[] orientation={0,0};
+        check(((Integer)withSprint.invoke(null,rich,10L,1L,0,
+              new double[6],orientation,true,false)).intValue()==0,
+              "Known Sprint cannot exist without a player");
+        check(((Integer)withSprint.invoke(null,rich,10L,1L,3,
+              worldCoordinates,orientation,false,true)).intValue()==0,
+              "Sprinting without source-known state must refuse");
+        check(((Integer)withSprint.invoke(null,rich,10L,1L,3,
+              worldCoordinates,orientation,true,true)).intValue()==1,
+              "First source-verified Sprint observation");
+        long[] sourceBits=(long[])sprintSource.invoke(null,rich);
+        long[] ownedBits=(long[])sprintOwner.invoke(null,rich);
+        check(sourceBits!=null && sourceBits.length==5 &&
+              sourceBits[0]==1 && sourceBits[1]==1 && sourceBits[2]==1 &&
+              sourceBits[3]==1 && sourceBits[4]==1,
+              "Source receipt records sprint-known true exactly once");
+        check(ownedBits!=null && ownedBits.length==7 &&
+              ownedBits[0]==1 && ownedBits[1]==1 && ownedBits[2]==1 &&
+              ownedBits[3]==1 && ownedBits[4]==1 &&
+              ownedBits[5]==0 && ownedBits[6]==0,
+              "Native Sprint owner stays disabled despite real observed sprint");
+        check(((Integer)withSprint.invoke(null,rich,20L,1L,3,
+              worldCoordinates,orientation,true,false)).intValue()==1,
+              "Source-verified Sprint drop on next native tick");
+        sourceBits=(long[])sprintSource.invoke(null,rich);
+        check(sourceBits!=null && sourceBits[0]==2 &&
+              sourceBits[3]==1 && sourceBits[4]==0,
+              "Observed Sprint drop is not a GUI disable");
+        check(((Integer)withSprint.invoke(null,rich,30L,2L,0,
+              new double[6],orientation,false,false)).intValue()==1,
+              "World loss and generation change retire active observations");
+        ownedBits=(long[])sprintOwner.invoke(null,rich);
+        check(ownedBits!=null && ownedBits[0]==3 && ownedBits[1]==2 &&
+              ownedBits[2]==0 && ownedBits[3]==0 && ownedBits[4]==0 &&
+              ownedBits[5]==0 && ownedBits[6]==0,
+              "Disabled native owner handles world loss safely");
+        check(((Integer)close.invoke(null,rich)).intValue()==1 &&
+              sprintOwner.invoke(null,rich)==null,
+              "Native close revokes both source and owner receipts");
+        System.out.println("R467_1_BOTH_JNI_OBSERVATION_ABIS_PASS");
+
         final long handle=((Long)open.invoke(null)).longValue();
         check(handle!=0,"Native context creation");
         check(published.invoke(null,handle)==null,

@@ -39,7 +39,12 @@ public final class InstrumentationProbe {
     private static native long nativeOpenObservation();
     private static native int nativeEnableStopSignal(long handle);
     private static native int nativePollStopSignal(long handle);
+    // R467.1: preserve the original six-argument native observation wire.
+    // Read-only Sprint source fields use a NEW JNI symbol; never mutate the
+    // old method descriptor or silently reinterpret its default values.
     private static native int nativeObserveFrame(long handle,long timeMs,long generation,int flags,
+                                                  double[] xyz,float[] angles);
+    private static native int nativeObserveFrameWithSprint(long handle,long timeMs,long generation,int flags,
                                                   double[] xyz,float[] angles,
                                                   boolean sprintKnown,boolean sprinting);
     // R466 native owner copy-only Sprint observation, not a module state.
@@ -203,7 +208,7 @@ public final class InstrumentationProbe {
                 if(signal<0) throw new IllegalStateException("Win32 stop gate lost");
                 if(signal==1) stopRequested.set(true);
             }
-            nativeOk=nativeContext!=0 && nativeObserveFrame(nativeContext,
+            nativeOk=nativeContext!=0 && nativeObserveFrameWithSprint(nativeContext,
                 observed.timeMs,observed.generation,observed.flags,
                 observed.xyz,observed.angles,
                 observed.sprintKnown,observed.sprinting)==1;
