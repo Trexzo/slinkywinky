@@ -208,7 +208,7 @@ class SourceFieldAuditTest(unittest.TestCase):
             "axu", [], [("a", "(IIF)V"), ("b", "(III)V"), ("c", "(CI)V")],
             method_flags={("c", "(CI)V"): 0x0000})
         with self.assertRaises(ValueError):
-            describe_original_gui_input_methods(self.items.__getitem__()
+            describe_original_gui_input_methods(self.items.__getitem__)
 
     def test_original_gui_input_wrong_owner_denied(self):
         self.items["axu.class"] = sample_class(
