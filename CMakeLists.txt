@@ -2043,6 +2043,14 @@ if(SLINKYWINKY_BUILD_ATTACH)
         COMMAND "${Python3_EXECUTABLE}" -u "${CMAKE_CURRENT_SOURCE_DIR}/tests/attach_smoke.py"
           "$<TARGET_FILE:slinkywinky_loader>" "${SW_JDK_HOME}")
       set_tests_properties(native_agent_attach PROPERTIES TIMEOUT 120)
+      # R462: only a disposable Java 8 JVM with synthetic Lave; / s()V,
+      # never the real game process or a second agent in a released binary.
+      add_test(NAME r462_real_java8_native_jvmti_tick_attach
+        COMMAND "${Python3_EXECUTABLE}" -u
+          "${CMAKE_CURRENT_SOURCE_DIR}/tests/r462_native_tick_attach_smoke.py"
+          "$<TARGET_FILE:slinkywinky_loader>" "${SW_JDK_HOME}")
+      set_tests_properties(r462_real_java8_native_jvmti_tick_attach
+        PROPERTIES TIMEOUT 100)
       # R176: reject forged/duplicated source-JVM hover receipts.
       add_test(NAME r176_original_client_hover_marker_negatives
         COMMAND "${Python3_EXECUTABLE}" -B
