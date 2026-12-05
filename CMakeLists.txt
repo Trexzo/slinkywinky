@@ -24,6 +24,15 @@ add_executable(slinkywinky_preview_document examples/preview_document_cli.cpp)
 target_link_libraries(slinkywinky_preview_document PRIVATE slinkywinky_core)
 include(CTest)
 if(BUILD_TESTING)
+  # R458 native JVMTI attach lease; one owner, conservative no-retry.
+  add_executable(slinkywinky_r458_native_attach_tests
+    tests/test_r458_native_tick_attach_lease.cpp)
+  target_include_directories(slinkywinky_r458_native_attach_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  target_compile_features(slinkywinky_r458_native_attach_tests PRIVATE cxx_std_17)
+  target_link_libraries(slinkywinky_r458_native_attach_tests PRIVATE Threads::Threads)
+  add_test(NAME r458_native_tick_attach_single_owner
+    COMMAND slinkywinky_r458_native_attach_tests)
   # R457: engine receipt and both JVMTI cleanup operations gate PASS.
   add_executable(slinkywinky_r457_native_tick_probe_tests
     tests/test_r457_native_tick_probe_status.cpp)

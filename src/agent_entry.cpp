@@ -1,6 +1,7 @@
 #include "slinkywinky/bridge.h"
 #include "slinkywinky/native_tick_method_mapping.hpp"
 #include "slinkywinky/native_tick_probe_status.hpp"
+#include "slinkywinky/native_tick_attach_lease.hpp"
 #include <jni.h>
 #include <jvmti.h>
 #include <cstdio>
@@ -52,6 +53,9 @@ std::atomic<bool> g_tick_enabled{false};
 // 0 = no first callback result, 1 = native engine passed, -1 = rejected.
 std::atomic<int> g_first_engine_result{0};
 std::atomic<bool> g_tick_completion_reported{false};
+// Process-wide reservation: a JVMTI install is irreversible until JVM exit
+// without a separately verified callback-drain and teardown handshake.
+slinkywinky::NativeTickAttachLease g_tick_attach_lease;
 jmethodID g_tick_method = nullptr;
 jlocation g_tick_location = 0;
 void JNICALL on_breakpoint(jvmtiEnv* ti, JNIEnv*, jthread,
@@ -230,10 +234,26 @@ extern "C" JNIEXPORT jint JNICALL Agent_OnAttach(JavaVM* vm, char* options, void
         std::fprintf(stderr, "[SlinkyWinkyAgent] invalid attach mode\n");
         return JNI_ERR;
     }
-    if (!inspect_vm(vm, game || ticks) || !engine_probe() ||
-        (ticks && !install_tick_probe(vm))) {
+    // A second minecraft-ticks attachment must not replace the first
+    // session's global jmethodID, callback table or breakpoint location.
+    if (ticks && !g_tick_attach_lease.begin_preflight()) {
+        std::fprintf(stderr, "[SlinkyWinkyAgent] native tick attachment already reserved/installed\n");
+        return JNI_ERR;
+    }
+    if (!inspect_vm(vm, game || ticks) || !engine_probe()) {
+        if (ticks) g_tick_attach_lease.release_uninstalled_preflight();
         std::fprintf(stderr, "[SlinkyWinkyAgent] rejected JVM or native core admission\n");
         return JNI_ERR;
+    }
+    if (ticks) {
+        // Commit BEFORE SetEventCallbacks / SetBreakpoint. An uncertain
+        // partial JVMTI installation must never permit a second attach.
+        if (!g_tick_attach_lease.commit_installation() ||
+            !install_tick_probe(vm)) {
+            std::fprintf(stderr, "[SlinkyWinkyAgent] native tick install refused; "
+                                 "retry blocked until JVM exit\n");
+            return JNI_ERR;
+        }
     }
     std::printf("[SlinkyWinkyAgent] ATTACH_PROBE_PASS mode=%s (diagnostic-only; gameplay mutations=0)\n",
                 ticks ? "minecraft-ticks" : (game ? "minecraft" : "probe"));
