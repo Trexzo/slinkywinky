@@ -71,7 +71,54 @@ K = (U.replace("toggles=3","toggles=2")
               "R95_INPUT_SOURCE_AUDIT keys=2 events=0\n" + harness.R94_VISIBILITY))
 
 
+R476 = (harness.R476_RESTORED + "\n" +
+        harness.R476_CANARY + "\n" +
+        harness.RELEASED + "\n")
+
+
 class ReceiptChecks(unittest.TestCase):
+    def test_r476_readonly_canary_receipts_are_strict_and_ordered(self):
+        option="--no-hurt-cam-render-canary=8"
+        self.assertEqual(len(harness.STAGES["canary"]),3)
+        self.assertEqual(harness.STAGES["canary"][-1][0],option)
+        self.assertEqual(len(harness.validate_receipt(option,R476)),3)
+        harness.validate_loader_receipt(option,123,
+            "ATTACH_RESULT=SUCCESS pid=123 mode=render-no-hurt-cam-canary-r476\n")
+        for invalid in (
+            R476.replace(harness.R476_RESTORED,""),
+            R476.replace(harness.R476_CANARY,""),
+            R476.replace("entered=8","entered=7"),
+            R476.replace("paired=8","paired=7"),
+            R476.replace("fieldWrites=0","fieldWrites=1"),
+            R476.replace("moduleActions=0","moduleActions=1"),
+            R476.replace(harness.R476_CANARY,harness.R476_CANARY+"_FAKE"),
+            R476.replace(harness.R476_RESTORED,
+                         harness.R476_RESTORED+"_FAKE"),
+            R476.replace(harness.R476_RESTORED+"\n"+harness.R476_CANARY,
+                         harness.R476_CANARY+"\n"+harness.R476_RESTORED),
+            R476.replace(harness.R476_CANARY+"\n"+harness.RELEASED,
+                         harness.RELEASED+"\n"+harness.R476_CANARY),
+            R476.replace(harness.R476_CANARY,
+                         harness.R476_CANARY+"\n"+harness.R476_CANARY),
+            R476+R476,
+            R476+"R476_ORIGINAL_RENDERER_RESTORE_UNCERTAIN\n",
+            R476+"R476_ORIGINAL_RENDER_CANARY_UNVERIFIED\n",
+            R476+"ATTACH_RESULT=SUCCESS pid=123\n",
+        ):
+            with self.subTest(invalid=invalid),self.assertRaises(harness.ReceiptError):
+                harness.validate_receipt(option,invalid)
+        for other,log in (
+            ("--render-callback=8",R476),
+            ("--render-context=8",R476),
+            (option,C),
+        ):
+            with self.subTest(mode=other),self.assertRaises(harness.ReceiptError):
+                harness.validate_receipt(other,log)
+        # Default is PLAN ONLY; no local JVM or game Attach is permitted.
+        self.assertEqual(harness.run([
+            "--loader","unused","--jdk8","unused","--pid","123",
+            "--target-stdout-log","unused","--mode","canary"]),0)
+
     @unittest.skipUnless(os.name=="nt", "R95 actual Win32 focus gate requires Windows")
     def test_r95_sendinput_refuses_process_without_original_game_window(self):
         from windows_r95_scoped_insert import send_isolated_insert
