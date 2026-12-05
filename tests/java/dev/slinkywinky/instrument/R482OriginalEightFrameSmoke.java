@@ -132,6 +132,68 @@ public final class R482OriginalEightFrameSmoke {
             "R482 multi-frame world swap failed old-player retirement");
         OriginalNoHurtCam189RenderTrial.finishSyntheticTest(trial);
 
+
+        // R483: vanilla GUI ownership can change BETWEEN two source frames.
+        // The next renderer entry must release the OLD sentinel without
+        // applying another action or treating the open GUI as authorization.
+        nextFixture();
+        trial=arm();
+        R474OriginalRendererWeaveSmoke.checkOneFrameSentinel=true;
+        frame();
+        require(field()==NoHurtCamFieldActions.SENTINEL && !trial.aborted,
+            "R483 GUI interframe fixture did not hold first frame");
+        fixture.gui.set(fixture.game,fixture.loader.loadClass("axu").newInstance());
+        R474OriginalRendererWeaveSmoke.checkOneFrameSentinel=false;
+        frame();
+        require(trial.await(1L) && trial.aborted && !trial.successful() &&
+            trial.cleanupSafe && trial.restored &&
+            trial.transaction.entered()==1 && trial.transaction.paired()==1 &&
+            field()==7 && !OriginalNoHurtCam189RenderHooks.hasActionLease(),
+            "R483 GUI between source frames rearmed or stranded old sentinel");
+        OriginalNoHurtCam189RenderTrial.finishSyntheticTest(trial);
+
+        // A competing legitimate nonsentinel field write between frames
+        // belongs to the new writer, not to the retired source action.
+        nextFixture();
+        trial=arm();
+        R474OriginalRendererWeaveSmoke.checkOneFrameSentinel=true;
+        frame();
+        require(field()==NoHurtCamFieldActions.SENTINEL,
+            "R483 foreign writer fixture lacked an initial lease");
+        fixture.value.setInt(fixture.originalPlayer,37);
+        R474OriginalRendererWeaveSmoke.checkOneFrameSentinel=false;
+        frame();
+        require(trial.await(1L) && trial.aborted && !trial.successful() &&
+            trial.cleanupSafe && !trial.restored &&
+            trial.safeToRestoreSource() &&
+            trial.transaction.entered()==1 && trial.transaction.paired()==1 &&
+            field()==37 && !OriginalNoHurtCam189RenderHooks.hasActionLease(),
+            "R483 old field lease overwrote interframe outside writer");
+        OriginalNoHurtCam189RenderTrial.finishSyntheticTest(trial);
+
+        // World replacement BETWEEN calls is different from the R482
+        // mid-body replacement: stop before another sentinel write, retire
+        // the OLD player's lease, and leave the new world untouched.
+        nextFixture();
+        trial=arm();
+        R474OriginalRendererWeaveSmoke.checkOneFrameSentinel=true;
+        frame();
+        require(field()==NoHurtCamFieldActions.SENTINEL,
+            "R483 world handoff fixture lacked an initial lease");
+        fixture.world.set(fixture.game,new Object());
+        R474OriginalRendererWeaveSmoke.checkOneFrameSentinel=false;
+        frame();
+        require(trial.await(1L) && trial.aborted && !trial.successful() &&
+            trial.cleanupSafe && trial.restored &&
+            trial.transaction.entered()==1 && trial.transaction.paired()==1 &&
+            fixture.world.get(fixture.game)!=fixture.originalWorld &&
+            field()==7 && !OriginalNoHurtCam189RenderHooks.hasActionLease(),
+            "R483 interframe world swap failed old-player release");
+        OriginalNoHurtCam189RenderTrial.finishSyntheticTest(trial);
+        System.out.println("R483_INTERFRAME_SOURCE_RETIRE_JAVA8_PASS "+
+            "guiBetween=restored foreignWrite=preserved worldBetween=restored "+
+            "newFrameWrites=0 syntheticOnly=1");
+
         require(!OriginalNoHurtCam189RenderTrial.armed(),
             "R482 source trial leaked action ownership");
         System.out.println("R482_EIGHT_FRAME_SOURCE_STOP_AND_WORLD_FENCE_JAVA8_PASS "+
