@@ -116,13 +116,34 @@ public final class R494VanillaGuiInputEdgeAudit implements Opcodes {
         return out;
     }
 
+    /**
+     * R496: original Mojang 1.8.9 has a specific DIRECT invocation route:
+     * ave.s()V -> axu.k()V (Mouse button state -> a/b(III)V) and
+     * ave.s()V -> axu.l()V (Keyboard events -> a(CI)V).
+     * This gates method layout, not whether an input was physical or which
+     * mouse candidate is a press/release. Neither a loose descriptor match
+     * nor a callback isolated from the original client tick is sufficient.
+     */
+    static boolean exactCandidateIngress(Trace source) {
+        return source.directMouseStateReads==1 &&
+            source.directKeyboardEventReads==2 &&
+            source.mouseACalls==1 && source.mouseBCalls==1 &&
+            source.keyACalls==1 &&
+            source.mouseSourceMethods.equals(Collections.singletonList(
+                "k()V|eventState=1|mouseA=1|mouseB=1")) &&
+            source.keySourceMethods.equals(Collections.singletonList(
+                "l()V|keyboardEvent=2|keyA=1")) &&
+            source.guiTickMethods.contains("k()V|opcode=182") &&
+            source.guiTickMethods.contains("l()V|opcode=182");
+    }
+
     // Synthetic ASM fixture only; no original class loading or Minecraft.
     private static byte[] testGui(boolean secondMouse,boolean keyboard) {
         ClassWriter writer=new ClassWriter(0);
         writer.visit(V1_8,ACC_PUBLIC|ACC_SUPER,"axu",null,
             "java/lang/Object",null);
         MethodVisitor mouse=writer.visitMethod(
-            ACC_PUBLIC,"disposableMouse","()V",null,null);
+            ACC_PUBLIC,"k","()V",null,null);
         mouse.visitCode();
         mouse.visitMethodInsn(INVOKESTATIC,"org/lwjgl/input/Mouse",
             "getEventButtonState","()Z",false);
@@ -144,10 +165,13 @@ public final class R494VanillaGuiInputEdgeAudit implements Opcodes {
         mouse.visitEnd();
         if(keyboard) {
             MethodVisitor key=writer.visitMethod(
-                ACC_PUBLIC,"disposableKeyboard","()V",null,null);
+                ACC_PUBLIC,"l","()V",null,null);
             key.visitCode();
             key.visitMethodInsn(INVOKESTATIC,"org/lwjgl/input/Keyboard",
                 "getEventKey","()I",false);
+            key.visitInsn(POP);
+            key.visitMethodInsn(INVOKESTATIC,"org/lwjgl/input/Keyboard",
+                "getEventCharacter","()C",false);
             key.visitInsn(POP);
             key.visitVarInsn(ALOAD,0);
             key.visitInsn(ICONST_0);
@@ -161,15 +185,21 @@ public final class R494VanillaGuiInputEdgeAudit implements Opcodes {
         return writer.toByteArray();
     }
 
-    private static byte[] testMinecraft() {
+    private static byte[] testMinecraft(boolean mouseTick,boolean keyTick) {
         ClassWriter writer=new ClassWriter(0);
         writer.visit(V1_8,ACC_PUBLIC|ACC_SUPER,"ave",null,
             "java/lang/Object",null);
         MethodVisitor tick=writer.visitMethod(
             ACC_PUBLIC,"s","()V",null,null);
         tick.visitCode();
-        tick.visitInsn(ACONST_NULL);
-        tick.visitMethodInsn(INVOKEVIRTUAL,"axu","disposableMouse","()V",false);
+        if(mouseTick) {
+            tick.visitInsn(ACONST_NULL);
+            tick.visitMethodInsn(INVOKEVIRTUAL,"axu","k","()V",false);
+        }
+        if(keyTick) {
+            tick.visitInsn(ACONST_NULL);
+            tick.visitMethodInsn(INVOKEVIRTUAL,"axu","l","()V",false);
+        }
         tick.visitInsn(RETURN);
         tick.visitMaxs(1,1);
         tick.visitEnd();
@@ -178,24 +208,37 @@ public final class R494VanillaGuiInputEdgeAudit implements Opcodes {
     }
 
     static void syntheticSmoke() {
-        final byte[] mc=testMinecraft();
+        final byte[] mc=testMinecraft(true,true);
         Trace good=inspect(mc,testGui(true,true));
         require(good.directMouseStateReads==1 &&
-                good.directKeyboardEventReads==1 &&
+                good.directKeyboardEventReads==2 &&
                 good.mouseACalls==1 && good.mouseBCalls==1 &&
-                good.keyACalls==1 && good.vanillaGuiTickCalls==1,
+                good.keyACalls==1 && good.vanillaGuiTickCalls==2,
                 "synthetic callback callsites lost");
-        require(good.candidateMouseLink() && good.candidateKeyboardLink(),
-                "synthetic callback source links refused");
+        require(good.candidateMouseLink() && good.candidateKeyboardLink() &&
+                exactCandidateIngress(good),
+                "synthetic verified GUI tick -> input route refused");
         Trace absent=inspect(mc,testGui(false,false));
         require(absent.mouseBCalls==0 && absent.keyACalls==0 &&
-                !absent.candidateKeyboardLink(),
+                !absent.candidateKeyboardLink() &&
+                !exactCandidateIngress(absent),
                 "missing secondary mouse/keyboard callback was invented");
+        Trace noMouseTick=inspect(testMinecraft(false,true),
+            testGui(true,true));
+        require(noMouseTick.mouseACalls==1 && noMouseTick.mouseBCalls==1 &&
+                !exactCandidateIngress(noMouseTick),
+                "orphan mouse callbacks fabricated original tick ownership");
+        Trace noKeyboardTick=inspect(testMinecraft(true,false),
+            testGui(true,true));
+        require(noKeyboardTick.keyACalls==1 &&
+                !exactCandidateIngress(noKeyboardTick),
+                "orphan keyboard callbacks fabricated original tick ownership");
         boolean wrongOwner=false;
         try{inspect(testGui(true,true),mc);}
         catch(IllegalArgumentException okay){wrongOwner=true;}
         require(wrongOwner,"incorrect vanilla original class identities accepted");
         System.out.println("R494_VANILLA_GUI_DISPATCH_SYNTHETIC_NEGATIVES_PASS");
+        System.out.println("R496_GUI_TICK_TO_SOURCE_HANDLER_NEGATIVE_CONTROLS_PASS");
     }
 
     public static void main(String[] args)throws Exception {
@@ -210,6 +253,14 @@ public final class R494VanillaGuiInputEdgeAudit implements Opcodes {
             Trace source=inspect(
                 RenderCallsiteAudit.entry(jar,"ave.class"),
                 RenderCallsiteAudit.entry(jar,"axu.class"));
+            require(exactCandidateIngress(source) &&
+                    source.vanillaGuiTickCalls==8,
+                "original 1.8.9 tick-to-GuiScreen source chain changed");
+            System.out.println(
+                "R496_ORIGINAL_MOJANG_189_GUI_INPUT_INGRESS_PASS "+
+                "source=ave.s()V mouse=axu.k()V "+
+                "mouseCandidates=axu.a/b(III)V keyboard=axu.l()V "+
+                "keyCandidate=axu.a(CI)V physicalInput=unverified");
             System.out.println(
                 "R494_OFFICIAL_GUI_INPUT_SITE_SCAN_COMPLETE "+
                 "mouseEventState="+source.directMouseStateReads+

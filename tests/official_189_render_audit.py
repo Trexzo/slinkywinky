@@ -134,6 +134,10 @@ def main():
                     "R494_OFFICIAL_GUI_INPUT_SITE_SCAN_COMPLETE ") != 1 or
                 "R494_VANILLA_GUI_DISPATCH_SYNTHETIC_NEGATIVES_PASS"
                     not in original_gui_trace.stdout or
+                "R496_ORIGINAL_MOJANG_189_GUI_INPUT_INGRESS_PASS "
+                    not in original_gui_trace.stdout or
+                "R496_GUI_TICK_TO_SOURCE_HANDLER_NEGATIVE_CONTROLS_PASS"
+                    not in original_gui_trace.stdout or
                 "R494_ORIGINAL_JAR_UNMODIFIED_NO_INPUT_HOOK"
                     not in original_gui_trace.stdout):
             raise RuntimeError("R494 original GUI invocation audit failed: " +
