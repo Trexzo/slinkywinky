@@ -6,6 +6,7 @@ import java.security.ProtectionDomain;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import dev.slinkywinky.NoHurtCamFieldActions;
 
 /**
  * R476: explicit, bounded, READ-ONLY live admission of the R473
@@ -19,14 +20,24 @@ public final class OriginalNoHurtCam189RenderCanary {
     static final class FrameAudit {
         private final int limit;
         private final CountDownLatch completed=new CountDownLatch(1);
+        private final Class<?> gameSource;
+        private final ClassLoader sourceLoader;
         private Thread owner;
-        private int entries,exits;
+        private OriginalNoHurtCam189Port inFramePlayer;
+        private int entries,exits,playerEntries,playerExits;
         private boolean between,failed,closed;
 
-        FrameAudit(int maxFrames){
+        FrameAudit(int maxFrames,Class<?> admittedGame,ClassLoader admittedLoader){
             if(maxFrames<1 || maxFrames>60)
                 throw new IllegalArgumentException("Invalid bounded renderer canary");
+            if((admittedGame==null)!=(admittedLoader==null) ||
+               (admittedGame!=null &&
+                (!"ave".equals(admittedGame.getName()) ||
+                 admittedGame.getClassLoader()!=admittedLoader)))
+                throw new IllegalArgumentException("R477 wrong original player source");
             limit=maxFrames;
+            gameSource=admittedGame;
+            sourceLoader=admittedLoader;
         }
         private void fail(){
             failed=true;
@@ -46,6 +57,20 @@ public final class OriginalNoHurtCam189RenderCanary {
                     return;
                 }
                 if(owner==null)owner=thread;
+                if(gameSource!=null){
+                    // R477: original 1.8.9 source class was SHA and
+                    // classloader admitted BEFORE the live weave. Bind
+                    // on this exact renderer thread, never the Attach thread.
+                    final OriginalNoHurtCam189Port player=
+                        OriginalNoHurtCam189Port.bind(gameSource,sourceLoader);
+                    final int observed=player.readMaxHurtTime();
+                    if(observed==NoHurtCamFieldActions.SENTINEL){
+                        fail(); // Another writer may already own the field.
+                        return;
+                    }
+                    inFramePlayer=player;
+                    ++playerEntries;
+                }
                 ++entries;
                 between=true;
             }catch(Throwable failure){fail();}
@@ -58,6 +83,19 @@ public final class OriginalNoHurtCam189RenderCanary {
                     fail();
                     return;
                 }
+                if(gameSource!=null){
+                    // Port refuses a swapped world, replaced player or
+                    // foreign owner. Do NOT compare the changing integer
+                    // value itself: gameplay may legitimately update it.
+                    if(inFramePlayer==null ||
+                       inFramePlayer.readMaxHurtTime()==
+                           NoHurtCamFieldActions.SENTINEL){
+                        fail();
+                        return;
+                    }
+                    ++playerExits;
+                    inFramePlayer=null;
+                }
                 between=false;
                 ++exits;
                 if(exits==limit)completed.countDown();
@@ -67,13 +105,21 @@ public final class OriginalNoHurtCam189RenderCanary {
             if(closed || failed)return;
             fail(); // Observed a real renderer throw: no success receipt.
         }
-        synchronized void close(){closed=true;completed.countDown();}
+        synchronized void close(){
+            closed=true;
+            inFramePlayer=null; // Drop the exact old game entity reference.
+            completed.countDown();
+        }
         synchronized boolean stable(){
             return !failed && !between && entries==limit && exits==limit &&
+                   (gameSource==null ||
+                    (playerEntries==limit && playerExits==limit)) &&
                    owner!=null;
         }
         synchronized int entries(){return entries;}
         synchronized int exits(){return exits;}
+        synchronized int playerEntries(){return playerEntries;}
+        synchronized int playerExits(){return playerExits;}
         synchronized boolean failed(){return failed;}
         boolean await(long seconds) throws InterruptedException {
             return completed.await(seconds,TimeUnit.SECONDS);
@@ -84,16 +130,22 @@ public final class OriginalNoHurtCam189RenderCanary {
 
     /** Only the R476 preflight path or a passive test can begin sampling. */
     static synchronized FrameAudit begin(int maxFrames){
-        // R476.1: coordinate atomic admission with synchronized Hooks.admit.
-        // Lock order is Canary -> Hooks; Hooks only reads the volatile
-        // observing() flag, never locks Canary, preventing deadlocks.
+        return begin(maxFrames,null,null);
+    }
+
+    /** Original in-world player read-only proof; no writes or JNI. */
+    static synchronized FrameAudit begin(int maxFrames,
+            Class<?> admittedGame,ClassLoader admittedLoader){
+        // Coordinate atomic admission with synchronized Hooks.admit.
+        // Lock order Canary -> Hooks. Hooks reads only a volatile flag.
         synchronized(OriginalNoHurtCam189RenderHooks.class){
             if(active!=null)
                 throw new IllegalStateException("R476 already observing");
             if(OriginalNoHurtCam189RenderHooks.hasActionLease())
                 throw new IllegalStateException(
                     "No read-only canary during a gameplay lease");
-            final FrameAudit trial=new FrameAudit(maxFrames);
+            final FrameAudit trial=new FrameAudit(
+                maxFrames,admittedGame,admittedLoader);
             active=trial;
             return trial;
         }
@@ -155,7 +207,11 @@ public final class OriginalNoHurtCam189RenderCanary {
         // A preexisting action lease can NEVER coexist with this canary.
         // No R476 path grants an action lease, native click, or module state.
         final FrameAudit trial;
-        try {trial=begin(8);}
+        try {
+            Class<?> originalPlayerOwner=Class.forName(
+                "ave",false,target.getClassLoader());
+            trial=begin(8,originalPlayerOwner,target.getClassLoader());
+        }
         catch(RuntimeException denied){
             // Begin failed BEFORE transformer registration, so the shared
             // instrumentation gate can be released without retransformation.
@@ -221,6 +277,10 @@ public final class OriginalNoHurtCam189RenderCanary {
                     System.out.println("R476_ORIGINAL_RENDERER_RESTORE_PASS");
                 else
                     System.err.println("R476_ORIGINAL_RENDERER_RESTORE_UNCERTAIN");
+                if(stable && restored)
+                    System.out.println(
+                        "R477_ORIGINAL_PLAYER_FIELD_READONLY_PASS "+
+                        "enter=8 exit=8 source=ave.h:bew.pr.av fieldWrites=0");
                 if(stable && restored)
                     System.out.println(
                         "R476_ORIGINAL_RENDER_CANARY_READONLY_PASS "+

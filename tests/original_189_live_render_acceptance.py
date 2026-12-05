@@ -48,6 +48,8 @@ CALLBACK = "R75_RENDER_CALLBACK_BOUNDED_PASS accepted=8"
 R476_RESTORED = "R476_ORIGINAL_RENDERER_RESTORE_PASS"
 R476_CANARY = ("R476_ORIGINAL_RENDER_CANARY_READONLY_PASS "
                "entered=8 paired=8 fieldWrites=0 moduleActions=0")
+R477_PLAYER = ("R477_ORIGINAL_PLAYER_FIELD_READONLY_PASS "
+               "enter=8 exit=8 source=ave.h:bew.pr.av fieldWrites=0")
 RELEASED = "R81_ORIGINAL_RENDER_ADMISSION_RELEASED_PASS"
 STABLE = ("R78_READ_ONLY_WGL_CONTEXT_STABLE_PASS "
           "attempts=8 current=8 absent=0 invalid=0 changed=0 stable=true")
@@ -146,7 +148,7 @@ STAGES = {
 # eight original renderer source-shape pairs.
 STAGES["canary"] = STAGES["callback"] + (
     ("--no-hurt-cam-render-canary=8",
-     (R476_RESTORED,R476_CANARY,RELEASED)),
+     (R476_RESTORED,R477_PLAYER,R476_CANARY,RELEASED)),
 )
 
 # R103 independently links the source-pinned native WGL HWND audit to
@@ -224,6 +226,8 @@ RECEIPT_LINES = {
         r"^" + re.escape(R476_RESTORED) + r"\r?$", re.MULTILINE),
     R476_CANARY: re.compile(
         r"^" + re.escape(R476_CANARY) + r"\r?$", re.MULTILINE),
+    R477_PLAYER: re.compile(
+        r"^" + re.escape(R477_PLAYER) + r"\r?$", re.MULTILINE),
     RELEASED: re.compile(r"^" + re.escape(RELEASED) + r"\r?$", re.MULTILINE),
     STABLE: re.compile(r"^" + re.escape(STABLE) + r"\r?$", re.MULTILINE),
     OVERLAY: re.compile(r"^" + re.escape(OVERLAY) + r"\r?$", re.MULTILINE),
@@ -337,7 +341,7 @@ def validate_receipt(option, appended):
     if option == "--render-preflight":
         ordered = (PREFLIGHT, PREFLIGHT_RELEASED)
     elif option == "--no-hurt-cam-render-canary=8":
-        ordered = (R476_RESTORED,R476_CANARY,RELEASED)
+        ordered = (R476_RESTORED,R477_PLAYER,R476_CANARY,RELEASED)
     elif option == "--render-window-audit=8":
         ordered = (RESTORED,R103_CALLBACK,R103_STABLE,R103_WINDOW,RELEASED)
     elif option == "--render-menu=operator":

@@ -72,6 +72,7 @@ K = (U.replace("toggles=3","toggles=2")
 
 
 R476 = (harness.R476_RESTORED + "\n" +
+        harness.R477_PLAYER + "\n" +
         harness.R476_CANARY + "\n" +
         harness.RELEASED + "\n")
 
@@ -81,12 +82,22 @@ class ReceiptChecks(unittest.TestCase):
         option="--no-hurt-cam-render-canary=8"
         self.assertEqual(len(harness.STAGES["canary"]),3)
         self.assertEqual(harness.STAGES["canary"][-1][0],option)
-        self.assertEqual(len(harness.validate_receipt(option,R476)),3)
+        self.assertEqual(len(harness.validate_receipt(option,R476)),4)
         harness.validate_loader_receipt(option,123,
             "ATTACH_RESULT=SUCCESS pid=123 mode=render-no-hurt-cam-canary-r476\n")
         for invalid in (
             R476.replace(harness.R476_RESTORED,""),
             R476.replace(harness.R476_CANARY,""),
+            R476.replace(harness.R477_PLAYER,""),
+            R476.replace("enter=8 exit=8","enter=8 exit=7"),
+            R476.replace("source=ave.h:bew.pr.av",
+                         "source=ave.h:bew.pr.ax"),
+            R476.replace(harness.R477_PLAYER,
+                         harness.R477_PLAYER+"_FAKE"),
+            R476.replace(harness.R477_PLAYER,
+                         harness.R477_PLAYER+"\n"+harness.R477_PLAYER),
+            R476.replace(harness.R477_PLAYER+"\n"+harness.R476_CANARY,
+                         harness.R476_CANARY+"\n"+harness.R477_PLAYER),
             R476.replace("entered=8","entered=7"),
             R476.replace("paired=8","paired=7"),
             R476.replace("fieldWrites=0","fieldWrites=1"),

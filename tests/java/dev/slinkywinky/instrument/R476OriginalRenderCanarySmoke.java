@@ -28,7 +28,8 @@ public final class R476OriginalRenderCanarySmoke {
         require(args.length==0,"No external source allowed");
         nextFixture();
         OriginalNoHurtCam189RenderCanary.FrameAudit audit=
-            OriginalNoHurtCam189RenderCanary.begin(3);
+            OriginalNoHurtCam189RenderCanary.begin(
+                3,fixture.gameClass,fixture.loader);
 
         // A read-only canary must NEVER authorize a game-field lease.
         OriginalNoHurtCam189RenderTransaction transaction=
@@ -44,7 +45,9 @@ public final class R476OriginalRenderCanarySmoke {
                 "Passive original renderer modified a live field");
         }
         require(audit.await(1L) && audit.stable() &&
-            audit.entries()==3 && audit.exits()==3 && !audit.failed(),
+            audit.entries()==3 && audit.exits()==3 &&
+            audit.playerEntries()==3 && audit.playerExits()==3 &&
+            !audit.failed(),
             "Valid source renderer pairs were not admitted exactly");
         OriginalNoHurtCam189RenderCanary.end(audit);
         frame();
@@ -54,7 +57,8 @@ public final class R476OriginalRenderCanarySmoke {
         // A cross-thread callback is unsafe: refuse the entire trial
         // without modifying the previously loaded game player.
         nextFixture();
-        audit=OriginalNoHurtCam189RenderCanary.begin(2);
+        audit=OriginalNoHurtCam189RenderCanary.begin(
+            2,fixture.gameClass,fixture.loader);
         frame();
         final AtomicReference<Throwable> unexpected=new AtomicReference<Throwable>();
         Thread foreign=new Thread(new Runnable(){
@@ -68,6 +72,7 @@ public final class R476OriginalRenderCanarySmoke {
         require(!foreign.isAlive() && unexpected.get()==null &&
             audit.await(1L) && audit.failed() && !audit.stable() &&
             audit.entries()==1 && audit.exits()==1 &&
+            audit.playerEntries()==1 && audit.playerExits()==1 &&
             original()==7,
             "Foreign renderer callback escaped or activated a field");
         OriginalNoHurtCam189RenderCanary.end(audit);
@@ -75,7 +80,8 @@ public final class R476OriginalRenderCanarySmoke {
         // A true JVM throwable from original bfk body is rethrown
         // unchanged, while the read-only trial fails closed.
         nextFixture();
-        audit=OriginalNoHurtCam189RenderCanary.begin(2);
+        audit=OriginalNoHurtCam189RenderCanary.begin(
+            2,fixture.gameClass,fixture.loader);
         R474OriginalRendererWeaveSmoke.throwBody=true;
         Throwable original=null;
         try {frame();}
@@ -89,12 +95,44 @@ public final class R476OriginalRenderCanarySmoke {
             "Read-only original renderer exception masked or wrote game state");
         OriginalNoHurtCam189RenderCanary.end(audit);
 
+        // A world replacement inside a real JVM-rendered body must
+        // invalidate the source-proven original player, without writing
+        // to the old or the newly installed world.
+        nextFixture();
+        audit=OriginalNoHurtCam189RenderCanary.begin(
+            2,fixture.gameClass,fixture.loader);
+        R474OriginalRendererWeaveSmoke.swapWorld=true;
+        try {frame();}
+        finally{R474OriginalRendererWeaveSmoke.swapWorld=false;}
+        require(audit.await(1L) && audit.failed() && !audit.stable() &&
+            audit.playerEntries()==1 && audit.playerExits()==0 &&
+            original()==7,
+            "World replacement was not rejected by old-player source check");
+        OriginalNoHurtCam189RenderCanary.end(audit);
+
+        // Never attribute another module's pre-existing MAX sentinel to
+        // this read-only source audit or silently overwrite its value.
+        nextFixture();
+        fixture.value.setInt(fixture.originalPlayer,Integer.MAX_VALUE);
+        audit=OriginalNoHurtCam189RenderCanary.begin(
+            2,fixture.gameClass,fixture.loader);
+        frame();
+        require(audit.await(1L) && audit.failed() &&
+            audit.playerEntries()==0 && audit.playerExits()==0 &&
+            original()==Integer.MAX_VALUE,
+            "Existing foreign sentinel incorrectly admitted or modified");
+        OriginalNoHurtCam189RenderCanary.end(audit);
+        fixture.value.setInt(fixture.originalPlayer,7);
+
         require(!OriginalNoHurtCam189RenderCanary.observing() &&
             !OriginalNoHurtCam189RenderHooks.hasActionLease(),
             "R476 left an active callback/action session");
         System.out.println("R476_EXECUTED_READONLY_ORIGINAL_RENDER_CANARY_JAVA8_PASS "+
             "pairs=3 foreign=denied bodyThrowable=preserved "+
             "gameWrites=0 actionAdmissions=0");
+        System.out.println("R477_ORIGINAL_PLAYER_FIELD_SOURCE_READONLY_JAVA8_PASS "+
+            "enter=3 exit=3 worldSwap=denied priorSentinel=unchanged "+
+            "fieldWrites=0");
     }
     private R476OriginalRenderCanarySmoke(){}
 }
