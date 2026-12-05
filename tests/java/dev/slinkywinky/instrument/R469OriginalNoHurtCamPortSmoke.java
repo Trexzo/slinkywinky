@@ -234,7 +234,7 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         require(wrongSource,"Changed class loader admitted");
 
         for(boolean wrongType:new boolean[]{true,false}){
-            IsolatedSource invalid=source(wrongType,!wrongType);
+            IsolatedSource invalid=source(wrongType,!wrongType,false);
             Class<?> game=Class.forName("ave",true,invalid);
             Class<?> player=Class.forName("bew",true,invalid);
             game.getField("INSTANCE").set(null,game.newInstance());
