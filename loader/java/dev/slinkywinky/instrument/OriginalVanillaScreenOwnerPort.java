@@ -102,7 +102,7 @@ public final class OriginalVanillaScreenOwnerPort {
         }catch(Throwable failedOpen){return false;}
     }
 
-    /** Restore only our own screen. Never clobber a later vanilla screen. */
+    /** Release only our own screen. Never clobber a later vanilla screen. */
     boolean closeOwned() {
         if(retired || !started || !onOwner())return false;
         try {
@@ -112,7 +112,13 @@ public final class OriginalVanillaScreenOwnerPort {
                 return false;
             }
             display.invoke(game,new Object[]{null});
-            if(current.get(game)!=null)return false;
+            // R489: a(null) may legitimately open a different original
+            // vanilla screen (e.g. main menu after a disconnect). The
+            // completion condition is that OUR exact screen is no longer
+            // current, not that vanilla returned a null GUI field.
+            // If vanilla kept our screen current, retain the cleanup lease
+            // and allow the same owner thread to retry.
+            if(current.get(game)==openedScreen)return false;
             retired=true;
             openedScreen=openedWorld=openedPlayer=null;
             return true;

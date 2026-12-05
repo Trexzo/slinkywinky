@@ -100,8 +100,31 @@ public final class R486OriginalScreenOwnerSmoke {
         f.world.set(f.game,null);
         f.player.set(f.game,null);
         require(!port.actionSourceValid() && port.closeOwned() &&
-                port.retired() && f.gui.get(f.game)==null,
-                "Disconnected client stranded its first-party GUI");
+                port.retired() &&
+                f.gui.get(f.game)!=old &&
+                f.gui.get(f.game)!=null &&
+                f.gui.get(f.game).getClass()==f.loader.loadClass("axu"),
+                "Disconnect must release owned screen even when vanilla opens menu");
+
+        // The original display method can return without releasing the
+        // exact owned screen. Never report success, drop the cleanup lease
+        // or allow a different thread to retry on its behalf.
+        f=source();
+        port=OriginalVanillaScreenOwnerPort.bind(f.gameClass,f.loader);
+        old=f.loader.loadClass("r486").newInstance();
+        require(port.open(old),"Failure injection setup failed");
+        f.gameClass.getField("r489BlockClose").setBoolean(f.game,true);
+        require(!port.closeOwned() && !port.retired() &&
+                port.ownsScreen() && port.actionSourceValid() &&
+                f.gui.get(f.game)==old,
+                "No-op vanilla close falsely retired a still-owned screen");
+        f.gameClass.getField("r489BlockClose").setBoolean(f.game,false);
+        require(port.closeOwned() && port.retired() &&
+                !port.ownsScreen() && !port.actionSourceValid() &&
+                f.gui.get(f.game)==null,
+                "Subsequent original-owner close did not retire the lease");
+        System.out.println("R489_VANILLA_DISCONNECT_MENU_AND_CLOSE_RETRY_JAVA8_PASS "+
+            "mainMenu=preserved noOp=notAcked retry=clean");
         System.out.println("R488_ORIGINAL_GUI_SOURCE_EPOCH_FENCE_JAVA8_PASS "+
             "worldSwap=actionsDenied playerSwap=actionsDenied "+
             "disconnect=actionsDenied close=restored");

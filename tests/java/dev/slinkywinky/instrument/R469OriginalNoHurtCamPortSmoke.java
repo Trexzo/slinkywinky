@@ -129,15 +129,41 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         // Exact vanilla 1.8.9 GuiScreen presence source, used only
         // in an isolated generated JVM fixture during R481 tests.
         writer.visitField(ACC_PUBLIC,"m","Laxu;",null,null).visitEnd();
+        // Disposable-only failure injection to check close retry. This
+        // is not a real vanilla field or a production client capability.
+        writer.visitField(ACC_PUBLIC,"r489BlockClose","Z",null,null).visitEnd();
         constructor(writer,"java/lang/Object");
-        // R486: generated vanilla a(Laxu;)V display callsite.
+        // R489: executable, source-shaped a(Laxu;)V, including a simulated
+        // disconnected-main-menu fallback. Generated fixture ONLY.
         MethodVisitor screen=writer.visitMethod(ACC_PUBLIC,"a","(Laxu;)V",null,null);
         screen.visitCode();
+        org.objectweb.asm.Label assign=new org.objectweb.asm.Label();
+        org.objectweb.asm.Label checkWorld=new org.objectweb.asm.Label();
+        // A non-null requested screen always becomes the current one.
+        screen.visitVarInsn(ALOAD,1);
+        screen.visitJumpInsn(IFNONNULL,assign);
+        // Testing an original method that did not release our screen.
+        screen.visitVarInsn(ALOAD,0);
+        screen.visitFieldInsn(GETFIELD,"ave","r489BlockClose","Z");
+        screen.visitJumpInsn(IFEQ,checkWorld);
+        screen.visitInsn(RETURN);
+        screen.visitLabel(checkWorld);
+        // The modeled a(null) may show main menu while world is absent.
+        screen.visitVarInsn(ALOAD,0);
+        screen.visitFieldInsn(GETFIELD,"ave","f","Ljava/lang/Object;");
+        screen.visitJumpInsn(IFNONNULL,assign);
+        screen.visitVarInsn(ALOAD,0);
+        screen.visitTypeInsn(NEW,"axu");
+        screen.visitInsn(DUP);
+        screen.visitMethodInsn(INVOKESPECIAL,"axu","<init>","()V",false);
+        screen.visitFieldInsn(PUTFIELD,"ave","m","Laxu;");
+        screen.visitInsn(RETURN);
+        screen.visitLabel(assign);
         screen.visitVarInsn(ALOAD,0);
         screen.visitVarInsn(ALOAD,1);
         screen.visitFieldInsn(PUTFIELD,"ave","m","Laxu;");
         screen.visitInsn(RETURN);
-        screen.visitMaxs(2,2);
+        screen.visitMaxs(3,2);
         screen.visitEnd();
         MethodVisitor getter=writer.visitMethod(
             ACC_PUBLIC|ACC_STATIC,"A","()Lave;",null,null);
