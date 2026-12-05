@@ -209,7 +209,10 @@ def describe_original_gui_input_methods(read_class):
     for family, descriptor in descriptors.items():
         candidates = sorted(name for (name, signature), (flags, code)
             in methods.items() if signature == descriptor and code and
-            not (flags & (0x0008 | 0x0100 | 0x0400)))
+            # Must be genuinely override-eligible across a first-party
+            # Java 8 subclass boundary, not a private/final helper.
+            (flags & (0x0001 | 0x0004)) and
+            not (flags & (0x0002 | 0x0008 | 0x0010 | 0x0100 | 0x0400)))
         if not candidates or len(candidates) > 16:
             raise ValueError("Original GuiScreen candidate inventory invalid: " + family)
         out[family] = tuple(candidates)

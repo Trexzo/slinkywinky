@@ -189,6 +189,27 @@ class SourceFieldAuditTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             describe_original_gui_input_methods(self.items.__getitem__)
 
+    def test_original_gui_input_final_only_candidate_denied(self):
+        self.items["axu.class"] = sample_class(
+            "axu", [], [("a", "(IIF)V"), ("b", "(III)V"), ("c", "(CI)V")],
+            method_flags={("c", "(CI)V"): 0x0011})
+        with self.assertRaises(ValueError):
+            describe_original_gui_input_methods(self.items.__getitem__)
+
+    def test_original_gui_input_private_only_candidate_denied(self):
+        self.items["axu.class"] = sample_class(
+            "axu", [], [("a", "(IIF)V"), ("b", "(III)V"), ("c", "(CI)V")],
+            method_flags={("c", "(CI)V"): 0x0002})
+        with self.assertRaises(ValueError):
+            describe_original_gui_input_methods(self.items.__getitem__)
+
+    def test_original_gui_input_package_private_only_denied(self):
+        self.items["axu.class"] = sample_class(
+            "axu", [], [("a", "(IIF)V"), ("b", "(III)V"), ("c", "(CI)V")],
+            method_flags={("c", "(CI)V"): 0x0000})
+        with self.assertRaises(ValueError):
+            describe_original_gui_input_methods(self.items.__getitem__()
+
     def test_original_gui_input_wrong_owner_denied(self):
         self.items["axu.class"] = sample_class(
             "not-axu", [], [("a", "(IIF)V"), ("b", "(III)V"), ("c", "(CI)V")])

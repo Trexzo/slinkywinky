@@ -16,13 +16,18 @@ executable candidates with these Java method descriptors:
 - `(III)V` — mouse-button-family signature candidate
 - `(CI)V` — typed-key-family signature candidate
 
+Only public/protected, nonfinal, nonstatic, executable candidates
+are included; private and package-private-only methods are not
+treated as portable subclass overrides. Ten synthetic ClassFile
+tests now cover these access and lifecycle-related shape negatives.
+
 The exact obfuscated method **names** are printed from the original
 official JAR only, alongside
 `R490_ORIGINAL_AXU_GUI_INPUT_SIGNATURES_STATIC_PASS`.
 No JAR or original class bytes are exported, modified, committed or
-included in an artifact. Seven synthetic ClassFile tests cover
-positive inventory, missing descriptors, static-only candidate,
-wrong owner, and method order independence.
+included in an artifact. Ten synthetic ClassFile tests cover positive inventory, missing
+descriptors, wrong owner, method order, and inaccessible or
+non-overridable candidates.
 
 This is signature-level evidence only, not a proof that a particular
 callback is the one invoked by original physical input. The original
