@@ -170,6 +170,18 @@ public final class R497VanillaGuiMouseBranchAudit implements Opcodes {
         return new Branch(true,branch.opcode,trueReach,falseReach);
     }
 
+    /**
+     * R500: only the exact independently observed Mojang 1.8.9
+     * mouse-fork semantics can label A as pressed and B as released.
+     * Every other normal CFG mapping denies this semantic contract.
+     */
+    static boolean exactSourcePressRelease(Branch branch) {
+        return branch!=null && branch.admitted &&
+               branch.conditional==IFEQ &&
+               "a".equals(branch.pressed) &&
+               "b".equals(branch.released);
+    }
+
     private static String reachableCallbacks(List<Node> nodes,
             IdentityHashMap<Label,Integer> labels,int start) {
         final ArrayDeque<Integer> pending=new ArrayDeque<Integer>();
@@ -246,16 +258,15 @@ public final class R497VanillaGuiMouseBranchAudit implements Opcodes {
 
     static void syntheticSmoke() {
         Branch good=inspect(testGui(false,false));
-        require(good.admitted && good.conditional==IFEQ &&
-                "a".equals(good.pressed) &&
-                "b".equals(good.released),
+        require(exactSourcePressRelease(good),
                 "boolean true/false normal edges confused");
         Branch inverted=inspect(testGui(true,false));
         require(inverted.admitted && "b".equals(inverted.pressed) &&
-                "a".equals(inverted.released),
+                "a".equals(inverted.released) &&
+                !exactSourcePressRelease(inverted),
                 "inverted callbacks silently admitted as normal");
         Branch absent=inspect(testGui(false,true));
-        require(!absent.admitted,
+        require(!absent.admitted && !exactSourcePressRelease(absent),
                 "missing direct event-state conditional invented provenance");
         boolean incorrectOwner=false;
         try{inspect(new byte[0]);}
@@ -273,6 +284,13 @@ public final class R497VanillaGuiMouseBranchAudit implements Opcodes {
         Path jar=Paths.get(args[0]);
         try(ZipFile zip=new ZipFile(jar.toFile())) {
             Branch source=inspect(RenderCallsiteAudit.entry(zip,"axu.class"));
+            require(exactSourcePressRelease(source),
+                "original Mojang mouse press/release semantics changed");
+            System.out.println(
+                "R500_ORIGINAL_MOJANG_189_MOUSE_SEMANTICS_PASS "+
+                "pressed=axu.a(III)V released=axu.b(III)V "+
+                "source=Mouse.getEventButtonState directIFEQ=153 "+
+                "physicalInput=unverified");
             System.out.println("R497_OFFICIAL_MOJANG_189_MOUSE_FORK_OBSERVED "+
                 source.report());
             System.out.println("R497_READ_ONLY_GAME_CLASS_BYTES_UNCHANGED");

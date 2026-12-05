@@ -15,7 +15,8 @@ public final class OriginalVanillaGuiEventBridge {
     private static final class Session {
         final OriginalVanillaScreenOwnerPort source;
         int draw,mouse,mouseCandidateB,keyboard,accepted;
-        // R498: candidate A->B cycles, NOT native click authorizations.
+        // R498/R500: source-audited press A -> release B candidate cycles.
+        // This is NOT a native click authorization or physical input proof.
         int heldButton=-1,heldX,heldY,cycles,cancels,lastButton=-1;
         int lastStartX,lastStartY,lastEndX,lastEndY;
         long nextCandidateId=1;

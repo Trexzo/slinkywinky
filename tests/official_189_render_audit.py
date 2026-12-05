@@ -156,6 +156,8 @@ def main():
                     "R497_ORIGINAL_MOUSE_BRANCH_SYNTHETIC_PROOF_PASS ") != 1 or
                 mouse_fork.stdout.count(
                     "R497_OFFICIAL_MOJANG_189_MOUSE_FORK_OBSERVED ") != 1 or
+                mouse_fork.stdout.count(
+                    "R500_ORIGINAL_MOJANG_189_MOUSE_SEMANTICS_PASS ") != 1 or
                 "R497_READ_ONLY_GAME_CLASS_BYTES_UNCHANGED"
                     not in mouse_fork.stdout):
             raise RuntimeError("R497 original mouse branch probe failed: " +
