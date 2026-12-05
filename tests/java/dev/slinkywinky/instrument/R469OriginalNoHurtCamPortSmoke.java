@@ -70,11 +70,33 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         frame.visitMethodInsn(INVOKESTATIC,
             "dev/slinkywinky/instrument/R470OriginalNoHurtCamRenderTransactionSmoke",
             "onEntry","()V",false);
+        // The entire synthetic renderer body is try/finally shaped:
+        // catch implicit exceptions, restore, then rethrow the SAME cause.
+        // This is a disposable ASM5 fixture; production bfk weaving
+        // remains a separately required SHA-pinned admission.
+        org.objectweb.asm.Label begin=new org.objectweb.asm.Label();
+        org.objectweb.asm.Label finish=new org.objectweb.asm.Label();
+        org.objectweb.asm.Label handler=new org.objectweb.asm.Label();
+        frame.visitLabel(begin);
+        frame.visitMethodInsn(INVOKESTATIC,
+            "dev/slinkywinky/instrument/R470OriginalNoHurtCamRenderTransactionSmoke",
+            "onDuringFrame","()V",false);
         frame.visitMethodInsn(INVOKESTATIC,
             "dev/slinkywinky/instrument/R470OriginalNoHurtCamRenderTransactionSmoke",
             "onExit","()V",false);
         frame.visitInsn(RETURN);
-        frame.visitMaxs(0,4);
+        frame.visitLabel(finish);
+        frame.visitTryCatchBlock(begin,finish,handler,null);
+        frame.visitLabel(handler);
+        frame.visitFrame(F_FULL,3,
+            new Object[]{"bfk",INTEGER,LONG},1,
+            new Object[]{"java/lang/Throwable"});
+        frame.visitInsn(DUP);
+        frame.visitMethodInsn(INVOKESTATIC,
+            "dev/slinkywinky/instrument/R470OriginalNoHurtCamRenderTransactionSmoke",
+            "onExceptional","(Ljava/lang/Throwable;)V",false);
+        frame.visitInsn(ATHROW);
+        frame.visitMaxs(3,4);
         frame.visitEnd();
         writer.visitEnd();
         return writer.toByteArray();

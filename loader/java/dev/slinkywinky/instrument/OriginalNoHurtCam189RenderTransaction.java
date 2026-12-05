@@ -91,6 +91,31 @@ public final class OriginalNoHurtCam189RenderTransaction {
         }
     }
 
+    /**
+     * R471: independently admitted exception unwind for bfk.a(FJ)V.
+     * An abnormal renderer exit must release the old entity immediately,
+     * even if Minecraft changed its active player during the callback.
+     * The caller rethrows its original Throwable after this returns.
+     * Refuse non-render callers rather than inventing a cleanup receipt.
+     */
+    public boolean exceptionalExit(long currentGeneration,Throwable original) {
+        ownerOnly();
+        if(original==null || !between || closed ||
+           currentGeneration!=generation || !verifiedRenderStack()){
+            if(between && !closed)close();
+            return false;
+        }
+        // On failed restoration, do NOT mark closed. The exception-hook
+        // caller can record the failure; the pending lease remains held.
+        try {
+            close();
+            return !actions.hasPendingRestore() && closed;
+        }catch(RuntimeException restoreFailure){
+            original.addSuppressed(restoreFailure);
+            return false;
+        }
+    }
+
     /** Must be called by the previously admitted render owner. */
     public void close() {
         ownerOnly();

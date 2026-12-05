@@ -12,6 +12,8 @@ public final class R470OriginalNoHurtCamRenderTransactionSmoke {
     private static boolean authorize,selected,swapAfterEntry;
     private static int accepted,paired,refused,observedSentinels;
     private static boolean currentAccepted;
+    private static boolean throwDuringFrame;
+    private static int exceptions,restoredExceptions;
     private static final long GENERATION=41L;
 
     private static void require(boolean valid,String message){
@@ -38,6 +40,20 @@ public final class R470OriginalNoHurtCamRenderTransactionSmoke {
                 }
             }
         }else ++refused;
+    }
+
+    /** Synthetic renderer operation; throw from inside the bfk body. */
+    public static void onDuringFrame(){
+        if(throwDuringFrame)
+            throw new IllegalArgumentException("R471_SYNTHETIC_RENDERER_THROW");
+    }
+    /** Synthetic Java8 bfk catch-all: restore before original rethrow. */
+    public static void onExceptional(Throwable original){
+        ++exceptions;
+        if(currentAccepted &&
+           transaction.exceptionalExit(GENERATION,original))
+            ++restoredExceptions;
+        currentAccepted=false;
     }
 
     /** Called only by the same generated source-shape renderer. */
@@ -103,5 +119,50 @@ public final class R470OriginalNoHurtCamRenderTransactionSmoke {
         System.out.println("R470_ORIGINAL_RENDER_PAIR_NO_HURT_CAM_PASS "+
             "pairs=3 restored=exact worldSwap=restored disable=restored "+
             "unverified=denied autoActivation=0");
+
+        // R471: the genuine JVM throw path bypasses all RETURN opcodes.
+        // The generated bfk catch-all must release MAX on the SAME owner
+        // and rethrow the original cause, including after player/world swap.
+        for(int variant=0;variant<2;variant++){
+            fixture=new R469OriginalNoHurtCamPortSmoke.Fixture(false,false);
+            port=OriginalNoHurtCam189Port.bind(fixture.gameClass,fixture.loader);
+            transaction=new OriginalNoHurtCam189RenderTransaction(port,6);
+            selected=authorize=throwDuringFrame=true;
+            swapAfterEntry=variant==1;
+            final int wasExceptions=exceptions;
+            final int wasRestored=restoredExceptions;
+            Throwable actual=null;
+            try {frame();}
+            catch(java.lang.reflect.InvocationTargetException wrapped){
+                actual=wrapped.getCause();
+            }
+            require(actual instanceof IllegalArgumentException &&
+                "R471_SYNTHETIC_RENDERER_THROW".equals(actual.getMessage()) &&
+                actual.getSuppressed().length==0,
+                "R471 must preserve exact renderer failure cause");
+            require(exceptions==wasExceptions+1 &&
+                restoredExceptions==wasRestored+1 &&
+                transaction.isClosed() && !transaction.hasPendingRestore() &&
+                fixture.value.getInt(fixture.originalPlayer)==7,
+                "R471 implicit renderer exception stranded MAX sentinel");
+            throwDuringFrame=false;swapAfterEntry=false;
+        }
+
+        // Exception without admitted authorization cannot modify fields.
+        fixture=new R469OriginalNoHurtCamPortSmoke.Fixture(false,false);
+        port=OriginalNoHurtCam189Port.bind(fixture.gameClass,fixture.loader);
+        transaction=new OriginalNoHurtCam189RenderTransaction(port,6);
+        authorize=false;selected=true;throwDuringFrame=true;
+        Throwable denied=null;
+        try {frame();}
+        catch(java.lang.reflect.InvocationTargetException wrapped){
+            denied=wrapped.getCause();
+        }
+        require(denied instanceof IllegalArgumentException &&
+            fixture.value.getInt(fixture.originalPlayer)==7 &&
+            !transaction.hasPendingRestore(),
+            "R471 refused exception changed unowned original field");
+        System.out.println("R471_RENDERER_EXCEPTION_RESTORE_PASS "+
+            "normal=exact worldSwap=exact denied=unchanged originalThrowable=preserved");
     }
 }
