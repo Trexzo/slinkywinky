@@ -1566,10 +1566,40 @@ public final class R212ForgeGuiInputProof {
             if(!original.overridden || original.generation!=1L)
                 throw new IllegalStateException(
                     "R453 original native options source missing");
-            // Four authentic GuiScreen mouse callbacks, no synthetic
-            // native owner setting writes and no OS mouse injection.
-            // Each click passes the actual WGL painted control hit.
+            // R461: the native gesture owner rejects a second activation
+            // of the SAME painted control within its 500ms double-click
+            // window. The previous fixture fired toggles back-to-back and
+            // was intermittently rejected by the genuine owner (as intended).
+            // Preserve runtime input policy; pace only this isolated test's
+            // four scripted GuiScreen callbacks with real monotonic time.
+            long previousUpNanos=0L;
             for(int kind=0;kind<2;++kind)for(int repeat=0;repeat<2;++repeat) {
+                if(repeat==1) {
+                    final long sinceUp=System.nanoTime()-previousUpNanos;
+                    if(sinceUp<0L)
+                        throw new IllegalStateException(
+                            "R461 nonmonotonic scripted Effects clock");
+                    final long minimumNanos=600000000L; // > native 500ms
+                    if(sinceUp<minimumNanos) {
+                        try {
+                            java.util.concurrent.TimeUnit.NANOSECONDS.sleep(
+                                minimumNanos-sinceUp);
+                        } catch(InterruptedException stopped) {
+                            Thread.currentThread().interrupt();
+                            throw new IllegalStateException(
+                                "R461 scripted Effects click interrupted",stopped);
+                        }
+                    }
+                    final long gapMs=
+                        (System.nanoTime()-previousUpNanos)/1000000L;
+                    if(gapMs<=500L)
+                        throw new IllegalStateException(
+                            "R461 scripted Effects double-click window not elapsed");
+                    System.out.println(
+                        "R461_REAL_EFFECTS_REPEAT_WINDOW_PASS id="+requestId+
+                        " setting="+(kind==0?"blindness":"nausea")+
+                        " gap_ms="+gapMs+" source=system_nanoTime");
+                }
                 drawScreen(width/2,height/2,0.0F);
                 final int[] pixel=worldGl11.fixtureEffectPoint(
                     mc.displayWidth,mc.displayHeight,kind,width,height);
@@ -1581,6 +1611,7 @@ public final class R212ForgeGuiInputProof {
                     throw new IllegalStateException(
                         "R453 owned Minecraft callback rejected",failure);
                 }
+                previousUpNanos=System.nanoTime();
                 drawScreen(width/2,height/2,0.0F);
             }
             final SprintObservationProbe.AntiDebuffSettingsSnapshot finalState=
