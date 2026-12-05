@@ -23,6 +23,24 @@ public final class R474OriginalRendererWeaveSmoke {
         if(!good)throw new AssertionError(message);
     }
 
+    /**
+     * R477.2: executable ASM tests share this original-name callback body.
+     * Each disposable test JVM must bind the identical in-memory fixture
+     * used to invoke ave.av(), not the fixture from a different test main.
+     * Production code never calls this test-only entry point.
+     */
+    static void bindSyntheticRendererFixture(
+            R469OriginalNoHurtCamPortSmoke.Fixture candidate) {
+        if(candidate==null || candidate.game==null ||
+           candidate.gameClass==null || candidate.loader==null)
+            throw new IllegalArgumentException("Invalid disposable renderer fixture");
+        fixture=candidate;
+        throwBody=false;
+        swapWorld=false;
+        requestStopInBody=false;
+        bodyStop=null;
+    }
+
     /** Called by woven bfk.a's original, unmodified fixture body. */
     public static void duringFrame(){
         ++originalBodies;

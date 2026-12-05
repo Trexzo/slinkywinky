@@ -19,6 +19,9 @@ public final class R476OriginalRenderCanarySmoke {
     }
     private static void nextFixture()throws Exception{
         fixture=new R469OriginalNoHurtCamPortSmoke.Fixture(false,false,true);
+        // Generated bfk.a calls the R474 shared callback body, not this
+        // class. R477.1 accidentally left the callback's fixture null.
+        R474OriginalRendererWeaveSmoke.bindSyntheticRendererFixture(fixture);
     }
     private static int original()throws Exception{
         return fixture.value.getInt(fixture.originalPlayer);
