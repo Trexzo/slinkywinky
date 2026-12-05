@@ -105,8 +105,8 @@ class ReceiptChecks(unittest.TestCase):
             R476.replace(harness.R476_CANARY,harness.R476_CANARY+"_FAKE"),
             R476.replace(harness.R476_RESTORED,
                          harness.R476_RESTORED+"_FAKE"),
-            R476.replace(harness.R476_RESTORED+"\n"+harness.R476_CANARY,
-                         harness.R476_CANARY+"\n"+harness.R476_RESTORED),
+            R476.replace(harness.R476_RESTORED+"\n"+harness.R477_PLAYER,
+                         harness.R477_PLAYER+"\n"+harness.R476_RESTORED),
             R476.replace(harness.R476_CANARY+"\n"+harness.RELEASED,
                          harness.RELEASED+"\n"+harness.R476_CANARY),
             R476.replace(harness.R476_CANARY,
@@ -116,6 +116,10 @@ class ReceiptChecks(unittest.TestCase):
             R476+"R476_ORIGINAL_RENDER_CANARY_UNVERIFIED\n",
             R476+"ATTACH_RESULT=SUCCESS pid=123\n",
         ):
+            # A negative test which silently produces the original valid
+            # sample proves nothing. Fail before checking the classifier.
+            self.assertNotEqual(invalid,R476,
+                "R477 invalid fixture must mutate the complete receipt")
             with self.subTest(invalid=invalid),self.assertRaises(harness.ReceiptError):
                 harness.validate_receipt(option,invalid)
         for other,log in (
