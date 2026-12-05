@@ -89,7 +89,7 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         frame.visitTryCatchBlock(begin,finish,handler,null);
         frame.visitLabel(handler);
         frame.visitFrame(F_FULL,3,
-            new Object[]{"bfk",INTEGER,LONG},1,
+            new Object[]{"bfk",FLOAT,LONG},1,
             new Object[]{"java/lang/Throwable"});
         frame.visitInsn(DUP);
         frame.visitMethodInsn(INVOKESTATIC,
