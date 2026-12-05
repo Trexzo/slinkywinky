@@ -5,11 +5,23 @@ package dev.slinkywinky.instrument;
  * calls admit(): even a SHA-verified offline weave cannot enable gameplay.
  */
 public final class OriginalNoHurtCam189RenderHooks {
+    /**
+     * R475: a request is NOT a cleanup receipt. A foreign producer can only
+     * request owner-thread restoration and must not report success until the
+     * admitted renderer has actually restored its old field.
+     */
+    static final class StopReceipt {
+        private volatile boolean acknowledged;
+        boolean acknowledged(){return acknowledged;}
+        private StopReceipt(){}
+    }
+
     private static final class Lease {
         final Thread owner=Thread.currentThread();
         final OriginalNoHurtCam189RenderTransaction transaction;
         final long generation;
         boolean inFrame;
+        volatile StopReceipt pendingStop;
         Lease(OriginalNoHurtCam189RenderTransaction transaction,long generation){
             this.transaction=transaction;
             this.generation=generation;
@@ -31,6 +43,38 @@ public final class OriginalNoHurtCam189RenderHooks {
         return true;
     }
 
+    /**
+     * Non-owner producers (including a future native GUI) can request stop,
+     * but NEVER release gameplay state or acknowledge their own requests.
+     * With no active session, null means "nothing was admitted" rather than
+     * a synthetic successful stop.
+     *
+     * A missing future render callback deliberately leaves this pending.
+     * The agent must NOT detach/unload while restoration is unconfirmed.
+     */
+    static synchronized StopReceipt requestStop(){
+        Lease lease=active;
+        if(lease==null)return null;
+        if(lease.pendingStop==null)
+            lease.pendingStop=new StopReceipt();
+        return lease.pendingStop;
+    }
+
+    /**
+     * Called solely after owner-thread close has been CONFIRMED, under the
+     * same class lock as requestStop(). This atomic ordering prevents a
+     * stop request racing with the final frame from being lost or falsely
+     * acknowledged.
+     */
+    private static synchronized void publishRetired(Lease lease){
+        if(active!=lease)return;
+        if(!lease.transaction.isClosed() ||
+           lease.transaction.hasPendingRestore())
+            throw new IllegalStateException("R475 field restoration unconfirmed");
+        if(lease.pendingStop!=null)lease.pendingStop.acknowledged=true;
+        active=null;
+    }
+
     /** R473 codegen places this INSIDE the protected bfk method region. */
     public static void onEnter(){
         Lease lease=active;
@@ -38,11 +82,18 @@ public final class OriginalNoHurtCam189RenderHooks {
         if(Thread.currentThread()!=lease.owner)
             throw new IllegalStateException("Foreign original renderer entry");
         if(lease.inFrame)throw new IllegalStateException("Reentrant renderer");
+        // R475: apply the requested stop on the exact renderer owner BEFORE
+        // any further MAX write. No timer, external UI or WGL thread restores.
+        if(lease.pendingStop!=null){
+            lease.transaction.close();
+            publishRetired(lease);
+            return;
+        }
         final boolean admitted=lease.transaction.preFrame(
             lease.generation,true,true);
         lease.inFrame=admitted;
         if(!admitted && lease.transaction.isClosed())
-            active=null;
+            publishRetired(lease);
     }
 
     public static void onExit(){
@@ -53,7 +104,10 @@ public final class OriginalNoHurtCam189RenderHooks {
         if(!lease.transaction.postFrame(lease.generation))
             throw new IllegalStateException("Unpaired original renderer exit");
         lease.inFrame=false;
-        if(lease.transaction.isClosed())active=null;
+        if(lease.pendingStop!=null && !lease.transaction.isClosed())
+            lease.transaction.close();
+        if(lease.transaction.isClosed())
+            publishRetired(lease);
     }
 
     /** Never replace the original Java Throwable, even on restore failure. */
@@ -79,7 +133,8 @@ public final class OriginalNoHurtCam189RenderHooks {
                 // before it could return an admitted in-frame receipt.
                 lease.transaction.close();
             }
-            if(lease.transaction.isClosed())active=null;
+            if(lease.transaction.isClosed())
+                publishRetired(lease);
         }catch(Throwable restorationFailure){
             if(restorationFailure!=original)
                 original.addSuppressed(restorationFailure);
@@ -93,7 +148,7 @@ public final class OriginalNoHurtCam189RenderHooks {
         if(Thread.currentThread()!=lease.owner)
             throw new IllegalStateException("Foreign renderer retirement");
         lease.transaction.close();
-        active=null;
+        publishRetired(lease);
     }
     private OriginalNoHurtCam189RenderHooks(){}
 }

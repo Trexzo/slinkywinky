@@ -2,6 +2,8 @@ package dev.slinkywinky.instrument;
 
 import dev.slinkywinky.NoHurtCamFieldActions;
 import java.lang.reflect.InvocationTargetException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * R474: execute the SAME ASM5 try/finally bytecode weave that R473 applies
@@ -10,7 +12,8 @@ import java.lang.reflect.InvocationTargetException;
  */
 public final class R474OriginalRendererWeaveSmoke {
     private static R469OriginalNoHurtCamPortSmoke.Fixture fixture;
-    private static boolean throwBody,swapWorld;
+    private static boolean throwBody,swapWorld,requestStopInBody;
+    private static OriginalNoHurtCam189RenderHooks.StopReceipt bodyStop;
     private static int originalBodies;
     private static final long GENERATION=91L;
 
@@ -21,6 +24,25 @@ public final class R474OriginalRendererWeaveSmoke {
     /** Called by woven bfk.a's original, unmodified fixture body. */
     public static void duringFrame(){
         ++originalBodies;
+        if(requestStopInBody){
+            final AtomicReference<OriginalNoHurtCam189RenderHooks.StopReceipt> item=
+                new AtomicReference<OriginalNoHurtCam189RenderHooks.StopReceipt>();
+            Thread producer=new Thread(new Runnable(){
+                @Override public void run(){
+                    item.set(OriginalNoHurtCam189RenderHooks.requestStop());
+                }
+            },"R475-off-owner-request-during-original-body");
+            producer.start();
+            try {producer.join(3000L);}
+            catch(InterruptedException stopped){
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(stopped);
+            }
+            require(!producer.isAlive() && item.get()!=null &&
+                    !item.get().acknowledged(),
+                "Owner stop was acknowledged before renderer completion");
+            bodyStop=item.get();
+        }
         if(swapWorld){
             try {fixture.world.set(fixture.game,new Object());}
             catch(IllegalAccessException error){throw new AssertionError(error);}
@@ -125,5 +147,72 @@ public final class R474OriginalRendererWeaveSmoke {
         System.out.println("R474_EXECUTED_SOURCE_WEAVER_JAVA8_PASS "+
             "sha=fakeRejected callbacks=paired3 implicitATHROW=restored "+
             "worldSwap=restored disabled=unchanged");
+
+        // R475: an external producer requests stop; it CANNOT restore MAX.
+        // The next authenticated original render callback restores and ACKs.
+        tx=newTransaction();
+        require(OriginalNoHurtCam189RenderHooks.admit(
+            tx,GENERATION,true,true,true),
+            "R475 controlled original renderer admission refused");
+        frame();
+        require(tx.entered()==1 && tx.paired()==1 &&
+            tx.hasPendingRestore() &&
+            fixture.value.getInt(fixture.originalPlayer)==
+                NoHurtCamFieldActions.SENTINEL,
+            "R475 pre-stop field baseline not held");
+        final AtomicReference<OriginalNoHurtCam189RenderHooks.StopReceipt> request=
+            new AtomicReference<OriginalNoHurtCam189RenderHooks.StopReceipt>();
+        final AtomicBoolean foreignRetireDenied=new AtomicBoolean();
+        Thread external=new Thread(new Runnable(){
+            @Override public void run(){
+                request.set(OriginalNoHurtCam189RenderHooks.requestStop());
+                try {OriginalNoHurtCam189RenderHooks.retire();}
+                catch(IllegalStateException expected){
+                    foreignRetireDenied.set(true);
+                }
+            }
+        },"R475-foreign-no-hurt-cam-stop-request");
+        external.start();
+        external.join(3000L);
+        require(!external.isAlive() && request.get()!=null &&
+            !request.get().acknowledged() && foreignRetireDenied.get() &&
+            tx.hasPendingRestore() &&
+            fixture.value.getInt(fixture.originalPlayer)==
+                NoHurtCamFieldActions.SENTINEL,
+            "Foreign renderer producer falsely acknowledged or restored MAX");
+        require(!OriginalNoHurtCam189RenderHooks.admit(
+            tx,GENERATION,true,true,true),
+            "Pending stop let another renderer action lease start");
+        frame();
+        require(request.get().acknowledged() && tx.isClosed() &&
+            !tx.hasPendingRestore() && tx.entered()==1 && tx.paired()==1 &&
+            fixture.value.getInt(fixture.originalPlayer)==7 &&
+            OriginalNoHurtCam189RenderHooks.requestStop()==null,
+            "R475 render-owner stop did not restore and acknowledge once");
+        frame();
+        require(fixture.value.getInt(fixture.originalPlayer)==7,
+            "R475 stopped renderer restarted field writes");
+
+        // Stop requested while bfk's original code is executing, followed
+        // by a real exception: only its catch-all may acknowledge release.
+        tx=newTransaction();
+        require(OriginalNoHurtCam189RenderHooks.admit(
+            tx,GENERATION,true,true,true),
+            "R475 mid-frame stop lease was not admitted");
+        requestStopInBody=throwBody=true;
+        original=null;
+        try {frame();}
+        catch(InvocationTargetException wrapped){original=wrapped.getCause();}
+        require(original instanceof IllegalStateException &&
+            "R474_ORIGINAL_RENDERER_BODY_THROW".equals(original.getMessage()) &&
+            original.getSuppressed().length==0 && bodyStop!=null &&
+            bodyStop.acknowledged() && tx.isClosed() &&
+            !tx.hasPendingRestore() &&
+            fixture.value.getInt(fixture.originalPlayer)==7,
+            "R475 mid-frame stop failed original exception cleanup");
+        requestStopInBody=throwBody=false;bodyStop=null;
+        System.out.println("R475_OWNER_STOP_ACK_AFTER_RESTORE_PASS "+
+            "foreign=unacknowledged untilRender=restored "+
+            "midframeThrowable=preserved noStaleWrite=true");
     }
 }
