@@ -1979,6 +1979,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/NativeObservationSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R469OriginalNoHurtCamPortSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R470OriginalNoHurtCamRenderTransactionSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R474OriginalRendererWeaveSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/SourcePreloadedNativeSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/NativeHudIpcSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/Vanilla189MappingSmoke.java"
@@ -2189,6 +2190,14 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
           dev.slinkywinky.instrument.R470OriginalNoHurtCamRenderTransactionSmoke)
       set_tests_properties(r470_original_no_hurt_cam_render_pair_java8
+        PROPERTIES TIMEOUT 30)
+      # R474: executable same ASM weave as pinned original Mojang bfk, but
+      # JVM is disposable and never contains the actual Minecraft game.
+      add_test(NAME r474_java8_original_renderer_exception_weave_action
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R474OriginalRendererWeaveSmoke)
+      set_tests_properties(r474_java8_original_renderer_exception_weave_action
         PROPERTIES TIMEOUT 30)
       # R260: zero-gameplay, synthetic bytecode path negatives.
       add_test(NAME r260_java8_outgoing_attack_callsite_negative_controls

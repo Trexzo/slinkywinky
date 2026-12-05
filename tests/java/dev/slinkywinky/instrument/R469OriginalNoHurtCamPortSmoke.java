@@ -102,6 +102,24 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         writer.visitEnd();
         return writer.toByteArray();
     }
+    // R474: executable test surface BEFORE installing the new source weaver.
+    // The injected bfk callbacks are added by the SAME ASM implementation
+    // audited against the pinned original Mojang bfk.class in R473.
+    private static byte[] plainRenderer(){
+        ClassWriter writer=new ClassWriter(0);
+        writer.visit(V1_8,ACC_PUBLIC|ACC_SUPER,"bfk",null,"java/lang/Object",null);
+        constructor(writer,"java/lang/Object");
+        MethodVisitor frame=writer.visitMethod(ACC_PUBLIC,"a","(FJ)V",null,null);
+        frame.visitCode();
+        frame.visitMethodInsn(INVOKESTATIC,
+            "dev/slinkywinky/instrument/R474OriginalRendererWeaveSmoke",
+            "duringFrame","()V",false);
+        frame.visitInsn(RETURN);
+        frame.visitMaxs(0,4);
+        frame.visitEnd();
+        writer.visitEnd();
+        return writer.toByteArray();
+    }
     private static byte[] minecraft(){
         ClassWriter writer=new ClassWriter(0);
         writer.visit(V1_8,ACC_PUBLIC|ACC_SUPER,"ave",null,"java/lang/Object",null);
@@ -130,13 +148,16 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         writer.visitEnd();
         return writer.toByteArray();
     }
-    private static IsolatedSource source(boolean wrongType,boolean omit){
+    private static IsolatedSource source(boolean wrongType,boolean omit,
+                                         boolean r474Weave){
         Map<String,byte[]> bytes=new HashMap<String,byte[]>();
         bytes.put("pk",simple("pk","java/lang/Object"));
         bytes.put("pr",living(wrongType,omit));
         bytes.put("bew",simple("bew","pr"));
         bytes.put("ave",minecraft());
-        bytes.put("bfk",renderer());
+        bytes.put("bfk",r474Weave?
+            OriginalNoHurtCam189RendererWeaver.weaveAdmittedBytes(
+                plainRenderer()):renderer());
         return new IsolatedSource(bytes);
     }
     static final class Fixture {
@@ -145,7 +166,10 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         final Object game,originalPlayer,originalWorld;
         final Field world,player,value;
         Fixture(boolean wrongType,boolean omit)throws Exception{
-            loader=source(wrongType,omit);
+            this(wrongType,omit,false);
+        }
+        Fixture(boolean wrongType,boolean omit,boolean r474Weave)throws Exception{
+            loader=source(wrongType,omit,r474Weave);
             gameClass=Class.forName("ave",true,loader);
             Class<?> playerType=Class.forName("bew",true,loader);
             game=gameClass.newInstance();
