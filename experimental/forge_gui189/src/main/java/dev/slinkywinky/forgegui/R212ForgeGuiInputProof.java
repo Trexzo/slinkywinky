@@ -1572,7 +1572,7 @@ public final class R212ForgeGuiInputProof {
             for(int kind=0;kind<2;++kind)for(int repeat=0;repeat<2;++repeat) {
                 drawScreen(width/2,height/2,0.0F);
                 final int[] pixel=worldGl11.fixtureEffectPoint(
-                    mc.displayWidth,mc.displayHeight,kind);
+                    mc.displayWidth,mc.displayHeight,kind,width,height);
                 final int[] guiPixel=callbackPoint(pixel[0],pixel[1]);
                 try {
                     mouseClicked(guiPixel[0],guiPixel[1],0);
