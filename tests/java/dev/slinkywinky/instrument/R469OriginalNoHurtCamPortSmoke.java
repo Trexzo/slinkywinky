@@ -120,6 +120,35 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         writer.visitEnd();
         return writer.toByteArray();
     }
+    // R492: disposable original-name GuiScreen with three real virtual
+    // callbacks. Each increments a field so the subclass must invoke the
+    // original super method for our test to pass.
+    private static byte[] guiScreen() {
+        ClassWriter writer=new ClassWriter(0);
+        writer.visit(V1_8,ACC_PUBLIC|ACC_SUPER,"axu",null,
+            "java/lang/Object",null);
+        writer.visitField(ACC_PUBLIC,"r492OriginalCalls","I",null,null).visitEnd();
+        constructor(writer,"java/lang/Object");
+        for(String[] entry:new String[][]{
+            {"a","(IIF)V"},{"b","(III)V"},{"c","(CI)V"}}) {
+            MethodVisitor method=writer.visitMethod(
+                ACC_PUBLIC,entry[0],entry[1],null,null);
+            method.visitCode();
+            method.visitVarInsn(ALOAD,0);
+            method.visitInsn(DUP);
+            method.visitFieldInsn(GETFIELD,"axu","r492OriginalCalls","I");
+            method.visitInsn(ICONST_1);
+            method.visitInsn(IADD);
+            method.visitFieldInsn(PUTFIELD,"axu","r492OriginalCalls","I");
+            method.visitInsn(RETURN);
+            method.visitMaxs(3,"(IIF)V".equals(entry[1])?4:
+                "(III)V".equals(entry[1])?4:3);
+            method.visitEnd();
+        }
+        writer.visitEnd();
+        return writer.toByteArray();
+    }
+
     private static byte[] minecraft(){
         ClassWriter writer=new ClassWriter(0);
         writer.visit(V1_8,ACC_PUBLIC|ACC_SUPER,"ave",null,"java/lang/Object",null);
@@ -196,7 +225,9 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         bytes.put("pk",simple("pk","java/lang/Object"));
         bytes.put("pr",living(wrongType,omit));
         bytes.put("bew",simple("bew","pr"));
-        bytes.put("axu",simple("axu","java/lang/Object"));
+        bytes.put("axu",guiScreen());
+        bytes.put("r492",OriginalVanillaGui189SubclassFactory.emit(
+            "r492","a","b","c"));
         bytes.put("r486",simple("r486","axu"));
         bytes.put("r491",simple("r491","axu"));
         bytes.put("ave",minecraft());

@@ -158,5 +158,12 @@ public final class OriginalVanillaScreenOwnerPort {
         }catch(Throwable failure){return false;}
     }
 
+    // R492: permit diagnostic receipt only from the same exact screen
+    // and the unmodified world/player identity. No input interception.
+    boolean actionSourceFor(Object candidate) {
+        return candidate!=null && candidate==openedScreen &&
+               actionSourceValid();
+    }
+
     boolean retired(){return retired;}
 }
