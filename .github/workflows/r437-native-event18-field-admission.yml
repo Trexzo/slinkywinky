@@ -10,6 +10,8 @@ on:
       - 'java/dev/slinkywinky/NativeAntiDebuffFieldBridge.java'
       - 'reference_compat/include/slinkywinky/candidate_world_tick_sequence.hpp'
       - 'tools/verify_r437_event18_field_gate.py'
+      - 'tools/verify_r435_world_callsite.py'
+      - 'tools/verify_r436_real_world_phase.py'
       - 'CMakeLists.txt'
   pull_request:
     paths:
@@ -19,6 +21,8 @@ on:
       - 'java/dev/slinkywinky/NativeAntiDebuffFieldBridge.java'
       - 'reference_compat/include/slinkywinky/candidate_world_tick_sequence.hpp'
       - 'tools/verify_r437_event18_field_gate.py'
+      - 'tools/verify_r435_world_callsite.py'
+      - 'tools/verify_r436_real_world_phase.py'
   workflow_dispatch:
 permissions:
   contents: read
