@@ -3,6 +3,7 @@ import faulthandler
 import pathlib
 import subprocess
 import sys
+import threading
 import time
 import zipfile
 
@@ -470,6 +471,25 @@ try:
 
     line = target.stdout.readline().strip()
     assert line == "SLINKYWINKY_ATTACH_TARGET_READY", repr(line)
+    # R468.2: stdout=PIPE is finite on Windows. The old harness read
+    # only READY and then left all three attached sessions' Java logs
+    # unread until target termination. Its pipe filled at the third
+    # NATIVE_SESSION_OPEN_PASS, blocking the GAME THREAD inside println:
+    # no next tick could poll the already-signaled stop event, and no
+    # bytecode restoration could finish. Always drain independently of
+    # subprocess.run() against the separate loader process.
+    target_output = [line + "\n"]
+    target_drain_error = []
+    def drain_target_output():
+        try:
+            for log_line in target.stdout:
+                target_output.append(log_line)
+        except (OSError, UnicodeError) as failure:
+            target_drain_error.append(str(failure))
+    target_reader = threading.Thread(
+        target=drain_target_output, name="r468-2-disposable-jvm-log-drain",
+        daemon=True)
+    target_reader.start()
     # R359: never attach a source-mode probe to a disposable fake JVM.
     # Negative controls may run only after test target reports ready.
     for source_flag in ("--source-tick-readonly",
@@ -748,7 +768,13 @@ try:
         raise AssertionError("Duplicate stop must reject after native cleanup")
     print("R61_TEST_PHASE=target-termination", flush=True)
     target.terminate()
-    tail, _ = target.communicate(timeout=5)
+    target.wait(timeout=5)
+    target_reader.join(timeout=5)
+    if target_reader.is_alive() or target_drain_error:
+        raise AssertionError(
+            "R468.2 disposable JVM log drain did not reach EOF: " +
+            repr(target_drain_error))
+    tail = "".join(target_output)
     # R466: exact native source state, not the GUI's requested Sprint bit.
     # This disposable named-class fixture cannot authenticate a real
     # original 1.8.9 sprint method and must report known=0.
@@ -797,6 +823,8 @@ try:
     if tail.count("NATIVE_WORLD_PLAYER_OBSERVED tick=1") != 3 or (
         tail.count("NATIVE_RAY_ENTITY_OBSERVED tick=1") != 3):
         raise AssertionError("Per-attachment world and ray markers were not reset")
+    print("R468_2_DISPOSABLE_JVM_STDOUT_DRAIN_PASS bytes=" +
+          str(len(tail.encode("utf-8"))))
     print("PASS: 20, 120, and stop-driven continuous native observation; restored bytecode x3")
 
     print("PASS: standalone Windows loader -> Java 8 Attach API -> native JVMTI agent")
