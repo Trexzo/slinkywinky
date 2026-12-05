@@ -24,6 +24,16 @@ add_executable(slinkywinky_preview_document examples/preview_document_cli.cpp)
 target_link_libraries(slinkywinky_preview_document PRIVATE slinkywinky_core)
 include(CTest)
 if(BUILD_TESTING)
+  # R459: source WGL panel scan covers all GUI-scale callback cells.
+  add_executable(slinkywinky_r459_effect_panel_cells_tests
+    tests/test_r459_effect_panel_cells.cpp)
+  target_include_directories(slinkywinky_r459_effect_panel_cells_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  target_link_libraries(slinkywinky_r459_effect_panel_cells_tests PRIVATE
+    slinkywinky_core)
+  target_compile_features(slinkywinky_r459_effect_panel_cells_tests PRIVATE cxx_std_17)
+  add_test(NAME r459_source_effect_panel_gui_cells
+    COMMAND slinkywinky_r459_effect_panel_cells_tests)
   # R458 native JVMTI attach lease; one owner, conservative no-retry.
   add_executable(slinkywinky_r458_native_attach_tests
     tests/test_r458_native_tick_attach_lease.cpp)

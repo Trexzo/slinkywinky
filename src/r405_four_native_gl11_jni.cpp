@@ -13,6 +13,7 @@
 #include "slinkywinky/menu_module_paint_receipt.hpp"
 #include "slinkywinky/menu_visual_geometry.hpp"
 #include "slinkywinky/menu_hit_test.hpp"
+#include "slinkywinky/gui_cell_panel_bounds.hpp"
 #include "slinkywinky/module_control_capabilities.hpp"
 #include <algorithm>
 #include <array>
@@ -788,21 +789,24 @@ Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectPoint(
     if(!surface(width,height,gl,dc))return nullptr;
     const auto* frame=painted(gl,dc,width,height);
     if(!frame)return nullptr;
-    // R454: the *test-only* locator must pick a WGL pixel that survives
-    // Minecraft ScaledResolution's physical->GUI->physical conversion.
-    // Otherwise an edge-of-widget pixel falsely appears valid in tests.
-    // All products are bounded by 1024*768, with 64-bit intermediates.
-    // Iterate each scaled GUI cell once, rather than scanning physical
-    // pixels that collapse to the SAME callback cell at GUI scales 2-4.
-    // The returned WGL point is exactly the reconstructed click center.
-    const int startGX=static_cast<int>(std::max<jint>(0,100*guiWidth/width));
-    const int startGY=static_cast<int>(std::max<jint>(0,141*guiHeight/height));
-    for(int gy=startGY;gy<guiHeight;++gy) {
+    // R459: R454's fixed 100/141px search floor omitted valid
+    // source-painted checkbox cells when Minecraft rescaled/recentered
+    // the compact WGL panel. Derive a bounded cell search from the SAME
+    // panel geometry as hit_test_menu; do not broaden hit authorization.
+    // All per-cell midpoint calculations use signed 64-bit intermediates.
+    const auto panel=menu_panel_geometry(
+        static_cast<unsigned>(width),static_cast<unsigned>(height),
+        frame->appearance.wide,MenuPanelMode::CompactOverlay);
+    if(!panel)return nullptr;
+    const auto cells=gui_cells_for_painted_panel(
+        width,height,guiWidth,guiHeight,static_cast<int>(panel->left),
+        static_cast<int>(panel->top),static_cast<int>(panel->width),
+        static_cast<int>(panel->height));
+    if(!cells)return nullptr;
+    for(int gy=cells->first_y;gy<cells->last_y;++gy) {
         const auto cy=(2LL*gy+1)*height/(2LL*guiHeight);
-        if(cy>=height-20)break;
-        for(int gx=startGX;gx<guiWidth;++gx) {
+        for(int gx=cells->first_x;gx<cells->last_x;++gx) {
             const auto cx=(2LL*gx+1)*width/(2LL*guiWidth);
-            if(cx>=width-15)break;
             std::size_t control=0;
             if(!read_only_effect_frame(
                     *frame,static_cast<int>(cx),static_cast<int>(cy),&control))
