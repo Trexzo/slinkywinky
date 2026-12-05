@@ -48,7 +48,7 @@ class SourceFieldAuditTest(unittest.TestCase):
     def setUp(self):
         self.items = {
             "pk.class": sample_class("pk", [("W", "I")]),
-            "pr.class": sample_class("pr", [("bl", "I")]),
+            "pr.class": sample_class("pr", [("bl", "I"), ("av", "I")]),
             "bex.class": sample_class(
                 "bex", [("c", "D"), ("d", "D"), ("e", "D")]
             ),
@@ -148,6 +148,17 @@ class SourceFieldAuditTest(unittest.TestCase):
 
     def test_exact_obfuscated_owners_and_types(self):
         audit_entries(self.items.__getitem__)
+
+    def test_original_no_hurt_cam_wrong_field_type(self):
+        self.items["pr.class"] = sample_class(
+            "pr", [("bl", "I"), ("av", "J")])
+        with self.assertRaises(ValueError):
+            audit_entries(self.items.__getitem__)
+
+    def test_original_no_hurt_cam_missing_field(self):
+        self.items["pr.class"] = sample_class("pr", [("bl", "I")])
+        with self.assertRaises(ValueError):
+            audit_entries(self.items.__getitem__)
 
     def test_original_movement_packet_moving_type_rejected(self):
         self.items["ip.class"] = sample_class(

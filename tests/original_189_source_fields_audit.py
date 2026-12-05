@@ -14,7 +14,7 @@ MOJANG_189_SIZE = 8461484
 # Only these NAME+TYPE facts are admitted, not source module behavior.
 EXPECTED = {
     "pk": {"W": "I"},                    # Entity ticksExisted original JNI variant 1
-    "pr": {"bl": "I"},                   # EntityLivingBase lastAttackerTime
+    "pr": {"bl": "I", "av": "I"},        # lastAttackerTime + maxHurtTime (No Hurt Cam)
     "bex": {"c": "D", "d": "D", "e": "D"}, # EntityOtherPlayerMP xyz
     "ip": {"g": "Z", "a": "D", "b": "D", "c": "D"}, # original C03PacketPlayer
     "bcy": {"c": "Lek;"},              # original NetHandlerPlayClient.netManager
@@ -236,4 +236,6 @@ def audit_official_source_fields(client_jar):
           "owner=ave method=aw descriptor=()V originalTick=s()V")
     print("R357_ORIGINAL_189_PRIVATE_FIELDS_STATIC_PASS "
           "Entity=pk.W:I EntityLivingBase=pr.bl:I OtherPlayerMP=bex.cde:D")
+    print("R469_ORIGINAL_189_NO_HURT_CAM_FIELD_STATIC_PASS "
+          "owner=pr field=av:I srg=field_70738_aO")
     print("R357_NO_GAME_PROCESS_NO_JAR_OR_CLASS_EXPORT")
