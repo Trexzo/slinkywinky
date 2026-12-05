@@ -2050,7 +2050,9 @@ if(SLINKYWINKY_BUILD_ATTACH)
           "${CMAKE_CURRENT_SOURCE_DIR}/tests/r462_native_tick_attach_smoke.py"
           "$<TARGET_FILE:slinkywinky_loader>" "${SW_JDK_HOME}")
       set_tests_properties(r462_real_java8_native_jvmti_tick_attach
-        PROPERTIES TIMEOUT 100)
+        PROPERTIES TIMEOUT 100 SKIP_RETURN_CODE 77)
+      # Java 8 HotSpot can refuse live-phase breakpoint capabilities.
+      # Explicitly skipped, never counted as a positive tick proof.
       # R176: reject forged/duplicated source-JVM hover receipts.
       add_test(NAME r176_original_client_hover_marker_negatives
         COMMAND "${Python3_EXECUTABLE}" -B

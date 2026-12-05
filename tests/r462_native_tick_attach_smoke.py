@@ -88,10 +88,24 @@ with tempfile.TemporaryDirectory(prefix="slinky-r462-") as work:
         await_line("R462_DISPOSABLE_AVE_READY")
         first = attach_once()
         if "R462_DIRECT_NATIVE_TICK_ATTACH_ACCEPTED" not in first:
-            # JNI_ERR is returned to the Attach helper, while the
-            # authoritative error reason is printed inside the target JVM.
-            # Preserve that evidence instead of hiding the actual JVMTI
-            # failure behind a generic REFUSED receipt.
+            # Java 8 HotSpot may not provide breakpoint capabilities during
+            # dynamic attachment. That case is a CTest SKIP, never a PASS,
+            # and must prove both safe release and repeatable rejection.
+            if "R462_DIRECT_NATIVE_TICK_ATTACH_REFUSED" in first:
+                await_line("R464_JVMTI_BREAKPOINT_UNAVAILABLE")
+                second = attach_once()
+                if "R462_DIRECT_NATIVE_TICK_ATTACH_REFUSED" not in second:
+                    raise AssertionError("R464 unavailable breakpoint was admitted on retry")
+                await_line("R464_JVMTI_BREAKPOINT_UNAVAILABLE")
+                if sum("R464_JVMTI_BREAKPOINT_UNAVAILABLE" in x for x in lines) != 2:
+                    raise AssertionError("R464 two independent capability probes not observed")
+                if any("native tick attachment already reserved/installed" in x or
+                       "retry blocked until JVM exit" in x or
+                       "read-only game tick probe installed" in x or
+                       "GAME_THREAD_TICK_PROBE_PASS" in x for x in lines):
+                    raise AssertionError("R464 rejected preflight leaked a native hook or lease")
+                print("R464_JAVA8_LIVE_BREAKPOINT_CAPABILITY_BLOCKED no_hooks=1 retry=1")
+                sys.exit(77)  # CTest SKIP_RETURN_CODE; no false success claim.
             time.sleep(0.15)
             raise AssertionError(
                 "R462 first native agent admission failed: " + first +

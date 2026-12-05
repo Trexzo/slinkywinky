@@ -14,14 +14,12 @@ bool known_minecraft_class(const char* signature) {
     return slinkywinky::native_tick_profile(signature) !=
            slinkywinky::NativeTickProfile::Unknown;
 }
-bool inspect_vm(JavaVM* vm, bool require_game) {
-    // GetLoadedClasses creates JNI local refs; require a JNI environment
-    // before acquiring them so they can be released on every exit path.
+bool inspect_vm(JavaVM* vm, jvmtiEnv* ti, bool require_game) {
+    // R464: reuse the caller-owned JVMTI environment. Every GetEnv for
+    // JVMTI creates a separate connection with separate capabilities.
+    if (!ti) return false;
     JNIEnv* env = nullptr;
     if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK || !env)
-        return false;
-    jvmtiEnv* ti = nullptr;
-    if (vm->GetEnv(reinterpret_cast<void**>(&ti), JVMTI_VERSION_1_0) != JNI_OK || !ti)
         return false;
     jint count = 0;
     jclass* classes = nullptr;
@@ -104,23 +102,60 @@ void JNICALL on_breakpoint(jvmtiEnv* ti, JNIEnv*, jthread,
         std::fflush(stdout);
     }
 }
-bool install_tick_probe(JavaVM* vm) {
+// Requesting a breakpoint in a dynamically attached Java 8 HotSpot VM can
+// fail with JVMTI_ERROR_NOT_AVAILABLE (98). This is an environment boundary,
+// not a method-map failure. No hooks are installed during this preflight.
+bool prepare_tick_capability(jvmtiEnv* ti) {
+    if (!ti) return false;
+    jvmtiCapabilities current{}, possible{};
+    jvmtiPhase phase = JVMTI_PHASE_LIVE;
+    const jvmtiError phaseError = ti->GetPhase(&phase);
+    const jvmtiError currentError = ti->GetCapabilities(&current);
+    const jvmtiError possibleError = ti->GetPotentialCapabilities(&possible);
+    if (phaseError != JVMTI_ERROR_NONE || currentError != JVMTI_ERROR_NONE ||
+        possibleError != JVMTI_ERROR_NONE) {
+        std::fprintf(stderr,
+            "[SlinkyWinkyAgent] R464_JVMTI_CAPABILITY_QUERY_FAILED phase_err=%d current_err=%d possible_err=%d\n",
+            static_cast<int>(phaseError),static_cast<int>(currentError),
+            static_cast<int>(possibleError));
+        return false;
+    }
+    if (!current.can_generate_breakpoint_events &&
+        !possible.can_generate_breakpoint_events) {
+        std::fprintf(stderr,
+            "[SlinkyWinkyAgent] R464_JVMTI_BREAKPOINT_UNAVAILABLE phase=%d current=0 potential=0\n",
+            static_cast<int>(phase));
+        std::fflush(stderr);
+        return false;
+    }
+    if (!current.can_generate_breakpoint_events) {
+        jvmtiCapabilities requested{};
+        requested.can_generate_breakpoint_events = 1;
+        const jvmtiError addError = ti->AddCapabilities(&requested);
+        if (addError != JVMTI_ERROR_NONE) {
+            std::fprintf(stderr,
+                "[SlinkyWinkyAgent] R464_JVMTI_CAPABILITY_ADD_FAILED phase=%d err=%d\n",
+                static_cast<int>(phase), static_cast<int>(addError));
+            return false;
+        }
+        jvmtiCapabilities after{};
+        if (ti->GetCapabilities(&after) != JVMTI_ERROR_NONE ||
+            !after.can_generate_breakpoint_events) {
+            std::fprintf(stderr,
+                "[SlinkyWinkyAgent] R464_JVMTI_CAPABILITY_VERIFY_FAILED\n");
+            return false;
+        }
+    }
+    return true;
+}
+bool install_tick_probe(JavaVM* vm, jvmtiEnv* ti) {
     // GetLoadedClasses creates JNI local refs; require a JNI environment
     // before acquiring them so they can be released on every exit path.
     JNIEnv* env = nullptr;
     if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK || !env)
         return false;
-    jvmtiEnv* ti = nullptr;
-    if (vm->GetEnv(reinterpret_cast<void**>(&ti), JVMTI_VERSION_1_0) != JNI_OK || !ti)
-        return false;
-    jvmtiCapabilities capabilities{};
-    capabilities.can_generate_breakpoint_events = 1;
-    const jvmtiError capError = ti->AddCapabilities(&capabilities);
-    if (capError != JVMTI_ERROR_NONE) {
-        std::fprintf(stderr, "[SlinkyWinkyAgent] breakpoint capability unavailable err=%d\n",
-                     static_cast<int>(capError));
-        return false;
-    }
+    // The JVMTI capability was acquired during reversible preflight
+    // on this exact environment, before committing the one-shot lease.
     jint count = 0; jclass* classes = nullptr;
     if (ti->GetLoadedClasses(&count, &classes) != JVMTI_ERROR_NONE) return false;
     jmethodID tick = nullptr;
@@ -240,25 +275,56 @@ extern "C" JNIEXPORT jint JNICALL Agent_OnAttach(JavaVM* vm, char* options, void
         std::fprintf(stderr, "[SlinkyWinkyAgent] native tick attachment already reserved/installed\n");
         return JNI_ERR;
     }
-    if (!inspect_vm(vm, game || ticks) || !engine_probe()) {
+    JNIEnv* jni = nullptr;
+    if (vm->GetEnv(reinterpret_cast<void**>(&jni), JNI_VERSION_1_6) != JNI_OK || !jni) {
         if (ticks) g_tick_attach_lease.release_uninstalled_preflight();
+        std::fprintf(stderr, "[SlinkyWinkyAgent] JNI environment unavailable\n");
+        return JNI_ERR;
+    }
+    // One GetEnv creates one unique JVMTI environment. Share it across
+    // admission, capability acquisition and callbacks; never request a
+    // second connection whose capability set would be empty again.
+    jvmtiEnv* ti = nullptr;
+    if (vm->GetEnv(reinterpret_cast<void**>(&ti), JVMTI_VERSION_1_0) != JNI_OK || !ti) {
+        if (ticks) g_tick_attach_lease.release_uninstalled_preflight();
+        std::fprintf(stderr, "[SlinkyWinkyAgent] JVMTI environment unavailable\n");
+        return JNI_ERR;
+    }
+    if (!inspect_vm(vm,ti,game || ticks) || !engine_probe()) {
+        if (ticks) g_tick_attach_lease.release_uninstalled_preflight();
+        ti->DisposeEnvironment();
         std::fprintf(stderr, "[SlinkyWinkyAgent] rejected JVM or native core admission\n");
         return JNI_ERR;
     }
     if (ticks) {
-        // Commit BEFORE SetEventCallbacks / SetBreakpoint. An uncertain
-        // partial JVMTI installation must never permit a second attach.
-        if (!g_tick_attach_lease.commit_installation() ||
-            !install_tick_probe(vm)) {
+        // Unsupported capabilities are a reversible preflight rejection:
+        // no callback table or breakpoint has been touched yet.
+        if (!prepare_tick_capability(ti)) {
+            g_tick_attach_lease.release_uninstalled_preflight();
+            ti->DisposeEnvironment();
+            std::fprintf(stderr,
+                "[SlinkyWinkyAgent] R464_TICK_PREFLIGHT_REFUSED_NO_HOOK retry_allowed=1\n");
+            std::fflush(stderr);
+            return JNI_ERR;
+        }
+        // Once installation is attempted, keep this environment alive and
+        // latch the lease until JVM exit if teardown cannot be proven.
+        if (!g_tick_attach_lease.commit_installation()) {
+            g_tick_attach_lease.release_uninstalled_preflight();
+            ti->DisposeEnvironment();
+            return JNI_ERR;
+        }
+        if (!install_tick_probe(vm,ti)) {
             std::fprintf(stderr, "[SlinkyWinkyAgent] native tick install refused; "
                                  "retry blocked until JVM exit\n");
             return JNI_ERR;
         }
+    } else {
+        // Read-only probe modes do not retain callbacks or an agent lease.
+        ti->DisposeEnvironment();
     }
     std::printf("[SlinkyWinkyAgent] ATTACH_PROBE_PASS mode=%s (diagnostic-only; gameplay mutations=0)\n",
                 ticks ? "minecraft-ticks" : (game ? "minecraft" : "probe"));
     std::fflush(stdout);
-    // Agent remains mapped by the JVM. Real event hooks and game-thread callbacks
-    // must be independently validated before this becomes a playable client.
     return JNI_OK;
 }
