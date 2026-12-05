@@ -148,6 +148,9 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         screen.visitJumpInsn(IFEQ,checkWorld);
         screen.visitInsn(RETURN);
         screen.visitLabel(checkWorld);
+        // Java 8 classfile v52 requires StackMapTable entries for the
+        // new conditional fixture branches (no COMPUTE_FRAMES classpath).
+        screen.visitFrame(F_SAME,0,null,0,null);
         // The modeled a(null) may show main menu while world is absent.
         screen.visitVarInsn(ALOAD,0);
         screen.visitFieldInsn(GETFIELD,"ave","f","Ljava/lang/Object;");
@@ -159,6 +162,7 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         screen.visitFieldInsn(PUTFIELD,"ave","m","Laxu;");
         screen.visitInsn(RETURN);
         screen.visitLabel(assign);
+        screen.visitFrame(F_SAME,0,null,0,null);
         screen.visitVarInsn(ALOAD,0);
         screen.visitVarInsn(ALOAD,1);
         screen.visitFieldInsn(PUTFIELD,"ave","m","Laxu;");
