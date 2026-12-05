@@ -126,6 +126,9 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         writer.visitField(ACC_PUBLIC|ACC_STATIC,"INSTANCE","Lave;",null,null).visitEnd();
         writer.visitField(ACC_PUBLIC,"f","Ljava/lang/Object;",null,null).visitEnd();
         writer.visitField(ACC_PUBLIC,"h","Lbew;",null,null).visitEnd();
+        // Exact vanilla 1.8.9 GuiScreen presence source, used only
+        // in an isolated generated JVM fixture during R481 tests.
+        writer.visitField(ACC_PUBLIC,"m","Laxu;",null,null).visitEnd();
         constructor(writer,"java/lang/Object");
         MethodVisitor getter=writer.visitMethod(
             ACC_PUBLIC|ACC_STATIC,"A","()Lave;",null,null);
@@ -154,6 +157,7 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         bytes.put("pk",simple("pk","java/lang/Object"));
         bytes.put("pr",living(wrongType,omit));
         bytes.put("bew",simple("bew","pr"));
+        bytes.put("axu",simple("axu","java/lang/Object"));
         bytes.put("ave",minecraft());
         bytes.put("bfk",r474Weave?
             OriginalNoHurtCam189RendererWeaver.weaveAdmittedBytes(
@@ -164,7 +168,7 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         final IsolatedSource loader;
         final Class<?> gameClass;
         final Object game,originalPlayer,originalWorld;
-        final Field world,player,value;
+        final Field world,player,value,gui;
         Fixture(boolean wrongType,boolean omit)throws Exception{
             this(wrongType,omit,false);
         }
@@ -179,6 +183,7 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
             singleton.set(null,game);
             world=gameClass.getField("f");
             player=gameClass.getField("h");
+            gui=gameClass.getField("m");
             world.set(game,originalWorld);
             player.set(game,originalPlayer);
             value=Class.forName("pr",true,loader).getDeclaredField("av");

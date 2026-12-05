@@ -261,6 +261,44 @@ public final class R478OriginalRenderTrialSmoke {
             "foreignRequest=unacknowledged untilOwner=restored "+
             "originalThrowable=preserved lateWrite=denied");
 
+        // R481: the original Minecraft GuiScreen must NOT be treated
+        // as a native SlinkyWinky ClickGUI approval. Vanilla owns UI
+        // interaction while ave.m is non-null, even when world exists.
+        nextFixture();
+        final Object initialScreen=fixture.loader.loadClass("axu").newInstance();
+        fixture.gui.set(fixture.game,initialScreen);
+        action=OriginalNoHurtCam189RenderTrial.begin(
+            fixture.gameClass,fixture.loader);
+        frame();
+        require(action.await(1L) && action.aborted &&
+            !action.actionStarted && !action.successful() &&
+            action.safeToRestoreSource() && field()==7 &&
+            !OriginalNoHurtCam189RenderHooks.hasActionLease(),
+            "R481 vanilla GUI open incorrectly activated a renderer write");
+        OriginalNoHurtCam189RenderTrial.finishSyntheticTest(action);
+
+        // If a GUI opens DURING bfk.a after the one-frame sentinel write,
+        // restore the exact old field but NEVER claim an action success.
+        nextFixture();
+        action=OriginalNoHurtCam189RenderTrial.begin(
+            fixture.gameClass,fixture.loader);
+        R474OriginalRendererWeaveSmoke.checkOneFrameSentinel=true;
+        R474OriginalRendererWeaveSmoke.openGuiDuringFrame=true;
+        frame();
+        R474OriginalRendererWeaveSmoke.openGuiDuringFrame=false;
+        require(action.await(1L) && action.aborted &&
+            action.restored && action.cleanupSafe &&
+            !action.successful() && action.safeToRestoreSource() &&
+            field()==7 &&
+            fixture.gui.get(fixture.game)!=null &&
+            !OriginalNoHurtCam189RenderHooks.hasActionLease(),
+            "R481 mid-frame original screen open should retire without action PASS");
+        OriginalNoHurtCam189RenderTrial.finishSyntheticTest(action);
+
+        System.out.println("R481_ORIGINAL_GUI_SCREEN_FIELD_ACTION_FENCE_JAVA8_PASS "+
+            "alreadyOpen=denied midFrameOpen=restored_not_accepted "+
+            "nativeGuiAuthorization=absent");
+
         require(!OriginalNoHurtCam189RenderTrial.armed() &&
             !OriginalNoHurtCam189RenderCanary.observing(),
             "R478 original field trial left a live action session");

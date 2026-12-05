@@ -18,6 +18,7 @@ public final class R474OriginalRendererWeaveSmoke {
     static boolean checkOneFrameSentinel;
     static int foreignFieldValue=-1;
     static boolean poisonOldRestore;
+    static boolean openGuiDuringFrame;
     static int witnessedSentinelBodies;
     private static OriginalNoHurtCam189RenderHooks.StopReceipt bodyStop;
     private static int originalBodies;
@@ -45,6 +46,7 @@ public final class R474OriginalRendererWeaveSmoke {
         checkOneFrameSentinel=false;
         foreignFieldValue=-1;
         poisonOldRestore=false;
+        openGuiDuringFrame=false;
         witnessedSentinelBodies=0;
         bodyStop=null;
     }
@@ -85,6 +87,14 @@ public final class R474OriginalRendererWeaveSmoke {
         if(swapWorld){
             try {fixture.world.set(fixture.game,new Object());}
             catch(IllegalAccessException error){throw new AssertionError(error);}
+        }
+        if(openGuiDuringFrame){
+            try {
+                fixture.gui.set(fixture.game,
+                    fixture.loader.loadClass("axu").newInstance());
+            }catch(ReflectiveOperationException error){
+                throw new AssertionError(error);
+            }
         }
         if(foreignFieldValue>=0){
             try {fixture.value.setInt(fixture.originalPlayer,foreignFieldValue);}

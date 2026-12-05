@@ -27,6 +27,7 @@ public final class OriginalNoHurtCam189RenderTrial {
         volatile Thread owner;
         volatile OriginalNoHurtCam189RenderTransaction transaction;
         volatile OriginalNoHurtCam189Port port;
+        volatile OriginalGuiScreenProbe originalScreen;
         volatile boolean actionStarted,restored,cleanupSafe,aborted,completed,closed;
         volatile int before,accepted;
 
@@ -46,6 +47,15 @@ public final class OriginalNoHurtCam189RenderTrial {
             }
             try {
                 owner=Thread.currentThread();
+                // R481: this ORIGINAL world action must not run while
+                // vanilla's GuiScreen owns the Minecraft UI. An unrelated
+                // overlay preview never constitutes GUI authorization.
+                final OriginalGuiScreenProbe boundScreen=
+                    OriginalGuiScreenProbe.bind(game,loader);
+                if(boundScreen.observe()!=OriginalGuiScreenProbe.NO_SCREEN){
+                    abort();return;
+                }
+                originalScreen=boundScreen;
                 final OriginalNoHurtCam189Port candidate=
                     OriginalNoHurtCam189Port.bind(game,loader);
                 before=candidate.readMaxHurtTime();
@@ -115,6 +125,8 @@ public final class OriginalNoHurtCam189RenderTrial {
                 // exact entry/exit pair and baseline value are mandatory.
                 if(!restored || transaction.entered()!=1 ||
                    transaction.paired()!=1 ||
+                   originalScreen==null ||
+                   originalScreen.observe()!=OriginalGuiScreenProbe.NO_SCREEN ||
                    port.readMaxHurtTime()!=before){
                     abort();return;
                 }
