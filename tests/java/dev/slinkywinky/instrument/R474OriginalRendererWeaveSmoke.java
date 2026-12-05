@@ -17,6 +17,7 @@ public final class R474OriginalRendererWeaveSmoke {
     private static boolean requestStopInBody;
     static boolean checkOneFrameSentinel;
     static int foreignFieldValue=-1;
+    static boolean poisonOldRestore;
     static int witnessedSentinelBodies;
     private static OriginalNoHurtCam189RenderHooks.StopReceipt bodyStop;
     private static int originalBodies;
@@ -43,6 +44,7 @@ public final class R474OriginalRendererWeaveSmoke {
         requestStopInBody=false;
         checkOneFrameSentinel=false;
         foreignFieldValue=-1;
+        poisonOldRestore=false;
         witnessedSentinelBodies=0;
         bodyStop=null;
     }
@@ -86,6 +88,13 @@ public final class R474OriginalRendererWeaveSmoke {
         }
         if(foreignFieldValue>=0){
             try {fixture.value.setInt(fixture.originalPlayer,foreignFieldValue);}
+            catch(IllegalAccessException error){throw new AssertionError(error);}
+        }
+        // R480 disposable test only: force an initially un-restorable
+        // old-player int AFTER an actual MAX write, to exercise the
+        // owner-stop recovery barrier without modifying Minecraft.
+        if(poisonOldRestore){
+            try {fixture.value.setInt(fixture.originalPlayer,-1);}
             catch(IllegalAccessException error){throw new AssertionError(error);}
         }
         if(throwBody)

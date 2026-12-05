@@ -1,5 +1,8 @@
 package dev.slinkywinky.instrument;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
 /**
  * R473: dormant original-renderer-to-action bridge. No production code
  * calls admit(): even a SHA-verified offline weave cannot enable gameplay.
@@ -12,7 +15,19 @@ public final class OriginalNoHurtCam189RenderHooks {
      */
     static final class StopReceipt {
         private volatile boolean acknowledged;
+        private final CountDownLatch retired=new CountDownLatch(1);
+
         boolean acknowledged(){return acknowledged;}
+
+        /**
+         * R480: waits on a NON-render thread for exact owner-confirmed
+         * retirement. Requesting the stop is NEVER a cleanup receipt.
+         * No sleep/poll loop or foreign-thread game-field restoration.
+         */
+        boolean awaitAcknowledgement(long millis) throws InterruptedException {
+            if(millis<0L)throw new IllegalArgumentException("Negative stop timeout");
+            return retired.await(millis,TimeUnit.MILLISECONDS) && acknowledged;
+        }
         private StopReceipt(){}
     }
 
@@ -75,7 +90,10 @@ public final class OriginalNoHurtCam189RenderHooks {
         if(!lease.transaction.isClosed() ||
            lease.transaction.hasPendingRestore())
             throw new IllegalStateException("R475 field restoration unconfirmed");
-        if(lease.pendingStop!=null)lease.pendingStop.acknowledged=true;
+        if(lease.pendingStop!=null){
+            lease.pendingStop.acknowledged=true;
+            lease.pendingStop.retired.countDown();
+        }
         active=null;
     }
 

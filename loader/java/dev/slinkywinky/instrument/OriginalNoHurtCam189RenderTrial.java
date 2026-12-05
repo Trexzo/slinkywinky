@@ -21,6 +21,9 @@ public final class OriginalNoHurtCam189RenderTrial {
         final Class<?> game;
         final ClassLoader loader;
         final CountDownLatch finished=new CountDownLatch(1);
+        // R480: unlike the action completion latch, this ONLY counts down
+        // after the exact render owner has verified old-player release.
+        final CountDownLatch ownerReleased=new CountDownLatch(1);
         volatile Thread owner;
         volatile OriginalNoHurtCam189RenderTransaction transaction;
         volatile OriginalNoHurtCam189Port port;
@@ -81,18 +84,30 @@ public final class OriginalNoHurtCam189RenderTrial {
                 return false;
             final int old=port.restorationPort().readMaxHurtTime();
             if(old==NoHurtCamFieldActions.SENTINEL)return false;
-            cleanupSafe=true;
             restored=old==before;
+            cleanupSafe=true;
+            ownerReleased.countDown();
             return true;
         }
 
         synchronized void exit() {
-            if(!actionStarted || closed || aborted || completed)return;
+            if(!actionStarted || closed || completed)return;
             try {
                 if(Thread.currentThread()!=owner ||
                    !RenderFrameGate.hasOriginalCallsite(
-                       Thread.currentThread().getStackTrace()) ||
-                   !verifyOldPlayerReleased()){
+                       Thread.currentThread().getStackTrace())){
+                    abort();return;
+                }
+                // R480: an earlier renderer failure may have caused the
+                // action's completion latch to fire before restoration.
+                // A later explicit stop completes on the SAME owner at
+                // bfk.a entry; its matching exit can confirm old-field
+                // release without resurrecting a failed action.
+                if(aborted){
+                    verifyOldPlayerReleased();
+                    return;
+                }
+                if(!verifyOldPlayerReleased()){
                     abort();return;
                 }
                 // A verified RELEASE is not evidence that the action
@@ -139,6 +154,10 @@ public final class OriginalNoHurtCam189RenderTrial {
         boolean await(long seconds)throws InterruptedException{
             return finished.await(seconds,TimeUnit.SECONDS);
         }
+        boolean awaitOwnerRelease(long millis)throws InterruptedException {
+            if(millis<0L)throw new IllegalArgumentException("Negative owner timeout");
+            return ownerReleased.await(millis,TimeUnit.MILLISECONDS);
+        }
     }
 
     private static volatile Session active;
@@ -169,6 +188,35 @@ public final class OriginalNoHurtCam189RenderTrial {
     static void onThrowable(Throwable original){
         final Session session=active;
         if(session!=null)session.exceptional(original);
+    }
+
+    /**
+     * R480: only a separate cleanup worker calls this method. If an
+     * abnormal renderer exit left MAX pending, the sole permitted action
+     * is to request a stop, then await the SAME owner's closure receipt
+     * and its subsequent source-callsite old-player readback.
+     *
+     * A late/missing renderer callback returns FALSE and intentionally
+     * leaves the source hook/admission gate installed. No foreign thread
+     * writes pr.av or falsely reports success.
+     */
+    static boolean awaitOwnerStopRecovery(Session trial,long millis) {
+        if(trial.safeToRestoreSource())return true;
+        trial.abort(); // Recovered cleanup must never turn into PASS.
+        final OriginalNoHurtCam189RenderHooks.StopReceipt request=
+            OriginalNoHurtCam189RenderHooks.requestStop();
+        try {
+            // A lease can already have retired between the first check
+            // and stop request; still require the session's independent
+            // owner release, never infer cleanup from a missing lease.
+            if(request!=null && !request.awaitAcknowledgement(millis))
+                return false;
+            return trial.awaitOwnerRelease(millis) &&
+                   trial.safeToRestoreSource();
+        }catch(InterruptedException stopped){
+            Thread.currentThread().interrupt();
+            return false;
+        }
     }
 
     private static synchronized void finished(Session session,boolean restored) {
@@ -270,11 +318,13 @@ public final class OriginalNoHurtCam189RenderTrial {
                 catch(InterruptedException stopped){
                     Thread.currentThread().interrupt();
                 }
-                if(!trial.safeToRestoreSource()){
-                    // No owner-confirmed cleanup. Retain the original hook
-                    // and process-wide admission lock, request a stop from
-                    // the owner thread on the next renderer callback.
-                    OriginalNoHurtCam189RenderHooks.requestStop();
+                final boolean recoveryNeeded=!trial.safeToRestoreSource();
+                if(recoveryNeeded &&
+                   !awaitOwnerStopRecovery(trial,12000L)){
+                    // Owner never confirmed BOTH lease retirement AND the
+                    // precise OLD player's field readback. The original
+                    // hook must remain installed, and a future Attach
+                    // must not be admitted based on a timeout.
                     System.err.println(
                         "R478_OLD_PLAYER_RESTORE_UNCERTAIN_NO_DETACH");
                     System.err.flush();
@@ -286,8 +336,12 @@ public final class OriginalNoHurtCam189RenderTrial {
                     originalRestored;
                 finished(trial,originalRestored);
                 InstrumentationProbe.finishRenderDiagnostic(originalRestored);
-                if(originalRestored)
+                if(originalRestored){
+                    if(recoveryNeeded)
+                        System.out.println(
+                            "R480_OWNER_STOP_RESTORED_ACTION_NOT_ACCEPTED");
                     System.out.println("R478_ORIGINAL_RENDERER_RESTORE_PASS");
+                }
                 else
                     System.err.println("R478_ORIGINAL_RENDERER_RESTORE_UNCERTAIN");
                 if(pass)

@@ -2,6 +2,8 @@ package dev.slinkywinky.instrument;
 
 import dev.slinkywinky.NoHurtCamFieldActions;
 import java.lang.reflect.InvocationTargetException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * R478: one source-shaped original bfk renderer frame performs an
@@ -177,6 +179,87 @@ public final class R478OriginalRenderTrialSmoke {
         System.out.println("R479_OLD_PLAYER_RESTORE_VS_ACTION_ACCEPTANCE_PASS "+
             "worldSwap=old-restored worldThrowable=old-restored "+
             "outsideWriter=preserved noStaleHook=1");
+
+        // R480: the renderer throws AFTER our MAX write and the old
+        // player's field becomes temporarily un-restorable. The original
+        // Throwable must be preserved while the lease remains pending.
+        // Another thread requests STOP, but may not acknowledge or
+        // restore it. Only a later source-shaped bfk owner callback can
+        // release the precise OLD player's field and signal cleanup.
+        nextFixture();
+        action=OriginalNoHurtCam189RenderTrial.begin(
+            fixture.gameClass,fixture.loader);
+        R474OriginalRendererWeaveSmoke.checkOneFrameSentinel=true;
+        R474OriginalRendererWeaveSmoke.poisonOldRestore=true;
+        R474OriginalRendererWeaveSmoke.throwBody=true;
+        Throwable poisoned=null;
+        try {frame();}
+        catch(InvocationTargetException wrapped){poisoned=wrapped.getCause();}
+        finally{
+            R474OriginalRendererWeaveSmoke.poisonOldRestore=false;
+            R474OriginalRendererWeaveSmoke.throwBody=false;
+            R474OriginalRendererWeaveSmoke.checkOneFrameSentinel=false;
+        }
+        require(poisoned instanceof IllegalStateException &&
+            "R474_ORIGINAL_RENDERER_BODY_THROW".equals(
+                poisoned.getMessage()) &&
+            poisoned.getSuppressed().length>0 &&
+            action.await(1L) && action.aborted &&
+            !action.safeToRestoreSource() &&
+            OriginalNoHurtCam189RenderHooks.hasActionLease() &&
+            field()==-1,
+            "R480 unresolved original field was falsely retired");
+
+        final AtomicReference<OriginalNoHurtCam189RenderHooks.StopReceipt> stop=
+            new AtomicReference<OriginalNoHurtCam189RenderHooks.StopReceipt>();
+        Thread requester=new Thread(new Runnable(){
+            @Override public void run(){
+                stop.set(OriginalNoHurtCam189RenderHooks.requestStop());
+            }
+        },"R480-off-owner-stop-request");
+        requester.start();
+        requester.join(3000L);
+        require(!requester.isAlive() && stop.get()!=null &&
+            !stop.get().acknowledged() &&
+            !stop.get().awaitAcknowledgement(10L) &&
+            !action.safeToRestoreSource() &&
+            OriginalNoHurtCam189RenderHooks.hasActionLease(),
+            "R480 non-owner stop request fabricated field restoration");
+
+        // Explicitly repair the test fixture's invalid old value to MAX.
+        // A timer or foreign request still cannot write the saved baseline.
+        fixture.value.setInt(fixture.originalPlayer,
+            NoHurtCamFieldActions.SENTINEL);
+        final OriginalNoHurtCam189RenderTrial.Session pending=action;
+        final AtomicBoolean cleanupReturned=new AtomicBoolean(false);
+        Thread cleanupWorker=new Thread(new Runnable(){
+            @Override public void run(){
+                cleanupReturned.set(
+                    OriginalNoHurtCam189RenderTrial.awaitOwnerStopRecovery(
+                        pending,3000L));
+            }
+        },"R480-foreign-cleanup-barrier");
+        cleanupWorker.start();
+        // This is the ONLY callback allowed to close and verify the old
+        // player; it is a separate source-shaped renderer frame.
+        frame();
+        cleanupWorker.join(3000L);
+        require(!cleanupWorker.isAlive() && cleanupReturned.get() &&
+            stop.get().acknowledged() &&
+            stop.get().awaitAcknowledgement(10L) &&
+            action.cleanupSafe && action.restored &&
+            action.safeToRestoreSource() &&
+            action.aborted && !action.successful() &&
+            field()==7 &&
+            !OriginalNoHurtCam189RenderHooks.hasActionLease(),
+            "R480 exact owner stop failed to acknowledge restored old field");
+        OriginalNoHurtCam189RenderTrial.finishSyntheticTest(action);
+        frame();
+        require(field()==7 && !OriginalNoHurtCam189RenderTrial.armed(),
+            "R480 late renderer callback reapplied a retired field lease");
+        System.out.println("R480_OWNER_STOP_RECOVERY_EVENT_DRIVEN_JAVA8_PASS "+
+            "foreignRequest=unacknowledged untilOwner=restored "+
+            "originalThrowable=preserved lateWrite=denied");
 
         require(!OriginalNoHurtCam189RenderTrial.armed() &&
             !OriginalNoHurtCam189RenderCanary.observing(),
