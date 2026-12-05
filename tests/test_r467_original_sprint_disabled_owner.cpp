@@ -23,25 +23,28 @@ int main() {
 
     OriginalSprintDisabledOwnerBridge consecutive;
     frame.time_ms=100;frame.generation=3;frame.flags=0;
-    if(!consecutive.observe(frame,*source.snapshot()))return 7;
+    if(!consecutive.observe(frame,*source.snapshot(),0))return 7;
+    auto firstGui=consecutive.snapshot();
+    if(!firstGui || firstGui->original_gui_state!=0)return 19;
     frame.time_ms=200;frame.generation=4;frame.flags=3;
     if(!observations.can_accept(frame))return 8;
     observations.commit(frame);
     if(!source.record(*observations.snapshot(),true,true) ||
-       !consecutive.observe(frame,*source.snapshot()))return 9;
+       !consecutive.observe(frame,*source.snapshot(),1))return 9;
     auto known=consecutive.snapshot();
     if(!known || known->source_tick!=2 || known->generation!=4 ||
        !known->world_ready || !known->sprint_known ||
        !known->observed_sprinting || known->requested_enabled ||
-       known->active_in_world)return 10;
+       known->active_in_world || known->original_gui_state!=1)return 10;
     frame.time_ms=300;frame.generation=4;frame.flags=3;
     if(!observations.can_accept(frame))return 11;
     observations.commit(frame);
     if(!source.record(*observations.snapshot(),true,false) ||
-       !consecutive.observe(frame,*source.snapshot()))return 12;
+       !consecutive.observe(frame,*source.snapshot(),0))return 12;
     auto idle=consecutive.snapshot();
     if(!idle || idle->observed_sprinting || !idle->sprint_known ||
-       idle->requested_enabled || idle->active_in_world)return 13;
+       idle->requested_enabled || idle->active_in_world ||
+       idle->original_gui_state!=0)return 13;
     bool deniedRead=false,deniedClose=false;
     std::thread foreign([&]{
         deniedRead=!consecutive.snapshot().has_value();
@@ -53,12 +56,20 @@ int main() {
     if(!observations.can_accept(frame))return 15;
     observations.commit(frame);
     if(!source.record(*observations.snapshot(),false,false) ||
-       !consecutive.observe(frame,*source.snapshot()))return 16;
+       !consecutive.observe(frame,*source.snapshot(),-1))return 16;
     auto left=consecutive.snapshot();
     if(!left || left->world_ready || left->requested_enabled ||
-       left->active_in_world || left->observed_sprinting)return 17;
+       left->active_in_world || left->observed_sprinting ||
+       left->original_gui_state!=-1)return 17;
     if(!consecutive.retire() || consecutive.snapshot() ||
        consecutive.retire() || owner.retire())return 18;
+    // A forged screen-state value must retire a fresh manager rather
+    // than being misinterpreted as a false/closed GUI.
+    OriginalSprintDisabledOwnerBridge invalidGui;
+    if(invalidGui.observe(frame,*source.snapshot(),2) ||
+       invalidGui.snapshot() || invalidGui.observe(frame,*source.snapshot(),0))
+        return 20;
+    std::puts("R468_ORIGINAL_GUI_TRI_STATE_OWNER_PASS states=0,1,-1 invalid=refused");
     std::puts("R467_ORIGINAL_SPRINT_DISABLED_OWNER_PASS admitted_source=4 policy_actions=0");
     return 0;
 }

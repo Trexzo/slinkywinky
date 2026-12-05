@@ -25,6 +25,10 @@ public final class NativeObservationSmoke {
         Method withSprint=api.getDeclaredMethod("nativeObserveFrameWithSprint",
                             long.class,long.class,long.class,int.class,
                             double[].class,float[].class,boolean.class,boolean.class);
+        Method withGui=api.getDeclaredMethod("nativeObserveFrameWithGuiSource",
+                            long.class,long.class,long.class,int.class,
+                            double[].class,float[].class,boolean.class,boolean.class,int.class);
+        Method withGuiOwner=api.getDeclaredMethod("nativeReadOriginalSprintOwnerWithGui",long.class);
         Method sprintSource=api.getDeclaredMethod("nativeReadOriginalSprintSource",long.class);
         Method sprintOwner=api.getDeclaredMethod("nativeReadOriginalSprintOwner",long.class);
         Method close=api.getDeclaredMethod("nativeCloseObservation",long.class);
@@ -33,7 +37,8 @@ public final class NativeObservationSmoke {
         open.setAccessible(true);observe.setAccessible(true);close.setAccessible(true);
         status.setAccessible(true);published.setAccessible(true);
         withSprint.setAccessible(true);sprintSource.setAccessible(true);
-        sprintOwner.setAccessible(true);
+        sprintOwner.setAccessible(true);withGui.setAccessible(true);
+        withGuiOwner.setAccessible(true);
         // R467.1: verify BOTH exact JNI symbols on a disposable process.
         // The richer source path may observe true Sprint, but NEVER select
         // or activate the Sprint module. Invalid observations cannot commit
@@ -81,6 +86,39 @@ public final class NativeObservationSmoke {
               sprintOwner.invoke(null,rich)==null,
               "Native close revokes both source and owner receipts");
         System.out.println("R467_1_BOTH_JNI_OBSERVATION_ABIS_PASS");
+        // R468: exact new GUI-state ABI on a separate owner context;
+        // every old six-/eight-argument signature remains valid.
+        final long guiSession=((Long)open.invoke(null)).longValue();
+        check(guiSession!=0,"R468 GUI source context");
+        check(((Integer)withGui.invoke(null,guiSession,10L,1L,3,
+                worldCoordinates,orientation,true,true,2)).intValue()==0,
+              "R468 unknown GUI enum rejected before ledger commit");
+        check(((Integer)withGui.invoke(null,guiSession,10L,1L,3,
+                worldCoordinates,orientation,true,true,1)).intValue()==1,
+              "R468 GUI present read-only owner tick");
+        long[] guiBits=(long[])withGuiOwner.invoke(null,guiSession);
+        check(guiBits!=null && guiBits.length==8 && guiBits[0]==1 &&
+              guiBits[1]==1 && guiBits[2]==1 && guiBits[3]==1 &&
+              guiBits[4]==1 && guiBits[5]==0 && guiBits[6]==0 &&
+              guiBits[7]==1,"R468 open screen never activates Sprint");
+        check(((Integer)withGui.invoke(null,guiSession,20L,1L,3,
+                worldCoordinates,orientation,true,false,0)).intValue()==1,
+              "R468 same-world original screen closed");
+        guiBits=(long[])withGuiOwner.invoke(null,guiSession);
+        check(guiBits!=null && guiBits[0]==2 && guiBits[7]==0 &&
+              guiBits[5]==0 && guiBits[6]==0,
+              "R468 read-only no-screen receipt");
+        check(((Integer)withGui.invoke(null,guiSession,30L,2L,0,
+                new double[6],orientation,false,false,-1)).intValue()==1,
+              "R468 world lost with GUI state unknown");
+        guiBits=(long[])withGuiOwner.invoke(null,guiSession);
+        check(guiBits!=null && guiBits[0]==3 && guiBits[1]==2 &&
+              guiBits[2]==0 && guiBits[7]==-1,
+              "R468 unknown after world loss never defaults to closed GUI");
+        check(((Integer)close.invoke(null,guiSession)).intValue()==1 &&
+              withGuiOwner.invoke(null,guiSession)==null,
+              "R468 native GUI source revoked on session close");
+        System.out.println("R468_JAVA8_GUI_TRI_STATE_JNI_OWNER_PASS");
 
         final long handle=((Long)open.invoke(null)).longValue();
         check(handle!=0,"Native context creation");

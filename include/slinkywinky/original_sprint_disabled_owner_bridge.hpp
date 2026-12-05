@@ -18,6 +18,8 @@ struct OriginalSprintDisabledOwnerState {
     bool observed_sprinting=false;
     bool requested_enabled=false;
     bool active_in_world=false;
+    // R468: -1 is UNKNOWN, not permission for gameplay or GUI input.
+    int original_gui_state=-1;
 };
 class OriginalSprintDisabledOwnerBridge final {
 public:
@@ -34,11 +36,13 @@ public:
     OriginalSprintDisabledOwnerBridge& operator=(const OriginalSprintDisabledOwnerBridge&)=delete;
 
     bool observe(const ObservationFrame& source,
-                 const OriginalSprintSourceReceipt& receipt) noexcept {
+                 const OriginalSprintSourceReceipt& receipt,
+                 int gui_screen_state=-1) noexcept {
         if(retired_ || !ready_ || std::this_thread::get_id()!=owner_thread_)
             return false;
         const bool present=(source.flags&3u)==3u;
-        if(receipt.source_tick==0 || receipt.world_generation==0 ||
+        if(gui_screen_state<-1 || gui_screen_state>1 ||
+           receipt.source_tick==0 || receipt.world_generation==0 ||
            receipt.world_generation!=source.generation ||
            receipt.world_ready!=present || source.generation==0 ||
            (source.flags&~7u)!=0 ||
@@ -58,6 +62,9 @@ public:
             input.update.player_present=present;
             input.update.player_sprinting=
                 receipt.sprint_known && receipt.observed_sprinting;
+            // Pure original source state. The manager remains DISABLED:
+            // this must never become input capture or a policy action.
+            input.update.gui_open=gui_screen_state==1;
             input.movement.player_present=present;
             // Current source does not authenticate GUI focus, movement
             // input, item-use phase or Sprint hotkey. These remain default
@@ -88,7 +95,8 @@ public:
             }
             last_=OriginalSprintDisabledOwnerState{
                 receipt.source_tick,receipt.world_generation,present,
-                receipt.sprint_known,receipt.observed_sprinting,false,false
+                receipt.sprint_known,receipt.observed_sprinting,false,false,
+                gui_screen_state
             };
             return true;
         }catch(...) {
