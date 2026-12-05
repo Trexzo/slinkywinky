@@ -24,6 +24,14 @@ add_executable(slinkywinky_preview_document examples/preview_document_cli.cpp)
 target_link_libraries(slinkywinky_preview_document PRIVATE slinkywinky_core)
 include(CTest)
 if(BUILD_TESTING)
+  # R456 class-specific original Minecraft 1.8.9 tick method admission.
+  add_executable(slinkywinky_r456_native_tick_tests
+    tests/test_r456_native_tick_method_mapping.cpp)
+  target_include_directories(slinkywinky_r456_native_tick_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  target_compile_features(slinkywinky_r456_native_tick_tests PRIVATE cxx_std_17)
+  add_test(NAME r456_exact_native_minecraft_tick_method
+    COMMAND slinkywinky_r456_native_tick_tests)
   # R434: candidate world-update event sequence drives actual EventReplay.
   add_executable(slinkywinky_r434_world_tick_tests
     reference_compat/tests/test_r434_candidate_world_tick_sequence.cpp)

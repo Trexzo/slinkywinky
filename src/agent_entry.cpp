@@ -1,4 +1,5 @@
 #include "slinkywinky/bridge.h"
+#include "slinkywinky/native_tick_method_mapping.hpp"
 #include <jni.h>
 #include <jvmti.h>
 #include <cstdio>
@@ -8,9 +9,8 @@
 
 namespace {
 bool known_minecraft_class(const char* signature) {
-    return signature &&
-        (std::strcmp(signature, "Lnet/minecraft/client/Minecraft;") == 0 ||
-         std::strcmp(signature, "Lave;") == 0); // Vanilla 1.8.9 mapped class
+    return slinkywinky::native_tick_profile(signature) !=
+           slinkywinky::NativeTickProfile::Unknown;
 }
 bool inspect_vm(JavaVM* vm, bool require_game) {
     // GetLoadedClasses creates JNI local refs; require a JNI environment
@@ -105,8 +105,12 @@ bool install_tick_probe(JavaVM* vm) {
     jlocation start = 0;
     for (jint i = 0; i < count && !tick; ++i) {
         char* signature = nullptr; char* generic = nullptr;
-        bool minecraft = ti->GetClassSignature(classes[i], &signature, &generic) ==
-                         JVMTI_ERROR_NONE && known_minecraft_class(signature);
+        const bool gotSignature =
+            ti->GetClassSignature(classes[i], &signature, &generic) == JVMTI_ERROR_NONE;
+        const auto profile = gotSignature ?
+            slinkywinky::native_tick_profile(signature) :
+            slinkywinky::NativeTickProfile::Unknown;
+        const bool minecraft = profile != slinkywinky::NativeTickProfile::Unknown;
         if (signature) ti->Deallocate(reinterpret_cast<unsigned char*>(signature));
         if (generic) ti->Deallocate(reinterpret_cast<unsigned char*>(generic));
         if (!minecraft) continue;
@@ -121,9 +125,7 @@ bool install_tick_probe(JavaVM* vm) {
         for (jint m = 0; m < methodCount && !tick; ++m) {
             char* name = nullptr; char* desc = nullptr; char* gen = nullptr;
             if (ti->GetMethodName(methods[m], &name, &desc, &gen) == JVMTI_ERROR_NONE &&
-                name && desc && std::strcmp(desc, "()V") == 0 &&
-                (std::strcmp(name, "runTick") == 0 ||
-                 std::strcmp(name, "func_71407_l") == 0)) {
+                slinkywinky::native_tick_method(profile,name,desc)) {
                 jlocation end = 0;
                 if (ti->GetMethodLocation(methods[m], &start, &end) == JVMTI_ERROR_NONE)
                     tick = methods[m];
