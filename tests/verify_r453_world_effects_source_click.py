@@ -15,7 +15,7 @@ END=" source=paired_gl11_minecraft_callback"
 REPEAT_PREFIX="R461_REAL_EFFECTS_REPEAT_WINDOW_PASS "
 REPEAT_RE=re.compile(
     r"R461_REAL_EFFECTS_REPEAT_WINDOW_PASS id=(2|3) "
-    r"setting=(blindness|nausea) gap_ms=(\\d+) source=system_nanoTime$")
+    r"setting=(blindness|nausea) gap_ms=(\d+) source=system_nanoTime$")
 def repeat_marker(session,kind,gap=600):
     return (REPEAT_PREFIX+"id="+str(session)+" setting="+kind+
             " gap_ms="+str(gap)+" source=system_nanoTime")
