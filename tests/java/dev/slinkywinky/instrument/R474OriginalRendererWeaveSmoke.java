@@ -16,6 +16,7 @@ public final class R474OriginalRendererWeaveSmoke {
     static boolean swapWorld;
     private static boolean requestStopInBody;
     static boolean checkOneFrameSentinel;
+    static int foreignFieldValue=-1;
     static int witnessedSentinelBodies;
     private static OriginalNoHurtCam189RenderHooks.StopReceipt bodyStop;
     private static int originalBodies;
@@ -41,6 +42,7 @@ public final class R474OriginalRendererWeaveSmoke {
         swapWorld=false;
         requestStopInBody=false;
         checkOneFrameSentinel=false;
+        foreignFieldValue=-1;
         witnessedSentinelBodies=0;
         bodyStop=null;
     }
@@ -80,6 +82,10 @@ public final class R474OriginalRendererWeaveSmoke {
         }
         if(swapWorld){
             try {fixture.world.set(fixture.game,new Object());}
+            catch(IllegalAccessException error){throw new AssertionError(error);}
+        }
+        if(foreignFieldValue>=0){
+            try {fixture.value.setInt(fixture.originalPlayer,foreignFieldValue);}
             catch(IllegalAccessException error){throw new AssertionError(error);}
         }
         if(throwBody)

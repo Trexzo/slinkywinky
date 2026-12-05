@@ -108,13 +108,27 @@ public final class OriginalNoHurtCam189RenderHooks {
         if(lease!=null && lease.inFrame){
             if(Thread.currentThread()!=lease.owner)
                 throw new IllegalStateException("Foreign original renderer exit");
-            if(!lease.transaction.postFrame(lease.generation))
-                throw new IllegalStateException("Unpaired original renderer exit");
+            final boolean paired=lease.transaction.postFrame(lease.generation);
             lease.inFrame=false;
             if(lease.pendingStop!=null && !lease.transaction.isClosed())
                 lease.transaction.close();
-            if(lease.transaction.isClosed())
+            if(lease.transaction.isClosed()){
+                // R479: a changed world or an independent field writer can
+                // invalidate an admitted pair AFTER the original old field
+                // has been safely retired. Do not throw a NEW renderer
+                // exception or strand a correctly closed action lease.
+                // The trial itself will deny success when !paired.
+                if(lease.transaction.hasPendingRestore())
+                    throw new IllegalStateException(
+                        "Original renderer closed with pending field restore");
                 publishRetired(lease);
+            } else if(!paired){
+                // Failed restoration is a genuine unresolved obligation:
+                // the ASM catch-all gets a chance to clean up and records
+                // any remaining failure without claiming success.
+                throw new IllegalStateException(
+                    "Unpaired original renderer exit and restore unverified");
+            }
         }
         // Sample AFTER exact one-frame action restoration; the read-only
         // canary still observes regular unmodified source callbacks.

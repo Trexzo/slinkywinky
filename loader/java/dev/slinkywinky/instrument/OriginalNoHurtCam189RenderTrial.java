@@ -24,7 +24,7 @@ public final class OriginalNoHurtCam189RenderTrial {
         volatile Thread owner;
         volatile OriginalNoHurtCam189RenderTransaction transaction;
         volatile OriginalNoHurtCam189Port port;
-        volatile boolean actionStarted,restored,aborted,completed,closed;
+        volatile boolean actionStarted,restored,cleanupSafe,aborted,completed,closed;
         volatile int before,accepted;
 
         Session(Class<?> game,ClassLoader loader) {
@@ -64,19 +64,45 @@ public final class OriginalNoHurtCam189RenderTrial {
             }catch(Throwable failure){abort();}
         }
 
+        /**
+         * R479: source action success is STRICTER than safe release.
+         * The exact old-player restoration Port remains valid even when
+         * a world unload replaces ave.f/h. If another writer stored a
+         * legitimate nonsentinel value, we must not overwrite it, but
+         * the absence of our sentinel permits safe source restoration.
+         *
+         * This is render-owner only, after the transaction CLOSED and
+         * reported no remaining restoration obligation. No timeout or
+         * foreign producer can invent a cleanup receipt.
+         */
+        private boolean verifyOldPlayerReleased(){
+            if(transaction==null || port==null ||
+               !transaction.isClosed() || transaction.hasPendingRestore())
+                return false;
+            final int old=port.restorationPort().readMaxHurtTime();
+            if(old==NoHurtCamFieldActions.SENTINEL)return false;
+            cleanupSafe=true;
+            restored=old==before;
+            return true;
+        }
+
         synchronized void exit() {
             if(!actionStarted || closed || aborted || completed)return;
             try {
                 if(Thread.currentThread()!=owner ||
                    !RenderFrameGate.hasOriginalCallsite(
                        Thread.currentThread().getStackTrace()) ||
-                   transaction==null || !transaction.isClosed() ||
-                   transaction.hasPendingRestore() ||
-                   transaction.entered()!=1 || transaction.paired()!=1 ||
-                   port==null || port.readMaxHurtTime()!=before) {
+                   !verifyOldPlayerReleased()){
                     abort();return;
                 }
-                restored=true;
+                // A verified RELEASE is not evidence that the action
+                // succeeded: the same original game world/player, one
+                // exact entry/exit pair and baseline value are mandatory.
+                if(!restored || transaction.entered()!=1 ||
+                   transaction.paired()!=1 ||
+                   port.readMaxHurtTime()!=before){
+                    abort();return;
+                }
                 completed=true;
                 finished.countDown();
             }catch(Throwable failure){abort();}
@@ -85,14 +111,10 @@ public final class OriginalNoHurtCam189RenderTrial {
         synchronized void exceptional(Throwable cause) {
             if(closed || completed)return;
             if(Thread.currentThread()!=owner) {abort();return;}
-            try {
-                if(transaction!=null && transaction.isClosed() &&
-                   !transaction.hasPendingRestore()) {
-                    final int after=port.restorationPort().readMaxHurtTime();
-                    restored=after==before;
-                }
-            }catch(Throwable unconfirmed){restored=false;}
-            abort(); // The original renderer exception NEVER proves success.
+            try {verifyOldPlayerReleased();}
+            catch(Throwable unconfirmed){cleanupSafe=false;restored=false;}
+            // The original exception NEVER proves successful module action.
+            abort();
         }
 
         synchronized void abort() {
@@ -104,12 +126,14 @@ public final class OriginalNoHurtCam189RenderTrial {
             if(!sourceRestored)aborted=true;
         }
         boolean safeToRestoreSource(){
-            // If a write may have begun, only an OWNER-confirmed old-player
-            // restore permits source retransformation or agent gate release.
-            return !actionStarted || restored;
+            // If a write may have begun, only the original render OWNER
+            // may confirm our sentinel no longer occupies the exact OLD
+            // player. A changed world or outside nonsentinel writer denies
+            // action success, but does not strand a safely retired hook.
+            return !actionStarted || cleanupSafe;
         }
         boolean successful(){
-            return completed && restored && !aborted &&
+            return completed && restored && cleanupSafe && !aborted &&
                    accepted==1 && actionStarted;
         }
         boolean await(long seconds)throws InterruptedException{

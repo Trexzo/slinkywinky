@@ -110,6 +110,74 @@ public final class R478OriginalRenderTrialSmoke {
         OriginalNoHurtCam189RenderTrial.finishSyntheticTest(action);
         fixture.value.setInt(fixture.originalPlayer,7);
 
+        // R479: the original Minecraft world may be replaced DURING the
+        // bfk body, AFTER our old player's field was set to MAX. The old
+        // owner must be restored, the normal Mojang renderer must return
+        // without an instrumented exception, and success must be DENIED.
+        nextFixture();
+        action=OriginalNoHurtCam189RenderTrial.begin(
+            fixture.gameClass,fixture.loader);
+        R474OriginalRendererWeaveSmoke.checkOneFrameSentinel=true;
+        R474OriginalRendererWeaveSmoke.swapWorld=true;
+        frame();
+        R474OriginalRendererWeaveSmoke.swapWorld=false;
+        require(action.await(1L) && action.aborted && action.restored &&
+            action.cleanupSafe && !action.successful() &&
+            action.safeToRestoreSource() &&
+            R474OriginalRendererWeaveSmoke.witnessedSentinelBodies==1 &&
+            field()==7 && !OriginalNoHurtCam189RenderHooks.hasActionLease(),
+            "R479 world replacement must restore OLD player yet deny action");
+        OriginalNoHurtCam189RenderTrial.finishSyntheticTest(action);
+
+        // A genuine original-renderer JVM Throwable after a world swap
+        // likewise preserves the CAUSE, restores the old player, but
+        // never becomes a successful source action.
+        nextFixture();
+        action=OriginalNoHurtCam189RenderTrial.begin(
+            fixture.gameClass,fixture.loader);
+        R474OriginalRendererWeaveSmoke.checkOneFrameSentinel=true;
+        R474OriginalRendererWeaveSmoke.swapWorld=true;
+        R474OriginalRendererWeaveSmoke.throwBody=true;
+        Throwable worldFailure=null;
+        try {frame();}
+        catch(InvocationTargetException wrapped){
+            worldFailure=wrapped.getCause();
+        }finally{
+            R474OriginalRendererWeaveSmoke.swapWorld=false;
+            R474OriginalRendererWeaveSmoke.throwBody=false;
+        }
+        require(worldFailure instanceof IllegalStateException &&
+            "R474_ORIGINAL_RENDERER_BODY_THROW".equals(
+                worldFailure.getMessage()) &&
+            worldFailure.getSuppressed().length==0 &&
+            action.await(1L) && action.aborted && action.restored &&
+            action.cleanupSafe && !action.successful() &&
+            action.safeToRestoreSource() && field()==7 &&
+            !OriginalNoHurtCam189RenderHooks.hasActionLease(),
+            "R479 world-swap exception strand or masked old-player restore");
+        OriginalNoHurtCam189RenderTrial.finishSyntheticTest(action);
+
+        // A legitimate outside writer can store a different non-MAX
+        // value DURING the render body. Cleanup must NOT overwrite 37
+        // with our saved 7. A no-MAX old field is safe to detach, but
+        // the one-frame action may NOT report successful restoration.
+        nextFixture();
+        action=OriginalNoHurtCam189RenderTrial.begin(
+            fixture.gameClass,fixture.loader);
+        R474OriginalRendererWeaveSmoke.checkOneFrameSentinel=true;
+        R474OriginalRendererWeaveSmoke.foreignFieldValue=37;
+        frame();
+        R474OriginalRendererWeaveSmoke.foreignFieldValue=-1;
+        require(action.await(1L) && action.aborted && !action.restored &&
+            action.cleanupSafe && !action.successful() &&
+            action.safeToRestoreSource() && field()==37 &&
+            !OriginalNoHurtCam189RenderHooks.hasActionLease(),
+            "R479 foreign original field writer was overwritten or accepted");
+        OriginalNoHurtCam189RenderTrial.finishSyntheticTest(action);
+        System.out.println("R479_OLD_PLAYER_RESTORE_VS_ACTION_ACCEPTANCE_PASS "+
+            "worldSwap=old-restored worldThrowable=old-restored "+
+            "outsideWriter=preserved noStaleHook=1");
+
         require(!OriginalNoHurtCam189RenderTrial.armed() &&
             !OriginalNoHurtCam189RenderCanary.observing(),
             "R478 original field trial left a live action session");
