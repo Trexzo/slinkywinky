@@ -80,8 +80,61 @@ R478 = (harness.R478_RESTORED + "\n" +
         harness.R478_ACTION + "\n" +
         harness.RELEASED + "\n")
 
+R482 = (harness.R478_RESTORED + "\n" +
+        harness.R482_ACTION + "\n" +
+        harness.RELEASED + "\n")
+
 
 class ReceiptChecks(unittest.TestCase):
+    def test_r482_eight_frame_source_operator_receipts_are_strict(self):
+        option="--no-hurt-cam-render-action=8"
+        self.assertEqual(len(harness.STAGES["eight-frame"]),4)
+        self.assertEqual(harness.STAGES["eight-frame"][-1][0],option)
+        self.assertEqual(len(harness.validate_receipt(option,R482)),3)
+        harness.validate_loader_receipt(option,123,
+            "ATTACH_RESULT=SUCCESS pid=123 mode=render-no-hurt-cam-action-r482\n")
+        for invalid in (
+            R482.replace(harness.R478_RESTORED,""),
+            R482.replace(harness.R482_ACTION,""),
+            R482.replace("entered=8","entered=7"),
+            R482.replace("paired=8","paired=7"),
+            R482.replace("restored=exact","restored=unverified"),
+            R482.replace("source=ave.h:bew.pr.av","source=ave.h:bew.pr.aa"),
+            R482.replace(harness.R482_ACTION,harness.R482_ACTION+"_FAKE"),
+            R482.replace(harness.R482_ACTION,
+                         harness.R482_ACTION+"\n"+harness.R482_ACTION),
+            R482.replace(harness.R478_RESTORED+"\n"+harness.R482_ACTION,
+                         harness.R482_ACTION+"\n"+harness.R478_RESTORED),
+            R482.replace(harness.R482_ACTION+"\n"+harness.RELEASED,
+                         harness.RELEASED+"\n"+harness.R482_ACTION),
+            R482+R482,
+            R482+"R478_OLD_PLAYER_RESTORE_UNCERTAIN_NO_DETACH\n",
+            R482+"R478_ORIGINAL_NO_HURT_CAM_ACTION_UNVERIFIED\n",
+            R482+"R478_ORIGINAL_RENDERER_RESTORE_UNCERTAIN\n",
+            R482+"R478_CLEANUP_WORKER_UNAVAILABLE_NO_DETACH\n",
+            R482+"Exception in thread main\n",
+        ):
+            self.assertNotEqual(invalid,R482,
+                "R482 invalid receipt fixture did not change")
+            with self.subTest(invalid=invalid),self.assertRaises(harness.ReceiptError):
+                harness.validate_receipt(option,invalid)
+        for other,log in (
+            (option,R478),
+            (option,R476),
+            ("--no-hurt-cam-render-action=1",R482),
+            ("--no-hurt-cam-render-canary=8",R482),
+        ):
+            with self.subTest(mode=other),self.assertRaises(harness.ReceiptError):
+                harness.validate_receipt(other,log)
+        # Native loader mode acknowledgement is not original game
+        # evidence and must have the identical PID + exact R482 mode.
+        with self.assertRaises(harness.ReceiptError):
+            harness.validate_loader_receipt(option,123,
+                "ATTACH_RESULT=SUCCESS pid=123 mode=render-no-hurt-cam-action-r478\n")
+        self.assertEqual(harness.run([
+            "--loader","unused","--jdk8","unused","--pid","123",
+            "--target-stdout-log","unused","--mode","eight-frame"]),0)
+
     def test_r478_operator_one_frame_action_evidence_fails_closed(self):
         option="--no-hurt-cam-render-action=1"
         self.assertEqual(len(harness.STAGES["action-trial"]),4)

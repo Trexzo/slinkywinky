@@ -20,6 +20,7 @@ public final class OriginalNoHurtCam189RenderTrial {
     static final class Session {
         final Class<?> game;
         final ClassLoader loader;
+        final int frameLimit;
         final CountDownLatch finished=new CountDownLatch(1);
         // R480: unlike the action completion latch, this ONLY counts down
         // after the exact render owner has verified old-player release.
@@ -31,19 +32,44 @@ public final class OriginalNoHurtCam189RenderTrial {
         volatile boolean actionStarted,restored,cleanupSafe,aborted,completed,closed;
         volatile int before,accepted;
 
-        Session(Class<?> game,ClassLoader loader) {
+        Session(Class<?> game,ClassLoader loader,int frameLimit) {
             if(game==null || loader==null || !"ave".equals(game.getName()) ||
-               game.getClassLoader()!=loader)
-                throw new IllegalArgumentException("Unadmitted trial owner and loader");
+               game.getClassLoader()!=loader ||
+               (frameLimit!=1 && frameLimit!=8))
+                throw new IllegalArgumentException("Unadmitted bounded trial");
             this.game=game;
             this.loader=loader;
+            this.frameLimit=frameLimit;
         }
 
         synchronized void enter() {
-            if(owner!=null || closed || aborted || completed)return;
+            if(closed || aborted || completed)return;
             if(!RenderFrameGate.hasOriginalCallsite(
                     Thread.currentThread().getStackTrace())) {
                 abort();return;
+            }
+            if(owner!=null){
+                // R482: a subsequent frame is never independently
+                // authorized. It must still be the SAME original render
+                // owner/world/player, with no GUI and a held sentinel.
+                // If anything changes, request an owner-thread STOP
+                // before Hooks is allowed to perform another MAX write.
+                boolean valid=false;
+                try {
+                    valid=Thread.currentThread()==owner &&
+                          actionStarted && transaction!=null &&
+                          !transaction.isClosed() && port!=null &&
+                          originalScreen!=null &&
+                          originalScreen.observe()==OriginalGuiScreenProbe.NO_SCREEN &&
+                          port.readMaxHurtTime()==NoHurtCamFieldActions.SENTINEL &&
+                          transaction.entered()==transaction.paired() &&
+                          transaction.paired()<frameLimit;
+                }catch(Throwable refused){valid=false;}
+                if(!valid){
+                    abort();
+                    OriginalNoHurtCam189RenderHooks.requestStop();
+                }
+                return;
             }
             try {
                 owner=Thread.currentThread();
@@ -65,7 +91,7 @@ public final class OriginalNoHurtCam189RenderTrial {
                     abort();return;
                 }
                 final OriginalNoHurtCam189RenderTransaction transactionCandidate=
-                    new OriginalNoHurtCam189RenderTransaction(candidate,1);
+                    new OriginalNoHurtCam189RenderTransaction(candidate,frameLimit);
                 if(!OriginalNoHurtCam189RenderHooks.admit(
                         transactionCandidate,1L,true,true,true)) {
                     abort();return;
@@ -108,25 +134,52 @@ public final class OriginalNoHurtCam189RenderTrial {
                        Thread.currentThread().getStackTrace())){
                     abort();return;
                 }
-                // R480: an earlier renderer failure may have caused the
-                // action's completion latch to fire before restoration.
-                // A later explicit stop completes on the SAME owner at
-                // bfk.a entry; its matching exit can confirm old-field
-                // release without resurrecting a failed action.
+                // R480: an earlier renderer failure can fire the
+                // action latch before its old-player cleanup. The same
+                // render owner may later confirm a STOP at callback exit.
                 if(aborted){
                     verifyOldPlayerReleased();
+                    return;
+                }
+                if(originalScreen==null ||
+                   originalScreen.observe()!=OriginalGuiScreenProbe.NO_SCREEN){
+                    // R482: GUI entered mid-frame. It is never a new
+                    // gameplay permission. If the lease remains held,
+                    // request a stop for its next owner callback.
+                    abort();
+                    OriginalNoHurtCam189RenderHooks.requestStop();
+                    verifyOldPlayerReleased();
+                    return;
+                }
+                if(transaction==null || port==null){
+                    abort();return;
+                }
+                if(!transaction.isClosed()) {
+                    // R482: intermediate frames retain MAX; they must
+                    // remain paired on the exact world/player and owner.
+                    // A missing pair or stale field triggers owner STOP.
+                    boolean held=false;
+                    try {
+                        held=transaction.entered()==transaction.paired() &&
+                             transaction.paired()>0 &&
+                             transaction.paired()<frameLimit &&
+                             port.readMaxHurtTime()==
+                                 NoHurtCamFieldActions.SENTINEL;
+                    }catch(Throwable refused){held=false;}
+                    if(!held) {
+                        abort();
+                        OriginalNoHurtCam189RenderHooks.requestStop();
+                    }
                     return;
                 }
                 if(!verifyOldPlayerReleased()){
                     abort();return;
                 }
-                // A verified RELEASE is not evidence that the action
-                // succeeded: the same original game world/player, one
-                // exact entry/exit pair and baseline value are mandatory.
-                if(!restored || transaction.entered()!=1 ||
-                   transaction.paired()!=1 ||
-                   originalScreen==null ||
-                   originalScreen.observe()!=OriginalGuiScreenProbe.NO_SCREEN ||
+                // A verified RELEASE is not action success unless all
+                // requested frames completed and the source never moved.
+                if(!restored ||
+                   transaction.entered()!=frameLimit ||
+                   transaction.paired()!=frameLimit ||
                    port.readMaxHurtTime()!=before){
                     abort();return;
                 }
@@ -176,12 +229,17 @@ public final class OriginalNoHurtCam189RenderTrial {
 
     /** Package-local synthetic JVM testing seam, not a production attach. */
     static synchronized Session begin(Class<?> game,ClassLoader loader){
+        return begin(game,loader,1);
+    }
+
+    static synchronized Session begin(Class<?> game,ClassLoader loader,
+                                      int frameLimit){
         synchronized(OriginalNoHurtCam189RenderCanary.class) {
             if(active!=null ||
                OriginalNoHurtCam189RenderCanary.observing() ||
                OriginalNoHurtCam189RenderHooks.hasActionLease())
                 throw new IllegalStateException("R478 overlapping renderer owner");
-            final Session session=new Session(game,loader);
+            final Session session=new Session(game,loader,frameLimit);
             active=session;
             return session;
         }
@@ -252,6 +310,14 @@ public final class OriginalNoHurtCam189RenderTrial {
 
     public static void start(final Instrumentation instrumentation)
             throws Exception {
+        start(instrumentation,1);
+    }
+
+    public static void start(final Instrumentation instrumentation,
+                             final int frameLimit) throws Exception {
+        if(frameLimit!=1 && frameLimit!=8)
+            throw new IllegalArgumentException(
+                "Only one or eight source-verified render frames admitted");
         final Class<?> renderer;
         final Class<?> game;
         try {
@@ -273,7 +339,7 @@ public final class OriginalNoHurtCam189RenderTrial {
         }
 
         final Session trial;
-        try {trial=begin(game,renderer.getClassLoader());}
+        try {trial=begin(game,renderer.getClassLoader(),frameLimit);}
         catch(RuntimeException denied){
             InstrumentationProbe.finishUnmodifiedRenderAdmission();
             throw denied;
@@ -356,11 +422,18 @@ public final class OriginalNoHurtCam189RenderTrial {
                 }
                 else
                     System.err.println("R478_ORIGINAL_RENDERER_RESTORE_UNCERTAIN");
-                if(pass)
-                    System.out.println(
-                        "R478_ORIGINAL_NO_HURT_CAM_ONE_FRAME_ACTION_PASS "+
-                        "entered=1 paired=1 restored=exact "+
-                        "source=ave.h:bew.pr.av");
+                if(pass) {
+                    if(frameLimit==8)
+                        System.out.println(
+                            "R482_ORIGINAL_NO_HURT_CAM_EIGHT_FRAME_ACTION_PASS "+
+                            "entered=8 paired=8 restored=exact "+
+                            "source=ave.h:bew.pr.av");
+                    else
+                        System.out.println(
+                            "R478_ORIGINAL_NO_HURT_CAM_ONE_FRAME_ACTION_PASS "+
+                            "entered=1 paired=1 restored=exact "+
+                            "source=ave.h:bew.pr.av");
+                }
                 else
                     System.err.println(
                         "R478_ORIGINAL_NO_HURT_CAM_ACTION_UNVERIFIED "+

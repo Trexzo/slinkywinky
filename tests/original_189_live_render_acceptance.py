@@ -53,6 +53,8 @@ R477_PLAYER = ("R477_ORIGINAL_PLAYER_FIELD_READONLY_PASS "
 R478_RESTORED = "R478_ORIGINAL_RENDERER_RESTORE_PASS"
 R478_ACTION = ("R478_ORIGINAL_NO_HURT_CAM_ONE_FRAME_ACTION_PASS "
                "entered=1 paired=1 restored=exact source=ave.h:bew.pr.av")
+R482_ACTION = ("R482_ORIGINAL_NO_HURT_CAM_EIGHT_FRAME_ACTION_PASS "
+               "entered=8 paired=8 restored=exact source=ave.h:bew.pr.av")
 RELEASED = "R81_ORIGINAL_RENDER_ADMISSION_RELEASED_PASS"
 STABLE = ("R78_READ_ONLY_WGL_CONTEXT_STABLE_PASS "
           "attempts=8 current=8 absent=0 invalid=0 changed=0 stable=true")
@@ -97,6 +99,7 @@ LOADER_MODES = {
     "--render-callback=8": "render-callback-r75",
     "--no-hurt-cam-render-canary=8": "render-no-hurt-cam-canary-r476",
     "--no-hurt-cam-render-action=1": "render-no-hurt-cam-action-r478",
+    "--no-hurt-cam-render-action=8": "render-no-hurt-cam-action-r482",
     "--render-context=8": "render-context-r78",
     "--render-window-audit=8": "render-window-audit-r103",
     "--render-overlay=8": "render-overlay-r91",
@@ -165,6 +168,12 @@ STAGES["canary"] = STAGES["callback"] + (
 STAGES["action-trial"] = STAGES["canary"] + (
     ("--no-hurt-cam-render-action=1",
      (R478_RESTORED,R478_ACTION,RELEASED)),
+)
+# R482: distinct five-flag, operator-only bounded EIGHT-frame action.
+# Never infer a continuous No Hurt Cam toggle from this finite test.
+STAGES["eight-frame"] = STAGES["canary"] + (
+    ("--no-hurt-cam-render-action=8",
+     (R478_RESTORED,R482_ACTION,RELEASED)),
 )
 
 # R103 independently links the source-pinned native WGL HWND audit to
@@ -248,6 +257,8 @@ RECEIPT_LINES = {
         r"^" + re.escape(R478_RESTORED) + r"\r?$", re.MULTILINE),
     R478_ACTION: re.compile(
         r"^" + re.escape(R478_ACTION) + r"\r?$", re.MULTILINE),
+    R482_ACTION: re.compile(
+        r"^" + re.escape(R482_ACTION) + r"\r?$", re.MULTILINE),
     RELEASED: re.compile(r"^" + re.escape(RELEASED) + r"\r?$", re.MULTILINE),
     STABLE: re.compile(r"^" + re.escape(STABLE) + r"\r?$", re.MULTILINE),
     OVERLAY: re.compile(r"^" + re.escape(OVERLAY) + r"\r?$", re.MULTILINE),
@@ -305,7 +316,8 @@ def validate_receipt(option, appended):
     """Require one full, fresh target-side line for each expected receipt."""
     expected = dict(STAGES["operator"] + STAGES["manual"] +
                     STAGES["window"] + STAGES["canary"] +
-                    STAGES["action-trial"])[option]
+                    STAGES["action-trial"] +
+                    STAGES["eight-frame"])[option]
     for bad in NEGATIVE:
         if bad in appended:
             raise ReceiptError("Negative target marker present: " + bad)
@@ -365,6 +377,8 @@ def validate_receipt(option, appended):
         ordered = (R476_RESTORED,R477_PLAYER,R476_CANARY,RELEASED)
     elif option == "--no-hurt-cam-render-action=1":
         ordered = (R478_RESTORED,R478_ACTION,RELEASED)
+    elif option == "--no-hurt-cam-render-action=8":
+        ordered = (R478_RESTORED,R482_ACTION,RELEASED)
     elif option == "--render-window-audit=8":
         ordered = (RESTORED,R103_CALLBACK,R103_STABLE,R103_WINDOW,RELEASED)
     elif option == "--render-menu=operator":
@@ -574,6 +588,7 @@ def run(argv=None):
     env.pop("SLINKYWINKY_ATTACH_TEST", None)
     env.pop("SLINKYWINKY_NO_HURT_CAM_CANARY", None)
     env.pop("SLINKYWINKY_NO_HURT_CAM_ACTION_TRIAL", None)
+    env.pop("SLINKYWINKY_NO_HURT_CAM_EIGHT_FRAME", None)
     env.pop("SLINKYWINKY_EXPERIMENTAL_HOOK", None)
     env.pop("SLINKYWINKY_RENDER_OVERLAY", None)
     env.pop("SLINKYWINKY_RENDER_MULTIFRAME", None)
@@ -585,10 +600,12 @@ def run(argv=None):
     env["SLINKYWINKY_RENDER_PREFLIGHT"] = "1"
     env["SLINKYWINKY_RENDER_CALLBACK"] = "1"
     env["SLINKYWINKY_RENDER_CONTEXT"] = "1"
-    if a.mode in ("canary","action-trial"):
+    if a.mode in ("canary","action-trial","eight-frame"):
         env["SLINKYWINKY_NO_HURT_CAM_CANARY"]="1"
-    if a.mode=="action-trial":
+    if a.mode in ("action-trial","eight-frame"):
         env["SLINKYWINKY_NO_HURT_CAM_ACTION_TRIAL"]="1"
+    if a.mode=="eight-frame":
+        env["SLINKYWINKY_NO_HURT_CAM_EIGHT_FRAME"]="1"
     if a.mode in ("overlay","multiframe","visibility","manual","key","retained","operator"):
         env["SLINKYWINKY_RENDER_OVERLAY"] = "1"
     if a.mode in ("multiframe","visibility","manual","key","retained","operator"):

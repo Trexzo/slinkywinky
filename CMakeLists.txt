@@ -1986,6 +1986,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R474OriginalRendererWeaveSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R476OriginalRenderCanarySmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R478OriginalRenderTrialSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R482OriginalEightFrameSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/SourcePreloadedNativeSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/NativeHudIpcSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/Vanilla189MappingSmoke.java"
@@ -2222,6 +2223,15 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
           dev.slinkywinky.instrument.R478OriginalRenderTrialSmoke)
       set_tests_properties(r478_java8_original_one_frame_field_action
+        PROPERTIES TIMEOUT 30)
+      # R482: separate source-shaped 8-frame original render action,
+      # early owner STOP, GUI transition and world replacement. It
+      # cannot start the real original Minecraft JVM in CI.
+      add_test(NAME r482_java8_original_eight_frame_field_action
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R482OriginalEightFrameSmoke)
+      set_tests_properties(r482_java8_original_eight_frame_field_action
         PROPERTIES TIMEOUT 30)
       # R260: zero-gameplay, synthetic bytecode path negatives.
       add_test(NAME r260_java8_outgoing_attack_callsite_negative_controls

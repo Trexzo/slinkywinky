@@ -775,6 +775,20 @@ public final class InstrumentationProbe {
             }
             return;
         }
+        // R482: a second independent, explicit EIGHT-FRAME operator
+        // admission. It is finite and cannot be selected by a native
+        // GUI or enabled automatically. It preserves the R478 one-frame ABI.
+        if("minecraft-render-no-hurt-cam-action-trial-r482".equals(options)){
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Minecraft instrumentation already active");
+            try {
+                OriginalNoHurtCam189RenderTrial.start(instrumentation,8);
+            }catch(Exception error) {
+                throw new IllegalStateException(
+                    "R482 eight-frame original renderer action refused",error);
+            }
+            return;
+        }
         // R478: independent, explicit external OPERATOR permission for
         // exactly one original renderer field action. No retained GUI,
         // automatic enablement, server interaction or action-loop mode.
