@@ -88,7 +88,15 @@ with tempfile.TemporaryDirectory(prefix="slinky-r462-") as work:
         await_line("R462_DISPOSABLE_AVE_READY")
         first = attach_once()
         if "R462_DIRECT_NATIVE_TICK_ATTACH_ACCEPTED" not in first:
-            raise AssertionError("R462 first native agent admission failed: " + first)
+            # JNI_ERR is returned to the Attach helper, while the
+            # authoritative error reason is printed inside the target JVM.
+            # Preserve that evidence instead of hiding the actual JVMTI
+            # failure behind a generic REFUSED receipt.
+            time.sleep(0.15)
+            raise AssertionError(
+                "R462 first native agent admission failed: " + first +
+                " target_exit=" + repr(target.poll()) +
+                " target_diagnostics=" + repr(lines[-60:]))
         await_line("GAME_THREAD_NATIVE_PROBE_PASS")
         await_line("GAME_THREAD_TICK_PROBE_PASS ticks=20 engine=1 disable_err=0 clear_err=0")
         second = attach_once()

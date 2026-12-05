@@ -25,7 +25,11 @@
 #include "slinkywinky/module_runtime_roster.hpp"
 #include "slinkywinky/menu_module_paint_receipt.hpp"
 #include "slinkywinky/menu_hit_test.hpp"
+#include "slinkywinky/menu_visual_geometry.hpp"
+#include "slinkywinky/menu_setting_layout.hpp"
 #include "slinkywinky/sprint_observation_preview.hpp"
+#include <array>
+#include <cmath>
 #include <cstdint>
 #include <iostream>
 #include <stdexcept>
@@ -118,19 +122,54 @@ std::size_t module_index() {
 }
 std::pair<int,int> locate(const MenuRenderFrame& frame,
         std::size_t module,std::size_t control) {
-    // Scan only this isolated bounded first-party window's source
-    // hit geometry, never an OS window or another application's pixels.
-    for(int y=141;y<600;y+=2) {
-        for(int x=100;x<655;x+=2) {
+    // R463: R448's full-viewport brute-force scanner made ~64k
+    // expensive hit_test_menu calls per checkbox and exceeded the 25s
+    // Windows Debug regression deadline. Derive only the exact source
+    // geometry from the shared GL11 renderer, then independently verify
+    // the actual native hit. No fallback, mouse event or owner mutation.
+    const auto panel=menu_panel_geometry(
+        frame.viewport_width,frame.viewport_height,frame.appearance.wide,
+        MenuPanelMode::CompactOverlay);
+    CHECK(panel);
+    const auto& catalog=recovered_widget_catalog();
+    for(std::size_t i=0;i<frame.visible.size();++i) {
+        const auto& card=frame.visible[i];
+        if(card.catalog_index!=module || !card.expanded)continue;
+        const auto rect=menu_module_card_rect(
+            frame,panel->logical_width(),i);
+        if(rect.y+rect.height>
+           panel->logical_height()-menu_panel_padding)break;
+        std::array<const RecoveredWidget*,5> widgets{};
+        const auto count=recovered_widget_visible_page(
+            card.title.c_str(),card.settings_offset,
+            static_cast<int>(frame.aim_preview_mode),
+            static_cast<int>(frame.target_preview_mode),widgets);
+        if(!count)break;
+        const auto column=menu_setting_column(rect.x,rect.width);
+        for(std::size_t j=0;j<widgets.size() && widgets[j];++j) {
+            const auto* widget=widgets[j];
+            if(widget->kind!=RecoveredWidgetKind::Boolean ||
+               static_cast<std::size_t>(widget-catalog.data())!=control)
+                continue;
+            const auto x=menu_setting_switch_x(column)+
+                menu_setting_switch_width*0.5f;
+            const auto y=rect.y+menu_row_body_height(frame)+
+                menu_settings_control_offset(widgets,j)+
+                menu_setting_row_height*0.5f;
+            const int px=static_cast<int>(std::lround(
+                static_cast<double>(panel->left)+panel->scale*x));
+            const int py=static_cast<int>(std::lround(
+                static_cast<double>(panel->top)+panel->scale*y));
             const auto hit=hit_test_menu(
-                frame,MenuPanelMode::CompactOverlay,x,y);
+                frame,MenuPanelMode::CompactOverlay,px,py);
             if(hit && hit->kind==MenuHitKind::RecoveredBooleanPreview &&
                hit->catalog_index==module &&
                hit->control_index==control)
-                return {x,y};
+                return {px,py};
+            break; // An invalid source hit must fail closed, not search nearby.
         }
     }
-    throw std::runtime_error("R448 source Boolean hit not visible");
+    throw std::runtime_error("R463 source Boolean geometry/hit mismatch");
 }
 void position_visual(WglRetainedMenuPreview& retained) {
     CHECK(retained.apply(MenuNavAction::NextTab));
