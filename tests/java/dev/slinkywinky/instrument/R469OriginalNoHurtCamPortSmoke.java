@@ -67,17 +67,18 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         constructor(writer,"java/lang/Object");
         MethodVisitor frame=writer.visitMethod(ACC_PUBLIC,"a","(FJ)V",null,null);
         frame.visitCode();
-        frame.visitMethodInsn(INVOKESTATIC,
-            "dev/slinkywinky/instrument/R470OriginalNoHurtCamRenderTransactionSmoke",
-            "onEntry","()V",false);
-        // The entire synthetic renderer body is try/finally shaped:
-        // catch implicit exceptions, restore, then rethrow the SAME cause.
-        // This is a disposable ASM5 fixture; production bfk weaving
-        // remains a separately required SHA-pinned admission.
+        // R472: catch-all MUST include onEntry: its callback could write
+        // the sentinel successfully and then throw before vanilla executes.
         org.objectweb.asm.Label begin=new org.objectweb.asm.Label();
         org.objectweb.asm.Label finish=new org.objectweb.asm.Label();
         org.objectweb.asm.Label handler=new org.objectweb.asm.Label();
         frame.visitLabel(begin);
+        frame.visitMethodInsn(INVOKESTATIC,
+            "dev/slinkywinky/instrument/R470OriginalNoHurtCamRenderTransactionSmoke",
+            "onEntry","()V",false);
+        // R471/R472: both entry, body and onExit are inside one JVM
+        // exception region; preserve the SAME original Throwable.
+        // Production renderer weaving is separately SHA-pinned.
         frame.visitMethodInsn(INVOKESTATIC,
             "dev/slinkywinky/instrument/R470OriginalNoHurtCamRenderTransactionSmoke",
             "onDuringFrame","()V",false);

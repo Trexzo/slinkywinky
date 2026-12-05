@@ -12,7 +12,8 @@ public final class R470OriginalNoHurtCamRenderTransactionSmoke {
     private static boolean authorize,selected,swapAfterEntry;
     private static int accepted,paired,refused,observedSentinels;
     private static boolean currentAccepted;
-    private static boolean throwDuringFrame;
+    private static boolean throwDuringFrame,throwAfterEntry,throwBeforeExit;
+    private static boolean poisonBeforeFailure;
     private static int exceptions,restoredExceptions;
     private static final long GENERATION=41L;
 
@@ -39,6 +40,18 @@ public final class R470OriginalNoHurtCamRenderTransactionSmoke {
                     throw new AssertionError(unexpected);
                 }
             }
+            if(poisonBeforeFailure){
+                // Simulate a second writer corrupting the SAME old
+                // maxHurtTime field. The cleanup must fail closed rather
+                // than claim restoration, preserving the original cause.
+                try {fixture.value.setInt(fixture.originalPlayer,-1);}
+                catch(IllegalAccessException unexpected){
+                    throw new AssertionError(unexpected);
+                }
+            }
+            if(throwAfterEntry)
+                throw new IllegalStateException(
+                    "R472_ENTRY_CALLBACK_THROW");
         }else ++refused;
     }
 
@@ -58,6 +71,8 @@ public final class R470OriginalNoHurtCamRenderTransactionSmoke {
 
     /** Called only by the same generated source-shape renderer. */
     public static void onExit(){
+        if(currentAccepted && throwBeforeExit)
+            throw new IllegalStateException("R472_EXIT_CALLBACK_THROW");
         if(currentAccepted && transaction.postFrame(GENERATION))++paired;
         currentAccepted=false;
     }
@@ -164,5 +179,66 @@ public final class R470OriginalNoHurtCamRenderTransactionSmoke {
             "R471 refused exception changed unowned original field");
         System.out.println("R471_RENDERER_EXCEPTION_RESTORE_PASS "+
             "normal=exact worldSwap=exact denied=unchanged originalThrowable=preserved");
+
+        // R472: non-vanilla callbacks are also in the protected region.
+        // Both normal and world-changed frames must restore the sentinel
+        // even if the entry callback throws AFTER the field write.
+        for(int variant=0;variant<4;variant++){
+            fixture=new R469OriginalNoHurtCamPortSmoke.Fixture(false,false);
+            port=OriginalNoHurtCam189Port.bind(fixture.gameClass,fixture.loader);
+            transaction=new OriginalNoHurtCam189RenderTransaction(port,6);
+            selected=authorize=true;
+            throwDuringFrame=false;
+            throwAfterEntry=(variant&1)==0;
+            throwBeforeExit=!throwAfterEntry;
+            swapAfterEntry=(variant&2)!=0;
+            final int earlier=exceptions, earlierRestored=restoredExceptions;
+            Throwable actual=null;
+            try {frame();}
+            catch(java.lang.reflect.InvocationTargetException wrapped){
+                actual=wrapped.getCause();
+            }
+            require(actual instanceof IllegalStateException &&
+                (throwAfterEntry?"R472_ENTRY_CALLBACK_THROW":
+                    "R472_EXIT_CALLBACK_THROW").equals(actual.getMessage()) &&
+                actual.getSuppressed().length==0,
+                "R472 original callback throwable was masked");
+            require(exceptions==earlier+1 &&
+                restoredExceptions==earlierRestored+1 &&
+                transaction.isClosed() && !transaction.hasPendingRestore() &&
+                fixture.value.getInt(fixture.originalPlayer)==7,
+                "R472 callback exception stranded old player field");
+            throwAfterEntry=false;throwBeforeExit=false;swapAfterEntry=false;
+        }
+
+        // Failed restoration must leave a pending obligation, append the
+        // exact cleanup failure as suppressed and NOT replace the renderer
+        // exception. A later owner-thread repair may explicitly retire it.
+        fixture=new R469OriginalNoHurtCamPortSmoke.Fixture(false,false);
+        port=OriginalNoHurtCam189Port.bind(fixture.gameClass,fixture.loader);
+        transaction=new OriginalNoHurtCam189RenderTransaction(port,6);
+        authorize=selected=throwAfterEntry=poisonBeforeFailure=true;
+        final int beforeFailedRestore=restoredExceptions;
+        Throwable original=null;
+        try {frame();}
+        catch(java.lang.reflect.InvocationTargetException wrapped){
+            original=wrapped.getCause();
+        }
+        require(original instanceof IllegalStateException &&
+            "R472_ENTRY_CALLBACK_THROW".equals(original.getMessage()) &&
+            original.getSuppressed().length==1 &&
+            transaction.hasPendingRestore() && !transaction.isClosed() &&
+            restoredExceptions==beforeFailedRestore,
+            "R472 failed restore was masked or falsely acknowledged");
+        fixture.value.setInt(fixture.originalPlayer,
+            NoHurtCamFieldActions.SENTINEL);
+        transaction.close();
+        require(!transaction.hasPendingRestore() && transaction.isClosed() &&
+            fixture.value.getInt(fixture.originalPlayer)==7,
+            "R472 later exact owner recovery failed");
+        throwAfterEntry=false;poisonBeforeFailure=false;
+        System.out.println("R472_RENDER_CALLBACK_EXCEPTION_FENCE_PASS "+
+            "entry=2 exit=2 worldSwap=2 restoreFailure=suppressed "+
+            "pendingLease=preserved finalRestore=exact");
     }
 }
