@@ -38,6 +38,16 @@ public final class OriginalNoHurtCam189RendererWeaver {
         return weaveAdmittedBytes(source);
     }
 
+    /**
+     * R476 runtime VM bytes may be reserialized. Verify exact original
+     * source SHA and equivalent executable code shape before this weave.
+     */
+    public static byte[] weavePinnedRuntime(Class<?> renderer,byte[] runtime)
+            throws Exception {
+        RendererLivePreflight.checkPinnedRuntimeRenderer(renderer,runtime);
+        return weaveAdmittedBytes(runtime);
+    }
+
     /** Test-only seam; production entry always checks exact Mojang SHA. */
     static byte[] weaveAdmittedBytes(byte[] source){
         if(source==null || source.length==0 || source.length>1000000)

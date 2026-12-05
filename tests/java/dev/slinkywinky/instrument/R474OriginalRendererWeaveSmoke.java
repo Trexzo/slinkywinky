@@ -12,7 +12,8 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class R474OriginalRendererWeaveSmoke {
     private static R469OriginalNoHurtCamPortSmoke.Fixture fixture;
-    private static boolean throwBody,swapWorld,requestStopInBody;
+    static boolean throwBody;
+    private static boolean swapWorld,requestStopInBody;
     private static OriginalNoHurtCam189RenderHooks.StopReceipt bodyStop;
     private static int originalBodies;
     private static final long GENERATION=91L;

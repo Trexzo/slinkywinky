@@ -40,6 +40,8 @@ public final class AttachMain {
             final boolean instrumentProbe = args.length == 4 && "--instrument-probe".equals(args[3]);
             final boolean renderPreflight = args.length == 4 && "--render-preflight".equals(args[3]);
             final boolean renderCallback = args.length == 4 && "--render-callback=8".equals(args[3]);
+            final boolean noHurtCamCanary = args.length == 4 &&
+                "--no-hurt-cam-render-canary=8".equals(args[3]);
             final boolean renderContext = args.length == 4 && "--render-context=8".equals(args[3]);
             final boolean renderWindowAudit = args.length == 4 && "--render-window-audit=8".equals(args[3]);
             final boolean renderOverlay = args.length == 4 && "--render-overlay=8".equals(args[3]);
@@ -104,6 +106,12 @@ public final class AttachMain {
                 throw new IllegalArgumentException("R78 requires SLINKYWINKY_RENDER_CONTEXT=1 and SLINKYWINKY_RENDER_CALLBACK=1");
             if (renderCallback && !"1".equals(System.getenv("SLINKYWINKY_RENDER_CALLBACK")))
                 throw new IllegalArgumentException("R75 requires SLINKYWINKY_RENDER_CALLBACK=1");
+            if(noHurtCamCanary &&
+                (!"1".equals(System.getenv("SLINKYWINKY_NO_HURT_CAM_CANARY")) ||
+                 !"1".equals(System.getenv("SLINKYWINKY_RENDER_PREFLIGHT")) ||
+                 !"1".equals(System.getenv("SLINKYWINKY_RENDER_CALLBACK"))))
+                throw new IllegalArgumentException(
+                    "R476 read-only renderer canary requires three independent consent flags");
             if (renderPreflight && !"1".equals(System.getenv("SLINKYWINKY_RENDER_PREFLIGHT")))
                 throw new IllegalArgumentException("Render preflight requires SLINKYWINKY_RENDER_PREFLIGHT=1");
             if (sourceDiagnostic &&
@@ -130,7 +138,7 @@ public final class AttachMain {
             if (continuousHook && !"1".equals(System.getenv("SLINKYWINKY_CONTINUOUS_OBSERVATION")))
                 throw new IllegalArgumentException("Continuous hook requires SLINKYWINKY_CONTINUOUS_OBSERVATION=1");
             if (args.length == 4 && !tickProbe && !instrumentProbe &&
-                !renderPreflight && !renderCallback && !renderContext && !renderWindowAudit && !renderOverlay && !renderMultiframe && !renderRetained && !renderOperator && !renderVisibility && !manualVisibility && !hookProbe && !sourceDiagnostic) throw new IllegalArgumentException("Unknown option");
+                !renderPreflight && !renderCallback && !noHurtCamCanary && !renderContext && !renderWindowAudit && !renderOverlay && !renderMultiframe && !renderRetained && !renderOperator && !renderVisibility && !manualVisibility && !hookProbe && !sourceDiagnostic) throw new IllegalArgumentException("Unknown option");
             final String pid = args[1];
             if (!pid.matches("[0-9]{1,10}"))
                 throw new IllegalArgumentException("Numeric PID required");
@@ -144,13 +152,13 @@ public final class AttachMain {
             if (sourceDiagnostic && test)
                 throw new IllegalArgumentException(
                     "R359 original source JNI cannot run in synthetic Attach test mode");
-            if ((renderCallback || renderContext || renderWindowAudit || renderOverlay || renderMultiframe || renderRetained || renderOperator) && test)
+            if ((renderCallback || noHurtCamCanary || renderContext || renderWindowAudit || renderOverlay || renderMultiframe || renderRetained || renderOperator) && test)
                 throw new IllegalArgumentException("R75 cannot run in Attach test mode");
             if (!test && !recognizedMinecraft(target.displayName()))
                 throw new IllegalArgumentException("Refusing non-Minecraft target: " + target.displayName());
             VirtualMachine vm = VirtualMachine.attach(target);
             try {
-                if (instrumentProbe || hookProbe || sourceDiagnostic || renderPreflight || renderCallback || renderContext || renderWindowAudit || renderOverlay || renderMultiframe || renderRetained || renderOperator || renderVisibility || manualVisibility) {
+                if (instrumentProbe || hookProbe || sourceDiagnostic || renderPreflight || renderCallback || noHurtCamCanary || renderContext || renderWindowAudit || renderOverlay || renderMultiframe || renderRetained || renderOperator || renderVisibility || manualVisibility) {
                     File instrumentationJar = new File(dll.getParentFile(), "slinkywinky_instrument.jar");
                     if (!instrumentationJar.isFile())
                         throw new IllegalArgumentException("Missing instrumentation agent JAR");
@@ -163,6 +171,8 @@ public final class AttachMain {
                                      (renderCallback ? "minecraft-render-callback-r75" :
                                      (renderPreflight ? "minecraft-render-preflight" :
                                      (test ? "probe" : "minecraft")))));
+                    if(noHurtCamCanary) options =
+                        "minecraft-render-no-hurt-cam-canary-r476";
                     if (renderWindowAudit) options = "minecraft-render-window-audit-r101|" +
                         new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
                     if (renderOperator) options = "minecraft-render-menu-r100|" +
@@ -201,6 +211,7 @@ public final class AttachMain {
                 (manualVisibility ? " mode=render-manual-r94" :
                 (renderVisibility ? " mode=render-visibility-r93" :
                 (renderMultiframe ? " mode=render-overlay-r92" : (renderOverlay ? " mode=render-overlay-r91" : (renderContext ? " mode=render-context-r78" : (renderCallback ? " mode=render-callback-r75" : (renderPreflight ? " mode=render-preflight" : (hookProbe ? " mode=hook-probe" : (instrumentProbe ? " mode=instrument-probe" : (test ? " mode=probe" : (tickProbe ? " mode=minecraft-ticks" : " mode=minecraft")))))))))))));
+            if(noHurtCamCanary)receipt=" mode=render-no-hurt-cam-canary-r476";
             if(sourceHook)receipt=" mode=original-source-readonly-r359";
             if(clickHook)receipt=" mode=original-click-readonly-r363";
             if(networkHook)receipt=" mode=original-network-readonly-r366";

@@ -775,6 +775,19 @@ public final class InstrumentationProbe {
             }
             return;
         }
+        // R476: separate opt-in, finite, READ-ONLY live canary for R473's
+        // exception-safe original bfk wrapper. No field actions or GUI hooks.
+        if("minecraft-render-no-hurt-cam-canary-r476".equals(options)){
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Minecraft instrumentation already active");
+            try {
+                OriginalNoHurtCam189RenderCanary.start(instrumentation);
+            }catch(Exception error){
+                throw new IllegalStateException(
+                    "R476 original-source read-only renderer canary refused",error);
+            }
+            return;
+        }
         // R75: explicit finite original-only renderer diagnostic. Neither
         // continuous nor auto-enabled. Does not render or read game state.
         if ("minecraft-render-callback-r75".equals(options)) {

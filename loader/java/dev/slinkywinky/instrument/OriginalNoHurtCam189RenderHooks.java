@@ -29,13 +29,17 @@ public final class OriginalNoHurtCam189RenderHooks {
     }
     private static volatile Lease active;
 
+    /** Read-only canary may not coexist with a gameplay action lease. */
+    static boolean hasActionLease(){return active!=null;}
+
     /** Future original renderer and native-owner admission must both agree. */
     static synchronized boolean admit(OriginalNoHurtCam189RenderTransaction txn,
                                       long generation,boolean sourcePinned,
                                       boolean actionPermission,
                                       boolean nativeOwnerSelected){
         if(!sourcePinned || !actionPermission || !nativeOwnerSelected ||
-           generation<=0 || txn==null || active!=null)
+           generation<=0 || txn==null || active!=null ||
+           OriginalNoHurtCam189RenderCanary.observing())
             return false;
         txn.entered(); // fail if caller does not own the original transaction
         if(txn.isClosed())return false;
@@ -77,6 +81,7 @@ public final class OriginalNoHurtCam189RenderHooks {
 
     /** R473 codegen places this INSIDE the protected bfk method region. */
     public static void onEnter(){
+        OriginalNoHurtCam189RenderCanary.onEntry();
         Lease lease=active;
         if(lease==null)return;
         if(Thread.currentThread()!=lease.owner)
@@ -97,6 +102,7 @@ public final class OriginalNoHurtCam189RenderHooks {
     }
 
     public static void onExit(){
+        OriginalNoHurtCam189RenderCanary.onExit();
         Lease lease=active;
         if(lease==null || !lease.inFrame)return;
         if(Thread.currentThread()!=lease.owner)
@@ -112,6 +118,7 @@ public final class OriginalNoHurtCam189RenderHooks {
 
     /** Never replace the original Java Throwable, even on restore failure. */
     public static void onThrowable(Throwable original){
+        OriginalNoHurtCam189RenderCanary.onThrowable(original);
         if(original==null)return;
         Lease lease=active;
         if(lease==null)return;

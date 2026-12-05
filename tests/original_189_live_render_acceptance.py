@@ -45,6 +45,9 @@ R94_CALLBACK = "R94_RENDER_CALLBACK_BOUNDED_PASS"
 R94_STABLE = "R94_WGL_CONTEXT_STABLE_PASS"
 R94_VISIBILITY = "R94_MENU_OPERATOR_CONTROLLED_PASS"
 CALLBACK = "R75_RENDER_CALLBACK_BOUNDED_PASS accepted=8"
+R476_RESTORED = "R476_ORIGINAL_RENDERER_RESTORE_PASS"
+R476_CANARY = ("R476_ORIGINAL_RENDER_CANARY_READONLY_PASS "
+               "entered=8 paired=8 fieldWrites=0 moduleActions=0")
 RELEASED = "R81_ORIGINAL_RENDER_ADMISSION_RELEASED_PASS"
 STABLE = ("R78_READ_ONLY_WGL_CONTEXT_STABLE_PASS "
           "attempts=8 current=8 absent=0 invalid=0 changed=0 stable=true")
@@ -58,6 +61,8 @@ PINNED_VANILLA_189_SHA256 = "14f0d96d1a56fb4f5c3b2233d00699525893fe5ce3dcf181e7d
 NEGATIVE = (
     "R75_RENDER_RESTORE_FAIL",
     "R75_RESTORE_UNCERTAIN_NO_REATTACH",
+    "R476_ORIGINAL_RENDERER_RESTORE_UNCERTAIN",
+    "R476_ORIGINAL_RENDER_CANARY_UNVERIFIED",
     "R75_RENDER_CALLBACK_UNVERIFIED",
     "R78_READ_ONLY_WGL_CONTEXT_UNVERIFIED",
     "R91_RENDER_OVERLAY_UNVERIFIED",
@@ -81,6 +86,7 @@ NEGATIVE = (
 LOADER_MODES = {
     "--render-preflight": "render-preflight",
     "--render-callback=8": "render-callback-r75",
+    "--no-hurt-cam-render-canary=8": "render-no-hurt-cam-canary-r476",
     "--render-context=8": "render-context-r78",
     "--render-window-audit=8": "render-window-audit-r103",
     "--render-overlay=8": "render-overlay-r91",
@@ -134,6 +140,14 @@ STAGES = {
                ("--render-visibility=manual",
                 (RESTORED, R94_CALLBACK, R94_STABLE, R94_VISIBILITY, RELEASED))),
 }
+
+# R476: no field actions, JNI or user-input delivery. Require a *separate*
+# canary consent and a genuine final restoration/release receipt after
+# eight original renderer source-shape pairs.
+STAGES["canary"] = STAGES["callback"] + (
+    ("--no-hurt-cam-render-canary=8",
+     (R476_RESTORED,R476_CANARY,RELEASED)),
+)
 
 # R103 independently links the source-pinned native WGL HWND audit to
 # the external exact-PID/birth/unique-window R102 observation.
@@ -206,6 +220,10 @@ RECEIPT_LINES = {
     CALLBACK: re.compile(
         r"^" + re.escape(CALLBACK) +
         r" owner=[^\r\n]{1,256}#[1-9][0-9]*\r?$", re.MULTILINE),
+    R476_RESTORED: re.compile(
+        r"^" + re.escape(R476_RESTORED) + r"\r?$", re.MULTILINE),
+    R476_CANARY: re.compile(
+        r"^" + re.escape(R476_CANARY) + r"\r?$", re.MULTILINE),
     RELEASED: re.compile(r"^" + re.escape(RELEASED) + r"\r?$", re.MULTILINE),
     STABLE: re.compile(r"^" + re.escape(STABLE) + r"\r?$", re.MULTILINE),
     OVERLAY: re.compile(r"^" + re.escape(OVERLAY) + r"\r?$", re.MULTILINE),
@@ -261,7 +279,8 @@ RECEIPT_LINES = {
 
 def validate_receipt(option, appended):
     """Require one full, fresh target-side line for each expected receipt."""
-    expected = dict(STAGES["operator"] + STAGES["manual"] + STAGES["window"])[option]
+    expected = dict(STAGES["operator"] + STAGES["manual"] +
+                    STAGES["window"] + STAGES["canary"])[option]
     for bad in NEGATIVE:
         if bad in appended:
             raise ReceiptError("Negative target marker present: " + bad)
@@ -317,6 +336,8 @@ def validate_receipt(option, appended):
             raise ReceiptError("R100 operator callback/frame provenance mismatch")
     if option == "--render-preflight":
         ordered = (PREFLIGHT, PREFLIGHT_RELEASED)
+    elif option == "--no-hurt-cam-render-canary=8":
+        ordered = (R476_RESTORED,R476_CANARY,RELEASED)
     elif option == "--render-window-audit=8":
         ordered = (RESTORED,R103_CALLBACK,R103_STABLE,R103_WINDOW,RELEASED)
     elif option == "--render-menu=operator":
@@ -524,6 +545,7 @@ def run(argv=None):
     # Do NOT allow a synthetic fixture bypass or an extra gameplay hook gate.
     env = os.environ.copy()
     env.pop("SLINKYWINKY_ATTACH_TEST", None)
+    env.pop("SLINKYWINKY_NO_HURT_CAM_CANARY", None)
     env.pop("SLINKYWINKY_EXPERIMENTAL_HOOK", None)
     env.pop("SLINKYWINKY_RENDER_OVERLAY", None)
     env.pop("SLINKYWINKY_RENDER_MULTIFRAME", None)
@@ -535,6 +557,8 @@ def run(argv=None):
     env["SLINKYWINKY_RENDER_PREFLIGHT"] = "1"
     env["SLINKYWINKY_RENDER_CALLBACK"] = "1"
     env["SLINKYWINKY_RENDER_CONTEXT"] = "1"
+    if a.mode=="canary":
+        env["SLINKYWINKY_NO_HURT_CAM_CANARY"]="1"
     if a.mode in ("overlay","multiframe","visibility","manual","key","retained","operator"):
         env["SLINKYWINKY_RENDER_OVERLAY"] = "1"
     if a.mode in ("multiframe","visibility","manual","key","retained","operator"):
