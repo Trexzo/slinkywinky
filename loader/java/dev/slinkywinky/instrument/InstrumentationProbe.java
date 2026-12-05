@@ -775,6 +775,20 @@ public final class InstrumentationProbe {
             }
             return;
         }
+        // R478: independent, explicit external OPERATOR permission for
+        // exactly one original renderer field action. No retained GUI,
+        // automatic enablement, server interaction or action-loop mode.
+        if("minecraft-render-no-hurt-cam-action-trial-r478".equals(options)){
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Minecraft instrumentation already active");
+            try {
+                OriginalNoHurtCam189RenderTrial.start(instrumentation);
+            }catch(Exception error) {
+                throw new IllegalStateException(
+                    "R478 original-source one-frame field action refused",error);
+            }
+            return;
+        }
         // R476: separate opt-in, finite, READ-ONLY live canary for R473's
         // exception-safe original bfk wrapper. No field actions or GUI hooks.
         if("minecraft-render-no-hurt-cam-canary-r476".equals(options)){

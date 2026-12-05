@@ -15,6 +15,8 @@ public final class R474OriginalRendererWeaveSmoke {
     static boolean throwBody;
     static boolean swapWorld;
     private static boolean requestStopInBody;
+    static boolean checkOneFrameSentinel;
+    static int witnessedSentinelBodies;
     private static OriginalNoHurtCam189RenderHooks.StopReceipt bodyStop;
     private static int originalBodies;
     private static final long GENERATION=91L;
@@ -38,12 +40,25 @@ public final class R474OriginalRendererWeaveSmoke {
         throwBody=false;
         swapWorld=false;
         requestStopInBody=false;
+        checkOneFrameSentinel=false;
+        witnessedSentinelBodies=0;
         bodyStop=null;
     }
 
     /** Called by woven bfk.a's original, unmodified fixture body. */
     public static void duringFrame(){
         ++originalBodies;
+        if(checkOneFrameSentinel){
+            try {
+                require(fixture!=null &&
+                    fixture.value.getInt(fixture.originalPlayer)==
+                        NoHurtCamFieldActions.SENTINEL,
+                    "R478 original renderer body did not observe MAX action");
+                ++witnessedSentinelBodies;
+            }catch(IllegalAccessException unexpected){
+                throw new AssertionError(unexpected);
+            }
+        }
         if(requestStopInBody){
             final AtomicReference<OriginalNoHurtCam189RenderHooks.StopReceipt> item=
                 new AtomicReference<OriginalNoHurtCam189RenderHooks.StopReceipt>();

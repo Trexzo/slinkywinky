@@ -141,6 +141,12 @@ public final class OriginalNoHurtCam189RenderCanary {
         synchronized(OriginalNoHurtCam189RenderHooks.class){
             if(active!=null)
                 throw new IllegalStateException("R476 already observing");
+            // R478 operator-only finite game-field trial and R476 passive
+            // source canary must never overlap, even between request time
+            // and the first actual original renderer callback.
+            if(OriginalNoHurtCam189RenderTrial.armed())
+                throw new IllegalStateException(
+                    "R476 field-action trial already armed");
             if(OriginalNoHurtCam189RenderHooks.hasActionLease())
                 throw new IllegalStateException(
                     "No read-only canary during a gameplay lease");

@@ -82,6 +82,8 @@ public final class OriginalNoHurtCam189RenderHooks {
     /** R473 codegen places this INSIDE the protected bfk method region. */
     public static void onEnter(){
         OriginalNoHurtCam189RenderCanary.onEntry();
+        // R478 operator-only field trial binds the actual bfk owner thread.
+        OriginalNoHurtCam189RenderTrial.onEntry();
         Lease lease=active;
         if(lease==null)return;
         if(Thread.currentThread()!=lease.owner)
@@ -102,50 +104,57 @@ public final class OriginalNoHurtCam189RenderHooks {
     }
 
     public static void onExit(){
-        OriginalNoHurtCam189RenderCanary.onExit();
         Lease lease=active;
-        if(lease==null || !lease.inFrame)return;
-        if(Thread.currentThread()!=lease.owner)
-            throw new IllegalStateException("Foreign original renderer exit");
-        if(!lease.transaction.postFrame(lease.generation))
-            throw new IllegalStateException("Unpaired original renderer exit");
-        lease.inFrame=false;
-        if(lease.pendingStop!=null && !lease.transaction.isClosed())
-            lease.transaction.close();
-        if(lease.transaction.isClosed())
-            publishRetired(lease);
+        if(lease!=null && lease.inFrame){
+            if(Thread.currentThread()!=lease.owner)
+                throw new IllegalStateException("Foreign original renderer exit");
+            if(!lease.transaction.postFrame(lease.generation))
+                throw new IllegalStateException("Unpaired original renderer exit");
+            lease.inFrame=false;
+            if(lease.pendingStop!=null && !lease.transaction.isClosed())
+                lease.transaction.close();
+            if(lease.transaction.isClosed())
+                publishRetired(lease);
+        }
+        // Sample AFTER exact one-frame action restoration; the read-only
+        // canary still observes regular unmodified source callbacks.
+        OriginalNoHurtCam189RenderCanary.onExit();
+        OriginalNoHurtCam189RenderTrial.onExit();
     }
 
     /** Never replace the original Java Throwable, even on restore failure. */
     public static void onThrowable(Throwable original){
-        OriginalNoHurtCam189RenderCanary.onThrowable(original);
         if(original==null)return;
         Lease lease=active;
-        if(lease==null)return;
-        if(Thread.currentThread()!=lease.owner){
-            original.addSuppressed(new IllegalStateException(
-                "Foreign renderer restoration owner"));
-            return;
-        }
         try {
-            if(lease.inFrame){
-                int previous=original.getSuppressed().length;
-                if(!lease.transaction.exceptionalExit(
-                        lease.generation,original) &&
-                   original.getSuppressed().length==previous)
-                    original.addSuppressed(new IllegalStateException(
-                        "Original renderer exception restoration unverified"));
-            } else if(lease.transaction.hasPendingRestore()){
-                // Covers an entry callback which wrote MAX but threw
-                // before it could return an admitted in-frame receipt.
-                lease.transaction.close();
+            if(lease==null)return;
+            if(Thread.currentThread()!=lease.owner){
+                original.addSuppressed(new IllegalStateException(
+                    "Foreign renderer restoration owner"));
+                return;
             }
-            if(lease.transaction.isClosed())
-                publishRetired(lease);
-        }catch(Throwable restorationFailure){
-            if(restorationFailure!=original)
-                original.addSuppressed(restorationFailure);
-        }finally{lease.inFrame=false;}
+            try {
+                if(lease.inFrame){
+                    int previous=original.getSuppressed().length;
+                    if(!lease.transaction.exceptionalExit(
+                            lease.generation,original) &&
+                       original.getSuppressed().length==previous)
+                        original.addSuppressed(new IllegalStateException(
+                            "Original renderer exception restoration unverified"));
+                } else if(lease.transaction.hasPendingRestore()){
+                    // Protect entry-callback failures after their MAX write.
+                    lease.transaction.close();
+                }
+                if(lease.transaction.isClosed())
+                    publishRetired(lease);
+            }catch(Throwable restorationFailure){
+                if(restorationFailure!=original)
+                    original.addSuppressed(restorationFailure);
+            }finally{lease.inFrame=false;}
+        }finally {
+            OriginalNoHurtCam189RenderCanary.onThrowable(original);
+            OriginalNoHurtCam189RenderTrial.onThrowable(original);
+        }
     }
 
     /** May only be called by the previously admitted render owner. */
