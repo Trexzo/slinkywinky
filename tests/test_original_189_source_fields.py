@@ -4,7 +4,8 @@ import unittest
 
 from original_189_source_fields_audit import (
     audit_entries, audit_original_attack_method, audit_original_network_send,
-    audit_original_active_manager, audit_original_combat_packets, class_fields
+    audit_original_active_manager, audit_original_combat_packets,
+    audit_original_gui_screen_open, class_fields
 )
 
 
@@ -12,7 +13,7 @@ def u2(n):
     return struct.pack(">H", n)
 
 
-def sample_class(owner, fields, methods=()):
+def sample_class(owner, fields, methods=(), method_flags=None):
     pool = []
     def utf8(s):
         encoded = s.encode("ascii")
@@ -35,9 +36,10 @@ def sample_class(owner, fields, methods=()):
     for name_idx, desc_idx in field_indices:
         out += u2(0x0002) + u2(name_idx) + u2(desc_idx) + u2(0)
     out += u2(len(method_indices))
-    for name_idx, desc_idx in method_indices:
-        # public instance method with one RETURN instruction.
-        out += u2(1) + u2(name_idx) + u2(desc_idx) + u2(1)
+    for (name_idx, desc_idx), method in zip(method_indices, methods):
+        # Java access modifiers are overridable only in synthetic negatives.
+        flags = (method_flags or {}).get(method, 1)
+        out += u2(flags) + u2(name_idx) + u2(desc_idx) + u2(1)
         payload = u2(0) + u2(1) + struct.pack(">I", 1) + bytes([0xB1]) + u2(0) + u2(0)
         out += u2(code_name) + struct.pack(">I", len(payload)) + payload
     out += u2(0)
@@ -78,6 +80,79 @@ class SourceFieldAuditTest(unittest.TestCase):
         del self.items["is$a.class"]
         with self.assertRaises(KeyError):
             audit_original_combat_packets(self.items.__getitem__)
+
+
+    def test_original_gui_screen_open_static_mapping(self):
+        self.items["ave.class"] = sample_class(
+            "ave", [("m", "Laxu;")],
+            [("A", "()Lave;"), ("a", "(Laxu;)V")],
+            method_flags={("A", "()Lave;"): 9})
+        self.items["axu.class"] = sample_class("axu", [])
+        # The fixture classfile builder emits public *instance* methods.
+        # Its getter must be STATIC like the independently audited A().
+        audit_original_gui_screen_open(self.items.__getitem__)
+
+    def test_original_gui_screen_missing_opener_denied(self):
+        self.items["ave.class"] = sample_class(
+            "ave", [("m", "Laxu;")], [("A", "()Lave;")])
+        self.items["axu.class"] = sample_class("axu", [])
+        with self.assertRaises(ValueError):
+            audit_original_gui_screen_open(self.items.__getitem__)
+
+    def test_original_gui_screen_wrong_field_denied(self):
+        self.items["ave.class"] = sample_class(
+            "ave", [("m", "Laxy;")],
+            [("A", "()Lave;"), ("a", "(Laxu;)V")],
+            method_flags={("A", "()Lave;"): 9})
+        self.items["axu.class"] = sample_class("axu", [])
+        with self.assertRaises(ValueError):
+            audit_original_gui_screen_open(self.items.__getitem__)
+
+    def test_original_gui_screen_wrong_opener_descriptor_denied(self):
+        self.items["ave.class"] = sample_class(
+            "ave", [("m", "Laxu;")],
+            [("A", "()Lave;"), ("a", "(Laxu;)Z")],
+            method_flags={("A", "()Lave;"): 9})
+        self.items["axu.class"] = sample_class("axu", [])
+        with self.assertRaises(ValueError):
+            audit_original_gui_screen_open(self.items.__getitem__)
+
+    def test_original_gui_screen_wrong_getter_owner_denied(self):
+        self.items["ave.class"] = sample_class(
+            "not-ave", [("m", "Laxu;")],
+            [("A", "()Lave;"), ("a", "(Laxu;)V")],
+            method_flags={("A", "()Lave;"): 9})
+        self.items["axu.class"] = sample_class("axu", [])
+        with self.assertRaises(ValueError):
+            audit_original_gui_screen_open(self.items.__getitem__)
+
+    def test_original_gui_screen_wrong_getter_flags_denied(self):
+        self.items["ave.class"] = sample_class(
+            "ave", [("m", "Laxu;")],
+            [("A", "()Lave;"), ("a", "(Laxu;)V")])
+        self.items["axu.class"] = sample_class("axu", [])
+        # Public instance A() is not an authoritative Minecraft singleton.
+        with self.assertRaises(ValueError):
+            audit_original_gui_screen_open(self.items.__getitem__)
+
+    def test_original_gui_screen_static_opener_denied(self):
+        self.items["ave.class"] = sample_class(
+            "ave", [("m", "Laxu;")],
+            [("A", "()Lave;"), ("a", "(Laxu;)V")],
+            method_flags={("A", "()Lave;"): 9, ("a", "(Laxu;)V"): 9})
+        self.items["axu.class"] = sample_class("axu", [])
+        with self.assertRaises(ValueError):
+            audit_original_gui_screen_open(self.items.__getitem__)
+
+    def test_original_gui_screen_wrong_screen_class_denied(self):
+        self.items["ave.class"] = sample_class(
+            "ave", [("m", "Laxu;")],
+            [("A", "()Lave;"), ("a", "(Laxu;)V")],
+            method_flags={("A", "()Lave;"): 9})
+        self.items["axu.class"] = sample_class("non-axu", [])
+        with self.assertRaises(ValueError):
+            audit_original_gui_screen_open(self.items.__getitem__)
+
 
     def test_original_active_network_manager(self):
         self.items["ave.class"] = sample_class("ave", [], [("u", "()Lbcy;")])

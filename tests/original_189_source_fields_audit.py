@@ -161,6 +161,33 @@ def audit_original_attack_method(read_class):
             raise ValueError("Missing or non-instance original ave." + method + "()V")
 
 
+
+def audit_original_gui_screen_open(read_class):
+    """R485: only static, SHA-parented evidence for an owned GuiScreen route.
+
+    This does NOT call displayGuiScreen, capture a click, or establish that a
+    future injected screen is currently owned by the original game thread.
+    """
+    owner, fields, methods = class_members(read_class("ave.class"))
+    if owner != "ave" or fields.get("m") != "Laxu;":
+        raise ValueError("Original vanilla active GuiScreen owner/field mismatch")
+    for name, descriptor in (("A", "()Lave;"), ("a", "(Laxu;)V")):
+        entry = methods.get((name, descriptor))
+        if entry is None or not entry[1] or not (entry[0] & 0x0001):
+            raise ValueError("Original vanilla GuiScreen entrypoint denied: " + name)
+    # A() is a public STATIC singleton getter, whereas a(Laxu;)V must
+    # be a public, nonstatic, executable instance method.
+    getter = methods[("A", "()Lave;")][0]
+    opener = methods[("a", "(Laxu;)V")][0]
+    if (getter & 0x0008) == 0 or (getter & (0x0100 | 0x0400)) or (
+        opener & (0x0008 | 0x0100 | 0x0400)):
+        raise ValueError("Original vanilla GuiScreen method modifiers changed")
+    screen, _, _ = class_members(read_class("axu.class"))
+    if screen != "axu":
+        raise ValueError("Original vanilla GuiScreen class owner mismatch")
+
+
+
 def audit_original_active_manager(read_class):
     """Minecraft.getNetHandler -> NetHandlerPlayClient.netManager, variant=1."""
     name, _, methods=class_members(read_class("ave.class"))
@@ -220,9 +247,13 @@ def audit_official_source_fields(client_jar):
     with zipfile.ZipFile(path, "r") as game:
         audit_entries(game.read)
         audit_original_attack_method(game.read)
+        audit_original_gui_screen_open(game.read)
         network_sha256=audit_original_network_send(game.read)
         audit_original_active_manager(game.read)
         audit_original_combat_packets(game.read)
+    print("R485_ORIGINAL_189_GUI_SCREEN_OPEN_STATIC_PASS "
+          "owner=ave method=a(Laxu;)V getter=A()Lave; current=m:Laxu; "
+          "physicalInput=unverified runtimeOwnership=unverified")
     print("R369_ORIGINAL_189_COMBAT_PACKET_STATIC_PASS "
           "attack=in action=is actionField=is.b:Lis$a; sourceStopOrdinal=4")
     print("R368_ORIGINAL_189_ACTIVE_NETWORK_MANAGER_STATIC_PASS "
