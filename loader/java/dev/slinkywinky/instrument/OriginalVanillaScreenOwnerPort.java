@@ -18,6 +18,10 @@ public final class OriginalVanillaScreenOwnerPort {
     private final Field current,world,player;
     private final Object game;
     private Object openedScreen;
+    // R488: strong references exist only while this finite cleanup lease
+    // remains unresolved; input authority additionally requires the SAME
+    // in-world player epoch as the original successful screen open.
+    private Object openedWorld,openedPlayer;
     private boolean started,retired;
 
     private OriginalVanillaScreenOwnerPort(Class<?> g,Class<?> s,
@@ -80,13 +84,21 @@ public final class OriginalVanillaScreenOwnerPort {
            candidate.getClass().getClassLoader()!=gameType.getClassLoader())
             return false;
         try {
-            if(current.get(game)!=null || world.get(game)==null ||
-               player.get(game)==null)return false;
-            // Keep cleanup identity before original code can mutate m.
+            if(current.get(game)!=null)return false;
+            final Object sourceWorld=world.get(game);
+            final Object sourcePlayer=player.get(game);
+            if(sourceWorld==null || sourcePlayer==null)return false;
+            // Keep cleanup identity BEFORE original code can mutate m.
             started=true;
             openedScreen=candidate;
+            openedWorld=sourceWorld;
+            openedPlayer=sourcePlayer;
             display.invoke(game,candidate);
-            return current.get(game)==candidate;
+            // Display code is allowed to change world/GUI context. A
+            // successful method return alone grants NO action authority.
+            return current.get(game)==candidate &&
+                   world.get(game)==openedWorld &&
+                   player.get(game)==openedPlayer;
         }catch(Throwable failedOpen){return false;}
     }
 
@@ -96,13 +108,13 @@ public final class OriginalVanillaScreenOwnerPort {
         try {
             if(current.get(game)!=openedScreen) {
                 retired=true;
-                openedScreen=null;
+                openedScreen=openedWorld=openedPlayer=null;
                 return false;
             }
             display.invoke(game,new Object[]{null});
             if(current.get(game)!=null)return false;
             retired=true;
-            openedScreen=null;
+            openedScreen=openedWorld=openedPlayer=null;
             return true;
         }catch(Throwable failedClose){return false;}
     }
@@ -111,6 +123,20 @@ public final class OriginalVanillaScreenOwnerPort {
         if(retired || !started || !onOwner())return false;
         try {return current.get(game)==openedScreen;}
         catch(Throwable failure){return false;}
+    }
+
+    /**
+     * R488: read-only action source admission, not an actual action or
+     * mouse/keyboard ownership. A GUI may still need CLOSE after a world
+     * transition even when it must never accept another module request.
+     */
+    boolean actionSourceValid() {
+        if(!ownsScreen())return false;
+        try {
+            return openedWorld!=null && openedPlayer!=null &&
+                   world.get(game)==openedWorld &&
+                   player.get(game)==openedPlayer;
+        }catch(Throwable failure){return false;}
     }
 
     boolean retired(){return retired;}

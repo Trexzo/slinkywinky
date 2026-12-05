@@ -17,7 +17,8 @@ public final class R486OriginalScreenOwnerSmoke {
             OriginalVanillaScreenOwnerPort.bind(f.gameClass,f.loader);
         final Object own=f.loader.loadClass("r486").newInstance();
         require(f.gui.get(f.game)==null && port.open(own) &&
-                f.gui.get(f.game)==own && port.ownsScreen(),
+                f.gui.get(f.game)==own && port.ownsScreen() &&
+                port.actionSourceValid(),
                 "Original GuiScreen open call was not executed");
         require(!port.open(f.loader.loadClass("r486").newInstance()),
                 "Unclosed GUI allowed another owner");
@@ -25,14 +26,15 @@ public final class R486OriginalScreenOwnerSmoke {
         final AtomicBoolean foreignDenied=new AtomicBoolean();
         Thread stranger=new Thread(new Runnable() {
             @Override public void run() {
-                foreignDenied.set(!first.closeOwned() && !first.ownsScreen());
+                foreignDenied.set(!first.closeOwned() && !first.ownsScreen() &&
+                                  !first.actionSourceValid());
             }
         },"R486-foreign-gui");
         stranger.start();stranger.join(3000L);
         require(!stranger.isAlive() && foreignDenied.get() &&
                 f.gui.get(f.game)==own && port.closeOwned() &&
                 port.retired() && f.gui.get(f.game)==null &&
-                !port.open(own), "Original GUI restore or thread fence failed");
+                !port.actionSourceValid() && !port.open(own), "Original GUI restore or thread fence failed");
 
         // Existing vanilla GUI retains control, even if an owner was bound.
         f=source();
@@ -40,7 +42,8 @@ public final class R486OriginalScreenOwnerSmoke {
         f.gui.set(f.game,existing);
         port=OriginalVanillaScreenOwnerPort.bind(f.gameClass,f.loader);
         require(!port.open(f.loader.loadClass("r486").newInstance()) &&
-                f.gui.get(f.game)==existing && !port.closeOwned(),
+                f.gui.get(f.game)==existing && !port.closeOwned() &&
+                !port.actionSourceValid(),
                 "Existing original GUI was stolen");
 
         // The bare axu base and foreign-loader custom screens are refused.
@@ -59,7 +62,8 @@ public final class R486OriginalScreenOwnerSmoke {
         Object newer=f.loader.loadClass("axu").newInstance();
         require(port.open(old),"Replacement setup failed");
         f.gui.set(f.game,newer);
-        require(!port.closeOwned() && port.retired() &&
+        require(!port.actionSourceValid() &&
+                !port.closeOwned() && port.retired() &&
                 f.gui.get(f.game)==newer && !port.closeOwned(),
                 "Original vanilla successor GUI clobbered");
 
@@ -69,9 +73,38 @@ public final class R486OriginalScreenOwnerSmoke {
         old=f.loader.loadClass("r486").newInstance();
         require(port.open(old),"World-loss setup failed");
         f.world.set(f.game,new Object());
-        require(port.closeOwned() && port.retired() &&
+        require(port.ownsScreen() && !port.actionSourceValid() &&
+                port.closeOwned() && port.retired() &&
+                !port.actionSourceValid() && f.gui.get(f.game)==null,
+                "World-change must deny actions but preserve screen restoration");
+
+        // A replaced player within the SAME world is also a stale source
+        // epoch. Its own screen may be closed; a module request is denied.
+        f=source();
+        port=OriginalVanillaScreenOwnerPort.bind(f.gameClass,f.loader);
+        old=f.loader.loadClass("r486").newInstance();
+        require(port.open(old) && port.actionSourceValid(),
+                "Player replacement setup failed");
+        f.player.set(f.game,f.loader.loadClass("bew").newInstance());
+        require(port.ownsScreen() && !port.actionSourceValid() &&
+                port.closeOwned() && port.retired() &&
                 f.gui.get(f.game)==null,
-                "World-change screen restoration failed");
+                "New player inherited stale GUI action permission");
+
+        // A null world/player on disconnect likewise cannot become a
+        // new action source. The original owner can still release its GUI.
+        f=source();
+        port=OriginalVanillaScreenOwnerPort.bind(f.gameClass,f.loader);
+        old=f.loader.loadClass("r486").newInstance();
+        require(port.open(old),"Disconnect setup failed");
+        f.world.set(f.game,null);
+        f.player.set(f.game,null);
+        require(!port.actionSourceValid() && port.closeOwned() &&
+                port.retired() && f.gui.get(f.game)==null,
+                "Disconnected client stranded its first-party GUI");
+        System.out.println("R488_ORIGINAL_GUI_SOURCE_EPOCH_FENCE_JAVA8_PASS "+
+            "worldSwap=actionsDenied playerSwap=actionsDenied "+
+            "disconnect=actionsDenied close=restored");
         System.out.println("R486_ORIGINAL_VANILLA_SCREEN_OWNER_JAVA8_PASS "+
             "open=owned close=restored foreign=denied otherGui=preserved "+
             "worldLoss=restored originalInputHook=disabled fixtureOnly=1");
