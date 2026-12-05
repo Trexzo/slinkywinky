@@ -5,7 +5,8 @@ import unittest
 from original_189_source_fields_audit import (
     audit_entries, audit_original_attack_method, audit_original_network_send,
     audit_original_active_manager, audit_original_combat_packets,
-    audit_original_gui_screen_open, class_fields
+    audit_original_gui_screen_open, describe_original_gui_input_methods,
+    class_fields
 )
 
 
@@ -153,6 +154,53 @@ class SourceFieldAuditTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit_original_gui_screen_open(self.items.__getitem__)
 
+
+
+    def test_original_gui_input_callback_descriptors_inventory(self):
+        self.items["axu.class"] = sample_class(
+            "axu", [], [("a", "(IIF)V"), ("b", "(III)V"), ("c", "(CI)V")])
+        self.assertEqual(
+            describe_original_gui_input_methods(self.items.__getitem__),
+            {"draw": ("a",), "mouse": ("b",), "keyboard": ("c",)}
+        )
+
+    def test_original_gui_input_no_mouse_candidate_denied(self):
+        self.items["axu.class"] = sample_class(
+            "axu", [], [("a", "(IIF)V"), ("c", "(CI)V")])
+        with self.assertRaises(ValueError):
+            describe_original_gui_input_methods(self.items.__getitem__)
+
+    def test_original_gui_input_no_keyboard_candidate_denied(self):
+        self.items["axu.class"] = sample_class(
+            "axu", [], [("a", "(IIF)V"), ("b", "(III)V")])
+        with self.assertRaises(ValueError):
+            describe_original_gui_input_methods(self.items.__getitem__)
+
+    def test_original_gui_input_no_draw_candidate_denied(self):
+        self.items["axu.class"] = sample_class(
+            "axu", [], [("b", "(III)V"), ("c", "(CI)V")])
+        with self.assertRaises(ValueError):
+            describe_original_gui_input_methods(self.items.__getitem__)
+
+    def test_original_gui_input_static_only_candidate_denied(self):
+        self.items["axu.class"] = sample_class(
+            "axu", [], [("a", "(IIF)V"), ("b", "(III)V"), ("c", "(CI)V")],
+            method_flags={("c", "(CI)V"): 9})
+        with self.assertRaises(ValueError):
+            describe_original_gui_input_methods(self.items.__getitem__)
+
+    def test_original_gui_input_wrong_owner_denied(self):
+        self.items["axu.class"] = sample_class(
+            "not-axu", [], [("a", "(IIF)V"), ("b", "(III)V"), ("c", "(CI)V")])
+        with self.assertRaises(ValueError):
+            describe_original_gui_input_methods(self.items.__getitem__)
+
+    def test_original_gui_input_candidate_order_independent(self):
+        self.items["axu.class"] = sample_class(
+            "axu", [], [("z", "(III)V"), ("a", "(IIF)V"),
+                        ("c", "(CI)V"), ("b", "(III)V")])
+        actual = describe_original_gui_input_methods(self.items.__getitem__)
+        self.assertEqual(actual["mouse"], ("b", "z"))
 
     def test_original_active_network_manager(self):
         self.items["ave.class"] = sample_class("ave", [], [("u", "()Lbcy;")])

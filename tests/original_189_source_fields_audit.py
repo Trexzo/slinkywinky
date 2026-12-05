@@ -188,6 +188,34 @@ def audit_original_gui_screen_open(read_class):
 
 
 
+
+def describe_original_gui_input_methods(read_class):
+    """R490: method DESCRIPTOR inventory, never event ownership proof.
+
+    The obfuscated names are intentionally discovered from the SHA-pinned
+    original axu ClassFile rather than inferred from Forge/SRG aliases.
+    Descriptor matches may be helpers; they are NOT semantic proof that
+    overriding them dispatches hardware keyboard or mouse events.
+    """
+    owner, _, methods = class_members(read_class("axu.class"))
+    if owner != "axu":
+        raise ValueError("Original GuiScreen callback owner mismatch")
+    descriptors = {
+        "draw": "(IIF)V",
+        "mouse": "(III)V",
+        "keyboard": "(CI)V",
+    }
+    out = {}
+    for family, descriptor in descriptors.items():
+        candidates = sorted(name for (name, signature), (flags, code)
+            in methods.items() if signature == descriptor and code and
+            not (flags & (0x0008 | 0x0100 | 0x0400)))
+        if not candidates or len(candidates) > 16:
+            raise ValueError("Original GuiScreen candidate inventory invalid: " + family)
+        out[family] = tuple(candidates)
+    return out
+
+
 def audit_original_active_manager(read_class):
     """Minecraft.getNetHandler -> NetHandlerPlayClient.netManager, variant=1."""
     name, _, methods=class_members(read_class("ave.class"))
@@ -248,9 +276,15 @@ def audit_official_source_fields(client_jar):
         audit_entries(game.read)
         audit_original_attack_method(game.read)
         audit_original_gui_screen_open(game.read)
+        original_gui_candidates=describe_original_gui_input_methods(game.read)
         network_sha256=audit_original_network_send(game.read)
         audit_original_active_manager(game.read)
         audit_original_combat_packets(game.read)
+    print("R490_ORIGINAL_AXU_GUI_INPUT_SIGNATURES_STATIC_PASS "
+          "draw=" + ",".join(original_gui_candidates["draw"]) +
+          " mouse=" + ",".join(original_gui_candidates["mouse"]) +
+          " keyboard=" + ",".join(original_gui_candidates["keyboard"]) +
+          " source=official-jar semanticOwner=unverified")
     print("R485_ORIGINAL_189_GUI_SCREEN_OPEN_STATIC_PASS "
           "owner=ave method=a(Laxu;)V getter=A()Lave; current=m:Laxu; "
           "physicalInput=unverified runtimeOwnership=unverified")
