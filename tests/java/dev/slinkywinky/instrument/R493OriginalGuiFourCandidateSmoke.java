@@ -63,13 +63,12 @@ public final class R493OriginalGuiFourCandidateSmoke {
         f.gui.set(f.game,newGui);
         invoke(mouseA,owned,1,2,0);
         receipt=OriginalVanillaGuiEventBridge.snapshot();
-        require(receipt!=null && receipt.accepted==4 &&
-            originalCalls.getInt(owned)==6 &&
+        require(receipt==null && originalCalls.getInt(owned)==6 &&
             !port.actionSourceValid() &&
             !port.closeOwned() && port.retired() &&
             f.gui.get(f.game)==newGui,
-            "Later vanilla screen was overwritten or stale callback delivered");
-        require(OriginalVanillaGuiEventBridge.end().accepted==4 &&
+            "Later vanilla screen was overwritten or stale callback retained");
+        require(OriginalVanillaGuiEventBridge.end()==null &&
             OriginalVanillaGuiEventBridge.snapshot()==null,
             "Original GUI callback receipt leaked after loss of ownership");
 

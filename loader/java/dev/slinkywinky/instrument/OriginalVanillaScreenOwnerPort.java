@@ -121,6 +121,7 @@ public final class OriginalVanillaScreenOwnerPort {
         try {
             if(current.get(game)!=openedScreen) {
                 retired=true;
+                OriginalVanillaGuiEventBridge.retireIfOwner(this);
                 openedScreen=openedWorld=openedPlayer=null;
                 return false;
             }
@@ -133,6 +134,7 @@ public final class OriginalVanillaScreenOwnerPort {
             // and allow the same owner thread to retry.
             if(current.get(game)==openedScreen)return false;
             retired=true;
+            OriginalVanillaGuiEventBridge.retireIfOwner(this);
             openedScreen=openedWorld=openedPlayer=null;
             return true;
         }catch(Throwable failedClose){return false;}

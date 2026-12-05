@@ -36,8 +36,15 @@ public final class OriginalVanillaGuiEventBridge {
         try {
             final Session session=SESSIONS.get();
             if(session==null || session.accepted>=CAP ||
-               kind<0 || kind>3 ||
-               !session.source.actionSourceFor(exactScreen))return;
+               kind<0 || kind>3)return;
+            // R495: a later vanilla screen, changed world/player, or
+            // closed owner must revoke the on-thread receipt lease. A
+            // stale callback is still passed to vanilla super first,
+            // but can never prolong our reference to the old owner.
+            if(!session.source.actionSourceFor(exactScreen)) {
+                SESSIONS.remove();
+                return;
+            }
             ++session.accepted;
             if(kind==0)++session.draw;
             else if(kind==1)++session.mouse;
@@ -57,6 +64,16 @@ public final class OriginalVanillaGuiEventBridge {
         final Session session=SESSIONS.get();
         SESSIONS.remove();
         return session==null?null:new Receipt(session);
+    }
+
+    /**
+     * R495: close/supersession retirement is owner-thread and identity
+     * scoped: it must never revoke another live screen's session.
+     * The owner does not receive a result that could imply an input ACK.
+     */
+    static void retireIfOwner(OriginalVanillaScreenOwnerPort owner) {
+        final Session session=SESSIONS.get();
+        if(session!=null && session.source==owner)SESSIONS.remove();
     }
     private OriginalVanillaGuiEventBridge(){}
 }

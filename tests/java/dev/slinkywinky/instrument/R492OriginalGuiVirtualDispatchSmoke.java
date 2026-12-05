@@ -82,16 +82,14 @@ public final class R492OriginalGuiVirtualDispatchSmoke {
         fixture.world.set(fixture.game,new Object());
         events(draw,mouse,key,screen);
         receipt=OriginalVanillaGuiEventBridge.snapshot();
-        check(receipt!=null && receipt.accepted==3 &&
+        check(receipt==null &&
               vanillaCalls.getInt(screen)==10 &&
               !port.actionSourceValid(),
-              "Stale-world input was incorrectly accepted as authenticated");
+              "Stale-world input retained a callback lease or bypassed vanilla");
         check(port.closeOwned() && port.retired(),
               "Owner-thread GUI release failed after world transition");
-        final OriginalVanillaGuiEventBridge.Receipt finished=
-            OriginalVanillaGuiEventBridge.end();
-        check(finished!=null && finished.accepted==3 &&
-              OriginalVanillaGuiEventBridge.snapshot()==null,
+        check(OriginalVanillaGuiEventBridge.snapshot()==null &&
+              OriginalVanillaGuiEventBridge.end()==null,
               "Released GUI left an active callback session");
         events(draw,mouse,key,screen);
         check(vanillaCalls.getInt(screen)==13 &&
