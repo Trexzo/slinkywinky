@@ -1,5 +1,6 @@
 #include "slinkywinky/bridge.h"
 #include "slinkywinky/native_tick_method_mapping.hpp"
+#include "slinkywinky/native_tick_probe_status.hpp"
 #include <jni.h>
 #include <jvmti.h>
 #include <cstdio>
@@ -48,6 +49,9 @@ bool inspect_vm(JavaVM* vm, bool require_game) {
 // thread and is automatically cleared after 20 callbacks. No game mutations.
 std::atomic<int> g_tick_count{0};
 std::atomic<bool> g_tick_enabled{false};
+// 0 = no first callback result, 1 = native engine passed, -1 = rejected.
+std::atomic<int> g_first_engine_result{0};
+std::atomic<bool> g_tick_completion_reported{false};
 jmethodID g_tick_method = nullptr;
 jlocation g_tick_location = 0;
 void JNICALL on_breakpoint(jvmtiEnv* ti, JNIEnv*, jthread,
@@ -66,19 +70,33 @@ void JNICALL on_breakpoint(jvmtiEnv* ti, JNIEnv*, jthread,
             SWSettings settings{}; settings.abi_version = SW_ABI_VERSION;
             SWOutput output{};
             good = sw_step(context, &frame, &settings, &output) == 0 &&
+                   output.abi_version == SW_ABI_VERSION &&
                    !output.attempt_attack && !output.has_rotation &&
-                   !output.left_held && !output.right_held;
+                   !output.has_reach && !output.left_held && !output.right_held;
             sw_destroy(&context);
         }
+        g_first_engine_result.store(good ? 1 : -1, std::memory_order_release);
         std::printf("[SlinkyWinkyAgent] GAME_THREAD_NATIVE_PROBE_%s\n",
                     good ? "PASS" : "FAIL");
         std::fflush(stdout);
     }
-    if (n >= 20) {
+    if (n >= 20 && !g_tick_completion_reported.exchange(true)) {
+        // Never print PASS simply because 20 callbacks arrived: the first
+        // engine sample AND both JVMTI teardown operations must succeed.
+        // The atomic receipt prevents concurrent callback double-finalization.
         g_tick_enabled.store(false);
-        ti->SetEventNotificationMode(JVMTI_DISABLE, JVMTI_EVENT_BREAKPOINT, nullptr);
-        ti->ClearBreakpoint(g_tick_method, g_tick_location);
-        std::printf("[SlinkyWinkyAgent] GAME_THREAD_TICK_PROBE_PASS ticks=%d\n", n);
+        const jvmtiError disableError=ti->SetEventNotificationMode(
+            JVMTI_DISABLE, JVMTI_EVENT_BREAKPOINT, nullptr);
+        const jvmtiError clearError=ti->ClearBreakpoint(
+            g_tick_method, g_tick_location);
+        const int engine=g_first_engine_result.load(std::memory_order_acquire);
+        const bool passed=slinkywinky::native_tick_probe_complete(
+            n,engine,disableError==JVMTI_ERROR_NONE,
+            clearError==JVMTI_ERROR_NONE);
+        std::printf("[SlinkyWinkyAgent] GAME_THREAD_TICK_PROBE_%s ticks=%d "
+                    "engine=%d disable_err=%d clear_err=%d\n",
+                    passed ? "PASS" : "FAIL",n,engine,
+                    static_cast<int>(disableError),static_cast<int>(clearError));
         std::fflush(stdout);
     }
 }
@@ -155,7 +173,10 @@ bool install_tick_probe(JavaVM* vm) {
         return false;
     }
     g_tick_method = tick; g_tick_location = start;
-    g_tick_count.store(0); g_tick_enabled.store(true);
+    g_tick_count.store(0);
+    g_first_engine_result.store(0);
+    g_tick_completion_reported.store(false);
+    g_tick_enabled.store(true);
     const jvmtiError bpError = ti->SetBreakpoint(tick, start);
     const jvmtiError eventError = bpError == JVMTI_ERROR_NONE ?
         ti->SetEventNotificationMode(JVMTI_ENABLE, JVMTI_EVENT_BREAKPOINT, nullptr) : bpError;
@@ -163,7 +184,16 @@ bool install_tick_probe(JavaVM* vm) {
         std::fprintf(stderr, "[SlinkyWinkyAgent] SetBreakpoint/Event failed err=%d,%d\n",
                      static_cast<int>(bpError), static_cast<int>(eventError));
         g_tick_enabled.store(false);
-        ti->ClearBreakpoint(tick, start);
+        if (bpError==JVMTI_ERROR_NONE) {
+            // If notification admission failed after installing the breakpoint,
+            // explicitly attempt both reversals before rejecting attachment.
+            const auto disabled=ti->SetEventNotificationMode(
+                JVMTI_DISABLE,JVMTI_EVENT_BREAKPOINT,nullptr);
+            const auto cleared=ti->ClearBreakpoint(tick,start);
+            std::fprintf(stderr,
+                "[SlinkyWinkyAgent] failed-install teardown disable=%d clear=%d\n",
+                static_cast<int>(disabled),static_cast<int>(cleared));
+        }
         return false;
     }
     std::printf("[SlinkyWinkyAgent] read-only game tick probe installed\n");
@@ -205,7 +235,7 @@ extern "C" JNIEXPORT jint JNICALL Agent_OnAttach(JavaVM* vm, char* options, void
         std::fprintf(stderr, "[SlinkyWinkyAgent] rejected JVM or native core admission\n");
         return JNI_ERR;
     }
-    std::printf("[SlinkyWinkyAgent] ATTACH_PROBE_PASS mode=%s (no gameplay hooks installed)\n",
+    std::printf("[SlinkyWinkyAgent] ATTACH_PROBE_PASS mode=%s (diagnostic-only; gameplay mutations=0)\n",
                 ticks ? "minecraft-ticks" : (game ? "minecraft" : "probe"));
     std::fflush(stdout);
     // Agent remains mapped by the JVM. Real event hooks and game-thread callbacks

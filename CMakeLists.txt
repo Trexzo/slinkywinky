@@ -24,6 +24,14 @@ add_executable(slinkywinky_preview_document examples/preview_document_cli.cpp)
 target_link_libraries(slinkywinky_preview_document PRIVATE slinkywinky_core)
 include(CTest)
 if(BUILD_TESTING)
+  # R457: engine receipt and both JVMTI cleanup operations gate PASS.
+  add_executable(slinkywinky_r457_native_tick_probe_tests
+    tests/test_r457_native_tick_probe_status.cpp)
+  target_include_directories(slinkywinky_r457_native_tick_probe_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  target_compile_features(slinkywinky_r457_native_tick_probe_tests PRIVATE cxx_std_17)
+  add_test(NAME r457_native_tick_probe_completion_guards
+    COMMAND slinkywinky_r457_native_tick_probe_tests)
   # R456 class-specific original Minecraft 1.8.9 tick method admission.
   add_executable(slinkywinky_r456_native_tick_tests
     tests/test_r456_native_tick_method_mapping.cpp)
