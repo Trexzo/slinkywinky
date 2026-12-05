@@ -250,7 +250,82 @@ static void test_denial_and_mismatch() {
     }
     std::cout<<"R246_NATIVE_DENIAL_STALE_GENERATION_AND_FALSE_ACK_QUARANTINE_PASS\n";
 }
+
+// R487: a GUI request queued against an old source must not cause the
+// native owner to quarantine a HEALTHY newer source publication.
+// This is a real two-thread GUI/owner integration of R430's source fence
+// with R246's native adapter; no game, input hooks or movement writes.
+static void test_newer_owner_publication_keeps_feed() {
+    MenuState menu;
+    MenuProfileBridge profile(menu);
+    MenuNavigation nav(menu,profile);
+    CHECK(nav.select_tab(MenuTab::Move));
+    for(int i=0;i<5;++i)CHECK(nav.apply(MenuNavAction::NextRow));
+    CHECK(nav.visible_focus() && *nav.visible_focus()==22u);
+    ModuleArrayListFeed feed;
+    GuiModuleControlHandoff handoff;
+    std::mutex mu;
+    std::condition_variable cv;
+    int stage=0;
+    bool initial=false, newer=false, accepted=true;
+    bool adapterRetired=true, nativeChanged=true;
+    std::thread owner([&]{
+        R246NativeFixture native;
+        NativeModuleSnapshotAdapter adapter;
+        initial=adapter.publish_on_owner(native,feed,100u,true);
+        {
+            std::lock_guard<std::mutex> guard(mu);
+            stage=1;
+        }
+        cv.notify_all();
+        {
+            std::unique_lock<std::mutex> guard(mu);
+            cv.wait(guard,[&]{return stage>=2;});
+        }
+        // A live owner publishes new authoritative input after GUI queued
+        // its old request; the actual native selection remains unchanged.
+        newer=adapter.publish_on_owner(native,feed,101u,true);
+        accepted=adapter.apply_request_on_owner(native,handoff,feed,102u,true);
+        adapterRetired=adapter.retired();
+        const auto state=native.control_states();
+        nativeChanged=!state || state->size()!=3u ||
+            (*state)[1].requested_enabled || (*state)[1].active_in_world;
+        {
+            std::lock_guard<std::mutex> guard(mu);
+            stage=3;
+        }
+        cv.notify_all();
+    });
+    {
+        std::unique_lock<std::mutex> guard(mu);
+        cv.wait(guard,[&]{return stage>=1;});
+    }
+    CHECK(initial && handoff.request_focused_toggle(menu,nav,feed,100u));
+    CHECK(handoff.view().phase==GuiModuleControlPhase::Pending);
+    {
+        std::lock_guard<std::mutex> guard(mu);
+        stage=2;
+    }
+    cv.notify_all();
+    {
+        std::unique_lock<std::mutex> guard(mu);
+        cv.wait(guard,[&]{return stage>=3;});
+    }
+    owner.join();
+    const auto snapshot=feed.latest();
+    CHECK(newer && !accepted && !adapterRetired && !nativeChanged);
+    CHECK(handoff.view().phase==GuiModuleControlPhase::Retired);
+    CHECK(!feed.retired() && snapshot &&
+          snapshot->source_sequence==101u &&
+          snapshot->world_generation==7u &&
+          snapshot->modules.size()==3u &&
+          !snapshot->modules[1].requested_enabled &&
+          !snapshot->modules[1].active_in_world);
+    std::cout<<"R487_GUI_STALE_REQUEST_PRESERVES_NEWER_NATIVE_OWNER_FEED_PASS\n";
+}
+
 int main(){
+    test_newer_owner_publication_keeps_feed();
     test_snapshot_negatives();
     test_request_roundtrip();
     test_denial_and_mismatch();
