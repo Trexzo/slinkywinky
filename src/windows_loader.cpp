@@ -182,14 +182,45 @@ int wmain(int argc, wchar_t** argv) {
         if(target==0 || target>0xffffffffULL)return 2;
         const auto eventName=slinkywinky::continuous_stop_event_name(
             static_cast<std::uint32_t>(target));
-        HANDLE signal=OpenEventW(EVENT_MODIFY_STATE,FALSE,eventName.c_str());
+        // R468.1: stop is an irrevocable, single-use request. SetEvent on a
+        // manual-reset event succeeds even when it is ALREADY signaled:
+        // therefore "SetEvent succeeded" cannot be a second stop receipt.
+        // Serialize senders for this PID, inspect the live owner's event
+        // state under that lock, then signal at most once.
+        HANDLE signal=OpenEventW(EVENT_MODIFY_STATE|SYNCHRONIZE,
+                                 FALSE,eventName.c_str());
         if(!signal) {
             std::wcerr << L"ATTACH_RESULT=FAIL no active continuous stop gate for PID\n";
             return 2;
         }
-        const BOOL requested=SetEvent(signal);
+        const auto mutexName=eventName+L"-OneShotSender-v1";
+        HANDLE senderMutex=CreateMutexW(nullptr,FALSE,mutexName.c_str());
+        if(!senderMutex) {
+            CloseHandle(signal);
+            std::wcerr << L"ATTACH_RESULT=FAIL stop sender lock unavailable\n";
+            return 2;
+        }
+        const DWORD claimed=WaitForSingleObject(senderMutex,0);
+        if(claimed!=WAIT_OBJECT_0) {
+            // An abandoned mutex is ambiguous; never guess whether the
+            // previous process already sent its one allowed request.
+            if(claimed==WAIT_ABANDONED)ReleaseMutex(senderMutex);
+            CloseHandle(senderMutex);
+            CloseHandle(signal);
+            std::wcerr << L"ATTACH_RESULT=FAIL stop sender busy/uncertain\n";
+            return 2;
+        }
+        const DWORD prior=WaitForSingleObject(signal,0);
+        const BOOL requested=(prior==WAIT_TIMEOUT) ? SetEvent(signal) : FALSE;
+        ReleaseMutex(senderMutex);
+        CloseHandle(senderMutex);
         CloseHandle(signal);
-        if(!requested)return 2;
+        if(!requested) {
+            std::wcerr << (prior==WAIT_OBJECT_0 ?
+                L"ATTACH_RESULT=FAIL stop was already requested\n" :
+                L"ATTACH_RESULT=FAIL stop event cannot be admitted\n");
+            return 2;
+        }
         std::wcout << L"ATTACH_RESULT=SUCCESS pid=" << target
                    << L" mode=stop-observation\n";
         return 0;

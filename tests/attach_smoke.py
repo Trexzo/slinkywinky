@@ -725,6 +725,20 @@ try:
     if stop.returncode != 0 or "mode=stop-observation" not in stop.stdout:
         raise AssertionError("Explicit continuous stop command failed: " +
                              stop.stdout + stop.stderr)
+    # R468.1: the stop event is MANUAL RESET; another SetEvent would
+    # incorrectly report success while the original client has yet to
+    # poll and destroy its native observation context. Test the exact
+    # dangerous interval, not just eventual cleanup.
+    print("R468_1_TEST_PHASE=immediate-duplicate-stop-denial", flush=True)
+    immediate_duplicate_stop = subprocess.run(
+        [str(loader), "attach", str(target.pid), str(home), "--stop-observation"],
+        capture_output=True, text=True, env=env, timeout=15)
+    if immediate_duplicate_stop.returncode == 0:
+        raise AssertionError(
+            "One-shot stop must reject an immediately repeated request: " +
+            immediate_duplicate_stop.stdout + immediate_duplicate_stop.stderr)
+    # The original game thread must still acknowledge and restore after
+    # the refused duplicate; rejection cannot reset the original event.
     time.sleep(1.8)
     print("R61_TEST_PHASE=post-cleanup-denial", flush=True)
     duplicate_stop = subprocess.run(
