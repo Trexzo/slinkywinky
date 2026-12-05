@@ -24,6 +24,16 @@ add_executable(slinkywinky_preview_document examples/preview_document_cli.cpp)
 target_link_libraries(slinkywinky_preview_document PRIVATE slinkywinky_core)
 include(CTest)
 if(BUILD_TESTING)
+  # R466: one native zero-action observation owns one read-only Sprint
+  # receipt. This does not claim module activation or original parity.
+  add_executable(slinkywinky_r466_original_sprint_tests
+    tests/test_r466_original_sprint_source.cpp)
+  target_include_directories(slinkywinky_r466_original_sprint_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  target_compile_features(slinkywinky_r466_original_sprint_tests PRIVATE cxx_std_17)
+  target_link_libraries(slinkywinky_r466_original_sprint_tests PRIVATE Threads::Threads)
+  add_test(NAME r466_original_sprint_source_native_receipt
+    COMMAND slinkywinky_r466_original_sprint_tests)
   # R459: source WGL panel scan covers all GUI-scale callback cells.
   add_executable(slinkywinky_r459_effect_panel_cells_tests
     tests/test_r459_effect_panel_cells.cpp)

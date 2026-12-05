@@ -40,7 +40,10 @@ public final class InstrumentationProbe {
     private static native int nativeEnableStopSignal(long handle);
     private static native int nativePollStopSignal(long handle);
     private static native int nativeObserveFrame(long handle,long timeMs,long generation,int flags,
-                                                  double[] xyz,float[] angles);
+                                                  double[] xyz,float[] angles,
+                                                  boolean sprintKnown,boolean sprinting);
+    // R466 native owner copy-only Sprint observation, not a module state.
+    private static native long[] nativeReadOriginalSprintSource(long handle);
     private static native int nativeCloseObservation(long handle);
     /** R53: read-only native sample status, query on the owning client thread. */
     private static native double[] nativeReadObservationStatus(long handle);
@@ -201,7 +204,23 @@ public final class InstrumentationProbe {
             }
             nativeOk=nativeContext!=0 && nativeObserveFrame(nativeContext,
                 observed.timeMs,observed.generation,observed.flags,
-                observed.xyz,observed.angles)==1;
+                observed.xyz,observed.angles,
+                observed.sprintKnown,observed.sprinting)==1;
+            if(nativeOk&&(n==1 || lastAcceptedGeneration!=observed.generation)){
+                final long[] source=nativeReadOriginalSprintSource(nativeContext);
+                final boolean worldPlayer=(observed.flags&3)==3;
+                if(source==null || source.length!=5 ||
+                   source[0]!=n || source[1]!=observed.generation ||
+                   source[2]!=(worldPlayer?1L:0L) ||
+                   source[3]!=(observed.sprintKnown?1L:0L) ||
+                   source[4]!=(observed.sprinting?1L:0L))
+                    throw new IllegalStateException(
+                        "R466 source-native Sprint receipt diverged from admitted original tick");
+                System.out.println(PREFIX+"R466_SPRINT_SOURCE_NATIVE_PASS "+
+                    "tick="+n+" generation="+observed.generation+
+                    " world="+source[2]+" known="+source[3]+
+                    " sprinting="+source[4]+" gameplayWrites=0 moduleEnabled=0");
+            }
             if(nativeOk&&r358SourceReadOnly){
                 if(r358Source==null)r358Source=new SourceRuntimePreview();
                 final Vanilla189SourceEvidence.Sample remote=observed.source;

@@ -1,5 +1,6 @@
 #include "slinkywinky/bridge.h"
 #include "slinkywinky/observation.hpp"
+#include "slinkywinky/original_sprint_source_receipt.hpp"
 #include "slinkywinky/hud_snapshot.hpp"
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -207,6 +208,7 @@ namespace {
 struct ObservationRuntime {
     SWContext* engine = nullptr;
     slinkywinky::ObservationLedger ledger;
+    slinkywinky::OriginalSprintSourceLedger original_sprint;
     slinkywinky::HudSnapshotMailbox mailbox;
 #ifdef _WIN32
     slinkywinky::HudIpcPublisher hud_ipc;
@@ -271,9 +273,11 @@ Java_dev_slinkywinky_instrument_InstrumentationProbe_nativePollStopSignal(
 extern "C" JNIEXPORT jint JNICALL
 Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeObserveFrame(
     JNIEnv* env,jclass,jlong handle,jlong time,jlong generation,jint flags,
-    jdoubleArray xyz,jfloatArray angles) {
+    jdoubleArray xyz,jfloatArray angles,jboolean sprint_known,jboolean sprinting) {
     if(!xyz || !angles || env->GetArrayLength(xyz)!=6 ||
        env->GetArrayLength(angles)!=2 || time<0 || generation<=0 ||
+       (sprint_known!=JNI_FALSE && sprint_known!=JNI_TRUE) ||
+       (sprinting!=JNI_FALSE && sprinting!=JNI_TRUE) ||
        (flags&~7)!=0 || ((flags&2) && !(flags&1)) ||
        ((flags&4) && ((flags&3)!=3))) return 0;
     jdouble points[6];jfloat camera[2];
@@ -316,8 +320,13 @@ Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeObserveFrame(
     if(!safe) return 0;
     session.ledger.commit(sample);
     const auto accepted=session.ledger.snapshot(); // Read only on client owner thread.
+    // R466 one coherent native transaction: the Sprint source receipt is
+    // taken ONLY after the zero-action frame was committed. It neither
+    // selects nor activates any native module.
+    if(!accepted || !session.original_sprint.record(
+        *accepted,sprint_known==JNI_TRUE,sprinting==JNI_TRUE))return 0;
     // Never publish a frame that has not passed native zero-action admission.
-    if(!accepted || !session.mailbox.publish(*accepted))return 0;
+    if(!session.mailbox.publish(*accepted))return 0;
 #ifdef _WIN32
     if(session.hud_ipc_enabled) {
         const auto published=session.mailbox.read();
@@ -382,11 +391,38 @@ Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeCloseObservation(
 #ifdef _WIN32
     found->second->hud_ipc.revoke();
 #endif
+    const bool sprint_revoked=found->second->original_sprint.revoke();
     const bool revoked=found->second->mailbox.revoke();
     observationContexts.erase(found);
-    return revoked ? 1 : 0;
+    return (revoked && sprint_revoked) ? 1 : 0;
 }
 
+
+/** R466: owner-thread-only primitive source readback; NEVER module activation.
+ * Java cannot substitute its local GUI toggle for the observed sprint bit.
+ */
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeReadOriginalSprintSource(
+    JNIEnv* env,jclass,jlong handle) {
+    std::lock_guard<std::mutex> guard(observationMutex);
+    const auto found=observationContexts.find(handle);
+    if(found==observationContexts.end())return nullptr;
+    const auto receipt=found->second->original_sprint.snapshot();
+    if(!receipt ||
+       receipt->source_tick>static_cast<std::uint64_t>(std::numeric_limits<jlong>::max()) ||
+       receipt->world_generation>static_cast<std::uint64_t>(std::numeric_limits<jlong>::max()))
+        return nullptr;
+    const jlong values[5]={
+        static_cast<jlong>(receipt->source_tick),
+        static_cast<jlong>(receipt->world_generation),
+        receipt->world_ready?1L:0L,
+        receipt->sprint_known?1L:0L,
+        receipt->observed_sprinting?1L:0L
+    };
+    jlongArray out=env->NewLongArray(5);
+    if(out)env->SetLongArrayRegion(out,0,5,values);
+    return out;
+}
 
 /** R53: owner-thread-only native status for a future read-only HUD. */
 extern "C" JNIEXPORT jdoubleArray JNICALL
