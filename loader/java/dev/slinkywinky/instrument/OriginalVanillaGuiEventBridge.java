@@ -13,14 +13,14 @@ public final class OriginalVanillaGuiEventBridge {
     private static final ThreadLocal<Session> SESSIONS=new ThreadLocal<Session>();
     private static final class Session {
         final OriginalVanillaScreenOwnerPort source;
-        int draw,mouse,keyboard,accepted;
+        int draw,mouse,mouseCandidateB,keyboard,accepted;
         Session(OriginalVanillaScreenOwnerPort source){this.source=source;}
     }
     static final class Receipt {
-        final int draw,mouse,keyboard,accepted;
+        final int draw,mouse,mouseCandidateB,keyboard,accepted;
         Receipt(Session s) {
-            draw=s.draw;mouse=s.mouse;keyboard=s.keyboard;
-            accepted=s.accepted;
+            draw=s.draw;mouse=s.mouse;mouseCandidateB=s.mouseCandidateB;
+            keyboard=s.keyboard;accepted=s.accepted;
         }
     }
 
@@ -36,11 +36,12 @@ public final class OriginalVanillaGuiEventBridge {
         try {
             final Session session=SESSIONS.get();
             if(session==null || session.accepted>=CAP ||
-               kind<0 || kind>2 ||
+               kind<0 || kind>3 ||
                !session.source.actionSourceFor(exactScreen))return;
             ++session.accepted;
             if(kind==0)++session.draw;
             else if(kind==1)++session.mouse;
+            else if(kind==3)++session.mouseCandidateB;
             else ++session.keyboard;
         }catch(Throwable ignored) {
             // Diagnostics may never interrupt or suppress original input.

@@ -6,6 +6,7 @@ from original_189_source_fields_audit import (
     audit_entries, audit_original_attack_method, audit_original_network_send,
     audit_original_active_manager, audit_original_combat_packets,
     audit_original_gui_screen_open, describe_original_gui_input_methods,
+    audit_pinned_gui_candidate_names,
     class_fields
 )
 
@@ -222,6 +223,31 @@ class SourceFieldAuditTest(unittest.TestCase):
                         ("c", "(CI)V"), ("b", "(III)V")])
         actual = describe_original_gui_input_methods(self.items.__getitem__)
         self.assertEqual(actual["mouse"], ("b", "z"))
+
+    def test_exact_original_gui_callback_source_candidates(self):
+        self.items["axu.class"] = sample_class(
+            "axu", [],
+            [("a", "(IIF)V"), ("a", "(III)V"),
+             ("b", "(III)V"), ("a", "(CI)V")])
+        self.assertEqual(audit_pinned_gui_candidate_names(
+            self.items.__getitem__), {
+                "draw": ("a",), "mouse": ("a", "b"),
+                "keyboard": ("a",)})
+
+    def test_original_gui_mouse_second_candidate_missing_denied(self):
+        self.items["axu.class"] = sample_class(
+            "axu", [],
+            [("a", "(IIF)V"), ("a", "(III)V"), ("a", "(CI)V")])
+        with self.assertRaises(ValueError):
+            audit_pinned_gui_candidate_names(self.items.__getitem__)
+
+    def test_original_gui_unexpected_third_mouse_candidate_denied(self):
+        self.items["axu.class"] = sample_class(
+            "axu", [],
+            [("a", "(IIF)V"), ("a", "(III)V"),
+             ("b", "(III)V"), ("z", "(III)V"), ("a", "(CI)V")])
+        with self.assertRaises(ValueError):
+            audit_pinned_gui_candidate_names(self.items.__getitem__)
 
     def test_original_active_network_manager(self):
         self.items["ave.class"] = sample_class("ave", [], [("u", "()Lbcy;")])

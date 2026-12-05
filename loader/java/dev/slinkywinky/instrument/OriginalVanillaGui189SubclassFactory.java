@@ -24,6 +24,21 @@ public final class OriginalVanillaGui189SubclassFactory implements Opcodes {
             throw new IllegalArgumentException("Unadmitted original GUI mapping");
         // R492 deliberately only admits the fixture class identity. A
         // production emitter requires exact original class/callsite proof.
+        return build(owner,draw,mouse,null,keyboard);
+    }
+
+    /**
+     * R493: EXACT R490 names measured from SHA-pinned Mojang 1.8.9:
+     * draw a(IIF)V, two mouse candidates a(III)V / b(III)V,
+     * key a(CI)V. Names do NOT prove press/release semantic order.
+     * This is still only an isolated source-shaped fixture.
+     */
+    static byte[] emitPinnedCandidateFixture() {
+        return build("r493","a","a","b","a");
+    }
+
+    private static byte[] build(String owner,String draw,String mouse,
+            String secondMouse,String keyboard) {
         ClassWriter writer=new ClassWriter(0);
         writer.visit(V1_8,ACC_PUBLIC|ACC_SUPER,owner,null,PARENT,null);
         MethodVisitor ctor=writer.visitMethod(
@@ -36,6 +51,8 @@ public final class OriginalVanillaGui189SubclassFactory implements Opcodes {
         ctor.visitEnd();
         addPassthrough(writer,owner,draw,"(IIF)V",0,3,4);
         addPassthrough(writer,owner,mouse,"(III)V",1,3,4);
+        if(secondMouse!=null)
+            addPassthrough(writer,owner,secondMouse,"(III)V",3,3,4);
         addPassthrough(writer,owner,keyboard,"(CI)V",2,2,3);
         writer.visitEnd();
         return writer.toByteArray();

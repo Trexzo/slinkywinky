@@ -130,7 +130,8 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         writer.visitField(ACC_PUBLIC,"r492OriginalCalls","I",null,null).visitEnd();
         constructor(writer,"java/lang/Object");
         for(String[] entry:new String[][]{
-            {"a","(IIF)V"},{"b","(III)V"},{"c","(CI)V"}}) {
+            {"a","(IIF)V"},{"b","(III)V"},{"c","(CI)V"},
+            {"a","(III)V"},{"a","(CI)V"}}) {
             MethodVisitor method=writer.visitMethod(
                 ACC_PUBLIC,entry[0],entry[1],null,null);
             method.visitCode();
@@ -228,6 +229,7 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         bytes.put("axu",guiScreen());
         bytes.put("r492",OriginalVanillaGui189SubclassFactory.emit(
             "r492","a","b","c"));
+        bytes.put("r493",OriginalVanillaGui189SubclassFactory.emitPinnedCandidateFixture());
         bytes.put("r486",simple("r486","axu"));
         bytes.put("r491",simple("r491","axu"));
         bytes.put("ave",minecraft());

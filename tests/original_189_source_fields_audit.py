@@ -219,6 +219,17 @@ def describe_original_gui_input_methods(read_class):
     return out
 
 
+def audit_pinned_gui_candidate_names(read_class):
+    """R493: exact R490 source receipt, WITHOUT guessing event semantics."""
+    observed = describe_original_gui_input_methods(read_class)
+    expected = {"draw": ("a",), "mouse": ("a", "b"),
+                "keyboard": ("a",)}
+    if observed != expected:
+        raise ValueError("Original axu callback candidates changed: " +
+                         repr(observed))
+    return observed
+
+
 def audit_original_active_manager(read_class):
     """Minecraft.getNetHandler -> NetHandlerPlayClient.netManager, variant=1."""
     name, _, methods=class_members(read_class("ave.class"))
@@ -279,10 +290,13 @@ def audit_official_source_fields(client_jar):
         audit_entries(game.read)
         audit_original_attack_method(game.read)
         audit_original_gui_screen_open(game.read)
-        original_gui_candidates=describe_original_gui_input_methods(game.read)
+        original_gui_candidates=audit_pinned_gui_candidate_names(game.read)
         network_sha256=audit_original_network_send(game.read)
         audit_original_active_manager(game.read)
         audit_original_combat_packets(game.read)
+    print("R493_ORIGINAL_AXU_FOUR_CALLBACK_CANDIDATES_STATIC_PASS "
+          "draw=a(IIF)V mouseCandidates=a,b(III)V keyboard=a(CI)V "
+          "semantics=unverified source=official-jar")
     print("R490_ORIGINAL_AXU_GUI_INPUT_SIGNATURES_STATIC_PASS "
           "draw=" + ",".join(original_gui_candidates["draw"]) +
           " mouse=" + ",".join(original_gui_candidates["mouse"]) +
