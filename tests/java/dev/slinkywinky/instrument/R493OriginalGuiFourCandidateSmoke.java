@@ -39,6 +39,7 @@ public final class R493OriginalGuiFourCandidateSmoke {
         require(receipt!=null && receipt.accepted==4 &&
             receipt.draw==1 && receipt.mouse==1 &&
             receipt.mouseCandidateB==1 && receipt.keyboard==1 &&
+            receipt.candidateCycles==1 && receipt.lastButton==0 &&
             originalCalls.getInt(owned)==4,
             "Original four-family subclass callbacks did not preserve super");
 

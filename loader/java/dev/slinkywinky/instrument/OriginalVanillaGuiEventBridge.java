@@ -14,13 +14,22 @@ public final class OriginalVanillaGuiEventBridge {
     private static final class Session {
         final OriginalVanillaScreenOwnerPort source;
         int draw,mouse,mouseCandidateB,keyboard,accepted;
+        // R498: candidate A->B cycles, NOT native click authorizations.
+        int heldButton=-1,heldX,heldY,cycles,cancels,lastButton=-1;
+        int lastStartX,lastStartY,lastEndX,lastEndY;
         Session(OriginalVanillaScreenOwnerPort source){this.source=source;}
     }
     static final class Receipt {
         final int draw,mouse,mouseCandidateB,keyboard,accepted;
+        final int candidateCycles,canceledCycles,lastButton;
+        final int lastStartX,lastStartY,lastEndX,lastEndY;
         Receipt(Session s) {
             draw=s.draw;mouse=s.mouse;mouseCandidateB=s.mouseCandidateB;
             keyboard=s.keyboard;accepted=s.accepted;
+            candidateCycles=s.cycles;canceledCycles=s.cancels;
+            lastButton=s.lastButton;
+            lastStartX=s.lastStartX;lastStartY=s.lastStartY;
+            lastEndX=s.lastEndX;lastEndY=s.lastEndY;
         }
     }
 
@@ -52,6 +61,64 @@ public final class OriginalVanillaGuiEventBridge {
             else ++session.keyboard;
         }catch(Throwable ignored) {
             // Diagnostics may never interrupt or suppress original input.
+        }
+    }
+
+    /**
+     * R498: pair original A(III)V -> B(III)V candidate callbacks only
+     * on one admitted source owner. Do NOT equate this with a physical
+     * click or forward it to a native gameplay action.
+     *
+     * The common observed() gate executes FIRST, consuming one of the
+     * finite 32 accepted source callbacks. A capped/retired session
+     * cannot continue producing new candidate cycles.
+     */
+    public static void observedMouse(Object exactScreen,int kind,
+                                     int x,int y,int button) {
+        try {
+            final Session before=SESSIONS.get();
+            if(before==null)return;
+            final int count=before.accepted;
+            observed(exactScreen,kind);
+            final Session session=SESSIONS.get();
+            if(session==null || session!=before ||
+               session.accepted!=count+1)return;
+            if(kind==1) {
+                if(session.heldButton>=0)++session.cancels;
+                session.heldButton=-1;
+                if(button>=0 && button<=7 && x>=0 && y>=0) {
+                    session.heldButton=button;
+                    session.heldX=x;
+                    session.heldY=y;
+                }
+            } else if(kind==3) {
+                if(session.heldButton>=0) {
+                    if(session.heldButton==button && x>=0 && y>=0) {
+                        ++session.cycles;
+                        session.lastButton=button;
+                        session.lastStartX=session.heldX;
+                        session.lastStartY=session.heldY;
+                        session.lastEndX=x;
+                        session.lastEndY=y;
+                    } else ++session.cancels;
+                }
+                session.heldButton=-1;
+            }
+        }catch(Throwable ignored) {
+            // Callback observer failures never suppress vanilla execution.
+        }
+    }
+
+    /**
+     * Future Minecraft focus-loss/ESC callback may cancel any currently
+     * held candidate on the owner thread; it never creates a click.
+     */
+    static void cancelHeld(OriginalVanillaScreenOwnerPort owner) {
+        final Session session=SESSIONS.get();
+        if(session!=null && session.source==owner &&
+           session.heldButton>=0) {
+            session.heldButton=-1;
+            ++session.cancels;
         }
     }
 

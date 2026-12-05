@@ -84,10 +84,18 @@ public final class OriginalVanillaGui189SubclassFactory implements Opcodes {
         v.visitMethodInsn(INVOKESPECIAL,PARENT,method,descriptor,false);
         v.visitVarInsn(ALOAD,0);
         v.visitIntInsn(BIPUSH,kind);
-        v.visitMethodInsn(INVOKESTATIC,BRIDGE,"observed",
-            "(Ljava/lang/Object;I)V",false);
+        if(kind==1 || kind==3) {
+            v.visitVarInsn(ILOAD,1);
+            v.visitVarInsn(ILOAD,2);
+            v.visitVarInsn(ILOAD,3);
+            v.visitMethodInsn(INVOKESTATIC,BRIDGE,"observedMouse",
+                "(Ljava/lang/Object;IIII)V",false);
+        } else {
+            v.visitMethodInsn(INVOKESTATIC,BRIDGE,"observed",
+                "(Ljava/lang/Object;I)V",false);
+        }
         v.visitInsn(RETURN);
-        v.visitMaxs(Math.max(args+1,2),maxLocal);
+        v.visitMaxs(Math.max(args+2,2),maxLocal);
         v.visitEnd();
     }
     private OriginalVanillaGui189SubclassFactory(){}
