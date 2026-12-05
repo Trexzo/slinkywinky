@@ -198,6 +198,7 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         bytes.put("bew",simple("bew","pr"));
         bytes.put("axu",simple("axu","java/lang/Object"));
         bytes.put("r486",simple("r486","axu"));
+        bytes.put("r491",simple("r491","axu"));
         bytes.put("ave",minecraft());
         bytes.put("bfk",r474Weave?
             OriginalNoHurtCam189RendererWeaver.weaveAdmittedBytes(

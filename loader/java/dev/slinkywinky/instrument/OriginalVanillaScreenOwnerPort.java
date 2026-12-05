@@ -13,7 +13,7 @@ import java.lang.reflect.Modifier;
  */
 public final class OriginalVanillaScreenOwnerPort {
     private final Thread owner=Thread.currentThread();
-    private final Class<?> gameType,screenType;
+    private final Class<?> gameType,screenType,admittedOwnedScreenType;
     private final Method singleton,display;
     private final Field current,world,player;
     private final Object game;
@@ -25,21 +25,34 @@ public final class OriginalVanillaScreenOwnerPort {
     private boolean started,retired;
 
     private OriginalVanillaScreenOwnerPort(Class<?> g,Class<?> s,
-            Method getter,Method open,Field active,Field world,Field player,
-            Object singletonGame) {
-        gameType=g;screenType=s;singleton=getter;display=open;
+            Class<?> ownedScreenType,Method getter,Method open,
+            Field active,Field world,Field player,Object singletonGame) {
+        gameType=g;screenType=s;admittedOwnedScreenType=ownedScreenType;
+        singleton=getter;display=open;
         current=active;this.world=world;this.player=player;
         game=singletonGame;
     }
 
-    /** Testable first-party seam. Source SHA and thread admission are external. */
-    static OriginalVanillaScreenOwnerPort bind(Class<?> game,ClassLoader loader)
+    /**
+     * R491: the original-client admission must supply the EXACT trusted
+     * first-party screen class identity. Classloader membership alone
+     * cannot distinguish our UI from arbitrary third-party GuiScreens.
+     * Bytecode/source SHA and client-thread admission remain external.
+     */
+    static OriginalVanillaScreenOwnerPort bind(
+            Class<?> game,ClassLoader loader,Class<?> ownedScreenType)
             throws ReflectiveOperationException {
         if(game==null || loader==null || !"ave".equals(game.getName()) ||
            game.getClassLoader()!=loader)
             throw new IllegalArgumentException("Unadmitted vanilla loader");
         final Class<?> screen=Class.forName("axu",false,loader);
         if(screen.getClassLoader()!=loader)throw new IllegalArgumentException("Wrong screen loader");
+        if(ownedScreenType==null || ownedScreenType==screen ||
+           ownedScreenType.getSuperclass()!=screen ||
+           ownedScreenType.getClassLoader()!=loader ||
+           Modifier.isAbstract(ownedScreenType.getModifiers()) ||
+           Class.forName(ownedScreenType.getName(),false,loader)!=ownedScreenType)
+            throw new IllegalArgumentException("Unadmitted first-party screen identity");
         final Method getter=game.getMethod("A");
         final Method open=game.getMethod("a",screen);
         final Field current=game.getField("m");
@@ -63,7 +76,8 @@ public final class OriginalVanillaScreenOwnerPort {
         final Object singletonGame=getter.invoke(null);
         if(singletonGame==null || singletonGame.getClass()!=game)
             throw new IllegalStateException("Vanilla singleton changed");
-        return new OriginalVanillaScreenOwnerPort(game,screen,getter,open,
+        return new OriginalVanillaScreenOwnerPort(
+            game,screen,ownedScreenType,getter,open,
             current,world,player,singletonGame);
     }
 
@@ -79,9 +93,8 @@ public final class OriginalVanillaScreenOwnerPort {
      */
     boolean open(Object candidate) {
         if(started || retired || !onOwner() || candidate==null ||
-           !screenType.isInstance(candidate) ||
-           candidate.getClass()==screenType ||
-           candidate.getClass().getClassLoader()!=gameType.getClassLoader())
+           candidate.getClass()!=admittedOwnedScreenType ||
+           !screenType.isInstance(candidate))
             return false;
         try {
             if(current.get(game)!=null)return false;

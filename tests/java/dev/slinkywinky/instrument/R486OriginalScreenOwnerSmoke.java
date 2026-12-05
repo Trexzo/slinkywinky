@@ -14,7 +14,8 @@ public final class R486OriginalScreenOwnerSmoke {
         require(args.length==0,"Real Minecraft process not available");
         R469OriginalNoHurtCamPortSmoke.Fixture f=source();
         OriginalVanillaScreenOwnerPort port=
-            OriginalVanillaScreenOwnerPort.bind(f.gameClass,f.loader);
+            OriginalVanillaScreenOwnerPort.bind(
+                f.gameClass,f.loader,f.loader.loadClass("r486"));
         final Object own=f.loader.loadClass("r486").newInstance();
         require(f.gui.get(f.game)==null && port.open(own) &&
                 f.gui.get(f.game)==own && port.ownsScreen() &&
@@ -40,7 +41,8 @@ public final class R486OriginalScreenOwnerSmoke {
         f=source();
         Object existing=f.loader.loadClass("axu").newInstance();
         f.gui.set(f.game,existing);
-        port=OriginalVanillaScreenOwnerPort.bind(f.gameClass,f.loader);
+        port=OriginalVanillaScreenOwnerPort.bind(
+                f.gameClass,f.loader,f.loader.loadClass("r486"));
         require(!port.open(f.loader.loadClass("r486").newInstance()) &&
                 f.gui.get(f.game)==existing && !port.closeOwned() &&
                 !port.actionSourceValid(),
@@ -48,16 +50,37 @@ public final class R486OriginalScreenOwnerSmoke {
 
         // The bare axu base and foreign-loader custom screens are refused.
         f=source();
-        port=OriginalVanillaScreenOwnerPort.bind(f.gameClass,f.loader);
+        port=OriginalVanillaScreenOwnerPort.bind(
+                f.gameClass,f.loader,f.loader.loadClass("r486"));
         Object bare=f.loader.loadClass("axu").newInstance();
         Object unrelated=source().loader.loadClass("r486").newInstance();
+        Object sibling=f.loader.loadClass("r491").newInstance();
         require(!port.open(bare) && !port.open(unrelated) &&
-                f.gui.get(f.game)==null,
-                "Untrusted screen class/loader accepted");
+                !port.open(sibling) && f.gui.get(f.game)==null,
+                "Untrusted base/foreign-loader/sibling GuiScreen accepted");
+
+        // Binding itself must not accept an arbitrary vanilla GUI class
+        // or a matching-named first-party subclass from a different loader.
+        f=source();
+        boolean baseDenied=false,foreignTypeDenied=false,missingDenied=false;
+        try {
+            OriginalVanillaScreenOwnerPort.bind(
+                f.gameClass,f.loader,f.loader.loadClass("axu"));
+        }catch(IllegalArgumentException expected){baseDenied=true;}
+        try {
+            OriginalVanillaScreenOwnerPort.bind(
+                f.gameClass,f.loader,source().loader.loadClass("r486"));
+        }catch(IllegalArgumentException expected){foreignTypeDenied=true;}
+        try {
+            OriginalVanillaScreenOwnerPort.bind(f.gameClass,f.loader,null);
+        }catch(IllegalArgumentException expected){missingDenied=true;}
+        require(baseDenied && foreignTypeDenied && missingDenied,
+                "Non-first-party screen class was admitted at bind");
 
         // A replacement inventory/options screen wins over a stale owner.
         f=source();
-        port=OriginalVanillaScreenOwnerPort.bind(f.gameClass,f.loader);
+        port=OriginalVanillaScreenOwnerPort.bind(
+                f.gameClass,f.loader,f.loader.loadClass("r486"));
         Object old=f.loader.loadClass("r486").newInstance();
         Object newer=f.loader.loadClass("axu").newInstance();
         require(port.open(old),"Replacement setup failed");
@@ -69,7 +92,8 @@ public final class R486OriginalScreenOwnerSmoke {
 
         // World change is no excuse to abandon an owned open GUI.
         f=source();
-        port=OriginalVanillaScreenOwnerPort.bind(f.gameClass,f.loader);
+        port=OriginalVanillaScreenOwnerPort.bind(
+                f.gameClass,f.loader,f.loader.loadClass("r486"));
         old=f.loader.loadClass("r486").newInstance();
         require(port.open(old),"World-loss setup failed");
         f.world.set(f.game,new Object());
@@ -81,7 +105,8 @@ public final class R486OriginalScreenOwnerSmoke {
         // A replaced player within the SAME world is also a stale source
         // epoch. Its own screen may be closed; a module request is denied.
         f=source();
-        port=OriginalVanillaScreenOwnerPort.bind(f.gameClass,f.loader);
+        port=OriginalVanillaScreenOwnerPort.bind(
+                f.gameClass,f.loader,f.loader.loadClass("r486"));
         old=f.loader.loadClass("r486").newInstance();
         require(port.open(old) && port.actionSourceValid(),
                 "Player replacement setup failed");
@@ -94,7 +119,8 @@ public final class R486OriginalScreenOwnerSmoke {
         // A null world/player on disconnect likewise cannot become a
         // new action source. The original owner can still release its GUI.
         f=source();
-        port=OriginalVanillaScreenOwnerPort.bind(f.gameClass,f.loader);
+        port=OriginalVanillaScreenOwnerPort.bind(
+                f.gameClass,f.loader,f.loader.loadClass("r486"));
         old=f.loader.loadClass("r486").newInstance();
         require(port.open(old),"Disconnect setup failed");
         f.world.set(f.game,null);
@@ -110,7 +136,8 @@ public final class R486OriginalScreenOwnerSmoke {
         // exact owned screen. Never report success, drop the cleanup lease
         // or allow a different thread to retry on its behalf.
         f=source();
-        port=OriginalVanillaScreenOwnerPort.bind(f.gameClass,f.loader);
+        port=OriginalVanillaScreenOwnerPort.bind(
+                f.gameClass,f.loader,f.loader.loadClass("r486"));
         old=f.loader.loadClass("r486").newInstance();
         require(port.open(old),"Failure injection setup failed");
         f.gameClass.getField("r489BlockClose").setBoolean(f.game,true);
