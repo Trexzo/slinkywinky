@@ -1315,6 +1315,7 @@ public final class R212ForgeGuiInputProof {
         private GuiButton control;
         private R419WorldNativeGl11 worldGl11;
         private boolean accepted,r420Held,r453Held;
+        private int heldGuiWidth,heldGuiHeight;
         R418WorldControlScreen(R212ForgeGuiInputProof host,
                 Object world,Object player,long id,boolean target) {
             this.host=host;this.world=world;this.player=player;
@@ -1377,6 +1378,27 @@ public final class R212ForgeGuiInputProof {
                 " requested="+ack.requested+" active="+ack.active+
                 " generation="+ack.generation+" source=vanilla_gui");
         }
+        // R454: GuiScreen coordinates are scaled top-left GUI pixels,
+        // never the physical WGL framebuffer positions. Refuse malformed
+        // or out-of-viewport coordinates rather than guessing a hit.
+        private int[] framebufferPoint(int mouseX,int mouseY) {
+            final int[] pixel=R454GuiFramebufferCoordinates.guiToFramebuffer(
+                mouseX,mouseY,width,height,mc.displayWidth,mc.displayHeight);
+            if(pixel==null)
+                throw new IllegalStateException(
+                    "R454 invalid Minecraft scaled GUI mouse coordinate");
+            return pixel;
+        }
+        // Only a test helper: WGL fixture physical point -> the GUI cell
+        // that the Minecraft callback would actually receive.
+        private int[] callbackPoint(int sourceX,int sourceY) {
+            final int[] point=R454GuiFramebufferCoordinates.framebufferToGui(
+                sourceX,sourceY,width,height,mc.displayWidth,mc.displayHeight);
+            if(point==null)
+                throw new IllegalStateException(
+                    "R454 source hit outside Minecraft GuiScreen");
+            return point;
+        }
         // R420: Minecraft's real GuiScreen callback surface routes a
         // paired pointer edge only to the independently painted native
         // switch. It never allows a vanilla GuiButton fallback.
@@ -1391,15 +1413,18 @@ public final class R212ForgeGuiInputProof {
                worldGl11==null)
                 throw new IllegalStateException(
                     "R420 invalid native source mouse down phase");
+            final int[] pixel=framebufferPoint(mouseX,mouseY);
             if(r453Enabled() &&
                worldGl11.effectMouseDown(mc.displayWidth,mc.displayHeight,
-                    mouseX,mouseY)) {
+                   pixel[0],pixel[1])) {
                 r453Held=true;
+                heldGuiWidth=width;heldGuiHeight=height;
                 return;
             }
             worldGl11.mouseDown(mc.displayWidth,mc.displayHeight,
-                mouseX,mouseY);
+                pixel[0],pixel[1]);
             r420Held=true;
+            heldGuiWidth=width;heldGuiHeight=height;
         }
         @Override protected void mouseReleased(
                 int mouseX,int mouseY,int button) {
@@ -1412,11 +1437,21 @@ public final class R212ForgeGuiInputProof {
                (r420Held==r453Held))
                 throw new IllegalStateException(
                     "R420/R453 invalid native source mouse release phase");
+            // R454: changing GUI scale (or window size) mid-press
+            // invalidates capture even if the native WGL viewport is
+            // coincidentally the same. Never map Up using a new scale.
+            if(width!=heldGuiWidth || height!=heldGuiHeight) {
+                worldGl11.cancelPointer();
+                r420Held=r453Held=false;
+                throw new IllegalStateException(
+                    "R454 changed GuiScreen scale while mouse held");
+            }
+            final int[] pixel=framebufferPoint(mouseX,mouseY);
             if(r453Held) {
                 r453Held=false;
                 final R419WorldNativeGl11.EffectSourceRequest candidate=
                     worldGl11.effectMouseUp(
-                        mc.displayWidth,mc.displayHeight,mouseX,mouseY);
+                        mc.displayWidth,mc.displayHeight,pixel[0],pixel[1]);
                 final SprintObservationProbe.AntiDebuffSettingsSnapshot ack=
                     worldGl11.acknowledgeEffectSourceRequest(
                         candidate,host.nativeSprint);
@@ -1435,7 +1470,7 @@ public final class R212ForgeGuiInputProof {
             r420Held=false;
             final R419WorldNativeGl11.SourceRequest source=
                 worldGl11.mouseUp(mc.displayWidth,mc.displayHeight,
-                    mouseX,mouseY);
+                    pixel[0],pixel[1]);
             if(source.observedSequence!=requestId ||
                source.generation!=1L || source.enable!=target ||
                !"Anti Debuff".equals(source.canonical) ||
@@ -1538,9 +1573,10 @@ public final class R212ForgeGuiInputProof {
                 drawScreen(width/2,height/2,0.0F);
                 final int[] pixel=worldGl11.fixtureEffectPoint(
                     mc.displayWidth,mc.displayHeight,kind);
+                final int[] guiPixel=callbackPoint(pixel[0],pixel[1]);
                 try {
-                    mouseClicked(pixel[0],pixel[1],0);
-                    mouseReleased(pixel[0],pixel[1],0);
+                    mouseClicked(guiPixel[0],guiPixel[1],0);
+                    mouseReleased(guiPixel[0],guiPixel[1],0);
                 }catch(IOException failure) {
                     throw new IllegalStateException(
                         "R453 owned Minecraft callback rejected",failure);
@@ -1565,14 +1601,16 @@ public final class R212ForgeGuiInputProof {
             if(accepted || control==null)
                 throw new IllegalStateException("R418 fixture click replayed");
             try {
-                final int[] pixel=r420Enabled()?
+                final int[] sourcePixel=r420Enabled()?
                     worldGl11.fixturePoint(mc.displayWidth,mc.displayHeight):
                     new int[]{
                         control.xPosition+control.width/2,
                         control.yPosition+control.height/2
                     };
-                mouseClicked(pixel[0],pixel[1],0);
-                mouseReleased(pixel[0],pixel[1],0);
+                final int[] guiPixel=r420Enabled()?
+                    callbackPoint(sourcePixel[0],sourcePixel[1]):sourcePixel;
+                mouseClicked(guiPixel[0],guiPixel[1],0);
+                mouseReleased(guiPixel[0],guiPixel[1],0);
             } catch(IOException failure) {
                 throw new IllegalStateException(
                     "R418 Minecraft-owned mouse callback rejected",failure);
