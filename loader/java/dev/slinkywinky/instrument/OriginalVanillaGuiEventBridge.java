@@ -1,8 +1,9 @@
 package dev.slinkywinky.instrument;
 
 /**
- * R492: bounded, copy-only owner-thread callback receipt. No coordinates,
- * characters, key codes, game objects or JNI calls leave the callback.
+ * R492-R499: bounded, copy-only owner-thread callback receipt.
+ * R498 adds primitive mouse-coordinate candidate records. No characters,
+ * key codes, game objects or JNI calls leave the callback.
  * ThreadLocal means a foreign thread cannot submit to the owner's session.
  * The generated subclass calls vanilla super first; never suppresses input.
  *
@@ -17,8 +18,23 @@ public final class OriginalVanillaGuiEventBridge {
         // R498: candidate A->B cycles, NOT native click authorizations.
         int heldButton=-1,heldX,heldY,cycles,cancels,lastButton=-1;
         int lastStartX,lastStartY,lastEndX,lastEndY;
+        long nextCandidateId=1;
+        Candidate pending;
         Session(OriginalVanillaScreenOwnerPort source){this.source=source;}
     }
+    /**
+     * R499: one-shot, copy-only primitive value. It is not a painted
+     * UI hit, native module request or gameplay activation receipt.
+     */
+    static final class Candidate {
+        final long id;
+        final int startX,startY,endX,endY,button;
+        Candidate(long id,int x,int y,int rx,int ry,int button){
+            this.id=id;startX=x;startY=y;
+            endX=rx;endY=ry;this.button=button;
+        }
+    }
+
     static final class Receipt {
         final int draw,mouse,mouseCandidateB,keyboard,accepted;
         final int candidateCycles,canceledCycles,lastButton;
@@ -84,6 +100,9 @@ public final class OriginalVanillaGuiEventBridge {
             if(session==null || session!=before ||
                session.accepted!=count+1)return;
             if(kind==1) {
+                // A new physical/candidate interaction supersedes any
+                // unconsumed prior release before a native handoff.
+                session.pending=null;
                 if(session.heldButton>=0)++session.cancels;
                 session.heldButton=-1;
                 if(button>=0 && button<=7 && x>=0 && y>=0) {
@@ -100,8 +119,20 @@ public final class OriginalVanillaGuiEventBridge {
                         session.lastStartY=session.heldY;
                         session.lastEndX=x;
                         session.lastEndY=y;
-                    } else ++session.cancels;
-                }
+                        if(session.nextCandidateId<=0 ||
+                           session.nextCandidateId==Long.MAX_VALUE) {
+                            // Fail closed on sequence exhaustion.
+                            SESSIONS.remove();
+                            return;
+                        }
+                        session.pending=new Candidate(
+                            session.nextCandidateId++,
+                            session.heldX,session.heldY,x,y,button);
+                    } else {
+                        ++session.cancels;
+                        session.pending=null;
+                    }
+                } else session.pending=null;
                 session.heldButton=-1;
             }
         }catch(Throwable ignored) {
@@ -115,11 +146,35 @@ public final class OriginalVanillaGuiEventBridge {
      */
     static void cancelHeld(OriginalVanillaScreenOwnerPort owner) {
         final Session session=SESSIONS.get();
-        if(session!=null && session.source==owner &&
-           session.heldButton>=0) {
-            session.heldButton=-1;
-            ++session.cancels;
+        if(session!=null && session.source==owner) {
+            session.pending=null;
+            if(session.heldButton>=0) {
+                session.heldButton=-1;
+                ++session.cancels;
+            }
         }
+    }
+
+    /**
+     * R499: consume exactly one unacknowledged original-screen mouse
+     * candidate. Source owner, source screen, owner thread and the
+     * original world/player epoch must all be unchanged.
+     *
+     * This is ONLY a prospective input candidate. A native painted menu
+     * source-row hit and JNI module-owner ACK are still required.
+     */
+    static Candidate takeCandidate(OriginalVanillaScreenOwnerPort owner,
+                                   Object exactScreen) {
+        final Session session=SESSIONS.get();
+        if(session==null || owner==null ||
+           session.source!=owner)return null;
+        if(!owner.actionSourceFor(exactScreen)){
+            SESSIONS.remove();
+            return null;
+        }
+        final Candidate candidate=session.pending;
+        session.pending=null;
+        return candidate;
     }
 
     static Receipt snapshot() {
