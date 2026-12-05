@@ -447,7 +447,9 @@ def main():
                 real_prefix.stdout.count(
                     "R75_PINNED_ORIGINAL_RENDER_CALLBACK_PREFIX_PASS") != 1 or
                 real_prefix.stdout.count(
-                    "R75_MEMORY_ONLY_NO_GAME_ATTACH_PASS") != 1):
+                    "R75_MEMORY_ONLY_NO_GAME_ATTACH_PASS") != 1 or
+                real_prefix.stdout.count(
+                    "R473_PINNED_ORIGINAL_RENDER_EXCEPTION_WEAVE_MEMORY_ONLY_PASS") != 1):
             raise RuntimeError("R75 pinned production callback prefix mismatch: " +
                                real_prefix.stdout[-1800:] +
                                real_prefix.stderr[-1800:])
