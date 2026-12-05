@@ -795,8 +795,8 @@ Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectPoint(
     // Iterate each scaled GUI cell once, rather than scanning physical
     // pixels that collapse to the SAME callback cell at GUI scales 2-4.
     // The returned WGL point is exactly the reconstructed click center.
-    const int startGX=std::max(0,100*guiWidth/width);
-    const int startGY=std::max(0,141*guiHeight/height);
+    const int startGX=static_cast<int>(std::max<jint>(0,100*guiWidth/width));
+    const int startGY=static_cast<int>(std::max<jint>(0,141*guiHeight/height));
     for(int gy=startGY;gy<guiHeight;++gy) {
         const auto cy=(2LL*gy+1)*height/(2LL*guiHeight);
         if(cy>=height-20)break;
