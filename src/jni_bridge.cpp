@@ -1,6 +1,7 @@
 #include "slinkywinky/bridge.h"
 #include "slinkywinky/observation.hpp"
 #include "slinkywinky/original_sprint_source_receipt.hpp"
+#include "slinkywinky/original_sprint_disabled_owner_bridge.hpp"
 #include "slinkywinky/hud_snapshot.hpp"
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -209,6 +210,7 @@ struct ObservationRuntime {
     SWContext* engine = nullptr;
     slinkywinky::ObservationLedger ledger;
     slinkywinky::OriginalSprintSourceLedger original_sprint;
+    slinkywinky::OriginalSprintDisabledOwnerBridge disabled_sprint_owner;
     slinkywinky::HudSnapshotMailbox mailbox;
 #ifdef _WIN32
     slinkywinky::HudIpcPublisher hud_ipc;
@@ -325,6 +327,12 @@ Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeObserveFrame(
     // selects nor activates any native module.
     if(!accepted || !session.original_sprint.record(
         *accepted,sprint_known==JNI_TRUE,sprinting==JNI_TRUE))return 0;
+    const auto source=session.original_sprint.snapshot();
+    // R467: the real reconstructed C++ module manager accepts an
+    // observed tick with every selection explicitly disabled. No
+    // proposal, activation, GUI authority or game write is admitted.
+    if(!source || !session.disabled_sprint_owner.observe(sample,*source))
+        return 0;
     // Never publish a frame that has not passed native zero-action admission.
     if(!session.mailbox.publish(*accepted))return 0;
 #ifdef _WIN32
@@ -391,10 +399,11 @@ Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeCloseObservation(
 #ifdef _WIN32
     found->second->hud_ipc.revoke();
 #endif
+    const bool owner_retired=found->second->disabled_sprint_owner.retire();
     const bool sprint_revoked=found->second->original_sprint.revoke();
     const bool revoked=found->second->mailbox.revoke();
     observationContexts.erase(found);
-    return (revoked && sprint_revoked) ? 1 : 0;
+    return (revoked && sprint_revoked && owner_retired) ? 1 : 0;
 }
 
 
@@ -421,6 +430,41 @@ Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeReadOriginalSprintSou
     };
     jlongArray out=env->NewLongArray(5);
     if(out)env->SetLongArrayRegion(out,0,5,values);
+    return out;
+}
+
+/** R467: observed Sprint source joined to the EXISTING native module
+ * manager's disabled runtime state. No selection or gameplay authority.
+ */
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeReadOriginalSprintOwner(
+    JNIEnv* env,jclass,jlong handle) {
+    std::lock_guard<std::mutex> guard(observationMutex);
+    const auto found=observationContexts.find(handle);
+    if(found==observationContexts.end())return nullptr;
+    const auto source=found->second->original_sprint.snapshot();
+    const auto owner=found->second->disabled_sprint_owner.snapshot();
+    if(!source || !owner ||
+       owner->source_tick!=source->source_tick ||
+       owner->generation!=source->world_generation ||
+       owner->world_ready!=source->world_ready ||
+       owner->sprint_known!=source->sprint_known ||
+       owner->observed_sprinting!=source->observed_sprinting ||
+       owner->requested_enabled || owner->active_in_world ||
+       owner->source_tick>static_cast<std::uint64_t>(std::numeric_limits<jlong>::max()) ||
+       owner->generation>static_cast<std::uint64_t>(std::numeric_limits<jlong>::max()))
+        return nullptr;
+    const jlong values[7]={
+        static_cast<jlong>(owner->source_tick),
+        static_cast<jlong>(owner->generation),
+        owner->world_ready?1L:0L,
+        owner->sprint_known?1L:0L,
+        owner->observed_sprinting?1L:0L,
+        owner->requested_enabled?1L:0L,
+        owner->active_in_world?1L:0L
+    };
+    jlongArray out=env->NewLongArray(7);
+    if(out)env->SetLongArrayRegion(out,0,7,values);
     return out;
 }
 

@@ -741,6 +741,10 @@ try:
     if tail.count("R466_SPRINT_SOURCE_NATIVE_PASS tick=1")!=3 or (
         tail.count("world=1 known=0 sprinting=0 gameplayWrites=0 moduleEnabled=0")!=3):
         raise AssertionError("R466 read-only source receipts missing/forged: " + tail[-3200:])
+    if tail.count("R467_SPRINT_NATIVE_DISABLED_OWNER_PASS tick=1")!=3 or (
+        tail.count("selection=0 active=0 gameplayWrites=0")!=3):
+        raise AssertionError("R467 actual native Sprint manager source path not verified: " +
+                             tail[-3200:])
     for marker in ("OBSERVATION_RELEASE_PASS", "NATIVE_SESSION_OPEN_PASS", "NATIVE_SESSION_CLOSE_PASS", "OBSERVATION_MAPPING_ADMITTED", "NATIVE_OBSERVATION_PASS world=1 player=1 target=1", "NATIVE_CXX_PREFLIGHT_PASS", "NATIVE_GAME_THREAD_CXX_PASS", "GAME_THREAD_TICK_ENTRY_PASS", "GAME_THREAD_TICK_20_PASS ticks=20", "DIAGNOSTIC_TICK_LIMIT=120",
                    "GAME_THREAD_TICK_120_PASS ticks=120",
                    "CLASS_BYTECODE_RESTORE_PASS", "GAME_THREAD_HOOK_CLEANUP_PASS"):

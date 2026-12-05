@@ -44,6 +44,7 @@ public final class InstrumentationProbe {
                                                   boolean sprintKnown,boolean sprinting);
     // R466 native owner copy-only Sprint observation, not a module state.
     private static native long[] nativeReadOriginalSprintSource(long handle);
+    private static native long[] nativeReadOriginalSprintOwner(long handle);
     private static native int nativeCloseObservation(long handle);
     /** R53: read-only native sample status, query on the owning client thread. */
     private static native double[] nativeReadObservationStatus(long handle);
@@ -207,19 +208,24 @@ public final class InstrumentationProbe {
                 observed.xyz,observed.angles,
                 observed.sprintKnown,observed.sprinting)==1;
             if(nativeOk&&(n==1 || lastAcceptedGeneration!=observed.generation)){
-                final long[] source=nativeReadOriginalSprintSource(nativeContext);
+                final long[] source=nativeReadOriginalSprintOwner(nativeContext);
                 final boolean worldPlayer=(observed.flags&3)==3;
-                if(source==null || source.length!=5 ||
+                if(source==null || source.length!=7 ||
                    source[0]!=n || source[1]!=observed.generation ||
                    source[2]!=(worldPlayer?1L:0L) ||
                    source[3]!=(observed.sprintKnown?1L:0L) ||
-                   source[4]!=(observed.sprinting?1L:0L))
+                   source[4]!=(observed.sprinting?1L:0L) ||
+                   source[5]!=0L || source[6]!=0L)
                     throw new IllegalStateException(
-                        "R466 source-native Sprint receipt diverged from admitted original tick");
+                        "R467 native Sprint manager/source receipt diverged from admitted original tick");
                 System.out.println(PREFIX+"R466_SPRINT_SOURCE_NATIVE_PASS "+
                     "tick="+n+" generation="+observed.generation+
                     " world="+source[2]+" known="+source[3]+
                     " sprinting="+source[4]+" gameplayWrites=0 moduleEnabled=0");
+                System.out.println(PREFIX+"R467_SPRINT_NATIVE_DISABLED_OWNER_PASS "+
+                    "tick="+n+" generation="+source[1]+
+                    " selection="+source[5]+" active="+source[6]+
+                    " gameplayWrites=0");
             }
             if(nativeOk&&r358SourceReadOnly){
                 if(r358Source==null)r358Source=new SourceRuntimePreview();

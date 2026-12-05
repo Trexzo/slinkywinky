@@ -24,6 +24,18 @@ add_executable(slinkywinky_preview_document examples/preview_document_cli.cpp)
 target_link_libraries(slinkywinky_preview_document PRIVATE slinkywinky_core)
 include(CTest)
 if(BUILD_TESTING)
+  # R467: original source -> actual first-party native Sprint manager,
+  # with selection OFF, no callback actions and closed owner lifetime.
+  add_executable(slinkywinky_r467_disabled_owner_tests
+    tests/test_r467_original_sprint_disabled_owner.cpp)
+  target_include_directories(slinkywinky_r467_disabled_owner_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_r467_disabled_owner_tests PRIVATE cxx_std_17)
+  target_link_libraries(slinkywinky_r467_disabled_owner_tests PRIVATE
+    slinkywinky_core Threads::Threads)
+  add_test(NAME r467_original_sprint_disabled_owner_integration
+    COMMAND slinkywinky_r467_disabled_owner_tests)
   # R466: one native zero-action observation owns one read-only Sprint
   # receipt. This does not claim module activation or original parity.
   add_executable(slinkywinky_r466_original_sprint_tests
