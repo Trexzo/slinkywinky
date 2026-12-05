@@ -1,0 +1,79 @@
+package dev.slinkywinky.instrument;
+
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/** R486: actual source-shaped method call on generated classes; no Minecraft. */
+public final class R486OriginalScreenOwnerSmoke {
+    private static void require(boolean valid,String message) {
+        if(!valid)throw new AssertionError(message);
+    }
+    private static R469OriginalNoHurtCamPortSmoke.Fixture source()throws Exception {
+        return new R469OriginalNoHurtCamPortSmoke.Fixture(false,false,true);
+    }
+    public static void main(String[] args)throws Exception {
+        require(args.length==0,"Real Minecraft process not available");
+        R469OriginalNoHurtCamPortSmoke.Fixture f=source();
+        OriginalVanillaScreenOwnerPort port=
+            OriginalVanillaScreenOwnerPort.bind(f.gameClass,f.loader);
+        final Object own=f.loader.loadClass("r486").newInstance();
+        require(f.gui.get(f.game)==null && port.open(own) &&
+                f.gui.get(f.game)==own && port.ownsScreen(),
+                "Original GuiScreen open call was not executed");
+        require(!port.open(f.loader.loadClass("r486").newInstance()),
+                "Unclosed GUI allowed another owner");
+        final OriginalVanillaScreenOwnerPort first=port;
+        final AtomicBoolean foreignDenied=new AtomicBoolean();
+        Thread stranger=new Thread(new Runnable() {
+            @Override public void run() {
+                foreignDenied.set(!first.closeOwned() && !first.ownsScreen());
+            }
+        },"R486-foreign-gui");
+        stranger.start();stranger.join(3000L);
+        require(!stranger.isAlive() && foreignDenied.get() &&
+                f.gui.get(f.game)==own && port.closeOwned() &&
+                port.retired() && f.gui.get(f.game)==null &&
+                !port.open(own), "Original GUI restore or thread fence failed");
+
+        // Existing vanilla GUI retains control, even if an owner was bound.
+        f=source();
+        Object existing=f.loader.loadClass("axu").newInstance();
+        f.gui.set(f.game,existing);
+        port=OriginalVanillaScreenOwnerPort.bind(f.gameClass,f.loader);
+        require(!port.open(f.loader.loadClass("r486").newInstance()) &&
+                f.gui.get(f.game)==existing && !port.closeOwned(),
+                "Existing original GUI was stolen");
+
+        // The bare axu base and foreign-loader custom screens are refused.
+        f=source();
+        port=OriginalVanillaScreenOwnerPort.bind(f.gameClass,f.loader);
+        Object bare=f.loader.loadClass("axu").newInstance();
+        Object unrelated=source().loader.loadClass("r486").newInstance();
+        require(!port.open(bare) && !port.open(unrelated) &&
+                f.gui.get(f.game)==null,
+                "Untrusted screen class/loader accepted");
+
+        // A replacement inventory/options screen wins over a stale owner.
+        f=source();
+        port=OriginalVanillaScreenOwnerPort.bind(f.gameClass,f.loader);
+        Object old=f.loader.loadClass("r486").newInstance();
+        Object newer=f.loader.loadClass("axu").newInstance();
+        require(port.open(old),"Replacement setup failed");
+        f.gui.set(f.game,newer);
+        require(!port.closeOwned() && port.retired() &&
+                f.gui.get(f.game)==newer && !port.closeOwned(),
+                "Original vanilla successor GUI clobbered");
+
+        // World change is no excuse to abandon an owned open GUI.
+        f=source();
+        port=OriginalVanillaScreenOwnerPort.bind(f.gameClass,f.loader);
+        old=f.loader.loadClass("r486").newInstance();
+        require(port.open(old),"World-loss setup failed");
+        f.world.set(f.game,new Object());
+        require(port.closeOwned() && port.retired() &&
+                f.gui.get(f.game)==null,
+                "World-change screen restoration failed");
+        System.out.println("R486_ORIGINAL_VANILLA_SCREEN_OWNER_JAVA8_PASS "+
+            "open=owned close=restored foreign=denied otherGui=preserved "+
+            "worldLoss=restored originalInputHook=disabled fixtureOnly=1");
+    }
+}

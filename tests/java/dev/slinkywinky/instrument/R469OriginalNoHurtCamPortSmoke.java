@@ -130,6 +130,15 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         // in an isolated generated JVM fixture during R481 tests.
         writer.visitField(ACC_PUBLIC,"m","Laxu;",null,null).visitEnd();
         constructor(writer,"java/lang/Object");
+        // R486: generated vanilla a(Laxu;)V display callsite.
+        MethodVisitor screen=writer.visitMethod(ACC_PUBLIC,"a","(Laxu;)V",null,null);
+        screen.visitCode();
+        screen.visitVarInsn(ALOAD,0);
+        screen.visitVarInsn(ALOAD,1);
+        screen.visitFieldInsn(PUTFIELD,"ave","m","Laxu;");
+        screen.visitInsn(RETURN);
+        screen.visitMaxs(2,2);
+        screen.visitEnd();
         MethodVisitor getter=writer.visitMethod(
             ACC_PUBLIC|ACC_STATIC,"A","()Lave;",null,null);
         getter.visitCode();
@@ -158,6 +167,7 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         bytes.put("pr",living(wrongType,omit));
         bytes.put("bew",simple("bew","pr"));
         bytes.put("axu",simple("axu","java/lang/Object"));
+        bytes.put("r486",simple("r486","axu"));
         bytes.put("ave",minecraft());
         bytes.put("bfk",r474Weave?
             OriginalNoHurtCam189RendererWeaver.weaveAdmittedBytes(

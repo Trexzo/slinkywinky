@@ -1,0 +1,117 @@
+package dev.slinkywinky.instrument;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+
+/**
+ * R486: dormant original-vanilla GuiScreen owner transaction.
+ *
+ * The caller must independently verify original source SHA and enter on
+ * the real client thread. Reflection alone never authenticates a game.
+ * No production hook invokes bind(), open(), or closeOwned().
+ */
+public final class OriginalVanillaScreenOwnerPort {
+    private final Thread owner=Thread.currentThread();
+    private final Class<?> gameType,screenType;
+    private final Method singleton,display;
+    private final Field current,world,player;
+    private final Object game;
+    private Object openedScreen;
+    private boolean started,retired;
+
+    private OriginalVanillaScreenOwnerPort(Class<?> g,Class<?> s,
+            Method getter,Method open,Field active,Field world,Field player,
+            Object singletonGame) {
+        gameType=g;screenType=s;singleton=getter;display=open;
+        current=active;this.world=world;this.player=player;
+        game=singletonGame;
+    }
+
+    /** Testable first-party seam. Source SHA and thread admission are external. */
+    static OriginalVanillaScreenOwnerPort bind(Class<?> game,ClassLoader loader)
+            throws ReflectiveOperationException {
+        if(game==null || loader==null || !"ave".equals(game.getName()) ||
+           game.getClassLoader()!=loader)
+            throw new IllegalArgumentException("Unadmitted vanilla loader");
+        final Class<?> screen=Class.forName("axu",false,loader);
+        if(screen.getClassLoader()!=loader)throw new IllegalArgumentException("Wrong screen loader");
+        final Method getter=game.getMethod("A");
+        final Method open=game.getMethod("a",screen);
+        final Field current=game.getField("m");
+        final Field world=game.getField("f");
+        final Field player=game.getField("h");
+        if(!Modifier.isPublic(getter.getModifiers()) ||
+           !Modifier.isStatic(getter.getModifiers()) ||
+           getter.getReturnType()!=game || getter.getParameterTypes().length!=0 ||
+           !Modifier.isPublic(open.getModifiers()) ||
+           Modifier.isStatic(open.getModifiers()) ||
+           open.getReturnType()!=Void.TYPE ||
+           current.getDeclaringClass()!=game || current.getType()!=screen ||
+           !Modifier.isPublic(current.getModifiers()) ||
+           Modifier.isStatic(current.getModifiers()) ||
+           world.getDeclaringClass()!=game || player.getDeclaringClass()!=game ||
+           !Modifier.isPublic(world.getModifiers()) ||
+           !Modifier.isPublic(player.getModifiers()) ||
+           Modifier.isStatic(world.getModifiers()) ||
+           Modifier.isStatic(player.getModifiers()))
+            throw new IllegalArgumentException("Vanilla GuiScreen shape mismatch");
+        final Object singletonGame=getter.invoke(null);
+        if(singletonGame==null || singletonGame.getClass()!=game)
+            throw new IllegalStateException("Vanilla singleton changed");
+        return new OriginalVanillaScreenOwnerPort(game,screen,getter,open,
+            current,world,player,singletonGame);
+    }
+
+    private boolean onOwner() {
+        if(Thread.currentThread()!=owner)return false;
+        try {return singleton.invoke(null)==game && game.getClass()==gameType;}
+        catch(Throwable failure){return false;}
+    }
+
+    /**
+     * Exactly one custom subclass in the admitted loader, and only from a
+     * verified in-world, screen-free state. No native input events are used.
+     */
+    boolean open(Object candidate) {
+        if(started || retired || !onOwner() || candidate==null ||
+           !screenType.isInstance(candidate) ||
+           candidate.getClass()==screenType ||
+           candidate.getClass().getClassLoader()!=gameType.getClassLoader())
+            return false;
+        try {
+            if(current.get(game)!=null || world.get(game)==null ||
+               player.get(game)==null)return false;
+            // Keep cleanup identity before original code can mutate m.
+            started=true;
+            openedScreen=candidate;
+            display.invoke(game,candidate);
+            return current.get(game)==candidate;
+        }catch(Throwable failedOpen){return false;}
+    }
+
+    /** Restore only our own screen. Never clobber a later vanilla screen. */
+    boolean closeOwned() {
+        if(retired || !started || !onOwner())return false;
+        try {
+            if(current.get(game)!=openedScreen) {
+                retired=true;
+                openedScreen=null;
+                return false;
+            }
+            display.invoke(game,new Object[]{null});
+            if(current.get(game)!=null)return false;
+            retired=true;
+            openedScreen=null;
+            return true;
+        }catch(Throwable failedClose){return false;}
+    }
+
+    boolean ownsScreen() {
+        if(retired || !started || !onOwner())return false;
+        try {return current.get(game)==openedScreen;}
+        catch(Throwable failure){return false;}
+    }
+
+    boolean retired(){return retired;}
+}
