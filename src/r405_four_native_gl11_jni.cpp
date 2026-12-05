@@ -792,23 +792,29 @@ Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectPoint(
     // Minecraft ScaledResolution's physical->GUI->physical conversion.
     // Otherwise an edge-of-widget pixel falsely appears valid in tests.
     // All products are bounded by 1024*768, with 64-bit intermediates.
-    for(int y=141;y<height-20;y+=2)for(int x=100;x<width-15;x+=2) {
-        const auto gx=static_cast<std::int64_t>(x)*guiWidth/width;
-        const auto gy=static_cast<std::int64_t>(y)*guiHeight/height;
-        const auto cx=(2*gx+1)*width/(2*guiWidth);
-        const auto cy=(2*gy+1)*height/(2*guiHeight);
-        if(cx<0 || cy<0 || cx>=width || cy>=height)continue;
-        std::size_t control=0;
-        if(!read_only_effect_frame(
-                *frame,static_cast<int>(cx),static_cast<int>(cy),&control))
-            continue;
-        const auto setting=anti_debuff_source_boolean(control);
-        if(!setting || static_cast<int>(*setting)!=kind)continue;
-        const jint point[2]{
-            static_cast<jint>(cx),static_cast<jint>(cy)};
-        jintArray out=env->NewIntArray(2);
-        if(out)env->SetIntArrayRegion(out,0,2,point);
-        return out;
+    // Iterate each scaled GUI cell once, rather than scanning physical
+    // pixels that collapse to the SAME callback cell at GUI scales 2-4.
+    // The returned WGL point is exactly the reconstructed click center.
+    const int startGX=std::max(0,100*guiWidth/width);
+    const int startGY=std::max(0,141*guiHeight/height);
+    for(int gy=startGY;gy<guiHeight;++gy) {
+        const auto cy=(2LL*gy+1)*height/(2LL*guiHeight);
+        if(cy>=height-20)break;
+        for(int gx=startGX;gx<guiWidth;++gx) {
+            const auto cx=(2LL*gx+1)*width/(2LL*guiWidth);
+            if(cx>=width-15)break;
+            std::size_t control=0;
+            if(!read_only_effect_frame(
+                    *frame,static_cast<int>(cx),static_cast<int>(cy),&control))
+                continue;
+            const auto setting=anti_debuff_source_boolean(control);
+            if(!setting || static_cast<int>(*setting)!=kind)continue;
+            const jint point[2]{
+                static_cast<jint>(cx),static_cast<jint>(cy)};
+            jintArray out=env->NewIntArray(2);
+            if(out)env->SetIntArrayRegion(out,0,2,point);
+            return out;
+        }
     }
     return nullptr;
 }
