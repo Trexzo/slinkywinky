@@ -20,12 +20,20 @@ RETIRE_RE=re.compile(r"R436_NATIVE_WORLD_PHASE_RETIRED gen=(\d+) ticks=(\d+) nat
 
 def validate(log):
     r435.validate(log)
-    if any(log.count(token)!=1 for token in (LOAD,RETIRE,SUPPRESS)):
+    # R460: a final Minecraft tick can retire the world and exit before
+    # any subsequent callback exists. An explicit suppress receipt remains
+    # mandatory whenever post-retirement runTick callbacks are observed.
+    if (log.count(LOAD)!=1 or log.count(RETIRE)!=1 or
+        log.count(SUPPRESS)>1):
         raise ValueError("R436 missing/duplicate native library or retirement")
     if not (log.index(LOAD)<log.index(r435.WOVEN)<log.index(PRE)<
-            log.index(RETIRE)<log.index(r435.CLEAN)<log.index(SUPPRESS)<
+            log.index(RETIRE)<log.index(r435.CLEAN)<
             log.index("BUILD SUCCESSFUL")):
         raise ValueError("R436 native owner lifecycle order")
+    if SUPPRESS in log and not (log.index(r435.CLEAN)<
+                                log.index(SUPPRESS)<
+                                log.index("BUILD SUCCESSFUL")):
+        raise ValueError("R436 post-retire suppression out of order")
     sequence=[]
     for line in log.splitlines():
         # Markers occur only on Minecraft client-thread log output.
@@ -92,19 +100,21 @@ def validate(log):
         if names[cursor:cursor+4]!=["mc_pre","native_pre","native_post","mc_post"]:
             raise ValueError("R436 native dispatch not between vanilla callsite edges")
         cursor+=4
-    if names[cursor:cursor+4]!=["retire","mc_pre","suppress","mc_post"]:
-        raise ValueError("R436 first post-retirement Minecraft tick not suppressed")
-    cursor+=4
-    suffix=names[cursor:]
-    # After the first suppressed post-retirement tick, shutdown may
-    # legitimately stop before another Minecraft.runTick(). An empty
-    # suffix proves clean termination, not a missing owner transition.
-    if len(suffix)%2 or suffix!=["mc_pre","mc_post"]*(len(suffix)//2):
-        raise ValueError("R436 stale or extra native dispatch after retirement")
+    if names[cursor:cursor+4]==["retire","mc_pre","suppress","mc_post"]:
+        cursor+=4
+        suffix=names[cursor:]
+        if len(suffix)%2 or suffix!=["mc_pre","mc_post"]*(len(suffix)//2):
+            raise ValueError("R436 stale or extra native dispatch after retirement")
+    elif names[cursor:]==["retire"] and SUPPRESS not in log:
+        # Valid terminal world shutdown: no post-retirement runTick occurred.
+        # Do NOT claim that a suppressed callback was observed.
+        pass
+    else:
+        raise ValueError("R436 post-retirement callback not suppressed")
     return "R436_REAL_MINECRAFT_NATIVE_EVENT_PHASES_PASS ticks="+str(len(native_pre))
 
 def fixture(extra_ticks=2,disable_before_last=False,
-            preworld_disabled=False):
+            preworld_disabled=False,terminal=False):
     mc=lambda v:"[16:53:15] [Client thread/INFO]: [net.minecraft.client.Minecraft:runTick:2089]: "+v
     bridge=lambda v:"[16:53:15] [Client thread/INFO]: ["+OWNER+":beforeWorldUpdate:88]: "+v
     lines=[LOAD,r435.AGENT,r435.WOVEN]
@@ -129,7 +139,11 @@ def fixture(extra_ticks=2,disable_before_last=False,
                          "gen=1 tick=3 enabled=false subscribers=0 "+
                          "original_owner=UNVERIFIED")
     lines.extend([bridge(RETIRE+"1 ticks=4 native_owner=closed"),
-        r435.CLEAN,mc(r435.PRE),bridge(SUPPRESS),mc(r435.POST)])
+        r435.CLEAN])
+    if terminal:
+        if extra_ticks:raise ValueError("R460 terminal cannot contain later ticks")
+    else:
+        lines.extend([mc(r435.PRE),bridge(SUPPRESS),mc(r435.POST)])
     for _ in range(extra_ticks):
         lines.extend([mc(r435.PRE),mc(r435.POST)])
     lines.extend(["event18=SIMULATED","original_injector=NOT_TESTED",
@@ -140,11 +154,25 @@ def selftest():
     ok=fixture()
     for extra_ticks in (0,1,2):
         assert validate(fixture(extra_ticks)).endswith("ticks=4")
+    terminal=fixture(extra_ticks=0,terminal=True)
+    assert validate(terminal).endswith("ticks=4")
     disabled=fixture(disable_before_last=True)
     assert validate(disabled).endswith("ticks=4")
     cold=fixture(preworld_disabled=True)
     assert validate(cold).endswith("ticks=4")
     forged=[
+      # A fifth unsuppressed original tick after terminal retirement is NOT
+      # equivalent to a clean shutdown. Strictly reject both edge shapes.
+      terminal.replace("BUILD SUCCESSFUL",
+          "[16:53:15] [Client thread/INFO]: "
+          "[net.minecraft.client.Minecraft:runTick:2089]: "+
+          r435.PRE+"\n[16:53:15] [Client thread/INFO]: "
+          "[net.minecraft.client.Minecraft:runTick:2089]: "+
+          r435.POST+"\nBUILD SUCCESSFUL",1),
+      terminal.replace("BUILD SUCCESSFUL",
+          "[16:53:15] [Client thread/INFO]: "
+          "[net.minecraft.client.Minecraft:runTick:2089]: "+
+          r435.PRE+"\nBUILD SUCCESSFUL",1),
       cold.replace("native_event18_initial=false",
                    "native_event18_initial=true",1),
       cold.replace("R435RunTickAgent:stageAntiDebuffSelection:",

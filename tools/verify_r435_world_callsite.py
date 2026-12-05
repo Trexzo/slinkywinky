@@ -21,7 +21,10 @@ def validate(log):
         raise ValueError("R435 admission/owner/clean lifecycle misordered")
     phases=[line.strip() for line in log.splitlines()
             if PRE in line or POST in line]
-    if len(phases)<10 or len(phases)>2000 or len(phases)%2:
+    # R460: the four actual native world-phase ticks can be terminal.
+    # Require four complete source-origin pairs, not a fifth tick after
+    # Minecraft has already shut down cleanly.
+    if len(phases)<8 or len(phases)>2000 or len(phases)%2:
         raise ValueError("R435 callsite pair count")
     for i,line in enumerate(phases):
         expected=PRE if i%2==0 else POST
@@ -52,6 +55,22 @@ def fixture():
 def selftest():
     ok=fixture()
     assert validate(ok).endswith("pairs=7")
+    # Four complete pairs suffice when the world closes at tick four.
+    seen=0
+    terminal_lines=[]
+    for line in ok.splitlines():
+        if PRE in line or POST in line:
+            seen+=1
+            if seen>8:continue
+        terminal_lines.append(line)
+    terminal="\n".join(terminal_lines)
+    assert seen==14 and validate(terminal).endswith("pairs=4")
+    # Three complete pairs still cannot establish native four-tick action.
+    incomplete="\n".join(line for line in terminal_lines
+        if not (PRE in line or POST in line)) + "\nBUILD SUCCESSFUL"
+    try:validate(incomplete)
+    except ValueError:pass
+    else:raise AssertionError("R460 accepted missing callsite pairs")
     bad=[
         ok.replace(AGENT,"ABSENT"),
         ok.replace(WOVEN,"ABSENT"),
