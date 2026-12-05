@@ -1,10 +1,14 @@
 #include "slinkywinky/gui_cell_panel_bounds.hpp"
 #include "slinkywinky/menu_hit_test.hpp"
 #include <cstdio>
+#include <array>
 
 int main() {
     unsigned cases=0;
-    for(const int frame[][2] : { {676,630},{854,480},{801,601},{1024,768},{320,240} }) {
+    constexpr std::array<std::array<int,2>,5> frames{{
+        {{676,630}},{{854,480}},{{801,601}},{{1024,768}},{{320,240}}
+    }};
+    for(const auto& frame:frames) {
         const int fbw=frame[0],fbh=frame[1];
         const auto panel=slinkywinky::menu_panel_geometry(
             fbw,fbh,false,slinkywinky::MenuPanelMode::CompactOverlay);
