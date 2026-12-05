@@ -31,6 +31,15 @@ int wmain(int argc, wchar_t** argv) {
     const bool list = argc == 3 && std::wstring(argv[1]) == L"list";
     const bool attach = (argc == 4 || argc == 5) && std::wstring(argv[1]) == L"attach";
     const std::wstring option = argc == 5 ? argv[4] : L"";
+    // R465: the Java 8 dynamic-JVMTI breakpoint path cannot establish
+    // an authenticated tick. In attach-test mode it previously fell
+    // through to the ordinary "probe" and produced a false success.
+    // Refuse this legacy option BEFORE spawning Java or touching any JVM.
+    if (attach && option == L"--tick-probe") {
+        std::wcerr << L"R465_UNSUPPORTED_LATE_JVMTI_TICK_PROBE: "
+                      L"use the separately gated Java 8 --hook-probe Instrumentation path\n";
+        return 2;
+    }
     const bool source_option=option == L"--source-tick-readonly" ||
                              option == L"--source-tick-readonly=600" ||
                              option == L"--source-click-readonly" ||
@@ -44,6 +53,9 @@ int wmain(int argc, wchar_t** argv) {
     const bool stop_option = option == L"--stop-observation";
     const bool render_preflight = option == L"--render-preflight";
     const bool render_callback = option == L"--render-callback=8";
+    const bool no_hurt_cam_canary = option == L"--no-hurt-cam-render-canary=8";
+    const bool no_hurt_cam_action = option == L"--no-hurt-cam-render-action=1";
+    const bool no_hurt_cam_eight = option == L"--no-hurt-cam-render-action=8";
     const bool render_context = option == L"--render-context=8";
     const bool render_window_audit = option == L"--render-window-audit=8";
     const bool render_overlay = option == L"--render-overlay=8";
@@ -65,11 +77,10 @@ int wmain(int argc, wchar_t** argv) {
         if(option==operator_options[i])operator_slot=i;
     const bool operator_command=operator_slot>=0;
     if ((!list && !attach) || (attach && !numeric(argv[2])) ||
-        (argc == 5 && option != L"--tick-probe" &&
-         option != L"--instrument-probe" && !hook_option && !stop_option && !render_preflight && !render_callback && !render_context && !render_window_audit && !render_overlay && !render_multiframe && !render_retained && !render_operator && !render_visibility && !manual_visibility &&
+        (argc == 5 && option != L"--instrument-probe" && !hook_option && !stop_option && !render_preflight && !render_callback && !no_hurt_cam_canary && !no_hurt_cam_action && !no_hurt_cam_eight && !render_context && !render_window_audit && !render_overlay && !render_multiframe && !render_retained && !render_operator && !render_visibility && !manual_visibility &&
          !toggle_visibility && !stop_visibility && !operator_command)) {
         std::wcerr << L"Usage: slinkywinky_loader.exe list JDK8_HOME\n"
-                   << L"   or: slinkywinky_loader.exe attach PID JDK8_HOME [--hook-probe[=120|600|continuous]|--source-tick-readonly[=600]|--source-click-readonly[=600]|--source-network-readonly[=600]|--stop-observation|--render-preflight|--render-callback=8|--render-context=8|--render-window-audit=8|--render-overlay=8|--render-overlay=72|--render-retained=72|--render-menu=operator|--render-visibility=72|--render-visibility=manual|--toggle-visibility|--stop-visibility|--menu-next-tab|--menu-previous-tab|--menu-next-row|--menu-previous-row|--menu-expand|--menu-toggle-preview|--menu-increase|--menu-decrease|--menu-stop]\n";
+                   << L"   or: slinkywinky_loader.exe attach PID JDK8_HOME [--hook-probe[=120|600|continuous]|--source-tick-readonly[=600]|--source-click-readonly[=600]|--source-network-readonly[=600]|--stop-observation|--render-preflight|--render-callback=8|--no-hurt-cam-render-canary=8|--no-hurt-cam-render-action=1|--no-hurt-cam-render-action=8|--render-context=8|--render-window-audit=8|--render-overlay=8|--render-overlay=72|--render-retained=72|--render-menu=operator|--render-visibility=72|--render-visibility=manual|--toggle-visibility|--stop-visibility|--menu-next-tab|--menu-previous-tab|--menu-next-row|--menu-previous-row|--menu-expand|--menu-toggle-preview|--menu-increase|--menu-decrease|--menu-stop]\n";
         return 2;
     }
     // R100 producer is serialized by a process-birth-scoped named mutex.
@@ -174,14 +185,45 @@ int wmain(int argc, wchar_t** argv) {
         if(target==0 || target>0xffffffffULL)return 2;
         const auto eventName=slinkywinky::continuous_stop_event_name(
             static_cast<std::uint32_t>(target));
-        HANDLE signal=OpenEventW(EVENT_MODIFY_STATE,FALSE,eventName.c_str());
+        // R468.1: stop is an irrevocable, single-use request. SetEvent on a
+        // manual-reset event succeeds even when it is ALREADY signaled:
+        // therefore "SetEvent succeeded" cannot be a second stop receipt.
+        // Serialize senders for this PID, inspect the live owner's event
+        // state under that lock, then signal at most once.
+        HANDLE signal=OpenEventW(EVENT_MODIFY_STATE|SYNCHRONIZE,
+                                 FALSE,eventName.c_str());
         if(!signal) {
             std::wcerr << L"ATTACH_RESULT=FAIL no active continuous stop gate for PID\n";
             return 2;
         }
-        const BOOL requested=SetEvent(signal);
+        const auto mutexName=eventName+L"-OneShotSender-v1";
+        HANDLE senderMutex=CreateMutexW(nullptr,FALSE,mutexName.c_str());
+        if(!senderMutex) {
+            CloseHandle(signal);
+            std::wcerr << L"ATTACH_RESULT=FAIL stop sender lock unavailable\n";
+            return 2;
+        }
+        const DWORD claimed=WaitForSingleObject(senderMutex,0);
+        if(claimed!=WAIT_OBJECT_0) {
+            // An abandoned mutex is ambiguous; never guess whether the
+            // previous process already sent its one allowed request.
+            if(claimed==WAIT_ABANDONED)ReleaseMutex(senderMutex);
+            CloseHandle(senderMutex);
+            CloseHandle(signal);
+            std::wcerr << L"ATTACH_RESULT=FAIL stop sender busy/uncertain\n";
+            return 2;
+        }
+        const DWORD prior=WaitForSingleObject(signal,0);
+        const BOOL requested=(prior==WAIT_TIMEOUT) ? SetEvent(signal) : FALSE;
+        ReleaseMutex(senderMutex);
+        CloseHandle(senderMutex);
         CloseHandle(signal);
-        if(!requested)return 2;
+        if(!requested) {
+            std::wcerr << (prior==WAIT_OBJECT_0 ?
+                L"ATTACH_RESULT=FAIL stop was already requested\n" :
+                L"ATTACH_RESULT=FAIL stop event cannot be admitted\n");
+            return 2;
+        }
         std::wcout << L"ATTACH_RESULT=SUCCESS pid=" << target
                    << L" mode=stop-observation\n";
         return 0;
@@ -196,7 +238,7 @@ int wmain(int argc, wchar_t** argv) {
     const auto instrument = folder / L"slinkywinky_instrument.jar";
     const auto classes = folder / L"attach-classes";
     if (!regular_file_exists(java) || !regular_file_exists(tools) || !regular_file_exists(agent) ||
-        (argc == 5 && (option == L"--instrument-probe" || hook_option || stop_option || render_preflight || render_callback || render_context || render_window_audit || render_overlay || render_multiframe || render_retained || render_operator || render_visibility || manual_visibility) &&
+        (argc == 5 && (option == L"--instrument-probe" || hook_option || stop_option || render_preflight || render_callback || no_hurt_cam_canary || no_hurt_cam_action || no_hurt_cam_eight || render_context || render_window_audit || render_overlay || render_multiframe || render_retained || render_operator || render_visibility || manual_visibility) &&
          !regular_file_exists(instrument)) ||
         (argc == 5 && (hook_option || render_context || render_window_audit || render_overlay || render_multiframe || render_retained || render_operator || render_visibility) &&
          !regular_file_exists(folder / L"slinkywinky_jni.dll")) ||

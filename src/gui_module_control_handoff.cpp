@@ -109,6 +109,10 @@ bool GuiModuleControlHandoff::request_painted_native_toggle(
     const auto current=source.latest();
     if(!current || current->source_sequence!=expected_source_sequence ||
        !make_module_arraylist_display(*current))return false;
+    // R426: validate the ENTIRE painted owner epoch, not just the clicked
+    // switch. A conflicting or duplicated other-module receipt must not
+    // authorize a GUI gesture, even if the focused receipt is correct.
+    // The bounded four-entry scan needs no allocations or extra locks.
     const MenuNativeOwnerPaint* receipt=nullptr;
     for(const auto& entry:frame.native_owner_paint) {
         if(entry.source_sequence!=expected_source_sequence ||
@@ -118,22 +122,30 @@ bool GuiModuleControlHandoff::request_painted_native_toggle(
            module_control_capability(catalog[entry.catalog_index].name)!=
                ModuleControlCapability::NativeOwnerProbe)
             return false;
-        if(entry.catalog_index==*focus) {
-            if(receipt)return false;
-            receipt=&entry;
+        for(const auto& prior:frame.native_owner_paint) {
+            if(&prior==&entry)break;
+            if(prior.catalog_index==entry.catalog_index)return false;
         }
+        const auto painted=std::find_if(
+            frame.visible.begin(),frame.visible.end(),
+            [&entry](const MenuItem& row) {
+                return row.catalog_index==entry.catalog_index;
+            });
+        if(painted==frame.visible.end() ||
+           painted->title!=catalog[entry.catalog_index].name)
+            return false;
+        const auto native=std::find_if(
+            current->modules.begin(),current->modules.end(),
+            [&entry,&catalog](const ModuleArrayListState& row) {
+                return row.canonical_name==catalog[entry.catalog_index].name;
+            });
+        if(native==current->modules.end() ||
+           native->world_generation!=entry.world_generation ||
+           native->requested_enabled!=entry.requested_enabled)
+            return false;
+        if(entry.catalog_index==*focus)receipt=&entry;
     }
     if(!receipt)return false;
-    const ModuleArrayListState* native=nullptr;
-    for(const auto& row:current->modules) {
-        if(row.canonical_name!=catalog[*focus].name)continue;
-        if(native)return false;
-        native=&row;
-    }
-    if(!native ||
-       native->requested_enabled!=receipt->requested_enabled ||
-       native->world_generation!=receipt->world_generation)
-        return false;
     // R404: the preflight alone does not grant authority. The unchanged
     // GUI-owner queue re-reads the immutable source with the same sequence.
     if(!request_focused_toggle(
@@ -145,6 +157,46 @@ bool GuiModuleControlHandoff::request_painted_native_toggle(
         queued.request->observed_source_sequence==expected_source_sequence &&
         queued.request->world_generation==receipt->world_generation &&
         queued.request->enable!=receipt->requested_enabled;
+}
+
+std::optional<GuiModuleControlRequest>
+GuiModuleControlHandoff::take_on_module_owner_if_current(
+    const ModuleArrayListFeed& source) {
+    // Read an immutable publication before taking the handoff lock.
+    // The actual owner must also fence the game/world state at application.
+    const auto current=source.latest();
+    std::lock_guard<std::mutex> guard(mutex_);
+    if(view_.phase!=GuiModuleControlPhase::Pending ||
+       !view_.request)return std::nullopt;
+    if(module_owner_!=std::thread::id{} && !module_owner_locked())
+        return std::nullopt;
+    const auto& request=*view_.request;
+    bool valid=current.has_value();
+    if(valid) {
+        valid=make_module_arraylist_display(*current).has_value() &&
+              current->source_sequence==request.observed_source_sequence &&
+              current->world_generation==request.world_generation;
+    }
+    if(valid) {
+        const auto it=std::find_if(
+            current->modules.begin(),current->modules.end(),
+            [&request](const ModuleArrayListState& row){
+                return row.canonical_name==request.canonical_name;
+            });
+        valid=it!=current->modules.end() &&
+              it->world_generation==request.world_generation &&
+              it->requested_enabled!=request.enable;
+    }
+    if(!valid) {
+        // An older request may be stale while the source feed is HEALTHY.
+        // Never retire an independently published newer world snapshot.
+        retire_locked();
+        return std::nullopt;
+    }
+    if(module_owner_==std::thread::id{})
+        module_owner_=std::this_thread::get_id();
+    view_.phase=GuiModuleControlPhase::Dispatched;
+    return view_.request;
 }
 
 std::optional<GuiModuleControlRequest>
@@ -173,7 +225,10 @@ bool GuiModuleControlHandoff::acknowledge_on_module_owner(
         });
     if(!result || match==acknowledged.modules.end() ||
        acknowledged.source_sequence<=request.observed_source_sequence ||
-       acknowledged.world_generation<request.world_generation ||
+       // An admitted GUI request belongs to exactly one world epoch.
+       // Do not complete an old title/world request against a new world,
+       // even if its module name and desired state happen to match.
+       acknowledged.world_generation!=request.world_generation ||
        match->requested_enabled!=request.enable) {
         retire_locked();
         published_view.retire();

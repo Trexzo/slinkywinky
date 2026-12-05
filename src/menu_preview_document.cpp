@@ -193,7 +193,8 @@ bool menu_preview_document_valid(const MenuPreviewDocument& doc) noexcept {
            (i==0 && (p.name!="Default" ||
                p.description!="Contains the default configuration.")) ||
            (!p.description.empty() && !menu_profile_text_valid(p.description,62)) ||
-           (!p.bind.empty() && !menu_profile_text_valid(p.bind,8)))return false;
+           (!p.bind.empty() &&
+            !menu_profile_text_valid(p.bind,menu_profile_bind_label_limit)))return false;
         for(std::size_t j=0;j<i;++j)if(doc.profiles[j].name==p.name)return false;
     }
     std::array<const PreviewWidgetRecord*,385> indexed{};
@@ -266,7 +267,8 @@ std::optional<MenuPreviewDocument> decode_menu_preview_document(std::string_view
         if(!profiles || profiles>6)return std::nullopt;
         doc.profiles.clear();doc.profiles.reserve(profiles);
         for(unsigned i=0;i<profiles;++i)
-            doc.profiles.push_back({r.text(28),r.text(62),r.text(8)});
+            doc.profiles.push_back({r.text(28),r.text(62),
+                                    r.text(menu_profile_bind_label_limit)});
         const auto records=r.u32();
         if(records>recovered_widget_catalog().size())return std::nullopt;
         doc.values.reserve(records);

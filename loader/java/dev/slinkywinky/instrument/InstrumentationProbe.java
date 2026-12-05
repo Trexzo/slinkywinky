@@ -39,8 +39,23 @@ public final class InstrumentationProbe {
     private static native long nativeOpenObservation();
     private static native int nativeEnableStopSignal(long handle);
     private static native int nativePollStopSignal(long handle);
+    // R467.1: preserve the original six-argument native observation wire.
+    // Read-only Sprint source fields use a NEW JNI symbol; never mutate the
+    // old method descriptor or silently reinterpret its default values.
     private static native int nativeObserveFrame(long handle,long timeMs,long generation,int flags,
                                                   double[] xyz,float[] angles);
+    private static native int nativeObserveFrameWithSprint(long handle,long timeMs,long generation,int flags,
+                                                  double[] xyz,float[] angles,
+                                                  boolean sprintKnown,boolean sprinting);
+    // R468 keeps both earlier observation ABI symbols unchanged.
+    // guiScreenState is -1 unknown, 0 original screen absent, 1 present.
+    private static native int nativeObserveFrameWithGuiSource(long handle,long timeMs,long generation,int flags,
+                                                  double[] xyz,float[] angles,
+                                                  boolean sprintKnown,boolean sprinting,int guiScreenState);
+    // R466 native owner copy-only Sprint observation, not a module state.
+    private static native long[] nativeReadOriginalSprintSource(long handle);
+    private static native long[] nativeReadOriginalSprintOwner(long handle);
+    private static native long[] nativeReadOriginalSprintOwnerWithGui(long handle);
     private static native int nativeCloseObservation(long handle);
     /** R53: read-only native sample status, query on the owning client thread. */
     private static native double[] nativeReadObservationStatus(long handle);
@@ -59,6 +74,9 @@ public final class InstrumentationProbe {
     private static long lastAcceptedGeneration = -1L;
     // R359: set only after claiming original agent owner, never a global flag.
     private static volatile boolean r358SourceReadOnly;
+    // R468: only exact SHA-pinned original source mode can bind this
+    // already-audited ave.A().m/Laxu; read-only GUI observer.
+    private static OriginalGuiScreenProbe r468GuiScreenProbe;
     private static final String R358_ORIGINAL_AVE_SHA256 =
         "430a17aa1911bcd0251aa4dcecb013b6c5b251bb5d0122c7305de0e36dc33e82";
     private static SourceRuntimePreview r358Source;
@@ -199,9 +217,43 @@ public final class InstrumentationProbe {
                 if(signal<0) throw new IllegalStateException("Win32 stop gate lost");
                 if(signal==1) stopRequested.set(true);
             }
-            nativeOk=nativeContext!=0 && nativeObserveFrame(nativeContext,
+            // The original GUI probe is pinned to this Minecraft tick
+            // thread. Other modes MUST report unknown, not "screen closed".
+            final OriginalGuiScreenProbe guiProbe=r468GuiScreenProbe;
+            final int guiState=guiProbe==null ?
+                OriginalGuiScreenProbe.REFUSED : guiProbe.observe();
+            if(r358SourceReadOnly && guiState==OriginalGuiScreenProbe.REFUSED)
+                throw new IllegalStateException("R468 original GUI source observation refused");
+            nativeOk=nativeContext!=0 && nativeObserveFrameWithGuiSource(nativeContext,
                 observed.timeMs,observed.generation,observed.flags,
-                observed.xyz,observed.angles)==1;
+                observed.xyz,observed.angles,
+                observed.sprintKnown,observed.sprinting,guiState)==1;
+            if(nativeOk&&(n==1 || lastAcceptedGeneration!=observed.generation)){
+                final long[] source=nativeReadOriginalSprintOwnerWithGui(nativeContext);
+                final boolean worldPlayer=(observed.flags&3)==3;
+                if(source==null || source.length!=8 ||
+                   source[0]!=n || source[1]!=observed.generation ||
+                   source[2]!=(worldPlayer?1L:0L) ||
+                   source[3]!=(observed.sprintKnown?1L:0L) ||
+                   source[4]!=(observed.sprinting?1L:0L) ||
+                   source[5]!=0L || source[6]!=0L ||
+                   source[7]!=guiState)
+                    throw new IllegalStateException(
+                        "R467 native Sprint manager/source receipt diverged from admitted original tick");
+                System.out.println(PREFIX+"R466_SPRINT_SOURCE_NATIVE_PASS "+
+                    "tick="+n+" generation="+observed.generation+
+                    " world="+source[2]+" known="+source[3]+
+                    " sprinting="+source[4]+" gameplayWrites=0 moduleEnabled=0");
+                System.out.println(PREFIX+"R467_SPRINT_NATIVE_DISABLED_OWNER_PASS "+
+                    "tick="+n+" generation="+source[1]+
+                    " selection="+source[5]+" active="+source[6]+
+                    " gameplayWrites=0");
+                System.out.println(PREFIX+"R468_ORIGINAL_GUI_SOURCE_OWNER_PASS "+
+                    "tick="+n+" generation="+source[1]+
+                    " guiState="+source[7]+
+                    " verified="+(source[7]<0?0:1)+
+                    " nativeClickDelivery=0 gameplayWrites=0");
+            }
             if(nativeOk&&r358SourceReadOnly){
                 if(r358Source==null)r358Source=new SourceRuntimePreview();
                 final Vanilla189SourceEvidence.Sample remote=observed.source;
@@ -454,6 +506,7 @@ public final class InstrumentationProbe {
             // Drop Java world, player and reflection references on the exact client
             // thread before the asynchronous class restoration worker begins.
             ObservedState.release();
+            r468GuiScreenProbe=null;
             r366PacketMode=false;r366PacketFault=false;
             r362ExactClickMode=false;r362CallbackFault=false;
             r362OwnerThread=null;
@@ -722,6 +775,47 @@ public final class InstrumentationProbe {
             }
             return;
         }
+        // R482: a second independent, explicit EIGHT-FRAME operator
+        // admission. It is finite and cannot be selected by a native
+        // GUI or enabled automatically. It preserves the R478 one-frame ABI.
+        if("minecraft-render-no-hurt-cam-action-trial-r482".equals(options)){
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Minecraft instrumentation already active");
+            try {
+                OriginalNoHurtCam189RenderTrial.start(instrumentation,8);
+            }catch(Exception error) {
+                throw new IllegalStateException(
+                    "R482 eight-frame original renderer action refused",error);
+            }
+            return;
+        }
+        // R478: independent, explicit external OPERATOR permission for
+        // exactly one original renderer field action. No retained GUI,
+        // automatic enablement, server interaction or action-loop mode.
+        if("minecraft-render-no-hurt-cam-action-trial-r478".equals(options)){
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Minecraft instrumentation already active");
+            try {
+                OriginalNoHurtCam189RenderTrial.start(instrumentation);
+            }catch(Exception error) {
+                throw new IllegalStateException(
+                    "R478 original-source one-frame field action refused",error);
+            }
+            return;
+        }
+        // R476: separate opt-in, finite, READ-ONLY live canary for R473's
+        // exception-safe original bfk wrapper. No field actions or GUI hooks.
+        if("minecraft-render-no-hurt-cam-canary-r476".equals(options)){
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Minecraft instrumentation already active");
+            try {
+                OriginalNoHurtCam189RenderCanary.start(instrumentation);
+            }catch(Exception error){
+                throw new IllegalStateException(
+                    "R476 original-source read-only renderer canary refused",error);
+            }
+            return;
+        }
         // R75: explicit finite original-only renderer diagnostic. Neither
         // continuous nor auto-enabled. Does not render or read game state.
         if ("minecraft-render-callback-r75".equals(options)) {
@@ -925,6 +1019,11 @@ public final class InstrumentationProbe {
                     if(test||!"ave".equals(target.getName()))
                         throw new IllegalStateException("R358 only admits original vanilla Minecraft");
                     ObservedState.enableOriginalSourceReadOnly(true);
+                    // The pinned R173 original ave.A().m and axu shape is
+                    // independently checked, but merely observing it grants
+                    // no ClickGUI input ownership.
+                    r468GuiScreenProbe=OriginalGuiScreenProbe.bind(
+                        target,target.getClassLoader());
                 }
                 verifyCallbackVisibility(target);
                 if(packetMode){
@@ -961,6 +1060,7 @@ public final class InstrumentationProbe {
                 }
             } catch (RuntimeException | LinkageError | ReflectiveOperationException failure) {
                 ObservedState.release();
+                r468GuiScreenProbe=null;
                 r358SourceReadOnly=false;
                 r362ExactClickMode=false;
                 r366PacketMode=false;

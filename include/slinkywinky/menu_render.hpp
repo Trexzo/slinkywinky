@@ -33,6 +33,38 @@ inline bool operator!=(const MenuNativeOwnerPaint& a,
     return !(a==b);
 }
 
+// R452: provenance is a SECURITY boundary, not a visual style.
+// An independently copied Forge/WGL display may match every settings
+// value but it cannot request changes from the original C++ owner.
+enum class MenuAntiDebuffPaintOrigin : unsigned char {
+    Unverified=0,
+    NativeOwner=1,
+    WorldReadOnlyCopy=2
+};
+// Immutable per-frame source/setting receipt. Preview-only frames have no
+// receipt at all; read-only copied receipts cannot authorize native edits.
+struct MenuNativeAntiDebuffSettingsPaint {
+    std::uint64_t source_sequence=0;
+    std::uint64_t world_generation=0;
+    std::uint64_t settings_revision=0;
+    bool blindness=false;
+    bool nausea=false;
+    MenuAntiDebuffPaintOrigin origin=MenuAntiDebuffPaintOrigin::Unverified;
+};
+
+inline bool operator==(const MenuNativeAntiDebuffSettingsPaint& a,
+                       const MenuNativeAntiDebuffSettingsPaint& b) noexcept {
+    return a.source_sequence==b.source_sequence &&
+           a.world_generation==b.world_generation &&
+           a.settings_revision==b.settings_revision &&
+           a.blindness==b.blindness && a.nausea==b.nausea &&
+           a.origin==b.origin;
+}
+inline bool operator!=(const MenuNativeAntiDebuffSettingsPaint& a,
+                       const MenuNativeAntiDebuffSettingsPaint& b) noexcept {
+    return !(a==b);
+}
+
 struct MenuRenderParameter {
     std::size_t catalog_index=0;
     std::string caption; // immutable, first-party ASCII formatted primary setting
@@ -113,6 +145,8 @@ struct MenuRenderFrame {
     // R399: may contain up to four canonical JNI-backed native controls.
     // Always empty for ordinary preview/local profile rendering.
     std::vector<MenuNativeOwnerPaint> native_owner_paint;
+    std::optional<MenuNativeAntiDebuffSettingsPaint>
+        native_anti_debuff_settings_paint{};
     std::vector<MenuRenderParameter> parameters; // expanded visible rows only
     std::vector<MenuProfileCard> profile_cards; // inert, bounded render snapshot
     std::string profile_name_draft;

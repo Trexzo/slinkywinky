@@ -1,5 +1,6 @@
 #include "slinkywinky/menu.hpp"
 #include <atomic>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -49,6 +50,23 @@ int main(){
     check(load_menu_appearance(appearance,loaded)&&loaded.accent_rgb==two.accent_rgb&&loaded.wide,"replace content");
     auto invalid=one;invalid.scale=0.f;
     check(!save_menu_appearance(appearance,invalid)&&read(appearance)==serialize_menu_appearance(two),"invalid save unchanged");
+    // R425: arbitrary valid scales must survive exact text and disk
+    // round trips, including values adjacent to the accepted endpoints.
+    for(float scale:{0.65f,std::nextafter(0.65f,1.8f),1.0004f,
+                     std::nextafter(1.0f,1.8f),1.234567f,
+                     std::nextafter(1.8f,0.65f),1.8f}) {
+        auto precise=one;precise.scale=scale;
+        MenuAppearance roundtrip{};
+        check(parse_menu_appearance(serialize_menu_appearance(precise),roundtrip)
+              && roundtrip.scale==scale,"exact scale text roundtrip");
+        check(save_menu_appearance(appearance,precise)
+              && load_menu_appearance(appearance,roundtrip)
+              && roundtrip.scale==scale,"exact scale disk roundtrip");
+    }
+    MenuAppearance legacyScale{};
+    check(parse_menu_appearance("version=1\ncompact=true\nwide=false\n"
+          "allow_input=false\naccent=102030\nscale=1.250\n",legacyScale)
+          && legacyScale.scale==1.25f,"legacy decimal compatibility");
     const auto valid=serialize_menu_appearance(one);
     const auto oversized=valid+"#"+std::string(4096,'a');
     check(!parse_menu_appearance(oversized,loaded)&&loaded.accent_rgb==two.accent_rgb,"oversized parser");

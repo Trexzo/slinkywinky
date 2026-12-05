@@ -14,7 +14,7 @@ MOJANG_189_SIZE = 8461484
 # Only these NAME+TYPE facts are admitted, not source module behavior.
 EXPECTED = {
     "pk": {"W": "I"},                    # Entity ticksExisted original JNI variant 1
-    "pr": {"bl": "I"},                   # EntityLivingBase lastAttackerTime
+    "pr": {"bl": "I", "av": "I"},        # lastAttackerTime + maxHurtTime (No Hurt Cam)
     "bex": {"c": "D", "d": "D", "e": "D"}, # EntityOtherPlayerMP xyz
     "ip": {"g": "Z", "a": "D", "b": "D", "c": "D"}, # original C03PacketPlayer
     "bcy": {"c": "Lek;"},              # original NetHandlerPlayClient.netManager
@@ -161,6 +161,64 @@ def audit_original_attack_method(read_class):
             raise ValueError("Missing or non-instance original ave." + method + "()V")
 
 
+
+def audit_original_gui_screen_open(read_class):
+    """R485: only static, SHA-parented evidence for an owned GuiScreen route.
+
+    This does NOT call displayGuiScreen, capture a click, or establish that a
+    future injected screen is currently owned by the original game thread.
+    """
+    owner, fields, methods = class_members(read_class("ave.class"))
+    if owner != "ave" or fields.get("m") != "Laxu;":
+        raise ValueError("Original vanilla active GuiScreen owner/field mismatch")
+    for name, descriptor in (("A", "()Lave;"), ("a", "(Laxu;)V")):
+        entry = methods.get((name, descriptor))
+        if entry is None or not entry[1] or not (entry[0] & 0x0001):
+            raise ValueError("Original vanilla GuiScreen entrypoint denied: " + name)
+    # A() is a public STATIC singleton getter, whereas a(Laxu;)V must
+    # be a public, nonstatic, executable instance method.
+    getter = methods[("A", "()Lave;")][0]
+    opener = methods[("a", "(Laxu;)V")][0]
+    if (getter & 0x0008) == 0 or (getter & (0x0100 | 0x0400)) or (
+        opener & (0x0008 | 0x0100 | 0x0400)):
+        raise ValueError("Original vanilla GuiScreen method modifiers changed")
+    screen, _, _ = class_members(read_class("axu.class"))
+    if screen != "axu":
+        raise ValueError("Original vanilla GuiScreen class owner mismatch")
+
+
+
+
+def describe_original_gui_input_methods(read_class):
+    """R490: method DESCRIPTOR inventory, never event ownership proof.
+
+    The obfuscated names are intentionally discovered from the SHA-pinned
+    original axu ClassFile rather than inferred from Forge/SRG aliases.
+    Descriptor matches may be helpers; they are NOT semantic proof that
+    overriding them dispatches hardware keyboard or mouse events.
+    """
+    owner, _, methods = class_members(read_class("axu.class"))
+    if owner != "axu":
+        raise ValueError("Original GuiScreen callback owner mismatch")
+    descriptors = {
+        "draw": "(IIF)V",
+        "mouse": "(III)V",
+        "keyboard": "(CI)V",
+    }
+    out = {}
+    for family, descriptor in descriptors.items():
+        candidates = sorted(name for (name, signature), (flags, code)
+            in methods.items() if signature == descriptor and code and
+            # Must be genuinely override-eligible across a first-party
+            # Java 8 subclass boundary, not a private/final helper.
+            (flags & (0x0001 | 0x0004)) and
+            not (flags & (0x0002 | 0x0008 | 0x0010 | 0x0100 | 0x0400)))
+        if not candidates or len(candidates) > 16:
+            raise ValueError("Original GuiScreen candidate inventory invalid: " + family)
+        out[family] = tuple(candidates)
+    return out
+
+
 def audit_original_active_manager(read_class):
     """Minecraft.getNetHandler -> NetHandlerPlayClient.netManager, variant=1."""
     name, _, methods=class_members(read_class("ave.class"))
@@ -220,9 +278,19 @@ def audit_official_source_fields(client_jar):
     with zipfile.ZipFile(path, "r") as game:
         audit_entries(game.read)
         audit_original_attack_method(game.read)
+        audit_original_gui_screen_open(game.read)
+        original_gui_candidates=describe_original_gui_input_methods(game.read)
         network_sha256=audit_original_network_send(game.read)
         audit_original_active_manager(game.read)
         audit_original_combat_packets(game.read)
+    print("R490_ORIGINAL_AXU_GUI_INPUT_SIGNATURES_STATIC_PASS "
+          "draw=" + ",".join(original_gui_candidates["draw"]) +
+          " mouse=" + ",".join(original_gui_candidates["mouse"]) +
+          " keyboard=" + ",".join(original_gui_candidates["keyboard"]) +
+          " source=official-jar semanticOwner=unverified")
+    print("R485_ORIGINAL_189_GUI_SCREEN_OPEN_STATIC_PASS "
+          "owner=ave method=a(Laxu;)V getter=A()Lave; current=m:Laxu; "
+          "physicalInput=unverified runtimeOwnership=unverified")
     print("R369_ORIGINAL_189_COMBAT_PACKET_STATIC_PASS "
           "attack=in action=is actionField=is.b:Lis$a; sourceStopOrdinal=4")
     print("R368_ORIGINAL_189_ACTIVE_NETWORK_MANAGER_STATIC_PASS "
@@ -236,4 +304,6 @@ def audit_official_source_fields(client_jar):
           "owner=ave method=aw descriptor=()V originalTick=s()V")
     print("R357_ORIGINAL_189_PRIVATE_FIELDS_STATIC_PASS "
           "Entity=pk.W:I EntityLivingBase=pr.bl:I OtherPlayerMP=bex.cde:D")
+    print("R469_ORIGINAL_189_NO_HURT_CAM_FIELD_STATIC_PASS "
+          "owner=pr field=av:I srg=field_70738_aO")
     print("R357_NO_GAME_PROCESS_NO_JAR_OR_CLASS_EXPORT")

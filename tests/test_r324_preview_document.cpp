@@ -73,6 +73,23 @@ int main(){
     auto parsed=decode_menu_preview_document(*encoded);
     CHECK(parsed && parsed->values.size()==373u && parsed->profiles.size()==3u);
     CHECK(encode_menu_preview_document(*parsed)==encoded);
+    // R429: native GUI accepts these two nine-character key labels.
+    // The identical labels must survive version-1 persistence and
+    // transactional MenuState restoration (not just frame geometry).
+    auto longBinds=*parsed;
+    longBinds.profiles[1].bind="BACKSPACE";
+    longBinds.profiles[2].bind="BACKSLASH";
+    CHECK(menu_preview_document_valid(longBinds));
+    const auto longBindsBytes=encode_menu_preview_document(longBinds);
+    CHECK(longBindsBytes);
+    const auto decodedLongBinds=decode_menu_preview_document(*longBindsBytes);
+    CHECK(decodedLongBinds &&
+          decodedLongBinds->profiles[1].bind=="BACKSPACE" &&
+          decodedLongBinds->profiles[2].bind=="BACKSLASH");
+    MenuState restoredLongBinds;
+    CHECK(restoredLongBinds.restore_local_preview(*decodedLongBinds));
+    CHECK(encode_menu_preview_document(capture_local_preview(restoredLongBinds))
+          ==longBindsBytes);
     std::reverse(d.values.begin(),d.values.end());
     CHECK(encode_menu_preview_document(d)==encoded);
     // Import never changes runtime-model profile state, module preview enable,
@@ -107,6 +124,7 @@ int main(){
     {auto x=*parsed;x.profiles[1].name="Default";reject(x);}
     {auto x=*parsed;x.profiles[1].name=" trailing ";reject(x);}
     {auto x=*parsed;x.profiles[0].description="wrong";reject(x);}
+    {auto x=*parsed;x.profiles[1].bind="ABCDEFGHIJ";reject(x);}
     {auto x=*parsed;x.values.push_back(x.values.front());reject(x);}
     {auto x=*parsed;x.values[0].widget_index=385;reject(x);}
     {auto x=*parsed;x.values[0].value=PreviewColorValue{0};reject(x);}

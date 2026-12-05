@@ -1,0 +1,91 @@
+name: R436 real Forge native C++ event phase integration
+on:
+  push:
+    branches:
+      - reconstruction/r423-candidate-dispatch-static
+    paths:
+      - '.github/workflows/r436-real-native-world-phase.yml'
+      - 'experimental/forge_gui189/**'
+      - 'reference_compat/src/r436_real_world_phase_jni.cpp'
+      - 'reference_compat/include/slinkywinky/candidate_world_tick_sequence.hpp'
+      - 'tools/verify_r436_real_world_phase.py'
+      - 'tools/verify_r435_world_callsite.py'
+      - 'CMakeLists.txt'
+  pull_request:
+    paths:
+      - '.github/workflows/r436-real-native-world-phase.yml'
+      - 'experimental/forge_gui189/**'
+      - 'reference_compat/src/r436_real_world_phase_jni.cpp'
+      - 'reference_compat/include/slinkywinky/candidate_world_tick_sequence.hpp'
+      - 'tools/verify_r436_real_world_phase.py'
+      - 'tools/verify_r435_world_callsite.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  negative-controls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/verify_r436_real_world_phase.py --selftest
+  real-forge-189-native-phase:
+    runs-on: windows-latest
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '2.14.1'
+          cache-disabled: true
+      - name: Build exact source JNI owners
+        shell: pwsh
+        run: |
+          cmake -S . -B build-r436 -A x64 -DSLINKYWINKY_BUILD_JNI=ON
+          if ($LASTEXITCODE -ne 0) {throw 'R436 CMake configure failed'}
+          cmake --build build-r436 --config Release --parallel 2 --target slinkywinky_jni slinkywinky_r405_four_gui_overlay slinkywinky_r436_phase
+          if ($LASTEXITCODE -ne 0) {throw 'R436 JNI build failed'}
+      - name: Real isolated 1.8.9 runTick ASM probe and native owner
+        shell: pwsh
+        timeout-minutes: 16
+        run: |
+          $ErrorActionPreference='Stop'
+          $root=$env:GITHUB_WORKSPACE
+          $native=Join-Path $root 'build-r436/Release'
+          $game=Join-Path $env:TEMP ("slinkywinky-r212-gui-r436-"+$env:GITHUB_RUN_ID)
+          if (Test-Path -LiteralPath $game) {throw 'R436 reused game directory'}
+          New-Item -ItemType Directory -Path $game | Out-Null
+          & (Join-Path $root 'tools/Prepare-R414-IsolatedMesaJava.ps1') -SourceJavaHome $env:JAVA_HOME -RunnerScratch $env:RUNNER_TEMP
+          if (!(Test-Path -LiteralPath (Join-Path $env:JAVA_HOME 'bin/opengl32.dll'))) {
+            throw 'R435 disposable Java8 Mesa OpenGL missing'
+          }
+          $env:SLINKYWINKY_R401_FOUR_GUI_AUTO_TEST='1'
+          $env:SLINKYWINKY_R405_FOUR_GL11_TEST='1'
+          $env:SLINKYWINKY_R213_NATIVE_TEST='1'
+          $env:SLINKYWINKY_R416_GUI_WORLD_ANTIDEBUFF_TEST='1'
+          $env:SLINKYWINKY_R435_WORLD_CALLSITE_TEST='1'
+          $env:SLINKYWINKY_R436_PHASE_TEST='1'
+          $env:SLINKYWINKY_R436_PHASE_DLL_DIR=$native
+          $env:SLINKYWINKY_R212_GUI_GAME_DIR=$game
+          $env:SLINKYWINKY_R213_PR2_JAVA_SOURCE=Join-Path $root 'java'
+          $env:SLINKYWINKY_R213_PR2_JNI_DIR=$native
+          $env:SLINKYWINKY_R405_FOUR_GL11_JNI_DIR=$native
+          $log=Join-Path $root 'r436-real-forge189-native-phase.log'
+          Write-Host "R436_SAME_COMMIT_SOURCE=$env:GITHUB_SHA"
+          & gradle --no-daemon -p experimental/forge_gui189 runClient --stacktrace *>&1 |
+            Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) {throw "R436 real Forge run failed $LASTEXITCODE"}
+          & python tools/verify_r436_real_world_phase.py --log $log
+          if ($LASTEXITCODE -ne 0) {throw 'R436 native phase receipt rejected'}
+      - name: Preserve exact-run game log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r436-forge189-native-event-phase-log
+          path: r436-real-forge189-native-phase.log
+          if-no-files-found: warn
+          retention-days: 7

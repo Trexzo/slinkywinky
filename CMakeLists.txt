@@ -24,6 +24,74 @@ add_executable(slinkywinky_preview_document examples/preview_document_cli.cpp)
 target_link_libraries(slinkywinky_preview_document PRIVATE slinkywinky_core)
 include(CTest)
 if(BUILD_TESTING)
+  # R467: original source -> actual first-party native Sprint manager,
+  # with selection OFF, no callback actions and closed owner lifetime.
+  add_executable(slinkywinky_r467_disabled_owner_tests
+    tests/test_r467_original_sprint_disabled_owner.cpp)
+  target_include_directories(slinkywinky_r467_disabled_owner_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_r467_disabled_owner_tests PRIVATE cxx_std_17)
+  target_link_libraries(slinkywinky_r467_disabled_owner_tests PRIVATE
+    slinkywinky_core Threads::Threads)
+  add_test(NAME r467_original_sprint_disabled_owner_integration
+    COMMAND slinkywinky_r467_disabled_owner_tests)
+  # R466: one native zero-action observation owns one read-only Sprint
+  # receipt. This does not claim module activation or original parity.
+  add_executable(slinkywinky_r466_original_sprint_tests
+    tests/test_r466_original_sprint_source.cpp)
+  target_include_directories(slinkywinky_r466_original_sprint_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  target_compile_features(slinkywinky_r466_original_sprint_tests PRIVATE cxx_std_17)
+  target_link_libraries(slinkywinky_r466_original_sprint_tests PRIVATE Threads::Threads)
+  add_test(NAME r466_original_sprint_source_native_receipt
+    COMMAND slinkywinky_r466_original_sprint_tests)
+  # R459: source WGL panel scan covers all GUI-scale callback cells.
+  add_executable(slinkywinky_r459_effect_panel_cells_tests
+    tests/test_r459_effect_panel_cells.cpp)
+  target_include_directories(slinkywinky_r459_effect_panel_cells_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  target_link_libraries(slinkywinky_r459_effect_panel_cells_tests PRIVATE
+    slinkywinky_core)
+  target_compile_features(slinkywinky_r459_effect_panel_cells_tests PRIVATE cxx_std_17)
+  add_test(NAME r459_source_effect_panel_gui_cells
+    COMMAND slinkywinky_r459_effect_panel_cells_tests)
+  # R458 native JVMTI attach lease; one owner, conservative no-retry.
+  add_executable(slinkywinky_r458_native_attach_tests
+    tests/test_r458_native_tick_attach_lease.cpp)
+  target_include_directories(slinkywinky_r458_native_attach_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  target_compile_features(slinkywinky_r458_native_attach_tests PRIVATE cxx_std_17)
+  target_link_libraries(slinkywinky_r458_native_attach_tests PRIVATE Threads::Threads)
+  add_test(NAME r458_native_tick_attach_single_owner
+    COMMAND slinkywinky_r458_native_attach_tests)
+  # R457: engine receipt and both JVMTI cleanup operations gate PASS.
+  add_executable(slinkywinky_r457_native_tick_probe_tests
+    tests/test_r457_native_tick_probe_status.cpp)
+  target_include_directories(slinkywinky_r457_native_tick_probe_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  target_compile_features(slinkywinky_r457_native_tick_probe_tests PRIVATE cxx_std_17)
+  add_test(NAME r457_native_tick_probe_completion_guards
+    COMMAND slinkywinky_r457_native_tick_probe_tests)
+  # R456 class-specific original Minecraft 1.8.9 tick method admission.
+  add_executable(slinkywinky_r456_native_tick_tests
+    tests/test_r456_native_tick_method_mapping.cpp)
+  target_include_directories(slinkywinky_r456_native_tick_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  target_compile_features(slinkywinky_r456_native_tick_tests PRIVATE cxx_std_17)
+  add_test(NAME r456_exact_native_minecraft_tick_method
+    COMMAND slinkywinky_r456_native_tick_tests)
+  # R434: candidate world-update event sequence drives actual EventReplay.
+  add_executable(slinkywinky_r434_world_tick_tests
+    reference_compat/tests/test_r434_candidate_world_tick_sequence.cpp)
+  target_include_directories(slinkywinky_r434_world_tick_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_link_libraries(slinkywinky_r434_world_tick_tests PRIVATE Threads::Threads)
+  target_compile_features(slinkywinky_r434_world_tick_tests PRIVATE cxx_std_17)
+  add_test(NAME r434_candidate_world_tick_owner_event_replay
+    COMMAND slinkywinky_r434_world_tick_tests)
+  set_tests_properties(r434_candidate_world_tick_owner_event_replay
+    PROPERTIES TIMEOUT 15)
   # R334: original EventReplay.apply() disable callback lifecycle receipts.
   add_executable(slinkywinky_r334_source_toggle_tests reference_compat/tests/test_r334_source_toggle_cleanup.cpp)
   target_link_libraries(slinkywinky_r334_source_toggle_tests PRIVATE slinkywinky_core)
@@ -665,6 +733,48 @@ if(BUILD_TESTING)
     PRIVATE cxx_std_17)
   add_test(NAME r413_combined_legacy_three_plus_three_abi
     COMMAND slinkywinky_r413_combined_owner_abi_tests)
+  # R451: copy-only Java8 world Effects paint has no settings mutation
+  # or native-owner ACK. Core source validation runs without Windows/Java.
+  add_executable(slinkywinky_r451_world_effects_readonly_tests
+    tests/test_r451_world_effects_readonly_paint.cpp)
+  target_link_libraries(slinkywinky_r451_world_effects_readonly_tests
+    PRIVATE slinkywinky_core)
+  target_compile_features(slinkywinky_r451_world_effects_readonly_tests
+    PRIVATE cxx_std_17)
+  add_test(NAME r451_world_effects_readonly_source_paint
+    COMMAND slinkywinky_r451_world_effects_readonly_tests)
+
+  # R450: the Java8 JNI transport must snapshot four native modules
+  # and both Anti Debuff settings under the SAME C++ owner read. Always-on
+  # CTest does not depend on the JVM or Windows graphics.
+  add_executable(slinkywinky_r450_atomic_owner_effects_tests
+    tests/test_r450_atomic_expanded_owner_effects.cpp)
+  target_include_directories(slinkywinky_r450_atomic_owner_effects_tests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include")
+  target_link_libraries(slinkywinky_r450_atomic_owner_effects_tests PRIVATE
+    slinkywinky_core)
+  target_compile_features(slinkywinky_r450_atomic_owner_effects_tests
+    PRIVATE cxx_std_17)
+  add_test(NAME r450_native_four_owner_effects_atomic_snapshot
+    COMMAND slinkywinky_r450_atomic_owner_effects_tests)
+
+  # R446: true four-state R390 native owner plus the three independent
+  # offline policy owners share the SOURCE-FOCUSED C++ ClickGUI handoff.
+  # Runs on every normal root CMake test build, not only the external PR2
+  # source checkout. The legacy R413 three-state ABI remains unchanged.
+  add_executable(slinkywinky_r446_expanded_gui_owner_tests
+    tests/test_r446_expanded_gui_native_owner.cpp)
+  target_include_directories(slinkywinky_r446_expanded_gui_owner_tests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include")
+  target_link_libraries(slinkywinky_r446_expanded_gui_owner_tests
+    PRIVATE slinkywinky_core)
+  target_compile_features(slinkywinky_r446_expanded_gui_owner_tests
+    PRIVATE cxx_std_17)
+  add_test(NAME r446_four_native_gui_plus_three_offline_owner
+    COMMAND slinkywinky_r446_expanded_gui_owner_tests)
+  set_tests_properties(r446_four_native_gui_plus_three_offline_owner
+    PROPERTIES TIMEOUT 20)
+
   # R399: the exact source-painted GL11 switch state is derived from the
   # independently published native owner's four canonical module receipts.
   add_executable(slinkywinky_r399_native_menu_paint_tests
@@ -926,6 +1036,16 @@ if(SLINKYWINKY_BUILD_JNI)
     reference_compat/src/relationship_roster_jni.cpp
     reference_compat/src/esp_world_snapshot_jni.cpp
     reference_compat/src/source_runtime_preview_jni.cpp)
+  # R436: standalone CI-only JNI bridge for the exact Minecraft runTick
+  # WorldClient.updateEntities call boundary. No original DLL/hook loaded.
+  if(BUILD_TESTING)
+    add_library(slinkywinky_r436_phase SHARED
+      reference_compat/src/r436_real_world_phase_jni.cpp)
+    target_include_directories(slinkywinky_r436_phase PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include ${JNI_INCLUDE_DIRS})
+    target_link_libraries(slinkywinky_r436_phase PRIVATE Threads::Threads)
+    target_compile_features(slinkywinky_r436_phase PRIVATE cxx_std_17)
+  endif()
   target_compile_definitions(slinkywinky_jni PRIVATE SLINKYWINKY_BRIDGE_BUILD)
   target_link_libraries(slinkywinky_jni PRIVATE slinkywinky_core)
   target_include_directories(slinkywinky_jni PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -1271,6 +1391,24 @@ if(WIN32)
       target_compile_definitions(slinkywinky_gl11_state_tests PRIVATE SW_R91_TEST_JNI_OVERLAY=1)
     endif()
     add_test(NAME isolated_wgl_menu_state_restore COMMAND slinkywinky_gl11_state_tests)
+    # R448: actual owned WGL frame, source-indexed Effects widget hits
+    # and paired mouse-release-to-native-owner ACK. No Minecraft hook/JVM.
+    add_executable(slinkywinky_r448_anti_debuff_effects_wgl_tests
+      tests/test_r448_native_anti_debuff_effects_wgl.cpp)
+    target_include_directories(
+      slinkywinky_r448_anti_debuff_effects_wgl_tests PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include")
+    target_link_libraries(
+      slinkywinky_r448_anti_debuff_effects_wgl_tests PRIVATE
+      slinkywinky_menu_gl11 opengl32 user32 gdi32)
+    target_compile_features(
+      slinkywinky_r448_anti_debuff_effects_wgl_tests PRIVATE cxx_std_17)
+    add_test(NAME r448_real_wgl_anti_debuff_effects_paired_native_ack
+      COMMAND slinkywinky_r448_anti_debuff_effects_wgl_tests)
+    set_tests_properties(
+      r448_real_wgl_anti_debuff_effects_paired_native_ack
+      PROPERTIES TIMEOUT 25)
+
     add_executable(slinkywinky_retained_pointer_tests
       tests/test_windows_retained_pointer.cpp)
     target_link_libraries(slinkywinky_retained_pointer_tests PRIVATE
@@ -1616,7 +1754,15 @@ if(SLINKYWINKY_BUILD_ATTACH)
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/r241-input-attach-agent.mf"
     "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/RendererWglEvidence.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalGuiScreenProbe.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaScreenOwnerPort.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalPointerArbitrationAudit.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalNoHurtCam189Port.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalNoHurtCam189RenderTransaction.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalNoHurtCam189RendererWeaver.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalNoHurtCam189RenderHooks.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalNoHurtCam189RenderCanary.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalNoHurtCam189RenderTrial.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/NoHurtCamFieldActions.java"
     "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/KeyboardQueueOwner.java"
     "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/MouseQueueOwner.java"
     "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/KeyboardPageRelay.java"
@@ -1748,7 +1894,15 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalInputFrameDiagnostic.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/RendererWglEvidence.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalGuiScreenProbe.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaScreenOwnerPort.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalPointerArbitrationAudit.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalNoHurtCam189Port.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalNoHurtCam189RenderTransaction.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalNoHurtCam189RendererWeaver.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalNoHurtCam189RenderHooks.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalNoHurtCam189RenderCanary.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalNoHurtCam189RenderTrial.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/NoHurtCamFieldActions.java"
     "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/KeyboardQueueOwner.java"
     "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/MouseQueueOwner.java"
     "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/KeyboardPageRelay.java"
@@ -1829,6 +1983,13 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/R258Event8ObservationSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/R259CombatMappingSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/NativeObservationSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R469OriginalNoHurtCamPortSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R486OriginalScreenOwnerSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R470OriginalNoHurtCamRenderTransactionSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R474OriginalRendererWeaveSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R476OriginalRenderCanarySmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R478OriginalRenderTrialSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R482OriginalEightFrameSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/SourcePreloadedNativeSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/NativeHudIpcSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/Vanilla189MappingSmoke.java"
@@ -1927,6 +2088,16 @@ if(SLINKYWINKY_BUILD_ATTACH)
         COMMAND "${Python3_EXECUTABLE}" -u "${CMAKE_CURRENT_SOURCE_DIR}/tests/attach_smoke.py"
           "$<TARGET_FILE:slinkywinky_loader>" "${SW_JDK_HOME}")
       set_tests_properties(native_agent_attach PROPERTIES TIMEOUT 120)
+      # R462: only a disposable Java 8 JVM with synthetic Lave; / s()V,
+      # never the real game process or a second agent in a released binary.
+      add_test(NAME r462_real_java8_native_jvmti_tick_attach
+        COMMAND "${Python3_EXECUTABLE}" -u
+          "${CMAKE_CURRENT_SOURCE_DIR}/tests/r462_native_tick_attach_smoke.py"
+          "$<TARGET_FILE:slinkywinky_loader>" "${SW_JDK_HOME}")
+      set_tests_properties(r462_real_java8_native_jvmti_tick_attach
+        PROPERTIES TIMEOUT 100 SKIP_RETURN_CODE 77)
+      # Java 8 HotSpot can refuse live-phase breakpoint capabilities.
+      # Explicitly skipped, never counted as a positive tick proof.
       # R176: reject forged/duplicated source-JVM hover receipts.
       add_test(NAME r176_original_client_hover_marker_negatives
         COMMAND "${Python3_EXECUTABLE}" -B
@@ -2015,6 +2186,62 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
           dev.slinkywinky.attach.R259CombatMappingSmoke)
       set_tests_properties(r259_java8_obfuscated_readonly_reach_evidence
+        PROPERTIES TIMEOUT 30)
+      # R486: dormant vanilla GuiScreen lifecycle on generated Java 8 classes.
+      add_test(NAME r486_java8_original_vanilla_screen_owner
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R486OriginalScreenOwnerSmoke)
+      set_tests_properties(r486_java8_original_vanilla_screen_owner
+        PROPERTIES TIMEOUT 30)
+      # R469: reversible real field Port exercised with isolated original-
+      # name bytecode classes. Production original game is NEVER launched.
+      add_test(NAME r469_original_no_hurt_cam_java8_port
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R469OriginalNoHurtCamPortSmoke)
+      set_tests_properties(r469_original_no_hurt_cam_java8_port
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r470_original_no_hurt_cam_render_pair_java8
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R470OriginalNoHurtCamRenderTransactionSmoke)
+      set_tests_properties(r470_original_no_hurt_cam_render_pair_java8
+        PROPERTIES TIMEOUT 30)
+      # R474: executable same ASM weave as pinned original Mojang bfk, but
+      # JVM is disposable and never contains the actual Minecraft game.
+      add_test(NAME r474_java8_original_renderer_exception_weave_action
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R474OriginalRendererWeaveSmoke)
+      set_tests_properties(r474_java8_original_renderer_exception_weave_action
+        PROPERTIES TIMEOUT 30)
+      # R476: execute a read-only canary of the original-name Java 8 ASM
+      # renderer shape; no game, JVM attach, JNI, input or field actions.
+      add_test(NAME r476_java8_original_readonly_renderer_canary
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R476OriginalRenderCanarySmoke)
+      set_tests_properties(r476_java8_original_readonly_renderer_canary
+        PROPERTIES TIMEOUT 30)
+      # R478: a separate explicit one-frame gameplay action, never run in
+      # the real Minecraft JVM by CI. The disposable original-name JVM
+      # fixture checks an actual MAX field write during the original body
+      # and exact same-player restoration before bfk.a returns.
+      add_test(NAME r478_java8_original_one_frame_field_action
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R478OriginalRenderTrialSmoke)
+      set_tests_properties(r478_java8_original_one_frame_field_action
+        PROPERTIES TIMEOUT 30)
+      # R482: separate source-shaped 8-frame original render action,
+      # early owner STOP, GUI transition and world replacement. It
+      # cannot start the real original Minecraft JVM in CI.
+      add_test(NAME r482_java8_original_eight_frame_field_action
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R482OriginalEightFrameSmoke)
+      set_tests_properties(r482_java8_original_eight_frame_field_action
         PROPERTIES TIMEOUT 30)
       # R260: zero-gameplay, synthetic bytecode path negatives.
       add_test(NAME r260_java8_outgoing_attack_callsite_negative_controls

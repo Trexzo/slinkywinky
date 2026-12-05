@@ -20,26 +20,22 @@ public:
     CombinedModuleOwnerAdapter(const CombinedModuleOwnerAdapter&)=delete;
     CombinedModuleOwnerAdapter& operator=(const CombinedModuleOwnerAdapter&)=delete;
 
+    // R267 preserved: three native probes + three OFFLINE policy owners.
     template<class NativeOwner>
     bool publish_on_owner(const NativeOwner& native,
                           const RecoveredSourcePolicyOwner& policy,
                           ModuleArrayListFeed& feed,std::uint64_t sequence,
                           bool world_ready) {
-        if(!on_owner() || retired_)return false;
-        try {
-            auto state=copy_state(native,policy,sequence,world_ready);
-            if(!state || sequence<=last_sequence_ ||
-               !feed.publish(*state)) {
-                retire_on_owner(feed);
-                return false;
-            }
-            last_sequence_=sequence;
-            last_generation_=state->world_generation;
-            return true;
-        }catch(...) {
-            retire_on_owner(feed);
-            return false;
-        }
+        return publish_impl<false>(native,policy,feed,sequence,world_ready);
+    }
+    // R446: the reconstructed R390 native owner exposes an explicit fourth
+    // Anti Debuff state. Do NOT widen the legacy three-state wire ABI.
+    template<class NativeOwner>
+    bool publish_expanded_on_owner(const NativeOwner& native,
+                          const RecoveredSourcePolicyOwner& policy,
+                          ModuleArrayListFeed& feed,std::uint64_t sequence,
+                          bool world_ready) {
+        return publish_impl<true>(native,policy,feed,sequence,world_ready);
     }
 
     // A real GUI thread must have already admitted the gesture; no preview
@@ -49,12 +45,69 @@ public:
                           RecoveredSourcePolicyOwner& policy,
                           GuiModuleControlHandoff& gui,ModuleArrayListFeed& feed,
                           std::uint64_t response_sequence,bool world_ready) {
-        if(!on_owner() || retired_)return false;
+        return apply_request_impl<false>(native,policy,gui,feed,
+                                         response_sequence,world_ready);
+    }
+    // R446 explicit expanded mode: four native owner controls (including
+    // original-source Anti Debuff) plus three distinct offline policies.
+    // The source is revalidated before native mutation; no local GUI
+    // preview, callback pointer or unverified widget flag grants access.
+    template<class NativeOwner>
+    bool apply_expanded_request_on_owner(NativeOwner& native,
+                          RecoveredSourcePolicyOwner& policy,
+                          GuiModuleControlHandoff& gui,ModuleArrayListFeed& feed,
+                          std::uint64_t response_sequence,bool world_ready) {
+        return apply_request_impl<true>(native,policy,gui,feed,
+                                        response_sequence,world_ready);
+    }
+
+    bool retire_on_owner(ModuleArrayListFeed& feed) noexcept {
+        if(!on_owner())return false;
+        retired_=true;
+        feed.retire();
+        return true;
+    }
+    bool retired() const noexcept {return retired_;}
+    std::uint64_t last_sequence() const noexcept {return last_sequence_;}
+    std::uint64_t last_generation() const noexcept {return last_generation_;}
+private:
+    template<bool Expanded,class NativeOwner>
+    bool publish_impl(const NativeOwner& native,
+                          const RecoveredSourcePolicyOwner& policy,
+                          ModuleArrayListFeed& feed,std::uint64_t sequence,
+                          bool world_ready) {
+        if(!on_owner() || retired_ ||
+           (mode_expanded_ && *mode_expanded_!=Expanded))return false;
         try {
-            const auto request=gui.take_on_module_owner();
+            auto state=copy_state_mode<Expanded>(native,policy,sequence,world_ready);
+            if(!state || sequence<=last_sequence_ ||
+               !feed.publish(*state)) {
+                retire_on_owner(feed);
+                return false;
+            }
+            last_sequence_=sequence;
+            last_generation_=state->world_generation;
+            mode_expanded_=Expanded;
+            return true;
+        }catch(...) {
+            retire_on_owner(feed);
+            return false;
+        }
+    }
+
+
+    template<bool Expanded,class NativeOwner>
+    bool apply_request_impl(NativeOwner& native,
+                          RecoveredSourcePolicyOwner& policy,
+                          GuiModuleControlHandoff& gui,ModuleArrayListFeed& feed,
+                          std::uint64_t response_sequence,bool world_ready) {
+        if(!on_owner() || retired_ ||
+           !mode_expanded_ || *mode_expanded_!=Expanded)return false;
+        try {
+            const auto request=gui.take_on_module_owner_if_current(feed);
             if(!request)return false;
             const auto prior=feed.latest();
-            const auto current=prior?copy_state(native,policy,
+            const auto current=prior?copy_state_mode<Expanded>(native,policy,
                 prior->source_sequence,world_ready):std::nullopt;
             if(!prior || !current || !same(*prior,*current) ||
                request->observed_source_sequence!=prior->source_sequence ||
@@ -81,10 +134,11 @@ public:
             }
             bool accepted=false;
             const std::string_view name(request->canonical_name);
-            // The R211 owner still exports only the original THREE states.
-            // Anti Debuff's fourth JNI GUI control belongs to a distinct
-            // R397 owner and must never be dispatched via this older ABI.
-            if(module_control_name_in(name,kLegacyThreeOwnerNames)) {
+            // Legacy mode excludes Anti Debuff; R446 expanded mode admits
+            // the fourth native owner only with its full four-row snapshot.
+            // Never infer owner identity from the GUI's preview flag.
+            if((Expanded && module_control_name_in(name,kNativeOwnerProbeNames)) ||
+               (!Expanded && module_control_name_in(name,kLegacyThreeOwnerNames))) {
                 // Template call has the actual PR2's R211 request signature.
                 accepted=native.request_module({name,request->enable});
             } else if(module_control_name_in(name,kOfflinePolicyNames)) {
@@ -103,7 +157,7 @@ public:
             if(!accepted) {
                 // The native owner may have mutated before refusing.
                 // A denial is safe ONLY if the entire owner state is intact.
-                const auto denied=copy_state(native,policy,
+                const auto denied=copy_state_mode<Expanded>(native,policy,
                     prior->source_sequence,world_ready);
                 if(!denied || !same(*prior,*denied) ||
                    !gui.deny_on_module_owner(request->id)) {
@@ -112,7 +166,7 @@ public:
                 }
                 return false;
             }
-            const auto next=copy_state(native,policy,response_sequence,world_ready);
+            const auto next=copy_state_mode<Expanded>(native,policy,response_sequence,world_ready);
             if(!next || next->world_generation!=prior->world_generation ||
                next->world_ready!=prior->world_ready ||
                next->modules.size()!=prior->modules.size()) {
@@ -156,16 +210,6 @@ public:
         }
     }
 
-    bool retire_on_owner(ModuleArrayListFeed& feed) noexcept {
-        if(!on_owner())return false;
-        retired_=true;
-        feed.retire();
-        return true;
-    }
-    bool retired() const noexcept {return retired_;}
-    std::uint64_t last_sequence() const noexcept {return last_sequence_;}
-    std::uint64_t last_generation() const noexcept {return last_generation_;}
-private:
     bool on_owner() const noexcept {
         return std::this_thread::get_id()==owner_;
     }
@@ -186,23 +230,28 @@ private:
         }
         return true;
     }
-    template<class NativeOwner>
-    static std::optional<ModuleArrayListSnapshot> copy_state(
+    // The legacy R211 three-state ABI and the opt-in R389 four-state
+    // ABI retain separate, compile-time lengths and identity checks.
+    template<bool Expanded,class NativeOwner>
+    static std::optional<ModuleArrayListSnapshot> copy_state_mode(
             const NativeOwner& native,
             const RecoveredSourcePolicyOwner& policy,
             std::uint64_t sequence,bool world_ready) {
         if(!sequence)return std::nullopt;
-        const auto native_states=native.control_states();
+        const auto native_states=[&]() {
+            if constexpr(Expanded) return native.expanded_control_states();
+            else return native.control_states();
+        }();
         const auto offline=policy.snapshot(sequence);
-        // R413: the four-name GUI capability list cannot index the
-        // immutable three-state R211/R246 source owner vector. Validate
-        // both wire lengths before indexing either source.
+        constexpr std::size_t count=Expanded?
+            kNativeOwnerProbeNames.size():kLegacyThreeOwnerNames.size();
         static_assert(kLegacyThreeOwnerNames.size()==3u,
-            "The R211 native owner wire ABI has exactly three states");
+            "The original R211 JNI native wire ABI stays three states");
+        static_assert(kNativeOwnerProbeNames.size()==4u,
+            "The expanded R389 JNI native wire ABI is four states");
         static_assert(kOfflinePolicyNames.size()==3u,
             "The R254 offline policy owner wire ABI has three states");
-        if(!native_states ||
-           native_states->size()!=kLegacyThreeOwnerNames.size() ||
+        if(!native_states || native_states->size()!=count ||
            !offline || offline->modules.size()!=kOfflinePolicyNames.size() ||
            offline->world_ready!=world_ready)return std::nullopt;
         const std::uint64_t gen=native.generation();
@@ -212,11 +261,14 @@ private:
         merged.source_sequence=sequence;
         merged.world_generation=gen;
         merged.world_ready=world_ready;
-        merged.modules.reserve(
-            kLegacyThreeOwnerNames.size()+kOfflinePolicyNames.size());
-        for(std::size_t i=0;i<kLegacyThreeOwnerNames.size();++i) {
+        merged.modules.reserve(count+kOfflinePolicyNames.size());
+        for(std::size_t i=0;i<count;++i) {
             const auto& row=(*native_states)[i];
-            if(std::string_view(row.canonical_name)!=kLegacyThreeOwnerNames[i] ||
+            const std::string_view expected=[&]() {
+                if constexpr(Expanded) return kNativeOwnerProbeNames[i];
+                else return kLegacyThreeOwnerNames[i];
+            }();
+            if(std::string_view(row.canonical_name)!=expected ||
                row.world_generation!=gen ||
                (row.active_in_world && (!row.requested_enabled || !world_ready)))
                 return std::nullopt;
@@ -236,9 +288,14 @@ private:
         if(!make_module_arraylist_display(merged))return std::nullopt;
         return merged;
     }
+
     const std::thread::id owner_;
     std::uint64_t last_sequence_=0;
     std::uint64_t last_generation_=0;
+    // R446: the first successful source publication fixes this instance's
+    // ABI mode. Legacy three-state and expanded four-state producers cannot
+    // silently reinterpret the same immutable GUI source stream.
+    std::optional<bool> mode_expanded_{};
     bool retired_=false;
 };
 } // namespace slinkywinky
