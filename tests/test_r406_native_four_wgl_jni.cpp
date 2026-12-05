@@ -38,7 +38,7 @@ JNIEXPORT jboolean JNICALL Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nat
 JNIEXPORT jintArray JNICALL Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldSourcePoint(JNIEnv*,jclass,jint,jint);
 JNIEXPORT jboolean JNICALL Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldMouseDown(JNIEnv*,jclass,jint,jint,jint,jint,jlong);
 JNIEXPORT jboolean JNICALL Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldCancel(JNIEnv*,jclass);
-JNIEXPORT jintArray JNICALL Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectPoint(JNIEnv*,jclass,jint,jint,jint);
+JNIEXPORT jintArray JNICALL Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectPoint(JNIEnv*,jclass,jint,jint,jint,jint,jint);
 JNIEXPORT jboolean JNICALL Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectMouseDown(JNIEnv*,jclass,jint,jint,jint,jint,jlong);
 JNIEXPORT jlongArray JNICALL Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectMouseUp(JNIEnv*,jclass,jint,jint,jint,jint,jlong);
 }
@@ -402,11 +402,36 @@ int main() {
             env,nullptr,W,H)==JNI_TRUE);
         const auto blindPoint=jvm.coords(
             Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectPoint(
-                env,nullptr,W,H,0));
+                env,nullptr,W,H,0,W,H));
         const auto nauseaPoint=jvm.coords(
             Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectPoint(
-                env,nullptr,W,H,1));
+                env,nullptr,W,H,1,W,H));
         CHECK(blindPoint!=nauseaPoint);
+        // R454: the source locator must choose a pixel that survives
+        // physical->scaled GuiScreen->physical WGL rounding. Test both
+        // dimensions of a real 1.8.9 GUI-scale 2 and 4 viewport.
+        for(int scale : {2,4}) {
+            const jint guiW=(W+scale-1)/scale;
+            const jint guiH=(H+scale-1)/scale;
+            for(int kind=0;kind<2;++kind) {
+                const auto point=jvm.coords(
+                    Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectPoint(
+                        env,nullptr,W,H,kind,guiW,guiH));
+                const auto gx=static_cast<int>(
+                    static_cast<std::int64_t>(point[0])*guiW/W);
+                const auto gy=static_cast<int>(
+                    static_cast<std::int64_t>(point[1])*guiH/H);
+                const auto cx=static_cast<int>(
+                    (2LL*gx+1)*W/(2LL*guiW));
+                const auto cy=static_cast<int>(
+                    (2LL*gy+1)*H/(2LL*guiH));
+                CHECK(cx==point[0] && cy==point[1]);
+                CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectMouseDown(
+                    env,nullptr,W,H,cx,cy,53000L+scale*1000L+kind*10L)==JNI_TRUE);
+                CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldCancel(
+                    env,nullptr)==JNI_TRUE);
+            }
+        }
         CHECK(!Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectMouseUp(
             env,nullptr,W,H,blindPoint[0],blindPoint[1],59000L));
         CHECK(Java_dev_slinkywinky_forgegui_R419WorldNativeGl11_nativeWorldEffectMouseDown(
