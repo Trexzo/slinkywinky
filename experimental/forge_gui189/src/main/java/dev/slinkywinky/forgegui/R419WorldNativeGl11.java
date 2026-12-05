@@ -49,7 +49,8 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
     private static native boolean nativeWorldCancel();
     // R453: synthetic locator is a test fixture, NOT a pointer.
     private static native int[] nativeWorldEffectPoint(
-        int width,int height,int settingIndex);
+        int width,int height,int settingIndex,
+        int guiWidth,int guiHeight);
     // Original Minecraft mouse callbacks generate a paired source candidate.
     // These functions never call the native gameplay/settings owner.
     private static native boolean nativeWorldEffectMouseDown(
@@ -437,11 +438,13 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
         return ack;
     }
     public int[] fixtureEffectPoint(
-            int width,int height,int settingIndex) {
+            int width,int height,int settingIndex,
+            int guiWidth,int guiHeight) {
         checkOwner();
         if(!r453Enabled() || !sourceControlEnabled)
             throw new IllegalStateException("R453 disabled Effects fixture");
-        final int[] pixel=nativeWorldEffectPoint(width,height,settingIndex);
+        final int[] pixel=nativeWorldEffectPoint(
+            width,height,settingIndex,guiWidth,guiHeight);
         if(pixel==null || pixel.length!=2 ||
            pixel[0]<0 || pixel[0]>=width ||
            pixel[1]<0 || pixel[1]>=height)
