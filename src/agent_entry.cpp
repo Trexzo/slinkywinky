@@ -13,6 +13,11 @@ bool known_minecraft_class(const char* signature) {
          std::strcmp(signature, "Lave;") == 0); // Vanilla 1.8.9 mapped class
 }
 bool inspect_vm(JavaVM* vm, bool require_game) {
+    // GetLoadedClasses creates JNI local refs; require a JNI environment
+    // before acquiring them so they can be released on every exit path.
+    JNIEnv* env = nullptr;
+    if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK || !env)
+        return false;
     jvmtiEnv* ti = nullptr;
     if (vm->GetEnv(reinterpret_cast<void**>(&ti), JVMTI_VERSION_1_0) != JNI_OK || !ti)
         return false;
@@ -29,7 +34,12 @@ bool inspect_vm(JavaVM* vm, bool require_game) {
         if (signature) ti->Deallocate(reinterpret_cast<unsigned char*>(signature));
         if (generic) ti->Deallocate(reinterpret_cast<unsigned char*>(generic));
     }
-    if (classes) ti->Deallocate(reinterpret_cast<unsigned char*>(classes));
+    if (classes) {
+        // JVMTI deallocates the array storage, not its JNI local references.
+        for (jint i = 0; i < count; ++i)
+            if (classes[i]) env->DeleteLocalRef(classes[i]);
+        ti->Deallocate(reinterpret_cast<unsigned char*>(classes));
+    }
     std::printf("[SlinkyWinkyAgent] loadedClasses=%d minecraftClass=%d\n",
                 static_cast<int>(count), found_game ? 1 : 0);
     return !require_game || found_game;
@@ -73,6 +83,11 @@ void JNICALL on_breakpoint(jvmtiEnv* ti, JNIEnv*, jthread,
     }
 }
 bool install_tick_probe(JavaVM* vm) {
+    // GetLoadedClasses creates JNI local refs; require a JNI environment
+    // before acquiring them so they can be released on every exit path.
+    JNIEnv* env = nullptr;
+    if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK || !env)
+        return false;
     jvmtiEnv* ti = nullptr;
     if (vm->GetEnv(reinterpret_cast<void**>(&ti), JVMTI_VERSION_1_0) != JNI_OK || !ti)
         return false;
@@ -119,7 +134,12 @@ bool install_tick_probe(JavaVM* vm) {
         }
         if (methods) ti->Deallocate(reinterpret_cast<unsigned char*>(methods));
     }
-    if (classes) ti->Deallocate(reinterpret_cast<unsigned char*>(classes));
+    if (classes) {
+        // JVMTI deallocates the array storage, not its JNI local references.
+        for (jint i = 0; i < count; ++i)
+            if (classes[i]) env->DeleteLocalRef(classes[i]);
+        ti->Deallocate(reinterpret_cast<unsigned char*>(classes));
+    }
     if (!tick) {
         std::fprintf(stderr, "[SlinkyWinkyAgent] runTick method not mapped; no hook installed\n");
         return false; // Do not guess obfuscated method IDs.
