@@ -121,6 +121,25 @@ def main():
         # source-world Forge reflection is ever treated as candidate parity.
         from original_189_source_fields_audit import audit_official_source_fields
         audit_official_source_fields(destination)
+        # R494: inspect original axu mouse/key and ave.s GUI invocation
+        # edges READ ONLY. This is a candidate inventory, not semantic
+        # or physical-input ownership certification.
+        original_gui_trace = subprocess.run(
+            [str(java), "-cp", str(audit) + os.pathsep + str(instrument),
+             "dev.slinkywinky.attach.R494VanillaGuiInputEdgeAudit",
+             str(destination.resolve())],
+            check=False, capture_output=True, text=True, timeout=60)
+        if (original_gui_trace.returncode != 0 or
+                original_gui_trace.stdout.count(
+                    "R494_OFFICIAL_GUI_INPUT_SITE_SCAN_COMPLETE ") != 1 or
+                "R494_VANILLA_GUI_DISPATCH_SYNTHETIC_NEGATIVES_PASS"
+                    not in original_gui_trace.stdout or
+                "R494_ORIGINAL_JAR_UNMODIFIED_NO_INPUT_HOOK"
+                    not in original_gui_trace.stdout):
+            raise RuntimeError("R494 original GUI invocation audit failed: " +
+                               original_gui_trace.stdout[-1800:] +
+                               original_gui_trace.stderr[-1800:])
+        print(original_gui_trace.stdout.rstrip(), flush=True)
         # R259: inspect actual SHA-1 and size-pinned Mojang 1.8.9
         # classfile descriptors and inheritance without class loading.
         import re
