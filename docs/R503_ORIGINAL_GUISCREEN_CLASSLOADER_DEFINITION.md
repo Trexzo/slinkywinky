@@ -39,3 +39,12 @@ client first. If that is green, R503's one-time class-definition
 mode can be tested independently. The next subsequent step is
 explicit bounded game-owner-thread GUI lifecycle + native
 painted-row request/ACK, not inferred from these offline checks.
+
+## R504.2 original LaunchClassLoader delegation
+
+R503/R504 now request the established first-party agent package
+classloader exclusion **explicitly** before checking that the
+game loader resolves the *identical* system-loaded callback bridge.
+The independent R502 passive-only mode remains unchanged and
+does not mutate loader configuration. No alternate loader,
+`Unsafe`, bypass fallback, or hidden auto-enable path is used.

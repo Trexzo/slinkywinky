@@ -132,9 +132,26 @@ public final class OriginalGuiLoadedClassPreflight implements Opcodes {
 
     /** Shares R502's full loaded-source admission with an opt-in R503 caller. */
     static Class<?> admitGui(Instrumentation instrumentation)throws Exception {
+        return admitGui(instrumentation,false);
+    }
+
+    /**
+     * R504.2: explicit DEFINITION/MOUNT modes may register the existing
+     * known first-party package delegation on LaunchClassLoader. The
+     * R502 passive-only mode MUST NEVER do this.
+     */
+    static Class<?> admitGui(Instrumentation instrumentation,
+                             boolean permitExplicitLoaderExclusion)
+            throws Exception {
         // This performs the same exact ave/bfk source/loaded-byte gates as
         // the pre-existing R73 standalone preflight, without installing hooks.
         final Class<?> renderer=RendererLivePreflight.admit(instrumentation);
+        if(permitExplicitLoaderExclusion) {
+            // The preexisting R75/R358 callback bridge uses this exact
+            // allowlisted LaunchWrapper package delegation. It changes
+            // loader policy, not game state, and is forbidden in R502.
+            InstrumentationProbe.verifyCallbackVisibility(renderer);
+        }
         Class<?> game=null,gui=null;
         for(Class<?> type:instrumentation.getAllLoadedClasses()){
             if("ave".equals(type.getName())){

@@ -106,7 +106,8 @@ public final class OriginalVanillaGuiSubclassInstaller {
 
     public static void run(java.lang.instrument.Instrumentation inst)
             throws Exception {
-        Class<?> originalGui=OriginalGuiLoadedClassPreflight.admitGui(inst);
+        Class<?> originalGui=
+            OriginalGuiLoadedClassPreflight.admitGui(inst,true);
         ClassLoader loader=originalGui.getClassLoader();
         Class<?> originalGame=Class.forName("ave",false,loader);
         Class<?> newScreen=defineAfterAdmission(originalGui,originalGame);

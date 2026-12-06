@@ -43,3 +43,19 @@ read-only mode is not on by default and has not been exercised in
 the user's original live client. The next acceptance is the actual
 loaded original classloader/bridge visibility receipt, followed by
 safe subclass definition and GUI ownership.
+
+## R504.2 classloader-policy separation
+
+The ordinary R502 passive mode still does not call
+`LaunchClassLoader.addClassLoaderExclusion` or change the loader.
+It may therefore refuse a game loader that cannot yet resolve
+the first-party callback bridge as the same system-agent Class.
+That refusal is a safe, truthful read-only result.
+
+Only explicitly selected R503/R504 modes pass
+`permitExplicitLoaderExclusion=true`, invoking the already-existing
+R75/R358 allowlisted `InstrumentationProbe.verifyCallbackVisibility`
+before the exact bridge Class identity check. These modes
+are **not passive** (R503 defines a class, R504 mounts a GUI).
+They require the exact loaded-original source admission, not
+an arbitrary LaunchClassLoader or reflective type match.

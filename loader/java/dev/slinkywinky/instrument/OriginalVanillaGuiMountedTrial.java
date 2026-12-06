@@ -214,7 +214,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
 
     public static void start(final Instrumentation inst)throws Exception {
         // This is a separate opt-in mode from R503's definition-only trial.
-        Class<?> originalGui=OriginalGuiLoadedClassPreflight.admitGui(inst);
+        Class<?> originalGui=
+            OriginalGuiLoadedClassPreflight.admitGui(inst,true);
         ClassLoader gameLoader=originalGui.getClassLoader();
         Class<?> game=Class.forName("ave",false,gameLoader);
         InstrumentationProbe.verifyCallbackVisibility(game);
