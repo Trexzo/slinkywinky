@@ -15,7 +15,7 @@ public final class OriginalVanillaScreenOwnerPort {
     private final Thread owner=Thread.currentThread();
     private final Class<?> gameType,screenType,admittedOwnedScreenType;
     private final Method singleton,display;
-    private final Field current,world,player;
+    private final Field current,world,player,guiWidth,guiHeight;
     private final Object game;
     private Object openedScreen;
     // R488: strong references exist only while this finite cleanup lease
@@ -26,10 +26,12 @@ public final class OriginalVanillaScreenOwnerPort {
 
     private OriginalVanillaScreenOwnerPort(Class<?> g,Class<?> s,
             Class<?> ownedScreenType,Method getter,Method open,
-            Field active,Field world,Field player,Object singletonGame) {
+            Field active,Field world,Field player,
+            Field guiWidth,Field guiHeight,Object singletonGame) {
         gameType=g;screenType=s;admittedOwnedScreenType=ownedScreenType;
         singleton=getter;display=open;
         current=active;this.world=world;this.player=player;
+        this.guiWidth=guiWidth;this.guiHeight=guiHeight;
         game=singletonGame;
     }
 
@@ -58,6 +60,10 @@ public final class OriginalVanillaScreenOwnerPort {
         final Field current=game.getField("m");
         final Field world=game.getField("f");
         final Field player=game.getField("h");
+        // R508: obfuscated original GuiScreen's scaled width/height.
+        // Reflection is still gated by the already-pinned loaded class.
+        final Field guiWidth=screen.getField("l");
+        final Field guiHeight=screen.getField("m");
         if(!Modifier.isPublic(getter.getModifiers()) ||
            !Modifier.isStatic(getter.getModifiers()) ||
            getter.getReturnType()!=game || getter.getParameterTypes().length!=0 ||
@@ -71,14 +77,22 @@ public final class OriginalVanillaScreenOwnerPort {
            !Modifier.isPublic(world.getModifiers()) ||
            !Modifier.isPublic(player.getModifiers()) ||
            Modifier.isStatic(world.getModifiers()) ||
-           Modifier.isStatic(player.getModifiers()))
+           Modifier.isStatic(player.getModifiers()) ||
+           guiWidth.getDeclaringClass()!=screen ||
+           guiHeight.getDeclaringClass()!=screen ||
+           guiWidth.getType()!=Integer.TYPE ||
+           guiHeight.getType()!=Integer.TYPE ||
+           !Modifier.isPublic(guiWidth.getModifiers()) ||
+           !Modifier.isPublic(guiHeight.getModifiers()) ||
+           Modifier.isStatic(guiWidth.getModifiers()) ||
+           Modifier.isStatic(guiHeight.getModifiers()))
             throw new IllegalArgumentException("Vanilla GuiScreen shape mismatch");
         final Object singletonGame=getter.invoke(null);
         if(singletonGame==null || singletonGame.getClass()!=game)
             throw new IllegalStateException("Vanilla singleton changed");
         return new OriginalVanillaScreenOwnerPort(
             game,screen,ownedScreenType,getter,open,
-            current,world,player,singletonGame);
+            current,world,player,guiWidth,guiHeight,singletonGame);
     }
 
     private boolean onOwner() {
@@ -165,6 +179,22 @@ public final class OriginalVanillaScreenOwnerPort {
     boolean actionSourceFor(Object candidate) {
         return candidate!=null && candidate==openedScreen &&
                actionSourceValid();
+    }
+
+    /**
+     * R508: actual source-scaled GUI dimensions, read only from the
+     * exact admitted GuiScreen on the original owning game thread.
+     * No framebuffer or GL context is inferred from this data.
+     */
+    int[] sourceGuiBounds(Object exactScreen) {
+        if(!actionSourceFor(exactScreen))return null;
+        try {
+            final int width=guiWidth.getInt(exactScreen);
+            final int height=guiHeight.getInt(exactScreen);
+            if(width<=0 || width>8192 || height<=0 || height>8192)
+                return null;
+            return new int[]{width,height};
+        }catch(Throwable failure){return null;}
     }
 
     boolean retired(){return retired;}

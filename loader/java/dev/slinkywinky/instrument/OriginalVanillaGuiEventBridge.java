@@ -1,7 +1,7 @@
 package dev.slinkywinky.instrument;
 
 /**
- * R492-R507: bounded, copy-only owner-thread callback receipt.
+ * R492-R508: bounded, copy-only owner-thread callback receipt.
  * R498 adds primitive mouse-coordinate candidate records. R505 observes
  * only the ESCAPE (LWJGL keyCode=1) close intent; no characters, key
  * codes, game objects or JNI calls leave the callback.
@@ -25,6 +25,7 @@ public final class OriginalVanillaGuiEventBridge {
         // This is NOT a native painted GL11 frame or framebuffer proof.
         long frameSequence,heldFrameSequence;
         int lastDrawX=-1,lastDrawY=-1;
+        int drawWidth,drawHeight,heldGuiWidth,heldGuiHeight;
         float lastDrawPartial=-1f;
         long nextCandidateId=1;
         Candidate pending;
@@ -39,12 +40,14 @@ public final class OriginalVanillaGuiEventBridge {
         final long id;
         final int startX,startY,endX,endY,button;
         final long pressFrameSequence,releaseFrameSequence;
+        final int guiWidth,guiHeight;
         Candidate(long id,int x,int y,int rx,int ry,int button,
-                  long pressedFrame,long releasedFrame){
+                  long pressedFrame,long releasedFrame,int width,int height){
             this.id=id;startX=x;startY=y;
             endX=rx;endY=ry;this.button=button;
             pressFrameSequence=pressedFrame;
             releaseFrameSequence=releasedFrame;
+            guiWidth=width;guiHeight=height;
         }
     }
 
@@ -53,7 +56,7 @@ public final class OriginalVanillaGuiEventBridge {
         final int candidateCycles,canceledCycles,lastButton;
         final int lastStartX,lastStartY,lastEndX,lastEndY;
         final long frameSequence;
-        final int lastDrawX,lastDrawY;
+        final int lastDrawX,lastDrawY,drawWidth,drawHeight;
         final float lastDrawPartial;
         Receipt(Session s) {
             draw=s.draw;mouse=s.mouse;mouseCandidateB=s.mouseCandidateB;
@@ -64,6 +67,7 @@ public final class OriginalVanillaGuiEventBridge {
             lastEndX=s.lastEndX;lastEndY=s.lastEndY;
             frameSequence=s.frameSequence;
             lastDrawX=s.lastDrawX;lastDrawY=s.lastDrawY;
+            drawWidth=s.drawWidth;drawHeight=s.drawHeight;
             lastDrawPartial=s.lastDrawPartial;
         }
     }
@@ -116,8 +120,11 @@ public final class OriginalVanillaGuiEventBridge {
             final Session session=SESSIONS.get();
             if(session==null || session!=before ||
                session.accepted!=count+1)return;
-            if(mouseX<0 || mouseX>MAX_GUI_COORD ||
+            final int[] dimensions=
+                session.source.sourceGuiBounds(exactScreen);
+            if(dimensions==null || mouseX<0 || mouseX>MAX_GUI_COORD ||
                mouseY<0 || mouseY>MAX_GUI_COORD ||
+               mouseX>=dimensions[0] || mouseY>=dimensions[1] ||
                Float.isNaN(partial) || Float.isInfinite(partial) ||
                partial<0f || partial>1f) {
                 // Invalid input geometry cannot reuse an old frame and
@@ -125,16 +132,30 @@ public final class OriginalVanillaGuiEventBridge {
                 session.frameSequence=0;
                 session.lastDrawX=session.lastDrawY=-1;
                 session.lastDrawPartial=-1f;
+                session.drawWidth=session.drawHeight=0;
                 session.pending=null;
                 session.heldButton=-1;
                 session.heldFrameSequence=0;
+                session.heldGuiWidth=session.heldGuiHeight=0;
                 return;
             }
             if(session.frameSequence==Long.MAX_VALUE) {
                 SESSIONS.remove();
                 return;
             }
+            if(session.drawWidth!=0 &&
+               (session.drawWidth!=dimensions[0] ||
+                session.drawHeight!=dimensions[1])) {
+                // Screen resize invalidates pending/held gestures even
+                // if the world, player and screen object stay identical.
+                session.pending=null;
+                session.heldButton=-1;
+                session.heldFrameSequence=0;
+                session.heldGuiWidth=session.heldGuiHeight=0;
+            }
             ++session.frameSequence;
+            session.drawWidth=dimensions[0];
+            session.drawHeight=dimensions[1];
             session.lastDrawX=mouseX;
             session.lastDrawY=mouseY;
             session.lastDrawPartial=partial;
@@ -162,6 +183,8 @@ public final class OriginalVanillaGuiEventBridge {
             final Session session=SESSIONS.get();
             if(session==null || session!=before ||
                session.accepted!=count+1)return;
+            final int[] dimensions=
+                session.source.sourceGuiBounds(exactScreen);
             if(kind==1) {
                 // A new physical/candidate interaction supersedes any
                 // unconsumed prior release before a native handoff.
@@ -169,15 +192,25 @@ public final class OriginalVanillaGuiEventBridge {
                 if(session.heldButton>=0)++session.cancels;
                 session.heldButton=-1;
                 session.heldFrameSequence=0;
-                if(button>=0 && button<=7 && x>=0 && y>=0) {
+                session.heldGuiWidth=session.heldGuiHeight=0;
+                if(button>=0 && button<=7 &&
+                   dimensions!=null && x>=0 && y>=0 &&
+                   x<dimensions[0] && y<dimensions[1]) {
                     session.heldButton=button;
                     session.heldX=x;
                     session.heldY=y;
                     session.heldFrameSequence=session.frameSequence;
+                    session.heldGuiWidth=dimensions[0];
+                    session.heldGuiHeight=dimensions[1];
                 }
             } else if(kind==3) {
                 if(session.heldButton>=0) {
-                    if(session.heldButton==button && x>=0 && y>=0) {
+                    if(session.heldButton==button &&
+                       dimensions!=null &&
+                       dimensions[0]==session.heldGuiWidth &&
+                       dimensions[1]==session.heldGuiHeight &&
+                       x>=0 && y>=0 && x<dimensions[0] &&
+                       y<dimensions[1]) {
                         ++session.cycles;
                         session.lastButton=button;
                         session.lastStartX=session.heldX;
@@ -193,7 +226,8 @@ public final class OriginalVanillaGuiEventBridge {
                         session.pending=new Candidate(
                             session.nextCandidateId++,
                             session.heldX,session.heldY,x,y,button,
-                            session.heldFrameSequence,session.frameSequence);
+                            session.heldFrameSequence,session.frameSequence,
+                            session.heldGuiWidth,session.heldGuiHeight);
                     } else {
                         ++session.cancels;
                         session.pending=null;
@@ -201,6 +235,7 @@ public final class OriginalVanillaGuiEventBridge {
                 } else session.pending=null;
                 session.heldButton=-1;
                 session.heldFrameSequence=0;
+                session.heldGuiWidth=session.heldGuiHeight=0;
             }
         }catch(Throwable ignored) {
             // Callback observer failures never suppress vanilla execution.
@@ -262,6 +297,7 @@ public final class OriginalVanillaGuiEventBridge {
             if(session.heldButton>=0) {
                 session.heldButton=-1;
                 session.heldFrameSequence=0;
+                session.heldGuiWidth=session.heldGuiHeight=0;
                 ++session.cancels;
             }
         }
@@ -304,7 +340,22 @@ public final class OriginalVanillaGuiEventBridge {
            candidate.pressFrameSequence==0 ||
            candidate.releaseFrameSequence==0 ||
            candidate.releaseFrameSequence<candidate.pressFrameSequence ||
-           candidate.releaseFrameSequence>session.frameSequence)
+           candidate.releaseFrameSequence>session.frameSequence ||
+           candidate.guiWidth!=session.drawWidth ||
+           candidate.guiHeight!=session.drawHeight)
+            return null;
+        final int[] dimensions=owner.sourceGuiBounds(exactScreen);
+        // Re-read the original fields on the owner tick. If a resize
+        // happened after mouse-up but before tick, deny the old click.
+        if(dimensions==null ||
+           dimensions[0]!=candidate.guiWidth ||
+           dimensions[1]!=candidate.guiHeight ||
+           candidate.startX<0 || candidate.startY<0 ||
+           candidate.endX<0 || candidate.endY<0 ||
+           candidate.startX>=dimensions[0] ||
+           candidate.endX>=dimensions[0] ||
+           candidate.startY>=dimensions[1] ||
+           candidate.endY>=dimensions[1])
             return null;
         return candidate;
     }

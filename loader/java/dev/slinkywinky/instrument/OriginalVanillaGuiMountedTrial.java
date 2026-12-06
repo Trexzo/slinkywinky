@@ -39,6 +39,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     // No menu hit-testing, JNI, dispatch queue or native module ownership.
     private static int ownerTickCandidates,lastTickButton=-1;
     private static long lastTickCandidateId,lastTickFrameSequence;
+    private static int lastTickGuiWidth,lastTickGuiHeight;
     private OriginalVanillaGuiMountedTrial(){}
 
     private static void finish(boolean successfullyClosed) {
@@ -147,6 +148,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 }
                 lastTickCandidateId=candidate.id;
                 lastTickFrameSequence=candidate.releaseFrameSequence;
+                lastTickGuiWidth=candidate.guiWidth;
+                lastTickGuiHeight=candidate.guiHeight;
                 lastTickButton=candidate.button;
                 ++ownerTickCandidates;
             }
@@ -328,6 +331,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                         " escapeClose="+earlyEscapeClosures+
                         " tickClickCandidates="+ownerTickCandidates+
                         " lastTickSourceDraw="+lastTickFrameSequence+
+                        " lastTickGui="+lastTickGuiWidth+"x"+lastTickGuiHeight+
                         " closedOnGameOwner="+closedOnOwner+
                         " bytecodeRestored="+bytecodeRestored+
                         " accepted="+done+
@@ -364,6 +368,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     static int fixtureTickCandidates(){return ownerTickCandidates;}
     static long fixtureLastTickCandidateId(){return lastTickCandidateId;}
     static long fixtureLastTickFrame(){return lastTickFrameSequence;}
+    static int fixtureLastTickGuiWidth(){return lastTickGuiWidth;}
+    static int fixtureLastTickGuiHeight(){return lastTickGuiHeight;}
     static int fixtureLastTickButton(){return lastTickButton;}
     static OriginalVanillaScreenOwnerPort fixtureOwner(){return port;}
 }

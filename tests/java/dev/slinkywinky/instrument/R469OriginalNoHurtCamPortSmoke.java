@@ -132,7 +132,25 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
             (originalAbstractBase?ACC_ABSTRACT:0),"axu",null,
             "java/lang/Object",null);
         writer.visitField(ACC_PUBLIC,"r492OriginalCalls","I",null,null).visitEnd();
-        constructor(writer,"java/lang/Object");
+        // R508: exact original-name GuiScreen scaled width/height fields.
+        // Fixture-only initialization stands in for vanilla GUI layout.
+        writer.visitField(ACC_PUBLIC,"l","I",null,null).visitEnd();
+        writer.visitField(ACC_PUBLIC,"m","I",null,null).visitEnd();
+        MethodVisitor init=writer.visitMethod(
+            ACC_PUBLIC,"<init>","()V",null,null);
+        init.visitCode();
+        init.visitVarInsn(ALOAD,0);
+        init.visitMethodInsn(INVOKESPECIAL,"java/lang/Object",
+            "<init>","()V",false);
+        init.visitVarInsn(ALOAD,0);
+        init.visitIntInsn(SIPUSH,854);
+        init.visitFieldInsn(PUTFIELD,"axu","l","I");
+        init.visitVarInsn(ALOAD,0);
+        init.visitIntInsn(SIPUSH,480);
+        init.visitFieldInsn(PUTFIELD,"axu","m","I");
+        init.visitInsn(RETURN);
+        init.visitMaxs(2,1);
+        init.visitEnd();
         for(String[] entry:new String[][]{
             {"a","(IIF)V"},{"b","(III)V"},{"c","(CI)V"},
             {"a","(III)V"},{"a","(CI)V"}}) {
