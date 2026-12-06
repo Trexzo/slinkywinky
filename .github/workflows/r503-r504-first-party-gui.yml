@@ -33,8 +33,8 @@ jobs:
         run: cmake -S . -B build-r504 -A x64 -DSLINKYWINKY_BUILD_ATTACH=ON -DSLINKYWINKY_BUILD_JNI=ON
       - name: Build original-first-party GUI agent and Java8 fixtures
         run: cmake --build build-r504 --config Release --target slinkywinky_loader --parallel
-      - name: R502-R504 owner-loaded GuiScreen fixture-only acceptance
-        run: ctest --test-dir build-r504 -C Release --output-on-failure -R "^r50[2345]_java8_original_gui"
+      - name: R502-R506 owner-loaded GuiScreen fixture-only acceptance
+        run: ctest --test-dir build-r504 -C Release --output-on-failure -R "^r50[23456]_java8_original_gui"
       - name: Verify test configuration never supplies original client sources
         shell: pwsh
         run: |
