@@ -646,6 +646,25 @@ public final class InstrumentationProbe {
     }
 
     public static void agentmain(String options, Instrumentation instrumentation) {
+        // R510: separately opted-in, finite original GUI GL11 paint.
+        // No real module toggle or input interception.
+        final String originalGl11Prefix=
+            "minecraft-original-guiscreen-gl11-r510|";
+        if(options!=null && options.startsWith(originalGl11Prefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalGl11Prefix.length()),true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R510 source transformer cleanup unconfirmed",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R510 original GUI GL11 bounded paint refused",failure);
+            }
+            return;
+        }
         // R509: a separate, explicit WGL-only read audit of original
         // first-party GuiScreen callbacks. The original source SHA+ABI
         // gate and R504 restoration requirements are unchanged.
