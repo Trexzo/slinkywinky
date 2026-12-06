@@ -2016,6 +2016,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R507OriginalGuiDrawFrameBoundarySmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R508OriginalGuiDimensionsOwnerSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R509OriginalGuiWglFrameSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R510OriginalGuiGl11PaintSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R470OriginalNoHurtCamRenderTransactionSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R474OriginalRendererWeaveSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R476OriginalRenderCanarySmoke.java"
@@ -2233,6 +2234,26 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_render_audit.jar;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
           dev.slinkywinky.attach.R494VanillaGuiInputEdgeAudit)
       set_tests_properties(r494_java8_gui_dispatch_source_negative_controls
+        PROPERTIES TIMEOUT 30)
+      # R510: source-owned GL11 preview paint: fake painter in Java 8
+      # tests, actual R91 native GL11 function remains in C++ WGL CI.
+      add_test(NAME r510_java8_original_gui_gl11_paint
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R510OriginalGuiGl11PaintSmoke)
+      set_tests_properties(r510_java8_original_gui_gl11_paint
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r510_java8_original_gui_gl11_failure
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R510OriginalGuiGl11PaintSmoke failure)
+      set_tests_properties(r510_java8_original_gui_gl11_failure
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r510_java8_original_gui_gl11_context
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R510OriginalGuiGl11PaintSmoke context)
+      set_tests_properties(r510_java8_original_gui_gl11_context
         PROPERTIES TIMEOUT 30)
       # R509: opt-in original GuiScreen callback + passive WGL surface
       # matching; JNI stays off in fixture-only tests.
