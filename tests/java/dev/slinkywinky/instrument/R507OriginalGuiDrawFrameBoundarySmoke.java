@@ -111,7 +111,8 @@ public final class R507OriginalGuiDrawFrameBoundarySmoke {
 
         // Later vanilla GUI wins; neither observer nor client tick may
         // overwrite that successor or keep the old frame lease alive.
-        final Object newer=original.newInstance();
+        // Mojang axu is abstract; use a different concrete screen object.
+        final Object newer=gui.newInstance();
         f.gui.set(f.game,newer);
         OriginalVanillaGuiMountedTrial.onOriginalTick();
         require(OriginalVanillaGuiMountedTrial.fixtureClosed() &&
