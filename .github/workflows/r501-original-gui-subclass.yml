@@ -35,6 +35,19 @@ jobs:
               with zipfile.ZipFile(destination, "r") as source:
                   audit_original_gui_screen_open(source.read)
                   audit_pinned_gui_candidate_names(source.read)
+                  from original_189_source_fields_audit import class_members
+                  import hashlib
+                  raw = source.read("axu.class")
+                  name, fields, methods, flags = class_members(
+                      raw, include_class_flags=True)
+                  print("R501_AXU_SOURCE_CLASS_MODIFIERS "
+                        "flags=" + str(flags) +
+                        " ctor=" + repr([(k,v[0],v[1]) for k,v in methods.items()
+                                        if k[0] == "<init>"]) +
+                        " abstractMembers=" + repr([(k,v[0]) for k,v in methods.items()
+                                                     if v[0] & 0x0400]) +
+                        " sha256=" + hashlib.sha256(raw).hexdigest(),
+                        flush=True)
                   abi = audit_original_gui_subclass_abi(source.read)
               print("R501_ORIGINAL_189_GUISCREEN_SUBCLASS_ABI_PASS "
                     "owner=axu ctor=()V callbacks=4 classFlags=" +
