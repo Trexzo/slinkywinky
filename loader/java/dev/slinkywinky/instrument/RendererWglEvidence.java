@@ -22,6 +22,11 @@ public final class RendererWglEvidence {
         long context,long dc,int width,int height);
     private static native boolean nativeDrawReadOnlyOverlay(
         long context,long dc,int width,int height);
+    // R510 reuses the already-tested R91 bounded GL11 overlay.
+    static boolean paintOriginalGuiBoundedOverlay(
+            long context,long dc,int width,int height) {
+        return nativeDrawReadOnlyOverlay(context,dc,width,height);
+    }
     private static native boolean nativeDrawCompactOverlay(
         long context,long dc,int width,int height);
     private static native boolean nativeOpenManualVisibility();

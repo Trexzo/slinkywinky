@@ -42,7 +42,9 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     private static int lastTickGuiWidth,lastTickGuiHeight;
     private static OriginalVanillaGuiWglFrameEvidence.SnapshotReader
         wglReader;
+    private static OriginalVanillaGuiWglFrameEvidence.Painter gl11Painter;
     private static int wglMatchedClicks,wglRefusedClicks;
+    private static int gl11MatchedClicks,gl11RefusedClicks;
     private OriginalVanillaGuiMountedTrial(){}
 
     private static void finish(boolean successfullyClosed) {
@@ -99,13 +101,15 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 }
                 if(wglReader!=null &&
                    !OriginalVanillaGuiWglFrameEvidence.begin(
-                        port,ownedScreen,wglReader)) {
+                        port,ownedScreen,wglReader,gl11Painter)) {
                     refused=true;
                     finish(port.closeOwned() && port.retired());
                     return;
                 }
                 System.out.println("R504_ORIGINAL_GAME_OWNER_GUI_MOUNTED "+
-                    "gameThread=1 sameLoader=1 customScreen=r503 native=off");
+                    "gameThread=1 sameLoader=1 customScreen=r503"+
+                    " gl11Preview="+(gl11Painter!=null)+
+                    " nativeModuleRequests=0");
                 return;
             }
             ++openTicks;
@@ -162,13 +166,20 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 lastTickGuiHeight=candidate.guiHeight;
                 lastTickButton=candidate.button;
                 ++ownerTickCandidates;
-                // R509: passive physical-surface correlation only.
-                // Neither outcome can request/ACK a module or draw GL.
+                // R510: real paint matched only as a diagnostic.
+                // No menu hit-testing, gameplay actions or module ACK.
                 if(wglReader!=null) {
-                    if(OriginalVanillaGuiWglFrameEvidence.matchesCandidate(
-                           port,ownedScreen,candidate))
-                        ++wglMatchedClicks;
+                    final boolean matched=gl11Painter==null?
+                        OriginalVanillaGuiWglFrameEvidence.matchesCandidate(
+                            port,ownedScreen,candidate):
+                        OriginalVanillaGuiWglFrameEvidence.matchesPaintedCandidate(
+                            port,ownedScreen,candidate);
+                    if(matched)++wglMatchedClicks;
                     else ++wglRefusedClicks;
+                    if(gl11Painter!=null) {
+                        if(matched)++gl11MatchedClicks;
+                        else ++gl11RefusedClicks;
+                    }
                 }
             }
         } catch(Throwable failure) {
@@ -272,13 +283,18 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     }
 
     public static void start(final Instrumentation inst)throws Exception {
-        start(inst,null);
+        start(inst,null,false);
     }
 
     static void start(final Instrumentation inst,
                       String nativeWglDll)throws Exception {
-        // R509 is an independent opt-in passive WGL mode; R504 without
-        // a native DLL keeps its earlier zero-JNI behavior.
+        start(inst,nativeWglDll,false);
+    }
+
+    static void start(final Instrumentation inst,
+                      String nativeWglDll,boolean paintGl11)throws Exception {
+        // R509 is a passive WGL mode; R510 independently opts in to
+        // bounded GL11 drawing. R504 remains JNI-free.
         Class<?> originalGui=
             OriginalGuiLoadedClassPreflight.admitGui(inst,true);
         ClassLoader gameLoader=originalGui.getClassLoader();
@@ -289,12 +305,19 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 originalGui,game);
         if(!inst.isModifiableClass(game))
             throw new IllegalStateException("R504 original tick not modifiable");
+        if(paintGl11 && nativeWglDll==null)
+            throw new IllegalArgumentException("R510 exact GL11 DLL missing");
         if(nativeWglDll!=null) {
             if(nativeWglDll.isEmpty())
-                throw new IllegalArgumentException("R509 exact WGL DLL missing");
+                throw new IllegalArgumentException("R509/R510 WGL DLL missing");
             wglReader=OriginalVanillaGuiWglFrameEvidence.nativeReader(
                 nativeWglDll);
-        } else wglReader=null;
+            gl11Painter=paintGl11?
+                OriginalVanillaGuiWglFrameEvidence.nativePainter():null;
+        } else {
+            wglReader=null;
+            gl11Painter=null;
+        }
         admittedGame=game;
         admittedScreen=firstParty;
         final AtomicInteger transformed=new AtomicInteger();
@@ -364,6 +387,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                         " lastTickGui="+lastTickGuiWidth+"x"+lastTickGuiHeight+
                         " wglMatched="+wglMatchedClicks+
                         " wglRefused="+wglRefusedClicks+
+                        " gl11Matched="+gl11MatchedClicks+
+                        " gl11Refused="+gl11RefusedClicks+
                         " closedOnGameOwner="+closedOnOwner+
                         " bytecodeRestored="+bytecodeRestored+
                         " accepted="+done+
@@ -391,7 +416,13 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     }
     static void fixtureBegin(Class<?> game,Class<?> screen,
             OriginalVanillaGuiWglFrameEvidence.SnapshotReader reader) {
+        fixtureBegin(game,screen,reader,null);
+    }
+    static void fixtureBegin(Class<?> game,Class<?> screen,
+            OriginalVanillaGuiWglFrameEvidence.SnapshotReader reader,
+            OriginalVanillaGuiWglFrameEvidence.Painter painter) {
         wglReader=reader;
+        gl11Painter=painter;
         if(active || started)throw new IllegalStateException(
             "R504 fixture already active");
         admittedGame=game;
@@ -409,6 +440,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     static int fixtureLastTickGuiHeight(){return lastTickGuiHeight;}
     static int fixtureWglMatchedClicks(){return wglMatchedClicks;}
     static int fixtureWglRefusedClicks(){return wglRefusedClicks;}
+    static int fixtureGl11MatchedClicks(){return gl11MatchedClicks;}
+    static int fixtureGl11RefusedClicks(){return gl11RefusedClicks;}
     static int fixtureLastTickButton(){return lastTickButton;}
     static OriginalVanillaScreenOwnerPort fixtureOwner(){return port;}
 }

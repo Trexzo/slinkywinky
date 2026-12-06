@@ -12,21 +12,28 @@ final class OriginalVanillaGuiWglFrameEvidence {
     interface SnapshotReader {
         long[] read();
     }
+    /** R510: existing bounded GL11 menu draw receipt, never gameplay. */
+    interface Painter {
+        boolean paint(long context,long dc,int fbWidth,int fbHeight);
+    }
 
     private static final class Lease {
         final OriginalVanillaScreenOwnerPort owner;
         final Object screen;
         final Thread thread=Thread.currentThread();
         final SnapshotReader reader;
+        final Painter painter; // Null in every passive R509 session.
         long context,dc;
         int fbWidth,fbHeight;
-        long frameSequence,consumedCandidateId;
+        long frameSequence,consumedCandidateId,paintedFrameSequence;
         int guiWidth,guiHeight;
         int acceptedDraws,acceptedClicks,rejectedClicks;
+        int paintedDraws,refusedPaints;
         boolean poisoned;
         Lease(OriginalVanillaScreenOwnerPort owner,Object screen,
-              SnapshotReader reader) {
-            this.owner=owner;this.screen=screen;this.reader=reader;
+              SnapshotReader reader,Painter painter) {
+            this.owner=owner;this.screen=screen;
+            this.reader=reader;this.painter=painter;
         }
     }
 
@@ -44,18 +51,36 @@ final class OriginalVanillaGuiWglFrameEvidence {
         };
     }
 
+    static Painter nativePainter() {
+        // Reuse R91's context-pinned, GL-state restoring native draw.
+        return new Painter() {
+            @Override public boolean paint(long context,long dc,
+                                           int fbWidth,int fbHeight) {
+                return RendererWglEvidence.paintOriginalGuiBoundedOverlay(
+                    context,dc,fbWidth,fbHeight);
+            }
+        };
+    }
+
     static boolean begin(OriginalVanillaScreenOwnerPort owner,
                          Object exactScreen,SnapshotReader reader) {
+        return begin(owner,exactScreen,reader,null);
+    }
+
+    static boolean begin(OriginalVanillaScreenOwnerPort owner,
+                         Object exactScreen,SnapshotReader reader,
+                         Painter painter) {
         if(reader==null || owner==null || exactScreen==null ||
            LEASE.get()!=null || !owner.actionSourceFor(exactScreen))
             return false;
-        LEASE.set(new Lease(owner,exactScreen,reader));
+        LEASE.set(new Lease(owner,exactScreen,reader,painter));
         return true;
     }
 
     private static void poison(Lease s) {
         s.poisoned=true;
         s.frameSequence=0;
+        s.paintedFrameSequence=0;
         s.guiWidth=s.guiHeight=0;
     }
 
@@ -100,6 +125,18 @@ final class OriginalVanillaGuiWglFrameEvidence {
             s.frameSequence=frameSequence;
             s.guiWidth=guiWidth;s.guiHeight=guiHeight;
             ++s.acceptedDraws;
+            if(s.painter!=null) {
+                // Source-owned draw, valid WGL/viewport; native renderer
+                // verifies its own state restoration before acknowledging.
+                if(!s.painter.paint(s.context,s.dc,
+                                    s.fbWidth,s.fbHeight)) {
+                    ++s.refusedPaints;
+                    poison(s);
+                    return;
+                }
+                s.paintedFrameSequence=frameSequence;
+                ++s.paintedDraws;
+            }
         }catch(Throwable ignored) {
             // JNI or GL failures must never disrupt vanilla render.
             poison(s);
@@ -146,6 +183,28 @@ final class OriginalVanillaGuiWglFrameEvidence {
         return true;
     }
 
+    /** A painted-frame match is observation only, NEVER a native ACK. */
+    static boolean matchesPaintedCandidate(
+            OriginalVanillaScreenOwnerPort owner,Object exactScreen,
+            OriginalVanillaGuiEventBridge.Candidate candidate) {
+        final Lease s=LEASE.get();
+        if(s==null || s.painter==null || s.poisoned ||
+           s.paintedFrameSequence==0 ||
+           s.paintedFrameSequence!=s.frameSequence) {
+            if(s!=null)++s.rejectedClicks;
+            return false;
+        }
+        return matchesCandidate(owner,exactScreen,candidate);
+    }
+
+    static int fixturePaintedDraws(OriginalVanillaScreenOwnerPort owner) {
+        final Lease s=LEASE.get();
+        return s!=null && s.owner==owner?s.paintedDraws:0;
+    }
+    static int fixturePaintFailures(OriginalVanillaScreenOwnerPort owner) {
+        final Lease s=LEASE.get();
+        return s!=null && s.owner==owner?s.refusedPaints:0;
+    }
     static int fixtureDraws(OriginalVanillaScreenOwnerPort owner) {
         final Lease s=LEASE.get();
         return s!=null && s.owner==owner?s.acceptedDraws:0;
