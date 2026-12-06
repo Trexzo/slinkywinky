@@ -24,12 +24,12 @@ public final class R503OriginalGuiDefinitionSmoke {
         require(OriginalVanillaGuiSubclassInstaller
                     .defineAfterAdmission(axu,f.gameClass)==created,
                 "Second opt-in stage did not reuse exact r503 class");
-        R469OriginalNoHurtCamPortSmoke.Fixture foreign=
+        R469OriginalNoHurtCamPortSmoke.Fixture otherGame=
             new R469OriginalNoHurtCamPortSmoke.Fixture(false,false,true);
         boolean denied=false;
         try {
             OriginalVanillaGuiSubclassInstaller.defineAfterAdmission(
-                Class.forName("axu",true,foreign.loader),foreign.gameClass);
+                Class.forName("axu",true,otherGame.loader),otherGame.gameClass);
         } catch(IllegalStateException expected){denied=true;}
         require(denied,"Different game loader reused another JVM's GUI");
 

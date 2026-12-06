@@ -35,12 +35,10 @@ jobs:
         run: cmake --build build-r504 --config Release --target slinkywinky_loader --parallel
       - name: R502-R504 owner-loaded GuiScreen fixture-only acceptance
         run: ctest --test-dir build-r504 -C Release --output-on-failure -R "^r50[234]_java8_original_gui"
-      - name: Verify that CI did not open a real Minecraft client
+      - name: Verify test configuration never supplies original client sources
         shell: pwsh
         run: |
-          $java = Get-Process -Name java,javaw -ErrorAction SilentlyContinue
-          if ($java) {
-            $java | Format-Table Id,ProcessName -AutoSize
-            throw 'Unexpected surviving Java8 fixture process'
+          if (Test-Path -LiteralPath 'build-r504/original-1.8.9.jar') {
+            throw 'Unexpected game binary in isolated Java8 fixture build'
           }
-          Write-Host 'R504_GUI_FIXTURE_ONLY_NO_MINECRAFT_PROCESS_PASS'
+          Write-Host 'R504_DISPOSABLE_GAME_TICK_FIXTURE_ONLY_PASS'

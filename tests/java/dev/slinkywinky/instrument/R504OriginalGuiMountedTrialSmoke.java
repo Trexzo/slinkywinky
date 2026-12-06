@@ -32,12 +32,29 @@ public final class R504OriginalGuiMountedTrialSmoke implements Opcodes {
         w.visitEnd();
         return w.toByteArray();
     }
+    private static final class DisposableTickLoader extends ClassLoader {
+        DisposableTickLoader(){super(R504OriginalGuiMountedTrialSmoke.class
+            .getClassLoader());}
+        Class<?> define(byte[] bytes) {
+            return defineClass("r504Game",bytes,0,bytes.length);
+        }
+    }
     public static void main(String[] args)throws Exception {
         require(args.length==0,"No live Minecraft/JAR/native context");
         byte[] base=ownedTickFixture();
         byte[] weaved=OriginalVanillaGuiMountedTrial.fixtureWeave(base);
         require(weaved.length>base.length,
                 "Owner tick callback weave not inserted");
+        boolean duplicateDenied=false;
+        try {OriginalVanillaGuiMountedTrial.fixtureWeave(weaved);}
+        catch(IllegalArgumentException alreadyInstrumented){
+            duplicateDenied=true;
+        }
+        require(duplicateDenied,
+                "Already-woven source could be hooked a second time");
+        Class<?> realTickType=new DisposableTickLoader().define(weaved);
+        Object realTick=realTickType.newInstance();
+        Method executeTick=realTickType.getMethod("tick");
 
         R469OriginalNoHurtCamPortSmoke.Fixture f=
             new R469OriginalNoHurtCamPortSmoke.Fixture(false,false,true);
@@ -45,7 +62,9 @@ public final class R504OriginalGuiMountedTrialSmoke implements Opcodes {
         Class<?> type=OriginalVanillaGuiSubclassInstaller
             .defineAfterAdmission(gui,f.gameClass);
         OriginalVanillaGuiMountedTrial.fixtureBegin(f.gameClass,type);
-        OriginalVanillaGuiMountedTrial.onOriginalTick();
+        // Execute the ACTUAL ASM-injected method, not the Java callback
+        // directly, to prove the test crosses the virtual game-tick ABI.
+        executeTick.invoke(realTick);
         require(OriginalVanillaGuiMountedTrial.fixtureOpened() &&
                 f.gui.get(f.game)!=null &&
                 f.gui.get(f.game).getClass()==type,
@@ -59,7 +78,7 @@ public final class R504OriginalGuiMountedTrialSmoke implements Opcodes {
         press.invoke(opened,8,10,0);
         release.invoke(opened,8,10,0);
         for(int i=0;i<6;i++)
-            OriginalVanillaGuiMountedTrial.onOriginalTick();
+            executeTick.invoke(realTick);
         require(OriginalVanillaGuiMountedTrial.fixtureClosed() &&
                 f.gui.get(f.game)!=opened &&
                 OriginalVanillaGuiMountedTrial.fixtureInputEvents()==2 &&
@@ -67,6 +86,7 @@ public final class R504OriginalGuiMountedTrialSmoke implements Opcodes {
                 "Game owner failed to close screen and retire callbacks");
         System.out.println("R504_ORIGINAL_GUI_OWNER_FINITE_TRIAL_JAVA8_PASS "+
             "firstPartyOpened=1 ownerTicks=6 restoredScreen=1 "+
-            "sourceInputCallbacks=2 nativeRequests=0 attach=notPerformed");
+            "sourceInputCallbacks=2 actualWovenTick=1 duplicateWeave=denied "+
+            "nativeRequests=0 attach=notPerformed");
     }
 }
