@@ -34,7 +34,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     private static OriginalVanillaScreenOwnerPort port;
     private static Object ownedScreen;
     private static int ticks,openTicks;
-    private static int callbackEvents;
+    private static int callbackEvents,earlyEscapeClosures;
     private OriginalVanillaGuiMountedTrial(){}
 
     private static void finish(boolean successfullyClosed) {
@@ -104,6 +104,19 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 // replace it, and treat our own input lease as retired.
                 port.closeOwned();
                 finish(port.retired());
+                return;
+            }
+            // ESC has priority over the 6-tick expiry, but still only
+            // on the source-admitted original Minecraft owner thread.
+            // If vanilla super already replaced the screen, the
+            // !ownsScreen() branch above preserves its successor.
+            if(OriginalVanillaGuiEventBridge.consumeEscape(
+                    port,ownedScreen)) {
+                final OriginalVanillaGuiEventBridge.Receipt receipt=
+                    OriginalVanillaGuiEventBridge.snapshot();
+                if(receipt!=null)callbackEvents=receipt.accepted;
+                ++earlyEscapeClosures;
+                finish(port.closeOwned() && port.retired());
                 return;
             }
             if(!port.actionSourceValid() || openTicks>=OPEN_TICKS) {
@@ -287,6 +300,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                         "R504_ORIGINAL_189_GUI_OWNER_LIFECYCLE "+
                         "opened="+started+" ticks="+ticks+
                         " callbacks="+callbackEvents+
+                        " escapeClose="+earlyEscapeClosures+
                         " closedOnGameOwner="+closedOnOwner+
                         " bytecodeRestored="+bytecodeRestored+
                         " accepted="+done+
@@ -319,4 +333,6 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     static boolean fixtureClosed(){return closedOnOwner;}
     static boolean fixtureOpened(){return started;}
     static int fixtureInputEvents(){return callbackEvents;}
+    static int fixtureEscapeClosures(){return earlyEscapeClosures;}
+    static OriginalVanillaScreenOwnerPort fixtureOwner(){return port;}
 }

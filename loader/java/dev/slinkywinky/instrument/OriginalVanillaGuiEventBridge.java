@@ -1,9 +1,10 @@
 package dev.slinkywinky.instrument;
 
 /**
- * R492-R499: bounded, copy-only owner-thread callback receipt.
- * R498 adds primitive mouse-coordinate candidate records. No characters,
- * key codes, game objects or JNI calls leave the callback.
+ * R492-R505: bounded, copy-only owner-thread callback receipt.
+ * R498 adds primitive mouse-coordinate candidate records. R505 observes
+ * only the ESCAPE (LWJGL keyCode=1) close intent; no characters, key
+ * codes, game objects or JNI calls leave the callback.
  * ThreadLocal means a foreign thread cannot submit to the owner's session.
  * The generated subclass calls vanilla super first; never suppresses input.
  *
@@ -21,6 +22,7 @@ public final class OriginalVanillaGuiEventBridge {
         int lastStartX,lastStartY,lastEndX,lastEndY;
         long nextCandidateId=1;
         Candidate pending;
+        boolean escapePending;
         Session(OriginalVanillaScreenOwnerPort source){this.source=source;}
     }
     /**
@@ -139,6 +141,50 @@ public final class OriginalVanillaGuiEventBridge {
         }catch(Throwable ignored) {
             // Callback observer failures never suppress vanilla execution.
         }
+    }
+
+    /**
+     * R505: the original a(CI)V virtual callback runs vanilla super FIRST.
+     * Only LWJGL KEY_ESCAPE=1 can create a one-shot CLOSE intent on the
+     * SAME source-authenticated Java client thread. This is not a key
+     * interception, a native module action, or a request to change focus.
+     */
+    public static void observedKey(Object exactScreen,int kind,
+                                   char typed,int keyCode) {
+        try {
+            if(kind!=2)return;
+            final Session before=SESSIONS.get();
+            if(before==null)return;
+            final int count=before.accepted;
+            observed(exactScreen,2);
+            final Session session=SESSIONS.get();
+            if(session==null || session!=before ||
+               session.accepted!=count+1)return;
+            if(keyCode==1) {
+                cancelHeld(session.source);
+                session.escapePending=true;
+            }
+        } catch(Throwable ignored) {
+            // The input owner must always preserve original vanilla dispatch.
+        }
+    }
+
+    /**
+     * Only the admitted tick thread may consume the GUI's one-shot Escape.
+     * A stale world, new player, or successor vanilla screen revokes the
+     * entire lease rather than authorizing a GUI close.
+     */
+    static boolean consumeEscape(OriginalVanillaScreenOwnerPort owner,
+                                 Object exactScreen) {
+        final Session session=SESSIONS.get();
+        if(session==null || session.source!=owner)return false;
+        if(!owner.actionSourceFor(exactScreen)){
+            SESSIONS.remove();
+            return false;
+        }
+        final boolean close=session.escapePending;
+        session.escapePending=false;
+        return close;
     }
 
     /**
