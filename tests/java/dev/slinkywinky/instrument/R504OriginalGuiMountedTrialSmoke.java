@@ -57,7 +57,7 @@ public final class R504OriginalGuiMountedTrialSmoke implements Opcodes {
         Method executeTick=realTickType.getMethod("tick");
 
         R469OriginalNoHurtCamPortSmoke.Fixture f=
-            new R469OriginalNoHurtCamPortSmoke.Fixture(false,false,true);
+            new R469OriginalNoHurtCamPortSmoke.Fixture(false,false,true,true);
         Class<?> gui=Class.forName("axu",true,f.loader);
         Class<?> type=OriginalVanillaGuiSubclassInstaller
             .defineAfterAdmission(gui,f.gameClass);

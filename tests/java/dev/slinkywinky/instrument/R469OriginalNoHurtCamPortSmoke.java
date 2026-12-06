@@ -123,9 +123,13 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
     // R492: disposable original-name GuiScreen with three real virtual
     // callbacks. Each increments a field so the subclass must invoke the
     // original super method for our test to pass.
-    private static byte[] guiScreen() {
+    private static byte[] guiScreen(boolean originalAbstractBase) {
         ClassWriter writer=new ClassWriter(0);
-        writer.visit(V1_8,ACC_PUBLIC|ACC_SUPER,"axu",null,
+        // R504.5: Mojang 1.8.9 axu is public ABSTRACT (0x0421),
+        // with zero abstract methods. Retain the old concrete shape for
+        // earlier R469-R499 fixtures that instantiate vanilla axu.
+        writer.visit(V1_8,ACC_PUBLIC|ACC_SUPER|
+            (originalAbstractBase?ACC_ABSTRACT:0),"axu",null,
             "java/lang/Object",null);
         writer.visitField(ACC_PUBLIC,"r492OriginalCalls","I",null,null).visitEnd();
         constructor(writer,"java/lang/Object");
@@ -221,12 +225,17 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         return writer.toByteArray();
     }
     private static IsolatedSource source(boolean wrongType,boolean omit,
-                                         boolean r474Weave){
+                                         boolean r474Weave) {
+        return source(wrongType,omit,r474Weave,false);
+    }
+    private static IsolatedSource source(boolean wrongType,boolean omit,
+                                         boolean r474Weave,
+                                         boolean originalAbstractBase){
         Map<String,byte[]> bytes=new HashMap<String,byte[]>();
         bytes.put("pk",simple("pk","java/lang/Object"));
         bytes.put("pr",living(wrongType,omit));
         bytes.put("bew",simple("bew","pr"));
-        bytes.put("axu",guiScreen());
+        bytes.put("axu",guiScreen(originalAbstractBase));
         bytes.put("r492",OriginalVanillaGui189SubclassFactory.emit(
             "r492","a","b","c"));
         bytes.put("r493",OriginalVanillaGui189SubclassFactory.emitPinnedCandidateFixture());
@@ -247,7 +256,13 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
             this(wrongType,omit,false);
         }
         Fixture(boolean wrongType,boolean omit,boolean r474Weave)throws Exception{
-            loader=source(wrongType,omit,r474Weave);
+            this(wrongType,omit,r474Weave,false);
+        }
+        // R504.5 only: source-shaped ACTUAL Mojang public abstract axu.
+        // Old tests intentionally retain their concrete fallback axu.
+        Fixture(boolean wrongType,boolean omit,boolean r474Weave,
+                boolean originalAbstractBase)throws Exception{
+            loader=source(wrongType,omit,r474Weave,originalAbstractBase);
             gameClass=Class.forName("ave",true,loader);
             Class<?> playerType=Class.forName("bew",true,loader);
             game=gameClass.newInstance();

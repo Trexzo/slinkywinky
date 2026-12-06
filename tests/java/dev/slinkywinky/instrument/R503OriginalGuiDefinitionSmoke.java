@@ -11,7 +11,7 @@ public final class R503OriginalGuiDefinitionSmoke {
     public static void main(String[] args)throws Exception {
         require(args.length==0,"No live Minecraft process or game JAR");
         R469OriginalNoHurtCamPortSmoke.Fixture f=
-            new R469OriginalNoHurtCamPortSmoke.Fixture(false,false,true);
+            new R469OriginalNoHurtCamPortSmoke.Fixture(false,false,true,true);
         final Class<?> axu=Class.forName("axu",true,f.loader);
         final Class<?> created=
             OriginalVanillaGuiSubclassInstaller.defineAfterAdmission(
@@ -25,7 +25,7 @@ public final class R503OriginalGuiDefinitionSmoke {
                     .defineAfterAdmission(axu,f.gameClass)==created,
                 "Second opt-in stage did not reuse exact r503 class");
         R469OriginalNoHurtCamPortSmoke.Fixture otherGame=
-            new R469OriginalNoHurtCamPortSmoke.Fixture(false,false,true);
+            new R469OriginalNoHurtCamPortSmoke.Fixture(false,false,true,true);
         boolean denied=false;
         try {
             OriginalVanillaGuiSubclassInstaller.defineAfterAdmission(
