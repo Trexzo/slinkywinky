@@ -7,6 +7,7 @@ from original_189_source_fields_audit import (
     audit_original_active_manager, audit_original_combat_packets,
     audit_original_gui_screen_open, describe_original_gui_input_methods,
     audit_pinned_gui_candidate_names,
+    audit_original_gui_subclass_abi,
     class_fields
 )
 
@@ -15,7 +16,8 @@ def u2(n):
     return struct.pack(">H", n)
 
 
-def sample_class(owner, fields, methods=(), method_flags=None):
+def sample_class(owner, fields, methods=(), method_flags=None,
+                 class_flags=0x0021):
     pool = []
     def utf8(s):
         encoded = s.encode("ascii")
@@ -33,7 +35,7 @@ def sample_class(owner, fields, methods=(), method_flags=None):
     # JVM ClassFile v52, minimal executable method bodies, no native bytes.
     out = bytearray(struct.pack(">IHHH", 0xCAFEBABE, 0, 52, len(pool) + 1))
     out += b"".join(pool)
-    out += u2(0x0021) + u2(this) + u2(parent)
+    out += u2(class_flags) + u2(this) + u2(parent)
     out += u2(0) + u2(len(field_indices))
     for name_idx, desc_idx in field_indices:
         out += u2(0x0002) + u2(name_idx) + u2(desc_idx) + u2(0)
@@ -156,6 +158,54 @@ class SourceFieldAuditTest(unittest.TestCase):
             audit_original_gui_screen_open(self.items.__getitem__)
 
 
+
+    def _r501_screen(self, ctor=("<init>", "()V"),
+                     ctor_flags=1, class_flags=0x0021, method_flags=None):
+        methods = [ctor, ("a", "(IIF)V"), ("a", "(III)V"),
+                   ("b", "(III)V"), ("a", "(CI)V")]
+        access = dict(method_flags or {})
+        access[ctor] = ctor_flags
+        self.items["axu.class"] = sample_class(
+            "axu", [], methods, method_flags=access,
+            class_flags=class_flags)
+
+    def test_original_gui_subclass_default_constructor_admitted(self):
+        self._r501_screen()
+        actual = audit_original_gui_subclass_abi(self.items.__getitem__)
+        self.assertEqual(actual["virtual_methods"], 4)
+        self.assertEqual(actual["constructor_flags"], 1)
+        self.assertEqual(len(actual["screen_sha256"]), 64)
+
+    def test_original_gui_subclass_missing_noarg_constructor_denied(self):
+        self._r501_screen(ctor=("<init>", "(I)V"))
+        with self.assertRaises(ValueError):
+            audit_original_gui_subclass_abi(self.items.__getitem__)
+
+    def test_original_gui_subclass_private_constructor_denied(self):
+        self._r501_screen(ctor_flags=2)
+        with self.assertRaises(ValueError):
+            audit_original_gui_subclass_abi(self.items.__getitem__)
+
+    def test_original_gui_subclass_final_or_abstract_owner_denied(self):
+        for class_flags in (0x0031, 0x0421, 0x0221):
+            with self.subTest(class_flags=class_flags):
+                self._r501_screen(class_flags=class_flags)
+                with self.assertRaises(ValueError):
+                    audit_original_gui_subclass_abi(self.items.__getitem__)
+
+    def test_original_gui_subclass_final_input_method_denied(self):
+        self._r501_screen(method_flags={("b", "(III)V"): 0x0011})
+        with self.assertRaises(ValueError):
+            audit_original_gui_subclass_abi(self.items.__getitem__)
+
+    def test_original_gui_subclass_wrong_owner_denied(self):
+        self._r501_screen()
+        self.items["axu.class"] = sample_class(
+            "not-axu", [], [("<init>", "()V"),
+            ("a", "(IIF)V"), ("a", "(III)V"),
+            ("b", "(III)V"), ("a", "(CI)V")])
+        with self.assertRaises(ValueError):
+            audit_original_gui_subclass_abi(self.items.__getitem__)
 
     def test_original_gui_input_callback_descriptors_inventory(self):
         self.items["axu.class"] = sample_class(

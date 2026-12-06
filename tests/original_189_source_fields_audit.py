@@ -22,7 +22,7 @@ EXPECTED = {
 }
 
 
-def class_members(raw):
+def class_members(raw, include_class_flags=False):
     """Minimal bounds-checked JVM ClassFile metadata decoder; no bytecode."""
     data = memoryview(raw)
     offset = 0
@@ -82,7 +82,7 @@ def class_members(raw):
             raise ValueError("Untrusted class UTF8 index")
         return cp[index][1]
 
-    u2()  # flags
+    class_flags = u2()
     owner = u2()
     u2()  # super
     if owner <= 0 or owner >= count or cp[owner] is None or cp[owner][0] != "class":
@@ -129,6 +129,8 @@ def class_members(raw):
         take(u4())
     if offset != len(data):
         raise ValueError("Unexpected trailing class bytes")
+    if include_class_flags:
+        return class_name, fields, methods, class_flags
     return class_name, fields, methods
 
 
@@ -230,6 +232,38 @@ def audit_pinned_gui_candidate_names(read_class):
     return observed
 
 
+def audit_original_gui_subclass_abi(read_class):
+    """R501: authentic first-party default-constructor/subclass prerequisites.
+
+    This proves only original bytecode shape, never loaded-class provenance,
+    a working first-party classloader definition, virtual execution or input.
+    """
+    raw = read_class("axu.class")
+    owner, _, methods, flags = class_members(raw, include_class_flags=True)
+    if owner != "axu" or not (flags & 0x0001) or (
+            flags & (0x0010 | 0x0200 | 0x0400)):
+        raise ValueError("Original GuiScreen class cannot be directly subclassed")
+    entry = methods.get(("<init>", "()V"))
+    if entry is None or not entry[1] or not (entry[0] & (0x0001 | 0x0004)) or (
+            entry[0] & (0x0002 | 0x0008 | 0x0100 | 0x0400)):
+        raise ValueError("Original axu default constructor is not accessible")
+    expected = (("a", "(IIF)V"), ("a", "(III)V"),
+                ("b", "(III)V"), ("a", "(CI)V"))
+    for name, descriptor in expected:
+        value = methods.get((name, descriptor))
+        if value is None or not value[1] or not (
+                value[0] & (0x0001 | 0x0004)) or (
+                value[0] & (0x0002 | 0x0008 | 0x0010 | 0x0100 | 0x0400)):
+            raise ValueError("Original GuiScreen override ABI changed: " +
+                             name + descriptor)
+    return {
+        "screen_sha256": hashlib.sha256(raw).hexdigest(),
+        "class_flags": flags,
+        "constructor_flags": entry[0],
+        "virtual_methods": 4,
+    }
+
+
 def audit_original_active_manager(read_class):
     """Minecraft.getNetHandler -> NetHandlerPlayClient.netManager, variant=1."""
     name, _, methods=class_members(read_class("ave.class"))
@@ -291,9 +325,17 @@ def audit_official_source_fields(client_jar):
         audit_original_attack_method(game.read)
         audit_original_gui_screen_open(game.read)
         original_gui_candidates=audit_pinned_gui_candidate_names(game.read)
+        subclass_abi=audit_original_gui_subclass_abi(game.read)
         network_sha256=audit_original_network_send(game.read)
         audit_original_active_manager(game.read)
         audit_original_combat_packets(game.read)
+    print("R501_ORIGINAL_189_GUISCREEN_SUBCLASS_ABI_PASS "
+          "owner=axu ctor=()V callbacks=4 classFlags=" +
+          str(subclass_abi["class_flags"]) + " ctorFlags=" +
+          str(subclass_abi["constructor_flags"]) + " source=official-jar "
+          "runtimeDefinition=unverified")
+    print("R501_ORIGINAL_189_AXU_CLASS_SHA256=" +
+          subclass_abi["screen_sha256"])
     print("R493_ORIGINAL_AXU_FOUR_CALLBACK_CANDIDATES_STATIC_PASS "
           "draw=a(IIF)V mouseCandidates=a,b(III)V keyboard=a(CI)V "
           "semantics=unverified source=official-jar")
