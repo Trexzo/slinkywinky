@@ -10,6 +10,11 @@ import java.io.File;
  */
 public final class RendererWglEvidence {
     private static native long[] nativeCurrentWglSnapshot();
+    // R509: reuse the existing passive JNI query; must have an explicit
+    // canonical DLL admission before first-party GUI draw callback use.
+    static long[] currentOriginalGuiWglSnapshot() {
+        return nativeCurrentWglSnapshot();
+    }
     private static native int nativeAuditRenderWindow(long context,long dc,int width,int height);
     // R172: passive physical cursor evidence only in original-only window
     // audit; NEVER forwarded to native retained GUI or original game keys.

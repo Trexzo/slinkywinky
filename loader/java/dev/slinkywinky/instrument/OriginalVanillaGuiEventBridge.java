@@ -1,7 +1,7 @@
 package dev.slinkywinky.instrument;
 
 /**
- * R492-R508: bounded, copy-only owner-thread callback receipt.
+ * R492-R509: bounded, copy-only owner-thread callback receipt.
  * R498 adds primitive mouse-coordinate candidate records. R505 observes
  * only the ESCAPE (LWJGL keyCode=1) close intent; no characters, key
  * codes, game objects or JNI calls leave the callback.
@@ -137,6 +137,8 @@ public final class OriginalVanillaGuiEventBridge {
                 session.heldButton=-1;
                 session.heldFrameSequence=0;
                 session.heldGuiWidth=session.heldGuiHeight=0;
+                OriginalVanillaGuiWglFrameEvidence.revokeIfOwner(
+                    session.source);
                 return;
             }
             if(session.frameSequence==Long.MAX_VALUE) {
@@ -159,6 +161,11 @@ public final class OriginalVanillaGuiEventBridge {
             session.lastDrawX=mouseX;
             session.lastDrawY=mouseY;
             session.lastDrawPartial=partial;
+            // R509 is inert unless a separate, explicitly opted-in
+            // original-client WGL reader has been installed.
+            OriginalVanillaGuiWglFrameEvidence.observed(
+                session.source,exactScreen,session.frameSequence,
+                session.drawWidth,session.drawHeight,mouseX,mouseY);
         }catch(Throwable ignored) {
             // Preserve the original game's rendering path on any fault.
         }
@@ -379,6 +386,7 @@ public final class OriginalVanillaGuiEventBridge {
     static void retireIfOwner(OriginalVanillaScreenOwnerPort owner) {
         final Session session=SESSIONS.get();
         if(session!=null && session.source==owner)SESSIONS.remove();
+        OriginalVanillaGuiWglFrameEvidence.retireIfOwner(owner);
     }
     private OriginalVanillaGuiEventBridge(){}
 }

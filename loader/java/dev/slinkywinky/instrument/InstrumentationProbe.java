@@ -646,6 +646,26 @@ public final class InstrumentationProbe {
     }
 
     public static void agentmain(String options, Instrumentation instrumentation) {
+        // R509: a separate, explicit WGL-only read audit of original
+        // first-party GuiScreen callbacks. The original source SHA+ABI
+        // gate and R504 restoration requirements are unchanged.
+        final String originalWglPrefix=
+            "minecraft-original-guiscreen-wgl-r509|";
+        if(options!=null && options.startsWith(originalWglPrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalWglPrefix.length()));
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R509 source transformer cleanup unconfirmed",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R509 original GUI WGL read audit refused",failure);
+            }
+            return;
+        }
         // R504: finite explicit original game-thread first-party GUI lifecycle.
         // Never enabled by R502/R503; native gameplay modules stay disabled.
         if("minecraft-original-guiscreen-mount-r504".equals(options)) {
