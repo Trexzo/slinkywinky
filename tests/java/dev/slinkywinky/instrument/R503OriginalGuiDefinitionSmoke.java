@@ -21,6 +21,17 @@ public final class R503OriginalGuiDefinitionSmoke {
                 created.getSuperclass()==axu &&
                 f.gui.get(f.game)==null,
                 "Original owner-loader definition modified vanilla GUI");
+        require(OriginalVanillaGuiSubclassInstaller
+                    .defineAfterAdmission(axu,f.gameClass)==created,
+                "Second opt-in stage did not reuse exact r503 class");
+        R469OriginalNoHurtCamPortSmoke.Fixture foreign=
+            new R469OriginalNoHurtCamPortSmoke.Fixture(false,false,true);
+        boolean denied=false;
+        try {
+            OriginalVanillaGuiSubclassInstaller.defineAfterAdmission(
+                Class.forName("axu",true,foreign.loader),foreign.gameClass);
+        } catch(IllegalStateException expected){denied=true;}
+        require(denied,"Different game loader reused another JVM's GUI");
 
         Object opened=created.newInstance();
         OriginalVanillaScreenOwnerPort owner=

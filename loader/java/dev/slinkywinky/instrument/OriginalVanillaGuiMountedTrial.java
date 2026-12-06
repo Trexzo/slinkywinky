@@ -279,8 +279,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                     active=false;
                 } finally {
                     final boolean bytecodeRestored=restore(inst,game);
-                    final boolean done=signaled && closedOnOwner &&
-                        !refused && bytecodeRestored;
+                    final boolean done=signaled && started &&
+                        closedOnOwner && !refused && bytecodeRestored;
                     InstrumentationProbe.finishRenderDiagnostic(done);
                     System.out.println(
                         "R504_ORIGINAL_189_GUI_OWNER_LIFECYCLE "+

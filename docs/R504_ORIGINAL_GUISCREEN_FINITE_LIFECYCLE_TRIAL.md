@@ -51,3 +51,17 @@ changes, or actual native menu painting. The live original
 1.8.9 owner/renderer/input and unload restoration still
 need separately observed receipts. The CI fixture does
 not constitute a live original-game acceptance result.
+
+## R504.1 original process reuse guard
+
+The exact `r503` class defined by an explicit R503 run can now be reused
+by a later separately opted-in R504 run in the **same admitted JVM**,
+without attempting a second `ClassLoader.defineClass`. Reuse requires
+the identical original `axu` Class object, original classloader and
+our own previously defined `r503` Class identity; a foreign loader
+or a duplicate unknown definition remains denied.
+
+A trial that never actually opened the first-party GuiScreen
+is now **not** accepted merely because its passive original tick
+hook was cleanly restored. The report must distinguish a clean
+no-world/no-GUI run from a successful mount/close trial.

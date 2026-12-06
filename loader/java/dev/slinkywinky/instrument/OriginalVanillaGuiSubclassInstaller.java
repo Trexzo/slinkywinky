@@ -12,6 +12,8 @@ import org.objectweb.asm.ClassReader;
 public final class OriginalVanillaGuiSubclassInstaller {
     static final String NAME="r503";
     private static boolean defined;
+    private static Class<?> definedType;
+    private static Class<?> definedOriginal;
     private OriginalVanillaGuiSubclassInstaller(){}
     private static void require(boolean good,String message) {
         if(!good)throw new IllegalStateException("R503 "+message);
@@ -22,7 +24,7 @@ public final class OriginalVanillaGuiSubclassInstaller {
      * loader; defining an original GUI in another loader would give it a
      * foreign axu Class and break vanilla virtual dispatch.
      */
-    static Class<?> defineAfterAdmission(Class<?> originalGui,
+    static synchronized Class<?> defineAfterAdmission(Class<?> originalGui,
                                           Class<?> originalGame)
             throws Exception {
         require(originalGui!=null && originalGame!=null &&
@@ -32,8 +34,17 @@ public final class OriginalVanillaGuiSubclassInstaller {
                 originalGame.getClassLoader()==originalGui.getClassLoader(),
                 "not the same original game and GuiScreen loader");
         final ClassLoader loader=originalGui.getClassLoader();
-        require(!defined,
-            "original GuiScreen first-party identity already consumed");
+        if(defined) {
+            // R504.1: same original JVM, same exact first-party r503 Class
+            // previously defined by this agent — safe to reuse without a
+            // second ClassLoader.defineClass or untrusted class discovery.
+            require(definedType!=null && definedOriginal==originalGui &&
+                definedType.getClassLoader()==loader &&
+                definedType.getSuperclass()==originalGui &&
+                definedType==Class.forName(NAME,false,loader),
+                "existing first-party class belongs to a different source");
+            return definedType;
+        }
         require(Class.forName(
                  "dev.slinkywinky.instrument.OriginalVanillaGuiEventBridge",
                  false,loader)==OriginalVanillaGuiEventBridge.class,
@@ -88,6 +99,8 @@ public final class OriginalVanillaGuiSubclassInstaller {
                 mouseUp.getReturnType()==Void.TYPE &&
                 key.getReturnType()==Void.TYPE,
                 "generated first-party input callbacks failed to link");
+        definedOriginal=originalGui;
+        definedType=opened;
         return opened;
     }
 
