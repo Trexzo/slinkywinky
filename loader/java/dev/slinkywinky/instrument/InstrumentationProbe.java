@@ -646,6 +646,38 @@ public final class InstrumentationProbe {
     }
 
     public static void agentmain(String options, Instrumentation instrumentation) {
+        // R502: independent, opt-in PASSIVE original GuiScreen classloader
+        // and runtime source admission. It never opens a GUI or owns input.
+        if("minecraft-original-guiscreen-loaded-r502".equals(options)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            boolean removalConfirmed=true;
+            boolean admitted=false;
+            try {
+                OriginalGuiLoadedClassPreflight.run(instrumentation);
+                admitted=true;
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                removalConfirmed=false; // Never allow unsafe second Attach.
+                throw new IllegalStateException(
+                    "R502 passive class observer removal unconfirmed",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R502 live original GuiScreen preflight refused",failure);
+            } catch(Error error) {
+                removalConfirmed=false;
+                throw error;
+            } finally {
+                if(removalConfirmed) {
+                    hookInstalled.set(false);
+                    if(admitted) {
+                        System.out.println(
+                            "R502_PASSIVE_ORIGINAL_GUISCREEN_ADMISSION_RELEASED");
+                        System.out.flush();
+                    }
+                }
+            }
+            return;
+        }
         // R240: opt-in original ave.s()V method-entry counter, not an
         // input queue hook. No vanilla event is intercepted or suppressed.
         if("minecraft-input-dispatch-readonly-r240".equals(options)) {
