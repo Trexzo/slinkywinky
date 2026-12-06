@@ -1,0 +1,46 @@
+name: R503-R504 original GuiScreen Java8 owner boundary
+on:
+  push:
+    branches:
+      - reconstruction/r423-candidate-dispatch-static
+    paths:
+      - 'CMakeLists.txt'
+      - 'loader/java/dev/slinkywinky/instrument/**'
+      - 'tests/java/dev/slinkywinky/instrument/**'
+      - '.github/workflows/r503-r504-first-party-gui.yml'
+  pull_request:
+    paths:
+      - 'CMakeLists.txt'
+      - 'loader/java/dev/slinkywinky/instrument/**'
+      - 'tests/java/dev/slinkywinky/instrument/**'
+      - '.github/workflows/r503-r504-first-party-gui.yml'
+permissions:
+  contents: read
+concurrency:
+  group: r503-r504-gui-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+jobs:
+  java8-original-gui-source-shaped:
+    runs-on: windows-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Configure original Java8 agent loader, no Minecraft launch
+        run: cmake -S . -B build-r504 -A x64 -DSLINKYWINKY_BUILD_ATTACH=ON -DSLINKYWINKY_BUILD_JNI=ON
+      - name: Build original-first-party GUI agent and Java8 fixtures
+        run: cmake --build build-r504 --config Release --target slinkywinky_loader --parallel
+      - name: R502-R504 owner-loaded GuiScreen fixture-only acceptance
+        run: ctest --test-dir build-r504 -C Release --output-on-failure -R "^r50[234]_java8_original_gui"
+      - name: Verify that CI did not open a real Minecraft client
+        shell: pwsh
+        run: |
+          $java = Get-Process -Name java,javaw -ErrorAction SilentlyContinue
+          if ($java) {
+            $java | Format-Table Id,ProcessName -AutoSize
+            throw 'Unexpected surviving Java8 fixture process'
+          }
+          Write-Host 'R504_GUI_FIXTURE_ONLY_NO_MINECRAFT_PROCESS_PASS'
