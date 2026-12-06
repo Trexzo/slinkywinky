@@ -42,6 +42,10 @@ public final class R506OriginalGuiOwnerTickCandidateSmoke {
             "a",int.class,int.class,int.class);
         final Method release=gui.getMethod(
             "b",int.class,int.class,int.class);
+        // R507: a source-owned first-party original draw is required
+        // before any pointer candidate may enter the mounted tick.
+        gui.getMethod("a",int.class,int.class,float.class)
+            .invoke(screen,20,25,Float.valueOf(0.5f));
 
         if(changeWorld) {
             send(press,screen,11,12,0);

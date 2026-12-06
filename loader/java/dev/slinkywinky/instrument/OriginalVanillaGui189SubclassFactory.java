@@ -93,7 +93,13 @@ public final class OriginalVanillaGui189SubclassFactory implements Opcodes {
         v.visitMethodInsn(INVOKESPECIAL,PARENT,method,descriptor,false);
         v.visitVarInsn(ALOAD,0);
         v.visitIntInsn(BIPUSH,kind);
-        if(kind==1 || kind==3) {
+        if(kind==0) {
+            v.visitVarInsn(ILOAD,1);
+            v.visitVarInsn(ILOAD,2);
+            v.visitVarInsn(FLOAD,3);
+            v.visitMethodInsn(INVOKESTATIC,BRIDGE,"observedDraw",
+                "(Ljava/lang/Object;IIIF)V",false);
+        } else if(kind==1 || kind==3) {
             v.visitVarInsn(ILOAD,1);
             v.visitVarInsn(ILOAD,2);
             v.visitVarInsn(ILOAD,3);

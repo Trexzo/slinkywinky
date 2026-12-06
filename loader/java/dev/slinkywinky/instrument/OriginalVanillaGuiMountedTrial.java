@@ -38,7 +38,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     // R506: read-only one-shot GUI input observed by actual owner tick.
     // No menu hit-testing, JNI, dispatch queue or native module ownership.
     private static int ownerTickCandidates,lastTickButton=-1;
-    private static long lastTickCandidateId;
+    private static long lastTickCandidateId,lastTickFrameSequence;
     private OriginalVanillaGuiMountedTrial(){}
 
     private static void finish(boolean successfullyClosed) {
@@ -136,7 +136,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
             // all take precedence. One consumed candidate is NOT a
             // painted menu hit or an action request.
             final OriginalVanillaGuiEventBridge.Candidate candidate=
-                OriginalVanillaGuiEventBridge.takeCandidate(port,ownedScreen);
+                OriginalVanillaGuiEventBridge.takeFrameBoundCandidate(
+                    port,ownedScreen);
             if(candidate!=null) {
                 if(candidate.id<=lastTickCandidateId ||
                    candidate.button<0 || candidate.button>7) {
@@ -145,6 +146,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                     return;
                 }
                 lastTickCandidateId=candidate.id;
+                lastTickFrameSequence=candidate.releaseFrameSequence;
                 lastTickButton=candidate.button;
                 ++ownerTickCandidates;
             }
@@ -325,6 +327,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                         " callbacks="+callbackEvents+
                         " escapeClose="+earlyEscapeClosures+
                         " tickClickCandidates="+ownerTickCandidates+
+                        " lastTickSourceDraw="+lastTickFrameSequence+
                         " closedOnGameOwner="+closedOnOwner+
                         " bytecodeRestored="+bytecodeRestored+
                         " accepted="+done+
@@ -360,6 +363,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     static int fixtureEscapeClosures(){return earlyEscapeClosures;}
     static int fixtureTickCandidates(){return ownerTickCandidates;}
     static long fixtureLastTickCandidateId(){return lastTickCandidateId;}
+    static long fixtureLastTickFrame(){return lastTickFrameSequence;}
     static int fixtureLastTickButton(){return lastTickButton;}
     static OriginalVanillaScreenOwnerPort fixtureOwner(){return port;}
 }

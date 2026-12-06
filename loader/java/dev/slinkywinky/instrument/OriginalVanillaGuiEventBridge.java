@@ -1,7 +1,7 @@
 package dev.slinkywinky.instrument;
 
 /**
- * R492-R505: bounded, copy-only owner-thread callback receipt.
+ * R492-R507: bounded, copy-only owner-thread callback receipt.
  * R498 adds primitive mouse-coordinate candidate records. R505 observes
  * only the ESCAPE (LWJGL keyCode=1) close intent; no characters, key
  * codes, game objects or JNI calls leave the callback.
@@ -12,6 +12,7 @@ package dev.slinkywinky.instrument;
  */
 public final class OriginalVanillaGuiEventBridge {
     private static final int CAP=32;
+    private static final int MAX_GUI_COORD=32768;
     private static final ThreadLocal<Session> SESSIONS=new ThreadLocal<Session>();
     private static final class Session {
         final OriginalVanillaScreenOwnerPort source;
@@ -20,6 +21,11 @@ public final class OriginalVanillaGuiEventBridge {
         // This is NOT a native click authorization or physical input proof.
         int heldButton=-1,heldX,heldY,cycles,cancels,lastButton=-1;
         int lastStartX,lastStartY,lastEndX,lastEndY;
+        // R507: last source-verified first-party draw callback only.
+        // This is NOT a native painted GL11 frame or framebuffer proof.
+        long frameSequence,heldFrameSequence;
+        int lastDrawX=-1,lastDrawY=-1;
+        float lastDrawPartial=-1f;
         long nextCandidateId=1;
         Candidate pending;
         boolean escapePending;
@@ -32,9 +38,13 @@ public final class OriginalVanillaGuiEventBridge {
     static final class Candidate {
         final long id;
         final int startX,startY,endX,endY,button;
-        Candidate(long id,int x,int y,int rx,int ry,int button){
+        final long pressFrameSequence,releaseFrameSequence;
+        Candidate(long id,int x,int y,int rx,int ry,int button,
+                  long pressedFrame,long releasedFrame){
             this.id=id;startX=x;startY=y;
             endX=rx;endY=ry;this.button=button;
+            pressFrameSequence=pressedFrame;
+            releaseFrameSequence=releasedFrame;
         }
     }
 
@@ -42,6 +52,9 @@ public final class OriginalVanillaGuiEventBridge {
         final int draw,mouse,mouseCandidateB,keyboard,accepted;
         final int candidateCycles,canceledCycles,lastButton;
         final int lastStartX,lastStartY,lastEndX,lastEndY;
+        final long frameSequence;
+        final int lastDrawX,lastDrawY;
+        final float lastDrawPartial;
         Receipt(Session s) {
             draw=s.draw;mouse=s.mouse;mouseCandidateB=s.mouseCandidateB;
             keyboard=s.keyboard;accepted=s.accepted;
@@ -49,6 +62,9 @@ public final class OriginalVanillaGuiEventBridge {
             lastButton=s.lastButton;
             lastStartX=s.lastStartX;lastStartY=s.lastStartY;
             lastEndX=s.lastEndX;lastEndY=s.lastEndY;
+            frameSequence=s.frameSequence;
+            lastDrawX=s.lastDrawX;lastDrawY=s.lastDrawY;
+            lastDrawPartial=s.lastDrawPartial;
         }
     }
 
@@ -84,6 +100,50 @@ public final class OriginalVanillaGuiEventBridge {
     }
 
     /**
+     * R507: an ORIGINAL first-party a(IIF)V callback has completed its
+     * vanilla super call on the same thread/world/player/screen. Capture
+     * only its primitive callback coordinates and finite partial tick.
+     * This does not prove a native GL11 menu was painted or visible.
+     */
+    public static void observedDraw(Object exactScreen,int kind,
+                                    int mouseX,int mouseY,float partial) {
+        try {
+            if(kind!=0)return;
+            final Session before=SESSIONS.get();
+            if(before==null)return;
+            final int count=before.accepted;
+            observed(exactScreen,0);
+            final Session session=SESSIONS.get();
+            if(session==null || session!=before ||
+               session.accepted!=count+1)return;
+            if(mouseX<0 || mouseX>MAX_GUI_COORD ||
+               mouseY<0 || mouseY>MAX_GUI_COORD ||
+               Float.isNaN(partial) || Float.isInfinite(partial) ||
+               partial<0f || partial>1f) {
+                // Invalid input geometry cannot reuse an old frame and
+                // cannot complete any preexisting held gesture.
+                session.frameSequence=0;
+                session.lastDrawX=session.lastDrawY=-1;
+                session.lastDrawPartial=-1f;
+                session.pending=null;
+                session.heldButton=-1;
+                session.heldFrameSequence=0;
+                return;
+            }
+            if(session.frameSequence==Long.MAX_VALUE) {
+                SESSIONS.remove();
+                return;
+            }
+            ++session.frameSequence;
+            session.lastDrawX=mouseX;
+            session.lastDrawY=mouseY;
+            session.lastDrawPartial=partial;
+        }catch(Throwable ignored) {
+            // Preserve the original game's rendering path on any fault.
+        }
+    }
+
+    /**
      * R498: pair original A(III)V -> B(III)V candidate callbacks only
      * on one admitted source owner. Do NOT equate this with a physical
      * click or forward it to a native gameplay action.
@@ -108,10 +168,12 @@ public final class OriginalVanillaGuiEventBridge {
                 session.pending=null;
                 if(session.heldButton>=0)++session.cancels;
                 session.heldButton=-1;
+                session.heldFrameSequence=0;
                 if(button>=0 && button<=7 && x>=0 && y>=0) {
                     session.heldButton=button;
                     session.heldX=x;
                     session.heldY=y;
+                    session.heldFrameSequence=session.frameSequence;
                 }
             } else if(kind==3) {
                 if(session.heldButton>=0) {
@@ -130,13 +192,15 @@ public final class OriginalVanillaGuiEventBridge {
                         }
                         session.pending=new Candidate(
                             session.nextCandidateId++,
-                            session.heldX,session.heldY,x,y,button);
+                            session.heldX,session.heldY,x,y,button,
+                            session.heldFrameSequence,session.frameSequence);
                     } else {
                         ++session.cancels;
                         session.pending=null;
                     }
                 } else session.pending=null;
                 session.heldButton=-1;
+                session.heldFrameSequence=0;
             }
         }catch(Throwable ignored) {
             // Callback observer failures never suppress vanilla execution.
@@ -197,6 +261,7 @@ public final class OriginalVanillaGuiEventBridge {
             session.pending=null;
             if(session.heldButton>=0) {
                 session.heldButton=-1;
+                session.heldFrameSequence=0;
                 ++session.cancels;
             }
         }
@@ -221,6 +286,26 @@ public final class OriginalVanillaGuiEventBridge {
         }
         final Candidate candidate=session.pending;
         session.pending=null;
+        return candidate;
+    }
+
+    /**
+     * R507: the R506 mounted trial may consume a click candidate only
+     * after a source-owned draw callback preceded BOTH pointer edges.
+     * Consumption is irreversible even when frame admission fails.
+     * A source GUI draw is NOT a native menu-paint receipt/ACK.
+     */
+    static Candidate takeFrameBoundCandidate(
+            OriginalVanillaScreenOwnerPort owner,Object exactScreen) {
+        final Session session=SESSIONS.get();
+        final Candidate candidate=takeCandidate(owner,exactScreen);
+        if(session==null || SESSIONS.get()!=session ||
+           candidate==null || session.frameSequence==0 ||
+           candidate.pressFrameSequence==0 ||
+           candidate.releaseFrameSequence==0 ||
+           candidate.releaseFrameSequence<candidate.pressFrameSequence ||
+           candidate.releaseFrameSequence>session.frameSequence)
+            return null;
         return candidate;
     }
 
