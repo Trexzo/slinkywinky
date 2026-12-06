@@ -37,6 +37,15 @@ public final class OriginalVanillaGui189SubclassFactory implements Opcodes {
         return build("r493","a","a","b","a");
     }
 
+    /**
+     * R503: fixed, source-named original client subclass, gated ONLY
+     * after the loaded original axu SHA+callback ABI and classloader
+     * bridge have been authenticated by R502. No auto-open behavior.
+     */
+    static byte[] emitPinnedOriginalOwnedSubclass() {
+        return build("r503","a","a","b","a");
+    }
+
     private static byte[] build(String owner,String draw,String mouse,
             String secondMouse,String keyboard) {
         ClassWriter writer=new ClassWriter(0);

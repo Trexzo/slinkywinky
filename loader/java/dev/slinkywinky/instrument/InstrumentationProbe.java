@@ -646,6 +646,30 @@ public final class InstrumentationProbe {
     }
 
     public static void agentmain(String options, Instrumentation instrumentation) {
+        // R503: explicitly requested original classloader definition trial.
+        // R502 SHA/loaded-VM admission MUST succeed first; this defines
+        // exactly one r503 subclass but NEVER opens a GUI or owns input.
+        if("minecraft-original-guiscreen-define-r503".equals(options)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            boolean removalConfirmed=true;
+            try {
+                OriginalVanillaGuiSubclassInstaller.run(instrumentation);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain bad) {
+                removalConfirmed=false; // Don't allow unsafe reattach.
+                throw new IllegalStateException(
+                    "R503 original screen source observer leaked",bad);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R503 first-party GuiScreen definition refused",failure);
+            } catch(Error error) {
+                removalConfirmed=false;
+                throw error;
+            } finally {
+                if(removalConfirmed)hookInstalled.set(false);
+            }
+            return;
+        }
         // R502: independent, opt-in PASSIVE original GuiScreen classloader
         // and runtime source admission. It never opens a GUI or owns input.
         if("minecraft-original-guiscreen-loaded-r502".equals(options)) {

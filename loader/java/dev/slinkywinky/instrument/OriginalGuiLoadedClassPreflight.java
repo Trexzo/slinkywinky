@@ -130,7 +130,8 @@ public final class OriginalGuiLoadedClassPreflight implements Opcodes {
         }
     }
 
-    public static void run(Instrumentation instrumentation)throws Exception {
+    /** Shares R502's full loaded-source admission with an opt-in R503 caller. */
+    static Class<?> admitGui(Instrumentation instrumentation)throws Exception {
         // This performs the same exact ave/bfk source/loaded-byte gates as
         // the pre-existing R73 standalone preflight, without installing hooks.
         final Class<?> renderer=RendererLivePreflight.admit(instrumentation);
@@ -210,6 +211,11 @@ public final class OriginalGuiLoadedClassPreflight implements Opcodes {
             " loader=verified callbacks=4 originalClassUnmodified=1 "+
             "GUIopened=0 inputHook=0 gameplayActions=0");
         System.out.flush();
+        return admittedGui;
+    }
+
+    public static void run(Instrumentation instrumentation)throws Exception {
+        admitGui(instrumentation);
     }
     private OriginalGuiLoadedClassPreflight(){}
 }
