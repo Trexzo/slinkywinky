@@ -8,8 +8,10 @@ Minecraft 1.8.9 `axu.class` permits construction or overriding.
 R501 gates the SHA-1-pinned original Mojang JAR's **actual**
 `axu.class` with a bounds-checked ClassFile decoder. The source must:
 
-- Name the exact original `axu` class and be a public, concrete,
-  non-final class.
+- Name the exact original `axu` class with public, non-final
+  **abstract** source modifiers (`0x0421`). The original 1.8.9
+  class has no abstract methods; the first-party subclass itself can
+  therefore be concrete.
 - Declare an executable, externally accessible zero-argument
   `<init>()V` constructor usable by a direct first-party subclass.
 - Admit the four source-verified callback definitions:
@@ -20,9 +22,12 @@ R501 gates the SHA-1-pinned original Mojang JAR's **actual**
   modifiers as metadata only. The original JAR/class bytes are not
   committed, exported or modified.
 
-Six additional synthetic negative/positive tests reject private
-or missing default constructors, final/abstract classes, a final
-input handler and wrong class ownership.
+Additional synthetic negative/positive tests reject private or
+missing constructors, a changed/final/interface base, newly introduced
+abstract methods, final input handlers and wrong class ownership.
+The initially over-strict 'base must be concrete' requirement was
+corrected after the independent source workflow reported flags=1057,
+abstractMembers=[], ctor public, on Mojang's verified 1.8.9 binary.
 
 The original source CI must emit
 `R501_ORIGINAL_189_GUISCREEN_SUBCLASS_ABI_PASS`.

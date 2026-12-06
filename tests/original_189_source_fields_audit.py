@@ -240,9 +240,15 @@ def audit_original_gui_subclass_abi(read_class):
     """
     raw = read_class("axu.class")
     owner, _, methods, flags = class_members(raw, include_class_flags=True)
-    if owner != "axu" or not (flags & 0x0001) or (
-            flags & (0x0010 | 0x0200 | 0x0400)):
-        raise ValueError("Original GuiScreen class cannot be directly subclassed")
+    # Exact original Mojang 1.8.9 classfile: 0x0421 = public,
+    # ACC_SUPER, ACC_ABSTRACT. Abstract base classes are legal
+    # superclasses for concrete subclasses if NO abstract members remain.
+    if owner != "axu" or flags != 0x0421:
+        raise ValueError("Original axu source class modifier contract changed")
+    abstract_members = [key for key, (access, _) in methods.items()
+                        if access & 0x0400]
+    if abstract_members:
+        raise ValueError("New abstract GuiScreen methods require implementation")
     entry = methods.get(("<init>", "()V"))
     if entry is None or not entry[1] or not (entry[0] & (0x0001 | 0x0004)) or (
             entry[0] & (0x0002 | 0x0008 | 0x0100 | 0x0400)):

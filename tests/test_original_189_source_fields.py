@@ -160,7 +160,7 @@ class SourceFieldAuditTest(unittest.TestCase):
 
 
     def _r501_screen(self, ctor=("<init>", "()V"),
-                     ctor_flags=1, class_flags=0x0021, method_flags=None):
+                     ctor_flags=1, class_flags=0x0421, method_flags=None):
         methods = [ctor, ("a", "(IIF)V"), ("a", "(III)V"),
                    ("b", "(III)V"), ("a", "(CI)V")]
         access = dict(method_flags or {})
@@ -186,12 +186,22 @@ class SourceFieldAuditTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit_original_gui_subclass_abi(self.items.__getitem__)
 
-    def test_original_gui_subclass_final_or_abstract_owner_denied(self):
-        for class_flags in (0x0031, 0x0421, 0x0221):
+    def test_original_gui_subclass_wrong_modifier_owner_denied(self):
+        for class_flags in (0x0031, 0x0021, 0x0221):
             with self.subTest(class_flags=class_flags):
                 self._r501_screen(class_flags=class_flags)
                 with self.assertRaises(ValueError):
                     audit_original_gui_subclass_abi(self.items.__getitem__)
+
+    def test_original_gui_subclass_unimplemented_abstract_method_denied(self):
+        self.items["axu.class"] = sample_class(
+            "axu", [],
+            [("<init>", "()V"), ("a", "(IIF)V"), ("a", "(III)V"),
+             ("b", "(III)V"), ("a", "(CI)V"), ("missing", "()V")],
+            method_flags={("missing", "()V"): 0x0401},
+            class_flags=0x0421)
+        with self.assertRaises(ValueError):
+            audit_original_gui_subclass_abi(self.items.__getitem__)
 
     def test_original_gui_subclass_final_input_method_denied(self):
         self._r501_screen(method_flags={("b", "(III)V"): 0x0011})
