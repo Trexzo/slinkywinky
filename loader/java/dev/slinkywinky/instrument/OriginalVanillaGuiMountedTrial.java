@@ -1,0 +1,321 @@
+package dev.slinkywinky.instrument;
+
+import java.lang.instrument.ClassFileTransformer;
+import java.lang.instrument.Instrumentation;
+import java.security.ProtectionDomain;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.MethodVisitor;
+import org.objectweb.asm.Opcodes;
+
+/**
+ * R504: explicitly opted-in, finite original Minecraft 1.8.9 GuiScreen
+ * lifecycle trial. One source-admitted game tick can OPEN a genuine
+ * r503 extends axu and the same tick owner must CLOSE it within 6 ticks.
+ * No GL menu, JNI, module actions, packet mutation or input interception.
+ *
+ * The supervisor ONLY removes/reverifies original source bytecode. It is
+ * never allowed to call Minecraft.displayGuiScreen off the game thread.
+ */
+public final class OriginalVanillaGuiMountedTrial implements Opcodes {
+    private static final int MAX_TICKS=128;
+    private static final int OPEN_TICKS=6;
+    private static final CountDownLatch completed=new CountDownLatch(1);
+    private static volatile boolean active;
+    private static volatile boolean closedOnOwner;
+    private static volatile boolean started;
+    private static volatile boolean refused;
+    private static volatile Thread ownerThread;
+    private static Class<?> admittedGame,admittedScreen;
+    private static OriginalVanillaScreenOwnerPort port;
+    private static Object ownedScreen;
+    private static int ticks,openTicks;
+    private static int callbackEvents;
+    private OriginalVanillaGuiMountedTrial(){}
+
+    private static void finish(boolean successfullyClosed) {
+        closedOnOwner=successfullyClosed;
+        active=false;
+        completed.countDown();
+    }
+
+    /**
+     * R504 source tick callback. It is invoked on the exact original ave.s
+     * owner thread after verified retransformation. No callbacks are ever
+     * delivered on a timer/supervisor thread.
+     */
+    public static void onOriginalTick() {
+        if(!active)return;
+        try {
+            if(ownerThread==null)ownerThread=Thread.currentThread();
+            if(ownerThread!=Thread.currentThread()) {
+                refused=true;
+                finish(false);
+                return;
+            }
+            if(++ticks>MAX_TICKS) {
+                if(port!=null && port.ownsScreen()) {
+                    finish(port.closeOwned() && port.retired());
+                } else finish(true);
+                return;
+            }
+            if(!started) {
+                // Screen and game are the already authenticated same-loader
+                // originals; there is no separate GUI input hook.
+                final Object candidate=admittedScreen.newInstance();
+                final OriginalVanillaScreenOwnerPort proposed=
+                    OriginalVanillaScreenOwnerPort.bind(
+                        admittedGame,admittedGame.getClassLoader(),admittedScreen);
+                // The original game may be on main menu, inventory or
+                // switching dimensions. Refuse without replacing its GUI.
+                if(!proposed.open(candidate)) {
+                    if(proposed.ownsScreen()) {
+                        port=proposed;
+                        finish(port.closeOwned() && port.retired());
+                    }
+                    // If the game isn't in world yet, try only a finite
+                    // number of ticks. Avoid repeatedly constructing a
+                    // class instance or replacing other GUI screens.
+                    return;
+                }
+                started=true;
+                port=proposed;
+                ownedScreen=candidate;
+                if(!OriginalVanillaGuiEventBridge.begin(port)) {
+                    finish(port.closeOwned() && port.retired());
+                    return;
+                }
+                System.out.println("R504_ORIGINAL_GAME_OWNER_GUI_MOUNTED "+
+                    "gameThread=1 sameLoader=1 customScreen=r503 native=off");
+                return;
+            }
+            ++openTicks;
+            if(port==null) {
+                refused=true;
+                finish(false);
+                return;
+            }
+            if(!port.ownsScreen()) {
+                // A later original screen (e.g. inventory/ESC) wins. Never
+                // replace it, and treat our own input lease as retired.
+                port.closeOwned();
+                finish(port.retired());
+                return;
+            }
+            if(!port.actionSourceValid() || openTicks>=OPEN_TICKS) {
+                final OriginalVanillaGuiEventBridge.Receipt receipt=
+                    OriginalVanillaGuiEventBridge.snapshot();
+                if(receipt!=null)callbackEvents=receipt.accepted;
+                finish(port.closeOwned() && port.retired());
+            }
+        } catch(Throwable failure) {
+            refused=true;
+            // Do not complete a trial while its screen may still be
+            // current. Retain the agent gate on uncertain cleanup.
+            boolean safe=port==null || !port.ownsScreen();
+            if(!safe) {
+                try {safe=port.closeOwned() && port.retired();}
+                catch(Throwable secondary){safe=false;}
+            }
+            finish(safe);
+            System.err.println("R504_ORIGINAL_GUI_OWNER_REFUSED "+
+                failure.getClass().getSimpleName());
+        }
+    }
+
+    private static byte[] weave(byte[] raw,String owner,String method) {
+        if(raw==null || raw.length<32 || raw.length>1000000)
+            throw new IllegalArgumentException("Invalid R504 source method");
+        ClassReader original=new ClassReader(raw);
+        if(!owner.equals(original.getClassName()))
+            throw new IllegalArgumentException("Unknown R504 game owner");
+        final AtomicInteger matched=new AtomicInteger();
+        final AtomicInteger existing=new AtomicInteger();
+        ClassWriter writer=new ClassWriter(original,ClassWriter.COMPUTE_MAXS);
+        original.accept(new ClassVisitor(ASM5,writer) {
+            @Override public MethodVisitor visitMethod(int flags,String name,
+                    String descriptor,String signature,String[] exceptions) {
+                final MethodVisitor downstream=
+                    super.visitMethod(flags,name,descriptor,signature,exceptions);
+                final boolean chosen=method.equals(name)&&"()V".equals(descriptor);
+                if(chosen){
+                    if((flags&ACC_STATIC)!=0 || (flags&(ACC_NATIVE|ACC_ABSTRACT))!=0)
+                        throw new IllegalArgumentException(
+                            "Unsupported original game input method");
+                    matched.incrementAndGet();
+                }
+                return new MethodVisitor(ASM5,downstream) {
+                    @Override public void visitMethodInsn(int opcode,String type,
+                            String name,String desc,boolean itf) {
+                        if("dev/slinkywinky/instrument/OriginalVanillaGuiMountedTrial"
+                            .equals(type) && "onOriginalTick".equals(name))
+                            existing.incrementAndGet();
+                        super.visitMethodInsn(opcode,type,name,desc,itf);
+                    }
+                    @Override public void visitCode() {
+                        super.visitCode();
+                        if(chosen)super.visitMethodInsn(
+                            INVOKESTATIC,
+                            "dev/slinkywinky/instrument/OriginalVanillaGuiMountedTrial",
+                            "onOriginalTick","()V",false);
+                    }
+                };
+            }
+        },0);
+        if(matched.get()!=1 || existing.get()!=0)
+            throw new IllegalArgumentException(
+                "Missing, duplicate or already transformed original tick");
+        return writer.toByteArray();
+    }
+    static byte[] fixtureWeave(byte[] raw) {
+        return weave(raw,"r504Game","tick");
+    }
+
+    private static boolean restore(Instrumentation inst,Class<?> game) {
+        final AtomicInteger observed=new AtomicInteger();
+        final AtomicInteger equivalent=new AtomicInteger();
+        ClassFileTransformer inspector=new ClassFileTransformer() {
+            @Override public byte[] transform(ClassLoader loader,String name,
+                    Class<?> type,ProtectionDomain domain,byte[] current){
+                if(type==game) {
+                    observed.incrementAndGet();
+                    try {
+                        RendererLivePreflight.checkPinnedRuntimeInput(
+                            game,current);
+                        equivalent.incrementAndGet();
+                    } catch(Exception failure) {
+                        System.err.println(
+                            "R504_ORIGINAL_TICK_RESTORE_SOURCE_MISMATCH");
+                    }
+                }
+                return null;
+            }
+        };
+        boolean registered=false,removed=false;
+        try {
+            inst.addTransformer(inspector,true);
+            registered=true;
+            inst.retransformClasses(game);
+        } catch(Throwable error) {
+            System.err.println("R504_ORIGINAL_TICK_RESTORE_FAILED");
+        } finally {
+            if(registered) {
+                try {removed=inst.removeTransformer(inspector);}
+                catch(Throwable failure){removed=false;}
+            }
+        }
+        return registered && removed &&
+               observed.get()==1 && equivalent.get()==1;
+    }
+
+    public static void start(final Instrumentation inst)throws Exception {
+        // This is a separate opt-in mode from R503's definition-only trial.
+        Class<?> originalGui=OriginalGuiLoadedClassPreflight.admitGui(inst);
+        ClassLoader gameLoader=originalGui.getClassLoader();
+        Class<?> game=Class.forName("ave",false,gameLoader);
+        InstrumentationProbe.verifyCallbackVisibility(game);
+        Class<?> firstParty=
+            OriginalVanillaGuiSubclassInstaller.defineAfterAdmission(
+                originalGui,game);
+        if(!inst.isModifiableClass(game))
+            throw new IllegalStateException("R504 original tick not modifiable");
+        admittedGame=game;
+        admittedScreen=firstParty;
+        final AtomicInteger transformed=new AtomicInteger();
+        ClassFileTransformer weaver=new ClassFileTransformer() {
+            @Override public byte[] transform(ClassLoader loader,String name,
+                    Class<?> type,ProtectionDomain domain,byte[] current) {
+                if(type!=game)return null;
+                try {
+                    RendererLivePreflight.checkPinnedRuntimeInput(game,current);
+                    transformed.incrementAndGet();
+                    return weave(current,"ave","s");
+                } catch(Exception failure) {
+                    throw new IllegalStateException(
+                        "R504 original Minecraft tick shape rejected",failure);
+                }
+            }
+        };
+        boolean installed=false,removed=false;
+        try {
+            inst.addTransformer(weaver,true);
+            installed=true;
+            inst.retransformClasses(game);
+        } finally {
+            if(installed) {
+                try {removed=inst.removeTransformer(weaver);}
+                catch(Throwable failedRemoval){removed=false;}
+            }
+        }
+        if(!removed)
+            throw new RendererLivePreflight.InspectorRemovalUncertain(
+                "R504 original tick hook transformer removal uncertain");
+        if(transformed.get()!=1) {
+            final boolean clean=restore(inst,game);
+            InstrumentationProbe.finishRenderDiagnostic(clean);
+            throw new IllegalStateException(
+                "R504 original tick weave did not execute exactly once");
+        }
+        active=true;
+        final Thread supervisor=new Thread(new Runnable() {
+            @Override public void run() {
+                boolean signaled=false;
+                try {
+                    signaled=completed.await(10000L,TimeUnit.MILLISECONDS);
+                    if(!signaled) {
+                        // Only the owner thread is allowed to close it.
+                        // Leave the hook gate locked when cleanup cannot
+                        // be established. No off-thread GUI mutations.
+                        refused=true;
+                        active=false;
+                    }
+                } catch(InterruptedException interruption) {
+                    Thread.currentThread().interrupt();
+                    refused=true;
+                    active=false;
+                } finally {
+                    final boolean bytecodeRestored=restore(inst,game);
+                    final boolean done=signaled && closedOnOwner &&
+                        !refused && bytecodeRestored;
+                    InstrumentationProbe.finishRenderDiagnostic(done);
+                    System.out.println(
+                        "R504_ORIGINAL_189_GUI_OWNER_LIFECYCLE "+
+                        "opened="+started+" ticks="+ticks+
+                        " callbacks="+callbackEvents+
+                        " closedOnGameOwner="+closedOnOwner+
+                        " bytecodeRestored="+bytecodeRestored+
+                        " accepted="+done+
+                        " nativeModuleRequests=0");
+                    if(!done)System.err.println(
+                        "R504_ORIGINAL_GUI_REATTACH_LOCKED");
+                    System.out.flush();
+                }
+            }
+        },"slinky-r504-original-gui-restore");
+        supervisor.setDaemon(true);
+        try {supervisor.start();}
+        catch(Throwable failure) {
+            active=false;
+            final boolean clean=restore(inst,game);
+            InstrumentationProbe.finishRenderDiagnostic(
+                clean && !started);
+            throw new IllegalStateException("R504 supervisor unavailable",failure);
+        }
+    }
+
+    /** Test-only: run exactly same owner callback without real Attach. */
+    static void fixtureBegin(Class<?> game,Class<?> screen) {
+        if(active || started)throw new IllegalStateException(
+            "R504 fixture already active");
+        admittedGame=game;
+        admittedScreen=screen;
+        active=true;
+    }
+    static boolean fixtureClosed(){return closedOnOwner;}
+    static boolean fixtureOpened(){return started;}
+    static int fixtureInputEvents(){return callbackEvents;}
+}

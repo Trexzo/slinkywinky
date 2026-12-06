@@ -646,6 +646,22 @@ public final class InstrumentationProbe {
     }
 
     public static void agentmain(String options, Instrumentation instrumentation) {
+        // R504: finite explicit original game-thread first-party GUI lifecycle.
+        // Never enabled by R502/R503; native gameplay modules stay disabled.
+        if("minecraft-original-guiscreen-mount-r504".equals(options)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R504 source transformer cleanup unconfirmed",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R504 original GUI lifecycle refused",failure);
+            }
+            return;
+        }
         // R503: explicitly requested original classloader definition trial.
         // R502 SHA/loaded-VM admission MUST succeed first; this defines
         // exactly one r503 subclass but NEVER opens a GUI or owns input.
