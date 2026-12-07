@@ -45,6 +45,12 @@ final class OriginalVanillaGuiWglFrameEvidence {
                              long candidateId,long paintSequence,int button,
                              int downX,int downY,int upX,int upY);
     }
+    // R517: a verified original native input is reviewed by the REAL
+    // disabled owner. No fake activated-state ACK can pass this lease.
+    interface OwnerRequestReviewPainter extends InputLeasePainter {
+        long[] reviewOriginalRequest(
+            long candidateId,long currentTick,long generation);
+    }
 
     private static final class Lease {
         final OriginalVanillaScreenOwnerPort owner;
@@ -229,6 +235,59 @@ final class OriginalVanillaGuiWglFrameEvidence {
                 return RendererWglEvidence.consumeOriginalSprintIntent(
                     handle,tick,gen,id,sequence,button,
                     downX,downY,upX,upY);
+            }
+        };
+    }
+
+    static OwnerRequestReviewPainter nativeOwnerRequestReviewPainter() {
+        return new OwnerRequestReviewPainter() {
+            @Override public boolean paint(long gl,long dc,int w,int h) {
+                return false;
+            }
+            @Override public int[] paintRows(long gl,long dc,int w,int h) {
+                return null;
+            }
+            @Override public int[] paintToggles(long gl,long dc,int w,int h) {
+                return null;
+            }
+            @Override public long[] paintNativeOwner(
+                    long gl,long dc,int w,int h) {
+                return null;
+            }
+            @Override public long[] paintSprintSource(
+                    long gl,long dc,int w,int h) {
+                return null;
+            }
+            @Override public long[] currentNativeOwner() {
+                return OriginalVanillaGuiMountedTrial.r514NativeOwnerSnapshot();
+            }
+            @Override public long[] paintInputLease(
+                    long sequence,long gl,long dc,int w,int h) {
+                final long[] source=currentNativeOwner();
+                final long handle=OriginalVanillaGuiMountedTrial
+                    .r514NativeOwnerHandle();
+                if(handle==0 || sequence<=0 ||
+                   source==null || source.length!=8)return null;
+                return RendererWglEvidence.paintOriginalSprintInputLease(
+                    handle,source[0],source[1],sequence,gl,dc,w,h);
+            }
+            @Override public long[] consumeIntent(
+                    long tick,long gen,long id,long sequence,int button,
+                    int downX,int downY,int upX,int upY) {
+                final long handle=OriginalVanillaGuiMountedTrial
+                    .r514NativeOwnerHandle();
+                if(handle==0)return null;
+                return RendererWglEvidence.stageOriginalSprintOwnerRequest(
+                    handle,tick,gen,id,sequence,button,
+                    downX,downY,upX,upY);
+            }
+            @Override public long[] reviewOriginalRequest(
+                    long candidateId,long tick,long generation) {
+                final long handle=OriginalVanillaGuiMountedTrial
+                    .r514NativeOwnerHandle();
+                if(handle==0)return null;
+                return RendererWglEvidence.reviewOriginalSprintOwnerRequest(
+                    handle,candidateId,tick,generation);
             }
         };
     }
@@ -613,6 +672,24 @@ final class OriginalVanillaGuiWglFrameEvidence {
                acknowledged[6]!=25 ||
                acknowledged[7]!=0 || acknowledged[8]!=0)
                 return null;
+            if(s.painter instanceof OwnerRequestReviewPainter) {
+                // Only the independently published native owner can
+                // deny the proposed enable request. A Java preview
+                // cannot forge a module ACK or call the controller.
+                final long[] denied=((OwnerRequestReviewPainter)s.painter)
+                    .reviewOriginalRequest(
+                        candidate.id,current[0],current[1]);
+                if(denied==null || denied.length!=11 ||
+                   denied[0]!=1 || denied[1]<=0 ||
+                   denied[2]!=candidate.id ||
+                   denied[3]!=current[0] ||
+                   denied[4]!=current[1] ||
+                   denied[5]!=25 || denied[6]!=1 ||
+                   denied[7]!=0 || denied[8]!=0 ||
+                   denied[9]!=0 || denied[10]!=1)
+                    return null;
+                return denied.clone();
+            }
             return acknowledged.clone();
         }catch(Throwable ignored) {
             return null; // Do not change original Minecraft input dispatch.
