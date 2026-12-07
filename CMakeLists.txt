@@ -478,6 +478,13 @@ if(BUILD_TESTING)
   target_link_libraries(slinkywinky_r511_painted_rows_tests PRIVATE slinkywinky_core)
   add_test(NAME r511_native_original_gui_bounded_painted_rows
     COMMAND slinkywinky_r511_painted_rows_tests)
+  # R515: original-disabled Sprint paints only the genuine Move row.
+  add_executable(slinkywinky_r515_sprint_source_paint_tests
+    tests/test_r515_native_sprint_source_paint.cpp)
+  target_link_libraries(slinkywinky_r515_sprint_source_paint_tests
+    PRIVATE slinkywinky_core)
+  add_test(NAME r515_native_original_gui_sprint_readonly_source_paint
+    COMMAND slinkywinky_r515_sprint_source_paint_tests)
   add_executable(slinkywinky_menu_mouse_gesture_tests tests/test_menu_mouse_gesture.cpp)
   target_link_libraries(slinkywinky_menu_mouse_gesture_tests PRIVATE slinkywinky_core)
   add_test(NAME native_menu_mouse_gesture_safety COMMAND slinkywinky_menu_mouse_gesture_tests)
