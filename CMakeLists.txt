@@ -485,6 +485,13 @@ if(BUILD_TESTING)
     PRIVATE slinkywinky_core)
   add_test(NAME r515_native_original_gui_sprint_readonly_source_paint
     COMMAND slinkywinky_r515_sprint_source_paint_tests)
+  # R516: one game-owner read-only mouse intent, never module action.
+  add_executable(slinkywinky_r516_painted_input_tests
+    tests/test_r516_native_painted_sprint_input.cpp)
+  target_link_libraries(slinkywinky_r516_painted_input_tests
+    PRIVATE slinkywinky_core)
+  add_test(NAME r516_native_original_sprint_painted_input_intent
+    COMMAND slinkywinky_r516_painted_input_tests)
   add_executable(slinkywinky_menu_mouse_gesture_tests tests/test_menu_mouse_gesture.cpp)
   target_link_libraries(slinkywinky_menu_mouse_gesture_tests PRIVATE slinkywinky_core)
   add_test(NAME native_menu_mouse_gesture_safety COMMAND slinkywinky_menu_mouse_gesture_tests)
