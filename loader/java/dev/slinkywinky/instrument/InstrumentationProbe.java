@@ -663,6 +663,26 @@ public final class InstrumentationProbe {
     }
 
     public static void agentmain(String options, Instrumentation instrumentation) {
+        // R517: a source-authenticated Sprint input is sent only to
+        // the REAL native owner for a denied, non-actionable review.
+        final String originalRequestReviewPrefix=
+            "minecraft-original-guiscreen-sprint-owner-review-r517|";
+        if(options!=null && options.startsWith(originalRequestReviewPrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalRequestReviewPrefix.length()),
+                    true,true,true,true,true,true,true,true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R517 original owner review cleanup uncertain",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R517 native Sprint owner request review refused",failure);
+            }
+            return;
+        }
         // R516: the original Sprint switch's physically drawn source
         // geometry creates only a read-only one-shot native input intent.
         final String originalSprintIntentPrefix=

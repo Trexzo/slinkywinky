@@ -69,11 +69,13 @@ public final class AttachMain {
                 "--original-gui-sprint-source-gl11=6".equals(args[3]);
             final boolean originalGuiSprintIntent=args.length==4 &&
                 "--original-gui-sprint-intent-readonly=6".equals(args[3]);
+            final boolean originalGuiOwnerReview=args.length==4 &&
+                "--original-gui-sprint-owner-review=6".equals(args[3]);
             final boolean originalGuiNative=
                 originalGuiGl11||originalGuiRows||
                 originalGuiSwitches||originalGuiNativeOwner||
                 originalGuiNativePaint||originalGuiSprintSource||
-                originalGuiSprintIntent;
+                originalGuiSprintIntent||originalGuiOwnerReview;
             final String requestedOption = args.length == 4 ? args[3] : "";
             final boolean sourceExtended="--source-tick-readonly=600".equals(requestedOption);
             final boolean sourceHook=sourceExtended||
@@ -92,27 +94,31 @@ public final class AttachMain {
             final boolean continuousHook = "--hook-probe=continuous".equals(requestedOption);
             final boolean hookProbe = "--hook-probe".equals(requestedOption) ||
                                       extendedHook || continuousHook;
-            if (originalGuiSprintIntent &&
+            if (originalGuiOwnerReview &&
+                !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_SPRINT_OWNER_REVIEW")))
+                throw new IllegalArgumentException(
+                    "R517 requires independent genuine native owner request review consent");
+            if ((originalGuiSprintIntent||originalGuiOwnerReview) &&
                 !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_SPRINT_INTENT_READONLY")))
                 throw new IllegalArgumentException(
                     "R516 original Sprint intent requires separate read-only consent");
-            if ((originalGuiSprintSource||originalGuiSprintIntent) &&
+            if ((originalGuiSprintSource||originalGuiSprintIntent||originalGuiOwnerReview) &&
                 !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_SPRINT_SOURCE_GL11")))
                 throw new IllegalArgumentException(
                     "R515 needs independent read-only Sprint source paint consent");
-            if ((originalGuiNativePaint||originalGuiSprintSource||originalGuiSprintIntent) &&
+            if ((originalGuiNativePaint||originalGuiSprintSource||originalGuiSprintIntent||originalGuiOwnerReview) &&
                 !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_NATIVE_OWNER_GL11")))
                 throw new IllegalArgumentException(
                     "R514 requires independent native owner-to-GL11 consent");
-            if ((originalGuiNativeOwner||originalGuiNativePaint||originalGuiSprintSource||originalGuiSprintIntent) &&
+            if ((originalGuiNativeOwner||originalGuiNativePaint||originalGuiSprintSource||originalGuiSprintIntent||originalGuiOwnerReview) &&
                 !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_NATIVE_OWNER_READONLY")))
                 throw new IllegalArgumentException(
                     "R513 requires independent original native owner consent");
-            if ((originalGuiSwitches||originalGuiNativeOwner||originalGuiNativePaint||originalGuiSprintSource||originalGuiSprintIntent) &&
+            if ((originalGuiSwitches||originalGuiNativeOwner||originalGuiNativePaint||originalGuiSprintSource||originalGuiSprintIntent||originalGuiOwnerReview) &&
                 !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_PREVIEW_SWITCHES")))
                 throw new IllegalArgumentException(
                     "R512 requires separate preview-switch diagnostic consent");
-            if ((originalGuiRows||originalGuiSwitches||originalGuiNativeOwner||originalGuiNativePaint||originalGuiSprintSource||originalGuiSprintIntent) &&
+            if ((originalGuiRows||originalGuiSwitches||originalGuiNativeOwner||originalGuiNativePaint||originalGuiSprintSource||originalGuiSprintIntent||originalGuiOwnerReview) &&
                 !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_PAINTED_ROWS")))
                 throw new IllegalArgumentException(
                     "R511 requires independent painted-row diagnostic consent");
@@ -261,6 +267,8 @@ public final class AttachMain {
                         new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
                     if (originalGuiSprintIntent) options = "minecraft-original-guiscreen-sprint-intent-r516|" +
                         new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
+                    if (originalGuiOwnerReview) options = "minecraft-original-guiscreen-sprint-owner-review-r517|" +
+                        new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
                     if (renderWindowAudit) options = "minecraft-render-window-audit-r101|" +
                         new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
                     if (renderOperator) options = "minecraft-render-menu-r100|" +
@@ -312,6 +320,7 @@ public final class AttachMain {
             if(originalGuiNativePaint)receipt=" mode=original-gui-native-owner-gl11-r514";
             if(originalGuiSprintSource)receipt=" mode=original-gui-sprint-source-gl11-r515";
             if(originalGuiSprintIntent)receipt=" mode=original-gui-sprint-intent-readonly-r516";
+            if(originalGuiOwnerReview)receipt=" mode=original-gui-sprint-owner-review-r517";
             System.out.println("ATTACH_RESULT=SUCCESS pid=" + pid + receipt);
         } catch (Exception failure) {
             System.err.println("ATTACH_RESULT=FAIL " + failure.getClass().getSimpleName() + ": " + failure.getMessage());

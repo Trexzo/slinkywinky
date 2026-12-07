@@ -59,6 +59,9 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     private static boolean nativeOwnerPaintFrame;
     private static boolean sprintSourcePaintFrame;
     private static boolean sprintInputIntentReadOnly;
+    private static boolean sprintOwnerRequestReview;
+    private static int ownerRequestDenials;
+    private static long lastOwnerRequestId;
     private static int nativeIntentAccepted,nativeIntentRejected;
     private static long nativeIntentLastCandidate;
     private static int genuineOwnerPaintedFrames;
@@ -265,7 +268,15 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                                         port,ownedScreen,candidate);
                             if(intent!=null) {
                                 ++nativeIntentAccepted;
-                                nativeIntentLastCandidate=intent[1];
+                                nativeIntentLastCandidate=
+                                    sprintOwnerRequestReview?intent[2]:intent[1];
+                                if(sprintOwnerRequestReview &&
+                                   intent.length==11 && intent[10]==1 &&
+                                   intent[7]==0 && intent[8]==0 &&
+                                   intent[9]==0) {
+                                    ++ownerRequestDenials;
+                                    lastOwnerRequestId=intent[1];
+                                }
                             } else ++nativeIntentRejected;
                         }
                         // NO local MenuState change and NO native
@@ -434,6 +445,21 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                       boolean joinOwnerToGl11Frame,
                       boolean readOnlySprintOnRow,
                       boolean validateInputIntent)throws Exception {
+        start(inst,nativeWglDll,paintGl11,paintedRows,paintedToggles,
+              originalNativeOwnerReadOnly,joinOwnerToGl11Frame,
+              readOnlySprintOnRow,validateInputIntent,false);
+    }
+
+    static void start(final Instrumentation inst,
+                      String nativeWglDll,boolean paintGl11,
+                      boolean paintedRows,boolean paintedToggles,
+                      boolean originalNativeOwnerReadOnly,
+                      boolean joinOwnerToGl11Frame,
+                      boolean readOnlySprintOnRow,
+                      boolean validateInputIntent,
+                      boolean reviewOriginalOwnerRequest)throws Exception {
+        // R517 actual native Sprint owner reviews a request and
+        // explicitly refuses unsupported live game inputs; no ACK.
         // R516 captures original GUI left-mouse input as an INTENT,
         // never as a module request, action or native ACK.
         // R515 paints native source Sprint state ONLY on the actual
@@ -458,6 +484,9 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 originalGui,game);
         if(!inst.isModifiableClass(game))
             throw new IllegalStateException("R504 original tick not modifiable");
+        if(reviewOriginalOwnerRequest && !validateInputIntent)
+            throw new IllegalArgumentException(
+                "R517 native owner request requires R516 verified intent");
         if(validateInputIntent && !readOnlySprintOnRow)
             throw new IllegalArgumentException(
                 "R516 requires authenticated R515 Sprint row");
@@ -483,9 +512,11 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 throw new IllegalArgumentException("R509/R510 WGL DLL missing");
             wglReader=OriginalVanillaGuiWglFrameEvidence.nativeReader(
                 nativeWglDll);
-            gl11Painter=validateInputIntent?
-                OriginalVanillaGuiWglFrameEvidence.nativeInputLeasePainter():
-                (readOnlySprintOnRow?
+            gl11Painter=reviewOriginalOwnerRequest?
+                OriginalVanillaGuiWglFrameEvidence.nativeOwnerRequestReviewPainter():
+                (validateInputIntent?
+                    OriginalVanillaGuiWglFrameEvidence.nativeInputLeasePainter():
+                    (readOnlySprintOnRow?
                     OriginalVanillaGuiWglFrameEvidence.nativeSprintSourcePainter():
                     (joinOwnerToGl11Frame?
                     OriginalVanillaGuiWglFrameEvidence.nativeOwnerPainter():
@@ -494,7 +525,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 (paintedRows?
                     OriginalVanillaGuiWglFrameEvidence.nativeRowPainter():
                     (paintGl11?
-                        OriginalVanillaGuiWglFrameEvidence.nativePainter():null)))));
+                        OriginalVanillaGuiWglFrameEvidence.nativePainter():null))))));
         } else {
             wglReader=null;
             gl11Painter=null;
@@ -505,6 +536,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         nativeOwnerPaintFrame=joinOwnerToGl11Frame;
         sprintSourcePaintFrame=readOnlySprintOnRow;
         sprintInputIntentReadOnly=validateInputIntent;
+        sprintOwnerRequestReview=reviewOriginalOwnerRequest;
         final AtomicInteger transformed=new AtomicInteger();
         ClassFileTransformer weaver=new ClassFileTransformer() {
             @Override public byte[] transform(ClassLoader loader,String name,
@@ -586,6 +618,9 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                         " ownerPaintFrameMode="+nativeOwnerPaintFrame+
                         " sprintSourcePaint="+sprintSourcePaintFrame+
                         " sprintIntentReadOnly="+sprintInputIntentReadOnly+
+                        " realOwnerRequestReview="+sprintOwnerRequestReview+
+                        " nativeOwnerRequestDenials="+ownerRequestDenials+
+                        " lastOwnerRequestId="+lastOwnerRequestId+
                         " nativeIntentAccepted="+nativeIntentAccepted+
                         " nativeIntentRejected="+nativeIntentRejected+
                         " lastNativeIntentCandidate="+nativeIntentLastCandidate+
@@ -659,7 +694,11 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
             OriginalVanillaGuiWglFrameEvidence.SprintSourcePainter;
         sprintInputIntentReadOnly=painter instanceof
             OriginalVanillaGuiWglFrameEvidence.InputLeasePainter;
+        sprintOwnerRequestReview=painter instanceof
+            OriginalVanillaGuiWglFrameEvidence.OwnerRequestReviewPainter;
     }
+    static int fixtureOwnerRequestDenials(){return ownerRequestDenials;}
+    static long fixtureLastOwnerRequestId(){return lastOwnerRequestId;}
     static int fixtureNativeIntentAccepted(){return nativeIntentAccepted;}
     static int fixtureNativeIntentRejected(){return nativeIntentRejected;}
     static long fixtureNativeIntentCandidate(){return nativeIntentLastCandidate;}
