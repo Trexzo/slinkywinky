@@ -1764,6 +1764,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalGuiLoadedClassPreflight.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaGuiSubclassInstaller.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaGuiMountedTrial.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaGuiNativeOwnerProbe.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaGui189SubclassFactory.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaGuiEventBridge.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaGuiFramebufferMapper.java"
@@ -1913,6 +1914,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalGuiLoadedClassPreflight.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaGuiSubclassInstaller.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaGuiMountedTrial.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaGuiNativeOwnerProbe.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaGui189SubclassFactory.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaGuiEventBridge.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaGuiFramebufferMapper.java"
@@ -2025,6 +2027,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R510OriginalGuiGl11PaintSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R511OriginalGuiPaintedRowSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R512OriginalGuiPreviewSwitchSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R513OriginalGuiNativeOwnerSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R470OriginalNoHurtCamRenderTransactionSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R474OriginalRendererWeaveSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R476OriginalRenderCanarySmoke.java"
@@ -2243,6 +2246,38 @@ if(SLINKYWINKY_BUILD_ATTACH)
           dev.slinkywinky.attach.R494VanillaGuiInputEdgeAudit)
       set_tests_properties(r494_java8_gui_dispatch_source_negative_controls
         PROPERTIES TIMEOUT 30)
+      # R513: actual source owner tick -> existing native disabled
+      # Sprint owner; fixture uses an injected fake JNI backend.
+      add_test(NAME r513_java8_original_gui_native_owner
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R513OriginalGuiNativeOwnerSmoke)
+      set_tests_properties(r513_java8_original_gui_native_owner PROPERTIES TIMEOUT 30)
+      add_test(NAME r513_java8_original_gui_native_owner_enable_forgery
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R513OriginalGuiNativeOwnerSmoke selected)
+      set_tests_properties(r513_java8_original_gui_native_owner_enable_forgery PROPERTIES TIMEOUT 30)
+      add_test(NAME r513_java8_original_gui_native_owner_replay
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R513OriginalGuiNativeOwnerSmoke replay)
+      set_tests_properties(r513_java8_original_gui_native_owner_replay PROPERTIES TIMEOUT 30)
+      add_test(NAME r513_java8_original_gui_native_owner_unknown_screen
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R513OriginalGuiNativeOwnerSmoke gui)
+      set_tests_properties(r513_java8_original_gui_native_owner_unknown_screen PROPERTIES TIMEOUT 30)
+      add_test(NAME r513_java8_original_gui_native_owner_foreign_thread
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R513OriginalGuiNativeOwnerSmoke foreign)
+      set_tests_properties(r513_java8_original_gui_native_owner_foreign_thread PROPERTIES TIMEOUT 30)
+      add_test(NAME r513_java8_original_gui_native_owner_close_failure
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R513OriginalGuiNativeOwnerSmoke close)
+      set_tests_properties(r513_java8_original_gui_native_owner_close_failure PROPERTIES TIMEOUT 30)
       # R512: native GL11 preview switch provenance never conveys
       # native-owner permissions; JNI is stubbed for Java8 acceptance.
       add_test(NAME r512_java8_original_gui_preview_switch
