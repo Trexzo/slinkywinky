@@ -25,6 +25,7 @@
 #endif
 #include <jni.h>
 #include <array>
+#include <optional>
 #include <cstdint>
 #include <cmath>
 #include <limits>
@@ -943,6 +944,93 @@ Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeDrawBoundedToggleRecei
     jintArray result=env->NewIntArray(
         static_cast<jsize>(values.size()));
     if(result)env->SetIntArrayRegion(
+        result,0,static_cast<jsize>(values.size()),values.data());
+    return result;
+}
+
+// R514: a GL11 frame with a *separate* genuine native-disabled Sprint
+// owner observation from the SAME opaque original-game observation
+// session. NO GUI preview can manufacture this receipt. Its switch
+// geometry remains preview-only: metadata is not activation permission.
+//
+// Owner tail (8 longs) is sourceTick, worldGeneration, worldReady,
+// sprintKnown, observedSprinting, requested=0, active=0, GUI=present.
+// The owning C++ observation registry is sampled before and after
+// GL drawing, with no lock held across OpenGL or Java allocation.
+static std::optional<std::array<jlong,8>> r514_read_disabled_owner(
+        jlong handle,jlong expectedTick,jlong expectedGeneration) {
+    if(handle<=0 || expectedTick<=0 || expectedGeneration<=0)
+        return std::nullopt;
+    std::lock_guard<std::mutex> guard(observationMutex);
+    const auto found=observationContexts.find(handle);
+    if(found==observationContexts.end())return std::nullopt;
+    const auto observed=found->second->original_sprint.snapshot();
+    const auto nativeOwner=found->second->disabled_sprint_owner.snapshot();
+    if(!observed || !nativeOwner ||
+       observed->source_tick!=static_cast<std::uint64_t>(expectedTick) ||
+       observed->world_generation!=static_cast<std::uint64_t>(expectedGeneration) ||
+       nativeOwner->source_tick!=observed->source_tick ||
+       nativeOwner->generation!=observed->world_generation ||
+       nativeOwner->world_ready!=observed->world_ready ||
+       nativeOwner->sprint_known!=observed->sprint_known ||
+       nativeOwner->observed_sprinting!=observed->observed_sprinting ||
+       !nativeOwner->world_ready || !nativeOwner->source_tick ||
+       nativeOwner->requested_enabled || nativeOwner->active_in_world ||
+       nativeOwner->original_gui_state!=1)
+        return std::nullopt;
+    return std::array<jlong,8>{{
+        expectedTick,expectedGeneration,1,
+        nativeOwner->sprint_known?1L:0L,
+        nativeOwner->observed_sprinting?1L:0L,
+        0,0,1
+    }};
+}
+
+// R514 JNI wire: 93 longs: first 85 R512 geometry (v3),
+// followed by the exact read-only, game-source-authenticated owner state.
+// The original R511/R512 entry points and ABI remain unchanged.
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeDrawBoundedNativeOwnerReceipt(
+    JNIEnv* env,jclass,jlong handle,jlong expectedTick,jlong expectedGeneration,
+    jlong context,jlong dc,jint width,jint height) {
+    if(!env)return nullptr;
+    const auto before=r514_read_disabled_owner(
+        handle,expectedTick,expectedGeneration);
+    if(!before)return nullptr;
+    slinkywinky::BoundedPaintedRowReceipt rows{};
+    if(drawValidatedMenuOverlay(
+         context,dc,width,height,
+         slinkywinky::MenuGL11Mode::BoundedOverlay,
+         nullptr,nullptr,&rows)!=JNI_TRUE ||
+       rows.count==0u || rows.count>8u ||
+       rows.viewport_width!=width || rows.viewport_height!=height ||
+       rows.tab<0 || rows.tab>4)
+        return nullptr;
+    const auto after=r514_read_disabled_owner(
+        handle,expectedTick,expectedGeneration);
+    if(!after || *after!=*before)return nullptr;
+
+    std::array<jlong,93> values{};
+    values[0]=3;values[1]=static_cast<jlong>(rows.count);
+    values[2]=rows.tab;values[3]=width;values[4]=height;
+    for(unsigned i=0;i<rows.count;++i) {
+        const auto& row=rows.rows[i];
+        const auto& sw=rows.switches[i];
+        const std::size_t rowAt=5u+5u*i;
+        const std::size_t swAt=45u+5u*i;
+        values[rowAt]=row.catalog_index;
+        values[rowAt+1]=row.left;values[rowAt+2]=row.top;
+        values[rowAt+3]=row.right;values[rowAt+4]=row.bottom;
+        if(sw.origin!=0 && sw.origin!=1)return nullptr;
+        values[swAt]=sw.left;values[swAt+1]=sw.top;
+        values[swAt+2]=sw.right;values[swAt+3]=sw.bottom;
+        values[swAt+4]=sw.origin; // R512 local preview only.
+    }
+    for(std::size_t i=0;i<before->size();++i)
+        values[85u+i]=(*before)[i];
+    jlongArray result=env->NewLongArray(
+        static_cast<jsize>(values.size()));
+    if(result)env->SetLongArrayRegion(
         result,0,static_cast<jsize>(values.size()),values.data());
     return result;
 }

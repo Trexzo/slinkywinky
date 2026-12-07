@@ -30,6 +30,17 @@ public final class RendererWglEvidence {
     // switch rectangles and preview-only provenance; never an ACK.
     private static native int[] nativeDrawBoundedToggleReceipt(
         long context,long dc,int width,int height);
+    // R514: one GL11-painted preview-frame receipt joined to the
+    // EXISTING real native Sprint owner observation; never module ACK.
+    private static native long[] nativeDrawBoundedNativeOwnerReceipt(
+        long ownerHandle,long expectedTick,long expectedGeneration,
+        long context,long dc,int width,int height);
+    static long[] paintOriginalGuiWithNativeOwner(
+        long handle,long tick,long generation,
+        long context,long dc,int width,int height) {
+        return nativeDrawBoundedNativeOwnerReceipt(
+            handle,tick,generation,context,dc,width,height);
+    }
     static int[] paintOriginalGuiBoundedToggles(
         long context,long dc,int width,int height) {
         return nativeDrawBoundedToggleReceipt(context,dc,width,height);
