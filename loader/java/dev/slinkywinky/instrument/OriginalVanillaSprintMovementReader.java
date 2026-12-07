@@ -97,5 +97,4 @@ final class OriginalVanillaSprintMovementReader {
     void retire() {
         if(Thread.currentThread()==owner)retired=true;
     }
-    private OriginalVanillaSprintMovementReader(){}
 }
