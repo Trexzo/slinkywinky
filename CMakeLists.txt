@@ -2058,6 +2058,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R515OriginalGuiNativeSprintRowSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R516OriginalGuiSprintInputIntentSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R517OriginalGuiSprintInputIntentSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R518OriginalVanillaMovementSourceSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R470OriginalNoHurtCamRenderTransactionSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R474OriginalRendererWeaveSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R476OriginalRenderCanarySmoke.java"
@@ -2275,6 +2276,50 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_render_audit.jar;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
           dev.slinkywinky.attach.R494VanillaGuiInputEdgeAudit)
       set_tests_properties(r494_java8_gui_dispatch_source_negative_controls
+        PROPERTIES TIMEOUT 30)
+      # R518: exact original 1.8.9 player MovementInput forward/strafe
+      # fields, with real owner-bound world/player and unknown key/item.
+      add_test(NAME r518_java8_original_movement_source_ok
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R518OriginalVanillaMovementSourceSmoke)
+      set_tests_properties(r518_java8_original_movement_source_ok
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r518_java8_original_movement_source_bounds
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R518OriginalVanillaMovementSourceSmoke bounds)
+      set_tests_properties(r518_java8_original_movement_source_bounds
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r518_java8_original_movement_source_world
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R518OriginalVanillaMovementSourceSmoke world)
+      set_tests_properties(r518_java8_original_movement_source_world
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r518_java8_original_movement_source_player
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R518OriginalVanillaMovementSourceSmoke player)
+      set_tests_properties(r518_java8_original_movement_source_player
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r518_java8_original_movement_source_thread
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R518OriginalVanillaMovementSourceSmoke thread)
+      set_tests_properties(r518_java8_original_movement_source_thread
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r518_java8_original_movement_source_missing
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R518OriginalVanillaMovementSourceSmoke missing)
+      set_tests_properties(r518_java8_original_movement_source_missing
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r518_java8_original_movement_source_replay
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R518OriginalVanillaMovementSourceSmoke replay)
+      set_tests_properties(r518_java8_original_movement_source_replay
         PROPERTIES TIMEOUT 30)
       # R517: authentic original Sprint module owner reviews the
       # admitted request; unsupported movement/key fields DENY activation.
