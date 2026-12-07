@@ -492,6 +492,14 @@ if(BUILD_TESTING)
     PRIVATE slinkywinky_core)
   add_test(NAME r516_native_original_sprint_painted_input_intent
     COMMAND slinkywinky_r516_painted_input_tests)
+  # R517: actual original game-thread Sprint owner reviews an admitted
+  # input-backed request, denies absent authenticated movement inputs.
+  add_executable(slinkywinky_r517_owner_request_tests
+    tests/test_r517_original_sprint_owner_request.cpp)
+  target_link_libraries(slinkywinky_r517_owner_request_tests
+    PRIVATE slinkywinky_core)
+  add_test(NAME r517_original_sprint_request_real_owner_denial
+    COMMAND slinkywinky_r517_owner_request_tests)
   add_executable(slinkywinky_menu_mouse_gesture_tests tests/test_menu_mouse_gesture.cpp)
   target_link_libraries(slinkywinky_menu_mouse_gesture_tests PRIVATE slinkywinky_core)
   add_test(NAME native_menu_mouse_gesture_safety COMMAND slinkywinky_menu_mouse_gesture_tests)

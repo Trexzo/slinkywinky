@@ -109,6 +109,27 @@ public:
             return std::nullopt;
         return last_;
     }
+    // R517: this is the REAL original game-thread/native Sprint owner
+    // reviewing a verified control REQUEST, not an activation ACK.
+    // The R467 adapter has no authenticated movement/key/item-use
+    // observation, so enabling Sprint is explicitly denied. A preview
+    // click can never provide these missing original-game inputs.
+    bool deny_unverified_sprint_enable(
+            std::uint64_t observed_tick,std::uint64_t generation) noexcept {
+        if(retired_ || !ready_ ||
+           std::this_thread::get_id()!=owner_thread_ ||
+           !last_ || observed_tick==0 || generation==0 ||
+           observed_tick!=last_->source_tick ||
+           generation!=last_->generation ||
+           !last_->world_ready || last_->original_gui_state!=1 ||
+           last_->requested_enabled || last_->active_in_world)
+            return false;
+        const auto actual=native_owner_.control_state("Sprint");
+        return actual && !actual->requested_enabled &&
+               !actual->active_in_world &&
+               actual->world_generation==generation;
+    }
+
     bool retire() noexcept {
         if(retired_ || std::this_thread::get_id()!=owner_thread_)
             return false;
