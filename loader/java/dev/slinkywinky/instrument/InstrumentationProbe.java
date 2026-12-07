@@ -57,6 +57,23 @@ public final class InstrumentationProbe {
     private static native long[] nativeReadOriginalSprintOwner(long handle);
     private static native long[] nativeReadOriginalSprintOwnerWithGui(long handle);
     private static native int nativeCloseObservation(long handle);
+    // R513 original GuiScreen uses the already-existing R467/R468
+    // JNI observation + real C++ Sprint owner, NEVER a second fake
+    // native manager and NEVER a GUI-driven request/ACK.
+    static long r513OpenNativeOwner() {
+        return nativeOpenObservation();
+    }
+    static int r513ObserveNativeOwner(long handle,ObservedState.Frame frame) {
+        return nativeObserveFrameWithGuiSource(
+            handle,frame.timeMs,frame.generation,frame.flags,
+            frame.xyz,frame.angles,frame.sprintKnown,frame.sprinting,1);
+    }
+    static long[] r513ReadNativeOwner(long handle) {
+        return nativeReadOriginalSprintOwnerWithGui(handle);
+    }
+    static boolean r513CloseNativeOwner(long handle) {
+        return nativeCloseObservation(handle)==1;
+    }
     /** R53: read-only native sample status, query on the owning client thread. */
     private static native double[] nativeReadObservationStatus(long handle);
     /** Read-only cross-thread copy; null for unknown, closed or unpublished sessions.
