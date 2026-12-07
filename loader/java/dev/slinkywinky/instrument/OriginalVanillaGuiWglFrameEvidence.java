@@ -36,6 +36,15 @@ final class OriginalVanillaGuiWglFrameEvidence {
         long[] paintSprintSource(long context,long dc,
                                  int fbWidth,int fbHeight);
     }
+    // R516: both original UI mouse edges are verified by a second,
+    // one-shot native receipt. This is NOT a module action or ACK.
+    interface InputLeasePainter extends SprintSourcePainter {
+        long[] paintInputLease(long sourceFrameSequence,
+                               long gl,long dc,int fbWidth,int fbHeight);
+        long[] consumeIntent(long currentTick,long generation,
+                             long candidateId,long paintSequence,int button,
+                             int downX,int downY,int upX,int upY);
+    }
 
     private static final class Lease {
         final OriginalVanillaScreenOwnerPort owner;
@@ -54,6 +63,7 @@ final class OriginalVanillaGuiWglFrameEvidence {
         long[] nativeOwnerPaint; // R514 exact v3 C++ owner frame tail.
         long[] nativeSprintSourcePaint; // R515 read-only source row.
         long consumedToggleCandidateId;
+        long consumedNativeIntentCandidateId; // R516 irreversible one-shot.
         boolean poisoned;
         Lease(OriginalVanillaScreenOwnerPort owner,Object screen,
               SnapshotReader reader,Painter painter) {
@@ -178,6 +188,51 @@ final class OriginalVanillaGuiWglFrameEvidence {
         };
     }
 
+    static InputLeasePainter nativeInputLeasePainter() {
+        return new InputLeasePainter() {
+            @Override public boolean paint(long gl,long dc,int w,int h) {
+                return false;
+            }
+            @Override public int[] paintRows(long gl,long dc,int w,int h) {
+                return null;
+            }
+            @Override public int[] paintToggles(long gl,long dc,int w,int h) {
+                return null;
+            }
+            @Override public long[] paintNativeOwner(
+                    long gl,long dc,int w,int h) {
+                return null;
+            }
+            @Override public long[] paintSprintSource(
+                    long gl,long dc,int w,int h) {
+                return null; // No R515 untracked-paint fallback.
+            }
+            @Override public long[] currentNativeOwner() {
+                return OriginalVanillaGuiMountedTrial.r514NativeOwnerSnapshot();
+            }
+            @Override public long[] paintInputLease(
+                    long sequence,long gl,long dc,int w,int h) {
+                final long[] source=currentNativeOwner();
+                final long handle=OriginalVanillaGuiMountedTrial
+                    .r514NativeOwnerHandle();
+                if(handle==0 || sequence<=0 ||
+                   source==null || source.length!=8)return null;
+                return RendererWglEvidence.paintOriginalSprintInputLease(
+                    handle,source[0],source[1],sequence,gl,dc,w,h);
+            }
+            @Override public long[] consumeIntent(
+                    long tick,long gen,long id,long sequence,int button,
+                    int downX,int downY,int upX,int upY) {
+                final long handle=OriginalVanillaGuiMountedTrial
+                    .r514NativeOwnerHandle();
+                if(handle==0)return null;
+                return RendererWglEvidence.consumeOriginalSprintIntent(
+                    handle,tick,gen,id,sequence,button,
+                    downX,downY,upX,upY);
+            }
+        };
+    }
+
     static boolean begin(OriginalVanillaScreenOwnerPort owner,
                          Object exactScreen,SnapshotReader reader) {
         return begin(owner,exactScreen,reader,null);
@@ -258,8 +313,12 @@ final class OriginalVanillaGuiWglFrameEvidence {
                     final SprintSourcePainter painted=
                         (SprintSourcePainter)s.painter;
                     final long[] before=painted.currentNativeOwner();
-                    final long[] v4=painted.paintSprintSource(
-                        s.context,s.dc,s.fbWidth,s.fbHeight);
+                    final long[] v4=s.painter instanceof InputLeasePainter?
+                        ((InputLeasePainter)s.painter).paintInputLease(
+                            s.frameSequence,s.context,s.dc,
+                            s.fbWidth,s.fbHeight):
+                        painted.paintSprintSource(
+                            s.context,s.dc,s.fbWidth,s.fbHeight);
                     final long[] after=painted.currentNativeOwner();
                     if(!validNativeSprintSourcePaint(
                             v4,s.fbWidth,s.fbHeight,before,after)) {
@@ -475,6 +534,89 @@ final class OriginalVanillaGuiWglFrameEvidence {
             return null;
         final long[] v=s.nativeSprintSourcePaint;
         return new long[]{v[93],v[94],v[95],v[90],v[91]};
+    }
+
+    /**
+     * R516: same-owner original Minecraft mouse press + release within
+     * the ONE GL11-painted Sprint switch, now consumed against the C++
+     * native observation's exact previously painted rectangle.
+     * A native receipt is intent ONLY; module request and ACK remain 0.
+     * Call AFTER R512 one-shot preview-toggle classification succeeded.
+     */
+    static long[] consumeNativeSprintIntent(
+            OriginalVanillaScreenOwnerPort owner,Object exactScreen,
+            OriginalVanillaGuiEventBridge.Candidate candidate) {
+        final Lease s=LEASE.get();
+        if(s==null || s.poisoned || !(s.painter instanceof InputLeasePainter) ||
+           s.nativeSprintSourcePaint==null || s.boundedToggles==null ||
+           owner!=s.owner || exactScreen!=s.screen ||
+           Thread.currentThread()!=s.thread ||
+           !owner.actionSourceFor(exactScreen) || candidate==null ||
+           candidate.button!=0 ||
+           candidate.id<=s.consumedNativeIntentCandidateId ||
+           candidate.id!=s.consumedToggleCandidateId ||
+           candidate.id!=s.consumedCandidateId ||
+           s.paintedFrameSequence==0 ||
+           s.paintedFrameSequence!=s.frameSequence ||
+           candidate.pressFrameSequence!=s.paintedFrameSequence ||
+           candidate.releaseFrameSequence!=s.paintedFrameSequence ||
+           candidate.guiWidth!=s.guiWidth ||
+           candidate.guiHeight!=s.guiHeight)
+            return null;
+        final long[] painted=s.nativeSprintSourcePaint;
+        final long[] current=((InputLeasePainter)s.painter).currentNativeOwner();
+        if(current==null || current.length!=8 ||
+           painted.length!=96 || painted[93]!=25 ||
+           painted[85]<=0 || painted[86]<=0 ||
+           painted[85]==Long.MAX_VALUE ||
+           current[0]!=painted[85]+1 ||
+           current[1]!=painted[86] ||
+           current[2]!=1 || current[5]!=0 || current[6]!=0 ||
+           current[7]!=1)return null;
+        final int[] down=OriginalVanillaGuiFramebufferMapper.toFramebuffer(
+            candidate.startX,candidate.startY,s.guiWidth,s.guiHeight,
+            s.fbWidth,s.fbHeight);
+        final int[] up=OriginalVanillaGuiFramebufferMapper.toFramebuffer(
+            candidate.endX,candidate.endY,s.guiWidth,s.guiHeight,
+            s.fbWidth,s.fbHeight);
+        if(down==null || up==null)return null;
+        int sprintRows=0;
+        for(int i=0;i<s.boundedToggles[1];i++) {
+            if(s.boundedToggles[5+i*5]!=25)continue;
+            ++sprintRows;
+            final int base=45+i*5;
+            if(s.boundedToggles[base+4]!=1 ||
+               down[0]<s.boundedToggles[base] ||
+               down[0]>=s.boundedToggles[base+2] ||
+               down[1]<s.boundedToggles[base+1] ||
+               down[1]>=s.boundedToggles[base+3] ||
+               up[0]<s.boundedToggles[base] ||
+               up[0]>=s.boundedToggles[base+2] ||
+               up[1]<s.boundedToggles[base+1] ||
+               up[1]>=s.boundedToggles[base+3])return null;
+        }
+        if(sprintRows!=1)return null;
+        // Irreversible before JNI: failure may not be retried.
+        s.consumedNativeIntentCandidateId=candidate.id;
+        try {
+            final long[] acknowledged=((InputLeasePainter)s.painter)
+                .consumeIntent(current[0],current[1],candidate.id,
+                    s.paintedFrameSequence,candidate.button,
+                    down[0],down[1],up[0],up[1]);
+            if(acknowledged==null || acknowledged.length!=9 ||
+               acknowledged[0]!=1 ||
+               acknowledged[1]!=candidate.id ||
+               acknowledged[2]!=painted[85] ||
+               acknowledged[3]!=current[0] ||
+               acknowledged[4]!=current[1] ||
+               acknowledged[5]!=s.paintedFrameSequence ||
+               acknowledged[6]!=25 ||
+               acknowledged[7]!=0 || acknowledged[8]!=0)
+                return null;
+            return acknowledged.clone();
+        }catch(Throwable ignored) {
+            return null; // Do not change original Minecraft input dispatch.
+        }
     }
 
     static void revokeIfOwner(OriginalVanillaScreenOwnerPort owner) {
