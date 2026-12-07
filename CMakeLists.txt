@@ -2036,6 +2036,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R512OriginalGuiPreviewSwitchSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R513OriginalGuiNativeOwnerSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R514OriginalGuiNativeOwnerGl11Smoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R515OriginalGuiNativeSprintRowSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R470OriginalNoHurtCamRenderTransactionSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R474OriginalRendererWeaveSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R476OriginalRenderCanarySmoke.java"
@@ -2254,6 +2255,38 @@ if(SLINKYWINKY_BUILD_ATTACH)
           dev.slinkywinky.attach.R494VanillaGuiInputEdgeAudit)
       set_tests_properties(r494_java8_gui_dispatch_source_negative_controls
         PROPERTIES TIMEOUT 30)
+      # R515: same real Sprint native owner is painted ONLY on catalog
+      # 25 Move-tab row; requests remain explicitly disabled.
+      add_test(NAME r515_java8_original_gui_source_sprint_row
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R515OriginalGuiNativeSprintRowSmoke)
+      set_tests_properties(r515_java8_original_gui_source_sprint_row PROPERTIES TIMEOUT 30)
+      add_test(NAME r515_java8_original_gui_source_sprint_forged
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R515OriginalGuiNativeSprintRowSmoke spoof)
+      set_tests_properties(r515_java8_original_gui_source_sprint_forged PROPERTIES TIMEOUT 30)
+      add_test(NAME r515_java8_original_gui_source_sprint_replayed
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R515OriginalGuiNativeSprintRowSmoke replay)
+      set_tests_properties(r515_java8_original_gui_source_sprint_replayed PROPERTIES TIMEOUT 30)
+      add_test(NAME r515_java8_original_gui_source_sprint_wrong_row
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R515OriginalGuiNativeSprintRowSmoke row)
+      set_tests_properties(r515_java8_original_gui_source_sprint_wrong_row PROPERTIES TIMEOUT 30)
+      add_test(NAME r515_java8_original_gui_source_sprint_context
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R515OriginalGuiNativeSprintRowSmoke context)
+      set_tests_properties(r515_java8_original_gui_source_sprint_context PROPERTIES TIMEOUT 30)
+      add_test(NAME r515_java8_original_gui_source_sprint_selection
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R515OriginalGuiNativeSprintRowSmoke selected)
+      set_tests_properties(r515_java8_original_gui_source_sprint_selection PROPERTIES TIMEOUT 30)
       # R514: original GuiScreen + genuine disabled native Sprint owner
       # on the very same GL11 frame, with read-only preview geometry.
       add_test(NAME r514_java8_original_gui_owner_gl11
