@@ -663,6 +663,26 @@ public final class InstrumentationProbe {
     }
 
     public static void agentmain(String options, Instrumentation instrumentation) {
+        // R516: the original Sprint switch's physically drawn source
+        // geometry creates only a read-only one-shot native input intent.
+        final String originalSprintIntentPrefix=
+            "minecraft-original-guiscreen-sprint-intent-r516|";
+        if(options!=null && options.startsWith(originalSprintIntentPrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalSprintIntentPrefix.length()),
+                    true,true,true,true,true,true,true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R516 original input transformer cleanup uncertain",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R516 original Sprint intent read-only trial refused",failure);
+            }
+            return;
+        }
         // R515: actual disabled Sprint is rendered on its original
         // Move-tab row, but remains an unclickable read-only preview.
         final String originalSprintRowPrefix=
