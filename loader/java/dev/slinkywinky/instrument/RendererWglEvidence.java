@@ -70,6 +70,28 @@ public final class RendererWglEvidence {
             ownerHandle,currentTick,generation,candidateId,
             paintSequence,button,downX,downY,upX,upY);
     }
+    // R517: an independently consented original-only path submits the
+    // real source-painted intent to the actual C++ Sprint owner request
+    // gate. It cannot acknowledge or apply module activation.
+    private static native long[] nativeConsumeSprintIntentForOwnerReview(
+        long ownerHandle,long currentTick,long generation,
+        long candidateId,long paintSequence,int button,
+        int downX,int downY,int upX,int upY);
+    static long[] stageOriginalSprintOwnerRequest(
+        long ownerHandle,long currentTick,long generation,
+        long candidateId,long paintSequence,int button,
+        int downX,int downY,int upX,int upY) {
+        return nativeConsumeSprintIntentForOwnerReview(
+            ownerHandle,currentTick,generation,candidateId,
+            paintSequence,button,downX,downY,upX,upY);
+    }
+    private static native long[] nativeReviewSprintOwnerRequest(
+        long ownerHandle,long candidateId,long sourceTick,long generation);
+    static long[] reviewOriginalSprintOwnerRequest(
+        long ownerHandle,long candidateId,long sourceTick,long generation) {
+        return nativeReviewSprintOwnerRequest(
+            ownerHandle,candidateId,sourceTick,generation);
+    }
     static long[] paintOriginalGuiWithNativeOwner(
         long handle,long tick,long generation,
         long context,long dc,int width,int height) {
