@@ -472,6 +472,12 @@ if(BUILD_TESTING)
   add_executable(slinkywinky_menu_hit_tests tests/test_menu_hit_test.cpp)
   target_link_libraries(slinkywinky_menu_hit_tests PRIVATE slinkywinky_core)
   add_test(NAME native_menu_hit_testing COMMAND slinkywinky_menu_hit_tests)
+  # R511: the same immutable bounded-row geometry as GL11 source paint.
+  add_executable(slinkywinky_r511_painted_rows_tests
+    tests/test_r511_native_painted_rows.cpp)
+  target_link_libraries(slinkywinky_r511_painted_rows_tests PRIVATE slinkywinky_core)
+  add_test(NAME r511_native_original_gui_bounded_painted_rows
+    COMMAND slinkywinky_r511_painted_rows_tests)
   add_executable(slinkywinky_menu_mouse_gesture_tests tests/test_menu_mouse_gesture.cpp)
   target_link_libraries(slinkywinky_menu_mouse_gesture_tests PRIVATE slinkywinky_core)
   add_test(NAME native_menu_mouse_gesture_safety COMMAND slinkywinky_menu_mouse_gesture_tests)
@@ -2017,6 +2023,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R508OriginalGuiDimensionsOwnerSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R509OriginalGuiWglFrameSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R510OriginalGuiGl11PaintSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R511OriginalGuiPaintedRowSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R470OriginalNoHurtCamRenderTransactionSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R474OriginalRendererWeaveSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R476OriginalRenderCanarySmoke.java"
@@ -2234,6 +2241,32 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_render_audit.jar;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
           dev.slinkywinky.attach.R494VanillaGuiInputEdgeAudit)
       set_tests_properties(r494_java8_gui_dispatch_source_negative_controls
+        PROPERTIES TIMEOUT 30)
+      # R511: original Minecraft first-party GUI draws one native
+      # immutable bounded-row receipt; input match remains read-only.
+      add_test(NAME r511_java8_original_gui_painted_rows
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R511OriginalGuiPaintedRowSmoke)
+      set_tests_properties(r511_java8_original_gui_painted_rows
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r511_java8_original_gui_forged_row_refusal
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R511OriginalGuiPaintedRowSmoke forged)
+      set_tests_properties(r511_java8_original_gui_forged_row_refusal
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r511_java8_original_gui_native_row_failure
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R511OriginalGuiPaintedRowSmoke missing)
+      set_tests_properties(r511_java8_original_gui_native_row_failure
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r511_java8_original_gui_context_change
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R511OriginalGuiPaintedRowSmoke context)
+      set_tests_properties(r511_java8_original_gui_context_change
         PROPERTIES TIMEOUT 30)
       # R510: source-owned GL11 preview paint: fake painter in Java 8
       # tests, actual R91 native GL11 function remains in C++ WGL CI.
