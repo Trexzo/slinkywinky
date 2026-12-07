@@ -65,10 +65,12 @@ public final class AttachMain {
                 "--original-gui-native-owner-readonly=6".equals(args[3]);
             final boolean originalGuiNativePaint=args.length==4 &&
                 "--original-gui-native-owner-gl11=6".equals(args[3]);
+            final boolean originalGuiSprintSource=args.length==4 &&
+                "--original-gui-sprint-source-gl11=6".equals(args[3]);
             final boolean originalGuiNative=
                 originalGuiGl11||originalGuiRows||
                 originalGuiSwitches||originalGuiNativeOwner||
-                originalGuiNativePaint;
+                originalGuiNativePaint||originalGuiSprintSource;
             final String requestedOption = args.length == 4 ? args[3] : "";
             final boolean sourceExtended="--source-tick-readonly=600".equals(requestedOption);
             final boolean sourceHook=sourceExtended||
@@ -87,19 +89,23 @@ public final class AttachMain {
             final boolean continuousHook = "--hook-probe=continuous".equals(requestedOption);
             final boolean hookProbe = "--hook-probe".equals(requestedOption) ||
                                       extendedHook || continuousHook;
-            if (originalGuiNativePaint &&
+            if (originalGuiSprintSource &&
+                !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_SPRINT_SOURCE_GL11")))
+                throw new IllegalArgumentException(
+                    "R515 needs independent read-only Sprint source paint consent");
+            if ((originalGuiNativePaint||originalGuiSprintSource) &&
                 !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_NATIVE_OWNER_GL11")))
                 throw new IllegalArgumentException(
                     "R514 requires independent native owner-to-GL11 consent");
-            if ((originalGuiNativeOwner||originalGuiNativePaint) &&
+            if ((originalGuiNativeOwner||originalGuiNativePaint||originalGuiSprintSource) &&
                 !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_NATIVE_OWNER_READONLY")))
                 throw new IllegalArgumentException(
                     "R513 requires independent original native owner consent");
-            if ((originalGuiSwitches||originalGuiNativeOwner||originalGuiNativePaint) &&
+            if ((originalGuiSwitches||originalGuiNativeOwner||originalGuiNativePaint||originalGuiSprintSource) &&
                 !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_PREVIEW_SWITCHES")))
                 throw new IllegalArgumentException(
                     "R512 requires separate preview-switch diagnostic consent");
-            if ((originalGuiRows||originalGuiSwitches||originalGuiNativeOwner||originalGuiNativePaint) &&
+            if ((originalGuiRows||originalGuiSwitches||originalGuiNativeOwner||originalGuiNativePaint||originalGuiSprintSource) &&
                 !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_PAINTED_ROWS")))
                 throw new IllegalArgumentException(
                     "R511 requires independent painted-row diagnostic consent");
@@ -244,6 +250,8 @@ public final class AttachMain {
                         new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
                     if (originalGuiNativePaint) options = "minecraft-original-guiscreen-native-owner-gl11-r514|" +
                         new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
+                    if (originalGuiSprintSource) options = "minecraft-original-guiscreen-sprint-source-gl11-r515|" +
+                        new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
                     if (renderWindowAudit) options = "minecraft-render-window-audit-r101|" +
                         new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
                     if (renderOperator) options = "minecraft-render-menu-r100|" +
@@ -293,6 +301,7 @@ public final class AttachMain {
             if(originalGuiSwitches)receipt=" mode=original-gui-preview-switches-r512";
             if(originalGuiNativeOwner)receipt=" mode=original-gui-native-owner-readonly-r513";
             if(originalGuiNativePaint)receipt=" mode=original-gui-native-owner-gl11-r514";
+            if(originalGuiSprintSource)receipt=" mode=original-gui-sprint-source-gl11-r515";
             System.out.println("ATTACH_RESULT=SUCCESS pid=" + pid + receipt);
         } catch (Exception failure) {
             System.err.println("ATTACH_RESULT=FAIL " + failure.getClass().getSimpleName() + ": " + failure.getMessage());

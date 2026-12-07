@@ -663,6 +663,26 @@ public final class InstrumentationProbe {
     }
 
     public static void agentmain(String options, Instrumentation instrumentation) {
+        // R515: actual disabled Sprint is rendered on its original
+        // Move-tab row, but remains an unclickable read-only preview.
+        final String originalSprintRowPrefix=
+            "minecraft-original-guiscreen-sprint-source-gl11-r515|";
+        if(options!=null && options.startsWith(originalSprintRowPrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalSprintRowPrefix.length()),
+                    true,true,true,true,true,true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R515 original Sprint row transformer cleanup uncertain",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R515 native Sprint source GL11 row refused",failure);
+            }
+            return;
+        }
         // R514: original WGL paint and independent genuine disabled
         // Sprint owner state are verified in the SAME JNI draw.
         final String originalNativePaintPrefix=

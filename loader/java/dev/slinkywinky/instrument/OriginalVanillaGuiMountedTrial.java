@@ -57,6 +57,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     // R514: genuine original C++ owner state on the same painted
     // GL11 frame; the toggle geometry still has PREVIEW origin only.
     private static boolean nativeOwnerPaintFrame;
+    private static boolean sprintSourcePaintFrame;
     private static int genuineOwnerPaintedFrames;
     private OriginalVanillaGuiMountedTrial(){}
 
@@ -393,6 +394,19 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                       boolean paintedRows,boolean paintedToggles,
                       boolean originalNativeOwnerReadOnly,
                       boolean joinOwnerToGl11Frame)throws Exception {
+        start(inst,nativeWglDll,paintGl11,paintedRows,paintedToggles,
+              originalNativeOwnerReadOnly,joinOwnerToGl11Frame,false);
+    }
+
+    static void start(final Instrumentation inst,
+                      String nativeWglDll,boolean paintGl11,
+                      boolean paintedRows,boolean paintedToggles,
+                      boolean originalNativeOwnerReadOnly,
+                      boolean joinOwnerToGl11Frame,
+                      boolean readOnlySprintOnRow)throws Exception {
+        // R515 paints native source Sprint state ONLY on the actual
+        // visible Sprint module row in an isolated Move-tab snapshot.
+        // This is NOT a native control or a gameplay activation.
         // R514 adds one true native-disabled Sprint owner state to
         // exactly one preview GL11-painted frame, without actions.
         // R513 samples the original Minecraft tick into the existing
@@ -412,6 +426,9 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 originalGui,game);
         if(!inst.isModifiableClass(game))
             throw new IllegalStateException("R504 original tick not modifiable");
+        if(readOnlySprintOnRow && !joinOwnerToGl11Frame)
+            throw new IllegalArgumentException(
+                "R515 Sprint row requires authenticated R514 GL11 owner");
         if(joinOwnerToGl11Frame && !originalNativeOwnerReadOnly)
             throw new IllegalArgumentException(
                 "R514 painted owner requires real R513 native observer");
@@ -431,14 +448,16 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 throw new IllegalArgumentException("R509/R510 WGL DLL missing");
             wglReader=OriginalVanillaGuiWglFrameEvidence.nativeReader(
                 nativeWglDll);
-            gl11Painter=joinOwnerToGl11Frame?
-                OriginalVanillaGuiWglFrameEvidence.nativeOwnerPainter():
-                (paintedToggles?
+            gl11Painter=readOnlySprintOnRow?
+                OriginalVanillaGuiWglFrameEvidence.nativeSprintSourcePainter():
+                (joinOwnerToGl11Frame?
+                    OriginalVanillaGuiWglFrameEvidence.nativeOwnerPainter():
+                    (paintedToggles?
                     OriginalVanillaGuiWglFrameEvidence.nativeTogglePainter():
                 (paintedRows?
                     OriginalVanillaGuiWglFrameEvidence.nativeRowPainter():
                     (paintGl11?
-                        OriginalVanillaGuiWglFrameEvidence.nativePainter():null)));
+                        OriginalVanillaGuiWglFrameEvidence.nativePainter():null))));
         } else {
             wglReader=null;
             gl11Painter=null;
@@ -447,6 +466,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         admittedScreen=firstParty;
         nativeOwnerReadOnly=originalNativeOwnerReadOnly;
         nativeOwnerPaintFrame=joinOwnerToGl11Frame;
+        sprintSourcePaintFrame=readOnlySprintOnRow;
         final AtomicInteger transformed=new AtomicInteger();
         ClassFileTransformer weaver=new ClassFileTransformer() {
             @Override public byte[] transform(ClassLoader loader,String name,
@@ -526,6 +546,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                         " realOwnerTicks="+nativeOwnerAcceptedTicks+
                         " realOwnerClosed="+nativeOwnerClosedOnGameThread+
                         " ownerPaintFrameMode="+nativeOwnerPaintFrame+
+                        " sprintSourcePaint="+sprintSourcePaintFrame+
                         " closedOnGameOwner="+closedOnOwner+
                         " bytecodeRestored="+bytecodeRestored+
                         " accepted="+done+
@@ -592,6 +613,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         nativeOwnerProbe=testOwner;
         nativeOwnerReadOnly=true;
         nativeOwnerPaintFrame=true;
+        sprintSourcePaintFrame=painter instanceof
+            OriginalVanillaGuiWglFrameEvidence.SprintSourcePainter;
     }
     static boolean fixtureClosed(){return closedOnOwner;}
     static boolean fixtureOpened(){return started;}
