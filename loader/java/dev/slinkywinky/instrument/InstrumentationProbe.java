@@ -663,6 +663,27 @@ public final class InstrumentationProbe {
     }
 
     public static void agentmain(String options, Instrumentation instrumentation) {
+        // R518: actual vanilla EntityPlayerSP.b MovementInput.a/b on
+        // the SAME authenticated original Minecraft owner tick.
+        // No key-binding / item-use provenance yet; native Sprint OFF.
+        final String originalMovementPrefix=
+            "minecraft-original-guiscreen-movement-source-r518|";
+        if(options!=null && options.startsWith(originalMovementPrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalMovementPrefix.length()),
+                    true,true,true,true,true,true,true,true,true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R518 original source movement transformer cleanup uncertain",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R518 original player MovementInput source refused",failure);
+            }
+            return;
+        }
         // R517: a source-authenticated Sprint input is sent only to
         // the REAL native owner for a denied, non-actionable review.
         final String originalRequestReviewPrefix=
