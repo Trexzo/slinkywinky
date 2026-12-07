@@ -20,6 +20,10 @@ final class OriginalVanillaGuiWglFrameEvidence {
     interface RowPainter extends Painter {
         int[] paintRows(long context,long dc,int fbWidth,int fbHeight);
     }
+    /** R512: the same GL11 frame with preview-only switch geometry. */
+    interface TogglePainter extends RowPainter {
+        int[] paintToggles(long context,long dc,int fbWidth,int fbHeight);
+    }
 
     private static final class Lease {
         final OriginalVanillaScreenOwnerPort owner;
@@ -33,7 +37,9 @@ final class OriginalVanillaGuiWglFrameEvidence {
         int guiWidth,guiHeight;
         int acceptedDraws,acceptedClicks,rejectedClicks;
         int paintedDraws,refusedPaints;
-        int[] boundedRows; // null except R511; never an action token.
+        int[] boundedRows; // version-1 read-only row geometry.
+        int[] boundedToggles; // version-2 preview-only switch geometry.
+        long consumedToggleCandidateId;
         boolean poisoned;
         Lease(OriginalVanillaScreenOwnerPort owner,Object screen,
               SnapshotReader reader,Painter painter) {
@@ -82,6 +88,24 @@ final class OriginalVanillaGuiWglFrameEvidence {
         };
     }
 
+    static TogglePainter nativeTogglePainter() {
+        return new TogglePainter() {
+            @Override public boolean paint(long context,long dc,
+                                           int fbWidth,int fbHeight) {
+                return false;
+            }
+            @Override public int[] paintRows(long context,long dc,
+                                            int fbWidth,int fbHeight) {
+                return null; // Only the v2 single native paint is valid.
+            }
+            @Override public int[] paintToggles(long context,long dc,
+                                               int fbWidth,int fbHeight) {
+                return RendererWglEvidence.paintOriginalGuiBoundedToggles(
+                    context,dc,fbWidth,fbHeight);
+            }
+        };
+    }
+
     static boolean begin(OriginalVanillaScreenOwnerPort owner,
                          Object exactScreen,SnapshotReader reader) {
         return begin(owner,exactScreen,reader,null);
@@ -102,6 +126,7 @@ final class OriginalVanillaGuiWglFrameEvidence {
         s.frameSequence=0;
         s.paintedFrameSequence=0;
         s.boundedRows=null;
+        s.boundedToggles=null;
         s.guiWidth=s.guiHeight=0;
     }
 
@@ -118,6 +143,7 @@ final class OriginalVanillaGuiWglFrameEvidence {
         if(s.poisoned)return;
         // A new draw never inherits a prior native row/paint receipt.
         s.boundedRows=null;
+        s.boundedToggles=null;
         s.paintedFrameSequence=0;
         try {
             if(frameSequence<=0 ||
@@ -152,7 +178,21 @@ final class OriginalVanillaGuiWglFrameEvidence {
             if(s.painter!=null) {
                 // Source-owned draw, valid WGL/viewport; native renderer
                 // verifies its own state restoration before acknowledging.
-                if(s.painter instanceof RowPainter) {
+                if(s.painter instanceof TogglePainter) {
+                    final int[] v2=((TogglePainter)s.painter).paintToggles(
+                        s.context,s.dc,s.fbWidth,s.fbHeight);
+                    if(!validBoundedToggles(v2,s.fbWidth,s.fbHeight)) {
+                        ++s.refusedPaints;
+                        poison(s);
+                        return;
+                    }
+                    s.boundedToggles=v2.clone();
+                    // Compatible with the already verified R511 row
+                    // classifier, but NEVER grants native owner state.
+                    s.boundedRows=new int[45];
+                    System.arraycopy(v2,0,s.boundedRows,0,45);
+                    s.boundedRows[0]=1;
+                } else if(s.painter instanceof RowPainter) {
                     final int[] rows=((RowPainter)s.painter).paintRows(
                         s.context,s.dc,s.fbWidth,s.fbHeight);
                     if(!validBoundedRows(rows,s.fbWidth,s.fbHeight)) {
@@ -205,6 +245,32 @@ final class OriginalVanillaGuiWglFrameEvidence {
                     return false;
             }
             previous=catalog;
+        }
+        return true;
+    }
+
+    /** R512 strict read-only version-2 preview switch wire. */
+    static boolean validBoundedToggles(int[] v,int fbW,int fbH) {
+        if(v==null || v.length!=85 || v[0]!=2)return false;
+        final int[] v1=new int[45];
+        System.arraycopy(v,0,v1,0,45);
+        v1[0]=1;
+        if(!validBoundedRows(v1,fbW,fbH))return false;
+        for(int i=0;i<8;i++) {
+            final int k=45+5*i;
+            final int left=v[k],top=v[k+1];
+            final int right=v[k+2],bottom=v[k+3],origin=v[k+4];
+            // R512 cannot report a genuine native owner (origin 2).
+            if(origin==0) {
+                if(left!=0 || top!=0 || right!=0 || bottom!=0)
+                    return false;
+                continue;
+            }
+            if(origin!=1 || i>=v[1])return false;
+            final int row=5+5*i;
+            if(left<v[row+1] || top<v[row+2] ||
+               right>v[row+3] || bottom>v[row+4] ||
+               right-left<4 || bottom-top<4)return false;
         }
         return true;
     }
@@ -303,6 +369,50 @@ final class OriginalVanillaGuiWglFrameEvidence {
                end[1]>=s.boundedRows[k+2] &&
                end[1]<s.boundedRows[k+4])
                 return s.boundedRows[k];
+        }
+        return -1;
+    }
+
+    /**
+     * R512: original mouse edges targeted this PREVIEW-ONLY native
+     * GL11 switch. Returns a catalog index for diagnostics, NEVER a
+     * module request or gameplay activation. Rejects any v2 "owner"
+     * provenance, repeated query or changed source frame.
+     */
+    static int paintedPreviewToggleForConsumedCandidate(
+            OriginalVanillaScreenOwnerPort owner,Object exactScreen,
+            OriginalVanillaGuiEventBridge.Candidate candidate) {
+        final Lease s=LEASE.get();
+        if(s==null || s.poisoned || s.boundedToggles==null ||
+           owner!=s.owner || exactScreen!=s.screen ||
+           Thread.currentThread()!=s.thread ||
+           !owner.actionSourceFor(exactScreen) || candidate==null ||
+           candidate.button!=0 ||
+           candidate.id!=s.consumedCandidateId ||
+           candidate.id<=s.consumedToggleCandidateId ||
+           candidate.pressFrameSequence!=s.paintedFrameSequence ||
+           candidate.releaseFrameSequence!=s.paintedFrameSequence ||
+           candidate.guiWidth!=s.guiWidth ||
+           candidate.guiHeight!=s.guiHeight)
+            return -1;
+        final int[] down=OriginalVanillaGuiFramebufferMapper.toFramebuffer(
+            candidate.startX,candidate.startY,
+            s.guiWidth,s.guiHeight,s.fbWidth,s.fbHeight);
+        final int[] up=OriginalVanillaGuiFramebufferMapper.toFramebuffer(
+            candidate.endX,candidate.endY,
+            s.guiWidth,s.guiHeight,s.fbWidth,s.fbHeight);
+        if(down==null || up==null)return -1;
+        final int[] v=s.boundedToggles;
+        for(int i=0;i<v[1];i++) {
+            final int sw=45+5*i;
+            if(v[sw+4]!=1)continue; // No module owner is authorized.
+            if(down[0]>=v[sw] && down[0]<v[sw+2] &&
+               up[0]>=v[sw] && up[0]<v[sw+2] &&
+               down[1]>=v[sw+1] && down[1]<v[sw+3] &&
+               up[1]>=v[sw+1] && up[1]<v[sw+3]) {
+                s.consumedToggleCandidateId=candidate.id;
+                return v[5+5*i];
+            }
         }
         return -1;
     }
