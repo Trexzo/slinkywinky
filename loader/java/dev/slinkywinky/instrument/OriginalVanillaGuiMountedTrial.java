@@ -54,6 +54,10 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     private static OriginalVanillaGuiNativeOwnerProbe nativeOwnerProbe;
     private static int nativeOwnerAcceptedTicks;
     private static boolean nativeOwnerClosedOnGameThread;
+    // R514: genuine original C++ owner state on the same painted
+    // GL11 frame; the toggle geometry still has PREVIEW origin only.
+    private static boolean nativeOwnerPaintFrame;
+    private static int genuineOwnerPaintedFrames;
     private OriginalVanillaGuiMountedTrial(){}
 
     private static void finish(boolean successfullyClosed) {
@@ -127,8 +131,9 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                     return;
                 }
                 if(nativeOwnerReadOnly) {
-                    nativeOwnerProbe=OriginalVanillaGuiNativeOwnerProbe
-                        .production(admittedGame);
+                    if(nativeOwnerProbe==null)
+                        nativeOwnerProbe=OriginalVanillaGuiNativeOwnerProbe
+                            .production(admittedGame);
                     if(!nativeOwnerProbe.onOwnerTick(
                             port.actionSourceFor(ownedScreen)) ||
                        !port.actionSourceFor(ownedScreen)) {
@@ -379,6 +384,17 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                       String nativeWglDll,boolean paintGl11,
                       boolean paintedRows,boolean paintedToggles,
                       boolean originalNativeOwnerReadOnly)throws Exception {
+        start(inst,nativeWglDll,paintGl11,paintedRows,paintedToggles,
+              originalNativeOwnerReadOnly,false);
+    }
+
+    static void start(final Instrumentation inst,
+                      String nativeWglDll,boolean paintGl11,
+                      boolean paintedRows,boolean paintedToggles,
+                      boolean originalNativeOwnerReadOnly,
+                      boolean joinOwnerToGl11Frame)throws Exception {
+        // R514 adds one true native-disabled Sprint owner state to
+        // exactly one preview GL11-painted frame, without actions.
         // R513 samples the original Minecraft tick into the existing
         // disabled R467 Sprint module manager; no module requests.
         // R512 preview switches require the same actual native GL11
@@ -396,6 +412,9 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 originalGui,game);
         if(!inst.isModifiableClass(game))
             throw new IllegalStateException("R504 original tick not modifiable");
+        if(joinOwnerToGl11Frame && !originalNativeOwnerReadOnly)
+            throw new IllegalArgumentException(
+                "R514 painted owner requires real R513 native observer");
         if(originalNativeOwnerReadOnly && !paintedToggles)
             throw new IllegalArgumentException(
                 "R513 source owner requires R512 native-painted switches");
@@ -412,12 +431,14 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 throw new IllegalArgumentException("R509/R510 WGL DLL missing");
             wglReader=OriginalVanillaGuiWglFrameEvidence.nativeReader(
                 nativeWglDll);
-            gl11Painter=paintedToggles?
-                OriginalVanillaGuiWglFrameEvidence.nativeTogglePainter():
+            gl11Painter=joinOwnerToGl11Frame?
+                OriginalVanillaGuiWglFrameEvidence.nativeOwnerPainter():
+                (paintedToggles?
+                    OriginalVanillaGuiWglFrameEvidence.nativeTogglePainter():
                 (paintedRows?
                     OriginalVanillaGuiWglFrameEvidence.nativeRowPainter():
                     (paintGl11?
-                        OriginalVanillaGuiWglFrameEvidence.nativePainter():null));
+                        OriginalVanillaGuiWglFrameEvidence.nativePainter():null)));
         } else {
             wglReader=null;
             gl11Painter=null;
@@ -425,6 +446,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         admittedGame=game;
         admittedScreen=firstParty;
         nativeOwnerReadOnly=originalNativeOwnerReadOnly;
+        nativeOwnerPaintFrame=joinOwnerToGl11Frame;
         final AtomicInteger transformed=new AtomicInteger();
         ClassFileTransformer weaver=new ClassFileTransformer() {
             @Override public byte[] transform(ClassLoader loader,String name,
@@ -503,6 +525,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                         " realNativeSprintOwner="+nativeOwnerReadOnly+
                         " realOwnerTicks="+nativeOwnerAcceptedTicks+
                         " realOwnerClosed="+nativeOwnerClosedOnGameThread+
+                        " ownerPaintFrameMode="+nativeOwnerPaintFrame+
                         " closedOnGameOwner="+closedOnOwner+
                         " bytecodeRestored="+bytecodeRestored+
                         " accepted="+done+
@@ -524,6 +547,20 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         }
     }
 
+    /** Source-only JNI observation handle; never forwards GUI input. */
+    static long r514NativeOwnerHandle() {
+        return nativeOwnerPaintFrame && port!=null && ownedScreen!=null &&
+               port.actionSourceFor(ownedScreen) &&
+               nativeOwnerProbe!=null?
+            nativeOwnerProbe.nativeHandleForReadOnlyPaint():0L;
+    }
+    static long[] r514NativeOwnerSnapshot() {
+        return nativeOwnerPaintFrame && port!=null && ownedScreen!=null &&
+               port.actionSourceFor(ownedScreen) &&
+               nativeOwnerProbe!=null?
+            nativeOwnerProbe.ownerSnapshot():null;
+    }
+
     /** Test-only: run exactly same owner callback without real Attach. */
     static void fixtureBegin(Class<?> game,Class<?> screen) {
         fixtureBegin(game,screen,null);
@@ -542,6 +579,19 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         admittedGame=game;
         admittedScreen=screen;
         active=true;
+    }
+    // Fixture-only: real source-shaped owner model with injected JNI fake.
+    static void fixtureBegin(Class<?> game,Class<?> screen,
+            OriginalVanillaGuiWglFrameEvidence.SnapshotReader reader,
+            OriginalVanillaGuiWglFrameEvidence.NativeOwnerPainter painter,
+            OriginalVanillaGuiNativeOwnerProbe testOwner) {
+        fixtureBegin(game,screen,reader,
+            (OriginalVanillaGuiWglFrameEvidence.Painter)painter);
+        if(testOwner==null)throw new IllegalArgumentException(
+            "R514 fixture needs independent native owner model");
+        nativeOwnerProbe=testOwner;
+        nativeOwnerReadOnly=true;
+        nativeOwnerPaintFrame=true;
     }
     static boolean fixtureClosed(){return closedOnOwner;}
     static boolean fixtureOpened(){return started;}

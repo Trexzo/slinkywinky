@@ -663,6 +663,26 @@ public final class InstrumentationProbe {
     }
 
     public static void agentmain(String options, Instrumentation instrumentation) {
+        // R514: original WGL paint and independent genuine disabled
+        // Sprint owner state are verified in the SAME JNI draw.
+        final String originalNativePaintPrefix=
+            "minecraft-original-guiscreen-native-owner-gl11-r514|";
+        if(options!=null && options.startsWith(originalNativePaintPrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalNativePaintPrefix.length()),
+                    true,true,true,true,true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R514 original owner/GL11 transformer cleanup uncertain",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R514 native-owner painted-frame diagnostic refused",failure);
+            }
+            return;
+        }
         // R513: join actual source game ticks with the already-existing
         // disabled native Sprint owner, while native GUI remains preview.
         final String originalNativeOwnerPrefix=
