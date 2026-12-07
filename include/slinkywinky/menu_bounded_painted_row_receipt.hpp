@@ -14,10 +14,17 @@ struct BoundedPaintedRow final {
     int catalog_index=-1;
     int left=0,top=0,right=0,bottom=0;
 };
+// R512: 0=not a switch, 1=local preview switch only. No value 2
+// (authoritative native owner) may originate from the R512 preview.
+struct BoundedPaintedPreviewSwitch final {
+    int left=0,top=0,right=0,bottom=0;
+    int origin=0;
+};
 struct BoundedPaintedRowReceipt final {
     int tab=-1,viewport_width=0,viewport_height=0;
     unsigned count=0;
     std::array<BoundedPaintedRow,8> rows{};
+    std::array<BoundedPaintedPreviewSwitch,8> switches{};
 };
 
 // Called only using the MenuRenderFrame that the native GL11 host
@@ -76,8 +83,33 @@ inline bool bounded_painted_rows_from_frame(
            (hit->kind!=MenuHitKind::RowBody &&
             hit->kind!=MenuHitKind::Toggle))
             return false;
-        output.rows[output.count++] = BoundedPaintedRow{
+        const unsigned slot=output.count;
+        output.rows[slot] = BoundedPaintedRow{
             static_cast<int>(item.catalog_index),left,top,right,bottom};
+        // R512: same GL11 frame, same geometry as the native hit
+        // tester. This preview-only frame has NO native owner receipt.
+        const float tx=rect.x+rect.width-
+                       menu_card_inner_padding-menu_switch_width;
+        const float ty=rect.y+menu_card_inner_padding;
+        const int sl=static_cast<int>(std::ceil(
+            panel->left+tx*panel->scale));
+        const int st=static_cast<int>(std::ceil(
+            panel->top+ty*panel->scale));
+        const int sr=static_cast<int>(std::floor(
+            panel->left+(tx+menu_switch_width)*panel->scale));
+        const int sb=static_cast<int>(std::floor(
+            panel->top+(ty+menu_switch_height)*panel->scale));
+        if(sl>=left && st>=top && sr<=right && sb<=bottom &&
+           sr-sl>=4 && sb-st>=4) {
+            const int sx=sl+(sr-sl)/2,sy=st+(sb-st)/2;
+            const auto switchHit=hit_test_menu(
+                frame,MenuPanelMode::BoundedOverlay,sx,sy);
+            if(switchHit && switchHit->kind==MenuHitKind::Toggle &&
+               switchHit->catalog_index==item.catalog_index)
+                output.switches[slot] =
+                    BoundedPaintedPreviewSwitch{sl,st,sr,sb,1};
+        }
+        ++output.count;
     }
     return output.count>0;
 }

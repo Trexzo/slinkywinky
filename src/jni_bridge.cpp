@@ -905,6 +905,48 @@ Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeDrawBoundedRowReceipt(
         result,0,static_cast<jsize>(values.size()),values.data());
     return result;
 }
+// R512: source-certified preview switch rectangles from the identical
+// already GL11-painted original bounded frame. This wire has NO native
+// module-owner state. Provenance value 1 means preview-only; a value
+// of 2 MUST NEVER occur in this endpoint.
+// Wire: [v=2,count,tab,fbW,fbH,8*(catalog,L,T,R,B),
+//        8*(switchL,switchT,switchR,switchB,previewOrigin)] = 85 ints.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeDrawBoundedToggleReceipt(
+    JNIEnv* env,jclass,jlong context,jlong dc,jint width,jint height) {
+    if(!env)return nullptr;
+    slinkywinky::BoundedPaintedRowReceipt rows{};
+    if(drawValidatedMenuOverlay(
+         context,dc,width,height,
+         slinkywinky::MenuGL11Mode::BoundedOverlay,
+         nullptr,nullptr,&rows)!=JNI_TRUE ||
+       rows.count==0u || rows.count>8u ||
+       rows.viewport_width!=width || rows.viewport_height!=height ||
+       rows.tab<0 || rows.tab>4)
+        return nullptr;
+    std::array<jint,85> values{};
+    values[0]=2;values[1]=static_cast<jint>(rows.count);
+    values[2]=rows.tab;values[3]=width;values[4]=height;
+    for(unsigned i=0;i<rows.count;++i) {
+        const auto& row=rows.rows[i];
+        const auto& sw=rows.switches[i];
+        const std::size_t rowAt=5u+5u*i;
+        const std::size_t swAt=45u+5u*i;
+        values[rowAt]=row.catalog_index;
+        values[rowAt+1]=row.left;values[rowAt+2]=row.top;
+        values[rowAt+3]=row.right;values[rowAt+4]=row.bottom;
+        if(sw.origin!=0 && sw.origin!=1)return nullptr;
+        values[swAt]=sw.left;values[swAt+1]=sw.top;
+        values[swAt+2]=sw.right;values[swAt+3]=sw.bottom;
+        values[swAt+4]=sw.origin;
+    }
+    jintArray result=env->NewIntArray(
+        static_cast<jsize>(values.size()));
+    if(result)env->SetIntArrayRegion(
+        result,0,static_cast<jsize>(values.size()),values.data());
+    return result;
+}
+
 // R99 owner-bound opt-in model. These exports are not called by R94/R95.
 namespace {
 std::mutex retained_preview_mutex;

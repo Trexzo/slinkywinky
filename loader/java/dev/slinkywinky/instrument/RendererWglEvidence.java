@@ -26,6 +26,14 @@ public final class RendererWglEvidence {
     // JNI draw; never read native input or send a module-owner command.
     private static native int[] nativeDrawBoundedRowReceipt(
         long context,long dc,int width,int height);
+    // R512 extends the read-only GL11 receipt with EXACT painted
+    // switch rectangles and preview-only provenance; never an ACK.
+    private static native int[] nativeDrawBoundedToggleReceipt(
+        long context,long dc,int width,int height);
+    static int[] paintOriginalGuiBoundedToggles(
+        long context,long dc,int width,int height) {
+        return nativeDrawBoundedToggleReceipt(context,dc,width,height);
+    }
     static int[] paintOriginalGuiBoundedRows(
         long context,long dc,int width,int height) {
         return nativeDrawBoundedRowReceipt(context,dc,width,height);
