@@ -2024,6 +2024,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R509OriginalGuiWglFrameSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R510OriginalGuiGl11PaintSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R511OriginalGuiPaintedRowSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R512OriginalGuiPreviewSwitchSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R470OriginalNoHurtCamRenderTransactionSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R474OriginalRendererWeaveSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R476OriginalRenderCanarySmoke.java"
@@ -2241,6 +2242,32 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_render_audit.jar;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
           dev.slinkywinky.attach.R494VanillaGuiInputEdgeAudit)
       set_tests_properties(r494_java8_gui_dispatch_source_negative_controls
+        PROPERTIES TIMEOUT 30)
+      # R512: native GL11 preview switch provenance never conveys
+      # native-owner permissions; JNI is stubbed for Java8 acceptance.
+      add_test(NAME r512_java8_original_gui_preview_switch
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R512OriginalGuiPreviewSwitchSmoke)
+      set_tests_properties(r512_java8_original_gui_preview_switch
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r512_java8_original_gui_forged_authority
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R512OriginalGuiPreviewSwitchSmoke forged)
+      set_tests_properties(r512_java8_original_gui_forged_authority
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r512_java8_original_gui_missing_paint
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R512OriginalGuiPreviewSwitchSmoke missing)
+      set_tests_properties(r512_java8_original_gui_missing_paint
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r512_java8_original_gui_context_change
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R512OriginalGuiPreviewSwitchSmoke context)
+      set_tests_properties(r512_java8_original_gui_context_change
         PROPERTIES TIMEOUT 30)
       # R511: original Minecraft first-party GUI draws one native
       # immutable bounded-row receipt; input match remains read-only.

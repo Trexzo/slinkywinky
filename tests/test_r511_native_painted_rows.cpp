@@ -42,8 +42,35 @@ static void verify(unsigned width,unsigned height) {
                     row.top<prior.bottom && row.bottom>prior.top));
         }
     }
-    for(unsigned j=output.count;j<8u;++j)
+    for(unsigned j=output.count;j<8u;++j) {
         CHECK(output.rows[j].catalog_index==-1);
+        CHECK(output.switches[j].origin==0);
+    }
+    // R512: genuine source-model hit geometry is painted, but this
+    // exact original preview has NO native module-owner publication.
+    bool previewPainted=false;
+    for(unsigned i=0;i<output.count;++i) {
+        const auto& row=output.rows[i];
+        const auto& sw=output.switches[i];
+        CHECK(sw.origin==0 || sw.origin==1); // Never owner origin.
+        if(sw.origin==0) {
+            CHECK(sw.left==0 && sw.top==0 &&
+                  sw.right==0 && sw.bottom==0);
+            continue;
+        }
+        CHECK(sw.left>=row.left && sw.top>=row.top &&
+              sw.right<=row.right && sw.bottom<=row.bottom &&
+              sw.right-sw.left>=4 && sw.bottom-sw.top>=4);
+        const int centerX=sw.left+(sw.right-sw.left)/2;
+        const int centerY=sw.top+(sw.bottom-sw.top)/2;
+        const auto exact=hit_test_menu(*frame,
+            MenuPanelMode::BoundedOverlay,centerX,centerY);
+        CHECK(exact && exact->kind==MenuHitKind::Toggle &&
+              exact->catalog_index==
+                  static_cast<std::size_t>(row.catalog_index));
+        previewPainted=true;
+    }
+    CHECK(previewPainted);
     auto forged=*frame;
     forged.sequence=0;
     CHECK(!bounded_painted_rows_from_frame(forged,output));
@@ -64,6 +91,7 @@ int main() {
         verify(320,240);
         std::cout << "R511_NATIVE_BOUNDED_PAINTED_ROWS_PASS "
                      "same_frame=1 width=3 forged=denied owner_state=absent "
+                     "preview_switch_origin=1 native_owner_origin=0 "
                      "game_actions=0\n";
     }catch(const std::exception& e) {
         std::cerr << e.what() << '\n';
