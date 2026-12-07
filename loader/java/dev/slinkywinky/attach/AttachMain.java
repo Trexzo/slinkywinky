@@ -59,7 +59,10 @@ public final class AttachMain {
                 "--original-gui-gl11=6".equals(args[3]);
             final boolean originalGuiRows=args.length==4 &&
                 "--original-gui-painted-rows=6".equals(args[3]);
-            final boolean originalGuiNative=originalGuiGl11||originalGuiRows;
+            final boolean originalGuiSwitches=args.length==4 &&
+                "--original-gui-preview-switches=6".equals(args[3]);
+            final boolean originalGuiNative=
+                originalGuiGl11||originalGuiRows||originalGuiSwitches;
             final String requestedOption = args.length == 4 ? args[3] : "";
             final boolean sourceExtended="--source-tick-readonly=600".equals(requestedOption);
             final boolean sourceHook=sourceExtended||
@@ -78,7 +81,11 @@ public final class AttachMain {
             final boolean continuousHook = "--hook-probe=continuous".equals(requestedOption);
             final boolean hookProbe = "--hook-probe".equals(requestedOption) ||
                                       extendedHook || continuousHook;
-            if (originalGuiRows &&
+            if (originalGuiSwitches &&
+                !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_PREVIEW_SWITCHES")))
+                throw new IllegalArgumentException(
+                    "R512 requires separate preview-switch diagnostic consent");
+            if ((originalGuiRows||originalGuiSwitches) &&
                 !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_PAINTED_ROWS")))
                 throw new IllegalArgumentException(
                     "R511 requires independent painted-row diagnostic consent");
@@ -217,6 +224,8 @@ public final class AttachMain {
                         new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
                     if (originalGuiRows) options = "minecraft-original-guiscreen-rows-r511|" +
                         new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
+                    if (originalGuiSwitches) options = "minecraft-original-guiscreen-switches-r512|" +
+                        new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
                     if (renderWindowAudit) options = "minecraft-render-window-audit-r101|" +
                         new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
                     if (renderOperator) options = "minecraft-render-menu-r100|" +
@@ -263,6 +272,7 @@ public final class AttachMain {
             if(networkHook)receipt=" mode=original-network-readonly-r366";
             if(originalGuiGl11)receipt=" mode=original-gui-gl11-r510";
             if(originalGuiRows)receipt=" mode=original-gui-painted-rows-r511";
+            if(originalGuiSwitches)receipt=" mode=original-gui-preview-switches-r512";
             System.out.println("ATTACH_RESULT=SUCCESS pid=" + pid + receipt);
         } catch (Exception failure) {
             System.err.println("ATTACH_RESULT=FAIL " + failure.getClass().getSimpleName() + ": " + failure.getMessage());

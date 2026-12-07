@@ -646,6 +646,26 @@ public final class InstrumentationProbe {
     }
 
     public static void agentmain(String options, Instrumentation instrumentation) {
+        // R512: opt-in native GL11 painted switch geometry only. No
+        // native owner source, requests, ACKs or preview-state writes.
+        final String originalSwitchPrefix=
+            "minecraft-original-guiscreen-switches-r512|";
+        if(options!=null && options.startsWith(originalSwitchPrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalSwitchPrefix.length()),
+                    true,true,true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R512 source transformer cleanup unconfirmed",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R512 original GUI switch receipt refused",failure);
+            }
+            return;
+        }
         // R511: six owner-tick GL11 preview paint frames with
         // read-only native-painted row geometry and no module actions.
         final String originalRowsPrefix=

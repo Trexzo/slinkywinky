@@ -46,6 +46,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     private static int wglMatchedClicks,wglRefusedClicks;
     private static int gl11MatchedClicks,gl11RefusedClicks;
     private static int paintedRowHits,paintedRowMisses,lastPaintedRow=-1;
+    // R512: local painted switch detection, never native module control.
+    private static int previewSwitchHits,previewSwitchMisses,lastPreviewSwitch=-1;
     private OriginalVanillaGuiMountedTrial(){}
 
     private static void finish(boolean successfullyClosed) {
@@ -192,6 +194,19 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                             lastPaintedRow=row;
                         } else ++paintedRowMisses;
                     }
+                    if(gl11Painter instanceof
+                            OriginalVanillaGuiWglFrameEvidence.TogglePainter) {
+                        final int toggle=matched?
+                            OriginalVanillaGuiWglFrameEvidence
+                                .paintedPreviewToggleForConsumedCandidate(
+                                    port,ownedScreen,candidate):-1;
+                        if(toggle>=0) {
+                            ++previewSwitchHits;
+                            lastPreviewSwitch=toggle;
+                        } else ++previewSwitchMisses;
+                        // NO local MenuState change and NO native
+                        // module owner action: only source diagnostics.
+                    }
                 }
             }
         } catch(Throwable failure) {
@@ -311,6 +326,14 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     static void start(final Instrumentation inst,
                       String nativeWglDll,boolean paintGl11,
                       boolean paintedRows)throws Exception {
+        start(inst,nativeWglDll,paintGl11,paintedRows,false);
+    }
+
+    static void start(final Instrumentation inst,
+                      String nativeWglDll,boolean paintGl11,
+                      boolean paintedRows,boolean paintedToggles)throws Exception {
+        // R512 preview switches require the same actual native GL11
+        // row paint. No module manager is attached by this mode.
         // R511 gets bounded rows only through the existing native GL11
         // paint. R504 remains JNI-free; R509 remains passive; R510 is
         // the earlier bounded paint with no row data.
@@ -324,6 +347,9 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 originalGui,game);
         if(!inst.isModifiableClass(game))
             throw new IllegalStateException("R504 original tick not modifiable");
+        if(paintedToggles && (!paintGl11 || !paintedRows))
+            throw new IllegalArgumentException(
+                "R512 switch receipt needs authenticated GL11 rows");
         if(paintedRows && !paintGl11)
             throw new IllegalArgumentException(
                 "R511 painted rows require actual GL11 painting");
@@ -334,10 +360,12 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 throw new IllegalArgumentException("R509/R510 WGL DLL missing");
             wglReader=OriginalVanillaGuiWglFrameEvidence.nativeReader(
                 nativeWglDll);
-            gl11Painter=paintedRows?
-                OriginalVanillaGuiWglFrameEvidence.nativeRowPainter():
-                (paintGl11?
-                    OriginalVanillaGuiWglFrameEvidence.nativePainter():null);
+            gl11Painter=paintedToggles?
+                OriginalVanillaGuiWglFrameEvidence.nativeTogglePainter():
+                (paintedRows?
+                    OriginalVanillaGuiWglFrameEvidence.nativeRowPainter():
+                    (paintGl11?
+                        OriginalVanillaGuiWglFrameEvidence.nativePainter():null));
         } else {
             wglReader=null;
             gl11Painter=null;
@@ -416,6 +444,9 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                         " paintedRowHits="+paintedRowHits+
                         " paintedRowMisses="+paintedRowMisses+
                         " lastPaintedRow="+lastPaintedRow+
+                        " previewSwitchHits="+previewSwitchHits+
+                        " previewSwitchMisses="+previewSwitchMisses+
+                        " lastPreviewSwitch="+lastPreviewSwitch+
                         " closedOnGameOwner="+closedOnOwner+
                         " bytecodeRestored="+bytecodeRestored+
                         " accepted="+done+
@@ -472,6 +503,9 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     static int fixturePaintedRowHits(){return paintedRowHits;}
     static int fixturePaintedRowMisses(){return paintedRowMisses;}
     static int fixtureLastPaintedRow(){return lastPaintedRow;}
+    static int fixturePreviewSwitchHits(){return previewSwitchHits;}
+    static int fixturePreviewSwitchMisses(){return previewSwitchMisses;}
+    static int fixtureLastPreviewSwitch(){return lastPreviewSwitch;}
     static int fixtureLastTickButton(){return lastTickButton;}
     static OriginalVanillaScreenOwnerPort fixtureOwner(){return port;}
 }
