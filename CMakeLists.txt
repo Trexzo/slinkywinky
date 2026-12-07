@@ -2053,6 +2053,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R514OriginalGuiNativeOwnerGl11Smoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R515OriginalGuiNativeSprintRowSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R516OriginalGuiSprintInputIntentSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R517OriginalGuiSprintInputIntentSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R470OriginalNoHurtCamRenderTransactionSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R474OriginalRendererWeaveSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R476OriginalRenderCanarySmoke.java"
@@ -2271,6 +2272,68 @@ if(SLINKYWINKY_BUILD_ATTACH)
           dev.slinkywinky.attach.R494VanillaGuiInputEdgeAudit)
       set_tests_properties(r494_java8_gui_dispatch_source_negative_controls
         PROPERTIES TIMEOUT 30)
+      # R517: authentic original Sprint module owner reviews the
+      # admitted request; unsupported movement/key fields DENY activation.
+      add_test(NAME r517_java8_original_gui_owner_request_ok
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke)
+      set_tests_properties(r517_java8_original_gui_owner_request_ok PROPERTIES TIMEOUT 30)
+      add_test(NAME r517_java8_original_gui_owner_request_forged
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke forged)
+      set_tests_properties(r517_java8_original_gui_owner_request_forged PROPERTIES TIMEOUT 30)
+      add_test(NAME r517_java8_original_gui_owner_request_replay
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke replay)
+      set_tests_properties(r517_java8_original_gui_owner_request_replay PROPERTIES TIMEOUT 30)
+      add_test(NAME r517_java8_original_gui_owner_request_generation
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke generation)
+      set_tests_properties(r517_java8_original_gui_owner_request_generation PROPERTIES TIMEOUT 30)
+      add_test(NAME r517_java8_original_gui_owner_request_outside
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke outside)
+      set_tests_properties(r517_java8_original_gui_owner_request_outside PROPERTIES TIMEOUT 30)
+      add_test(NAME r517_java8_original_gui_owner_request_selected
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke selected)
+      set_tests_properties(r517_java8_original_gui_owner_request_selected PROPERTIES TIMEOUT 30)
+      add_test(NAME r517_java8_original_gui_owner_request_context
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke context)
+      set_tests_properties(r517_java8_original_gui_owner_request_context PROPERTIES TIMEOUT 30)
+      add_test(NAME r517_java8_original_gui_owner_request_ownerack
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke ownerack)
+      set_tests_properties(r517_java8_original_gui_owner_request_ownerack PROPERTIES TIMEOUT 30)
+      add_test(NAME r517_java8_original_gui_owner_request_ownerdispatch
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke ownerdispatch)
+      set_tests_properties(r517_java8_original_gui_owner_request_ownerdispatch PROPERTIES TIMEOUT 30)
+      add_test(NAME r517_java8_original_gui_owner_request_owneractive
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke owneractive)
+      set_tests_properties(r517_java8_original_gui_owner_request_owneractive PROPERTIES TIMEOUT 30)
+      add_test(NAME r517_java8_original_gui_owner_request_ownerworld
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke ownerworld)
+      set_tests_properties(r517_java8_original_gui_owner_request_ownerworld PROPERTIES TIMEOUT 30)
+      add_test(NAME r517_java8_original_gui_owner_request_wrongid
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke wrongid)
+      set_tests_properties(r517_java8_original_gui_owner_request_wrongid PROPERTIES TIMEOUT 30)
       # R516: native input proof is a one-shot intent, never ACK/gameplay.
       add_test(NAME r516_java8_original_gui_source_sprint_intent
         COMMAND "${Java_JAVA_EXECUTABLE}"
