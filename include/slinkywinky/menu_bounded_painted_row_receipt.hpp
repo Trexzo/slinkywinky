@@ -30,7 +30,7 @@ struct BoundedPaintedRowReceipt final {
 // Called only using the MenuRenderFrame that the native GL11 host
 // JUST drew successfully. The caller publishes this data only after
 // independent GL state-restoration and current-WGL checks also pass.
-inline bool bounded_painted_rows_from_frame(
+inline bool bounded_painted_rows_from_frame_impl(
         const MenuRenderFrame& frame,
         BoundedPaintedRowReceipt& output) noexcept {
     output=BoundedPaintedRowReceipt{};
@@ -112,5 +112,49 @@ inline bool bounded_painted_rows_from_frame(
         ++output.count;
     }
     return output.count>0;
+}
+
+// R511/R512 MUST reject even source-observed state: earlier receipt
+// types are preview only and have no owner epoch semantics.
+inline bool bounded_painted_rows_from_frame(
+        const MenuRenderFrame& frame,
+        BoundedPaintedRowReceipt& output) noexcept {
+    if(frame.original_sprint_readonly_paint) {
+        output=BoundedPaintedRowReceipt{};
+        return false;
+    }
+    return bounded_painted_rows_from_frame_impl(frame,output);
+}
+
+// R515: this frame is source-observed, but its switches remain preview.
+// Only exactly one disabled Sprint owner state is accepted, with the
+// native source epoch pinned and the real Sprint row actually visible.
+inline bool bounded_readonly_sprint_rows_from_frame(
+        const MenuRenderFrame& frame,std::uint64_t sequence,
+        std::uint64_t generation,BoundedPaintedRowReceipt& output) noexcept {
+    output=BoundedPaintedRowReceipt{};
+    if(frame.tab!=MenuTab::Move || !frame.native_owner_paint.empty() ||
+       !frame.original_sprint_readonly_paint ||
+       frame.original_sprint_readonly_paint->source_sequence!=sequence ||
+       frame.original_sprint_readonly_paint->world_generation!=generation ||
+       frame.original_sprint_readonly_paint->catalog_index!=25u ||
+       frame.original_sprint_readonly_paint->requested_enabled ||
+       frame.original_sprint_readonly_paint->active_in_world ||
+       sequence==0 || generation==0)
+        return false;
+    BoundedPaintedRowReceipt candidate{};
+    if(!bounded_painted_rows_from_frame_impl(frame,candidate))return false;
+    unsigned matched=0;
+    for(unsigned i=0;i<candidate.count;++i)
+        if(candidate.rows[i].catalog_index==25) {
+            if(candidate.switches[i].origin!=1 ||
+               candidate.switches[i].right<=candidate.switches[i].left ||
+               candidate.switches[i].bottom<=candidate.switches[i].top)
+                return false;
+            ++matched;
+        }
+    if(matched!=1)return false;
+    output=candidate;
+    return true;
 }
 } // namespace slinkywinky

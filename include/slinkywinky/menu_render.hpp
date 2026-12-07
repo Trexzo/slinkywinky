@@ -33,6 +33,17 @@ inline bool operator!=(const MenuNativeOwnerPaint& a,
     return !(a==b);
 }
 
+// R515: original-game native-disabled Sprint owner observation can
+// change the PAINTED Sprint value only. Unlike MenuNativeOwnerPaint,
+// this read-only record CANNOT enter GUI module request/ACK handoff.
+struct MenuNativeReadOnlySprintPaint {
+    std::uint64_t source_sequence=0;
+    std::uint64_t world_generation=0;
+    std::size_t catalog_index=25u;
+    bool requested_enabled=false;
+    bool active_in_world=false;
+};
+
 // R452: provenance is a SECURITY boundary, not a visual style.
 // An independently copied Forge/WGL display may match every settings
 // value but it cannot request changes from the original C++ owner.
@@ -145,6 +156,10 @@ struct MenuRenderFrame {
     // R399: may contain up to four canonical JNI-backed native controls.
     // Always empty for ordinary preview/local profile rendering.
     std::vector<MenuNativeOwnerPaint> native_owner_paint;
+    // R515: a distinct never-interactive original Minecraft Sprint
+    // observer from a real JNI owner; native_owner_paint stays EMPTY.
+    std::optional<MenuNativeReadOnlySprintPaint>
+        original_sprint_readonly_paint{};
     std::optional<MenuNativeAntiDebuffSettingsPaint>
         native_anti_debuff_settings_paint{};
     std::vector<MenuRenderParameter> parameters; // expanded visible rows only
