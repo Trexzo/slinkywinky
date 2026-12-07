@@ -104,6 +104,28 @@ bool WglMenuOverlayHost::draw(const MenuState& menu,
                           picker?&*picker:nullptr);
 }
 
+// R511: build read-only row geometry from the EXACT successfully drawn
+// bounded GL11 frame (never a separate, guessed or future frame).
+bool WglMenuOverlayHost::draw_bounded_preview_rows(
+        const MenuState& menu,const MenuProfileBridge* profile,
+        BoundedPaintedRowReceipt& result) {
+    result=BoundedPaintedRowReceipt{};
+    if(!current())return false;
+    GLint viewport[4]{};
+    glGetIntegerv(GL_VIEWPORT,viewport);
+    if(viewport[0]!=0 || viewport[1]!=0 ||
+       viewport[2]!=static_cast<GLint>(width_) ||
+       viewport[3]!=static_cast<GLint>(height_))return false;
+    auto frame=session_.next(menu,profile);
+    if(!frame || !frame->native_owner_paint.empty())return false;
+    if(!draw_menu_gl11(*frame,context_,dc_,
+                       MenuGL11Mode::BoundedOverlay))return false;
+    BoundedPaintedRowReceipt copy{};
+    if(!bounded_painted_rows_from_frame(*frame,copy))return false;
+    result=copy;
+    return true;
+}
+
 // R399: the exact same GL11 renderer consumes an immutable owner-feed
 // acknowledgement, not MenuState::preview_enabled nor a GUI-local checkbox.
 bool WglMenuOverlayHost::draw(
