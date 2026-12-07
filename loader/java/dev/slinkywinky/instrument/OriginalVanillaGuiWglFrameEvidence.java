@@ -24,6 +24,12 @@ final class OriginalVanillaGuiWglFrameEvidence {
     interface TogglePainter extends RowPainter {
         int[] paintToggles(long context,long dc,int fbWidth,int fbHeight);
     }
+    /** R514 independent JNI native-disabled Sprint owner read-only join.
+     * The embedded toggle boxes remain R512 previews, not native input. */
+    interface NativeOwnerPainter extends TogglePainter {
+        long[] paintNativeOwner(long context,long dc,int fbWidth,int fbHeight);
+        long[] currentNativeOwner();
+    }
 
     private static final class Lease {
         final OriginalVanillaScreenOwnerPort owner;
@@ -39,6 +45,7 @@ final class OriginalVanillaGuiWglFrameEvidence {
         int paintedDraws,refusedPaints;
         int[] boundedRows; // version-1 read-only row geometry.
         int[] boundedToggles; // version-2 preview-only switch geometry.
+        long[] nativeOwnerPaint; // R514 exact v3 C++ owner frame tail.
         long consumedToggleCandidateId;
         boolean poisoned;
         Lease(OriginalVanillaScreenOwnerPort owner,Object screen,
@@ -106,6 +113,33 @@ final class OriginalVanillaGuiWglFrameEvidence {
         };
     }
 
+    static NativeOwnerPainter nativeOwnerPainter() {
+        return new NativeOwnerPainter() {
+            @Override public boolean paint(long gl,long dc,int w,int h) {
+                return false;
+            }
+            @Override public int[] paintRows(long gl,long dc,int w,int h) {
+                return null;
+            }
+            @Override public int[] paintToggles(long gl,long dc,int w,int h) {
+                return null;
+            }
+            @Override public long[] currentNativeOwner() {
+                return OriginalVanillaGuiMountedTrial.r514NativeOwnerSnapshot();
+            }
+            @Override public long[] paintNativeOwner(
+                    long gl,long dc,int w,int h) {
+                final long[] source=currentNativeOwner();
+                final long handle=OriginalVanillaGuiMountedTrial
+                    .r514NativeOwnerHandle();
+                if(handle==0 || source==null || source.length!=8)
+                    return null;
+                return RendererWglEvidence.paintOriginalGuiWithNativeOwner(
+                    handle,source[0],source[1],gl,dc,w,h);
+            }
+        };
+    }
+
     static boolean begin(OriginalVanillaScreenOwnerPort owner,
                          Object exactScreen,SnapshotReader reader) {
         return begin(owner,exactScreen,reader,null);
@@ -127,6 +161,7 @@ final class OriginalVanillaGuiWglFrameEvidence {
         s.paintedFrameSequence=0;
         s.boundedRows=null;
         s.boundedToggles=null;
+        s.nativeOwnerPaint=null;
         s.guiWidth=s.guiHeight=0;
     }
 
@@ -144,6 +179,7 @@ final class OriginalVanillaGuiWglFrameEvidence {
         // A new draw never inherits a prior native row/paint receipt.
         s.boundedRows=null;
         s.boundedToggles=null;
+        s.nativeOwnerPaint=null;
         s.paintedFrameSequence=0;
         try {
             if(frameSequence<=0 ||
@@ -178,7 +214,28 @@ final class OriginalVanillaGuiWglFrameEvidence {
             if(s.painter!=null) {
                 // Source-owned draw, valid WGL/viewport; native renderer
                 // verifies its own state restoration before acknowledging.
-                if(s.painter instanceof TogglePainter) {
+                if(s.painter instanceof NativeOwnerPainter) {
+                    final NativeOwnerPainter joined=
+                        (NativeOwnerPainter)s.painter;
+                    final long[] before=joined.currentNativeOwner();
+                    final long[] v3=joined.paintNativeOwner(
+                        s.context,s.dc,s.fbWidth,s.fbHeight);
+                    final long[] after=joined.currentNativeOwner();
+                    if(!validNativeOwnerPaint(
+                            v3,s.fbWidth,s.fbHeight,before,after)) {
+                        ++s.refusedPaints;
+                        poison(s);
+                        return;
+                    }
+                    final int[] v2=new int[85];
+                    for(int i=0;i<85;i++)v2[i]=(int)v3[i];
+                    v2[0]=2; // The geometry is still preview-only.
+                    s.boundedToggles=v2;
+                    s.boundedRows=new int[45];
+                    System.arraycopy(v2,0,s.boundedRows,0,45);
+                    s.boundedRows[0]=1;
+                    s.nativeOwnerPaint=after.clone();
+                } else if(s.painter instanceof TogglePainter) {
                     final int[] v2=((TogglePainter)s.painter).paintToggles(
                         s.context,s.dc,s.fbWidth,s.fbHeight);
                     if(!validBoundedToggles(v2,s.fbWidth,s.fbHeight)) {
@@ -273,6 +330,48 @@ final class OriginalVanillaGuiWglFrameEvidence {
                right-left<4 || bottom-top<4)return false;
         }
         return true;
+    }
+
+    /**
+     * R514 wire v3: immutable source-backed native owner state
+     * AND preview-only GL11 menu geometry in one render receipt.
+     * This MUST NOT grant NativeOwnerProbe switch authorization.
+     */
+    static boolean validNativeOwnerPaint(long[] v,int fbW,int fbH,
+                                         long[] before,long[] after) {
+        if(v==null || v.length!=93 || v[0]!=3 ||
+           before==null || before.length!=8 ||
+           after==null || after.length!=8 ||
+           before[0]<=0 || before[1]<=0 || before[2]!=1 ||
+           before[3]<0 || before[3]>1 ||
+           before[4]<0 || before[4]>before[3] ||
+           before[5]!=0 || before[6]!=0 || before[7]!=1)
+            return false;
+        for(int i=0;i<8;i++)
+            if(v[85+i]!=before[i] || after[i]!=before[i])
+                return false;
+        final int[] preview=new int[85];
+        for(int i=0;i<85;i++) {
+            if(v[i]<Integer.MIN_VALUE || v[i]>Integer.MAX_VALUE)
+                return false;
+            preview[i]=(int)v[i];
+        }
+        preview[0]=2;
+        return validBoundedToggles(preview,fbW,fbH);
+    }
+
+    /** Read-only same-frame native state; no request IDs or JNI pointers. */
+    static long[] paintedNativeOwnerSnapshot(
+            OriginalVanillaScreenOwnerPort owner,Object exactScreen) {
+        final Lease s=LEASE.get();
+        if(s==null || s.poisoned || s.nativeOwnerPaint==null ||
+           owner!=s.owner || exactScreen!=s.screen ||
+           Thread.currentThread()!=s.thread ||
+           !owner.actionSourceFor(exactScreen) ||
+           s.paintedFrameSequence==0 ||
+           s.paintedFrameSequence!=s.frameSequence)
+            return null;
+        return s.nativeOwnerPaint.clone();
     }
 
     static void revokeIfOwner(OriginalVanillaScreenOwnerPort owner) {

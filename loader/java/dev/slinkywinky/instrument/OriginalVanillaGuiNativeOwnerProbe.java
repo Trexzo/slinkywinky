@@ -139,6 +139,12 @@ final class OriginalVanillaGuiNativeOwnerProbe {
                last!=null ? last.clone():null;
     }
 
+    /** R514: opaque native observation handle, never a GUI action token. */
+    long nativeHandleForReadOnlyPaint() {
+        return !closed && !refused && Thread.currentThread()==owner &&
+               handle>0 && last!=null ? handle:0L;
+    }
+
     boolean closeOnOwner() {
         if(closed || Thread.currentThread()!=owner)return false;
         closed=true;
