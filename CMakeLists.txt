@@ -497,7 +497,11 @@ if(BUILD_TESTING)
   add_executable(slinkywinky_r517_owner_request_tests
     tests/test_r517_original_sprint_owner_request.cpp)
   target_link_libraries(slinkywinky_r517_owner_request_tests
-    PRIVATE slinkywinky_core)
+    PRIVATE slinkywinky_core Threads::Threads)
+  target_include_directories(slinkywinky_r517_owner_request_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_r517_owner_request_tests PRIVATE cxx_std_17)
   add_test(NAME r517_original_sprint_request_real_owner_denial
     COMMAND slinkywinky_r517_owner_request_tests)
   add_executable(slinkywinky_menu_mouse_gesture_tests tests/test_menu_mouse_gesture.cpp)
