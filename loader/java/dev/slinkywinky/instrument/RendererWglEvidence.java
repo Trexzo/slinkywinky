@@ -46,6 +46,30 @@ public final class RendererWglEvidence {
         return nativeDrawBoundedSprintOwnerRow(ownerHandle,tick,generation,
             context,dc,width,height);
     }
+    // R516: distinct opt-in paint-and-capture of the actual native
+    // Sprint preview switch and source-owned original GUI draw frame.
+    private static native long[] nativeDrawSprintIntentFrame(
+        long ownerHandle,long tick,long generation,long drawSequence,
+        long context,long dc,int width,int height);
+    static long[] paintOriginalSprintInputLease(
+        long ownerHandle,long tick,long generation,long drawSequence,
+        long context,long dc,int width,int height) {
+        return nativeDrawSprintIntentFrame(
+            ownerHandle,tick,generation,drawSequence,context,dc,width,height);
+    }
+    // Read-only one-shot intent, NOT an action request and NOT an ACK.
+    private static native long[] nativeConsumeSprintIntent(
+        long ownerHandle,long currentTick,long generation,
+        long candidateId,long paintSequence,int button,
+        int downX,int downY,int upX,int upY);
+    static long[] consumeOriginalSprintIntent(
+        long ownerHandle,long currentTick,long generation,
+        long candidateId,long paintSequence,int button,
+        int downX,int downY,int upX,int upY) {
+        return nativeConsumeSprintIntent(
+            ownerHandle,currentTick,generation,candidateId,
+            paintSequence,button,downX,downY,upX,upY);
+    }
     static long[] paintOriginalGuiWithNativeOwner(
         long handle,long tick,long generation,
         long context,long dc,int width,int height) {
