@@ -55,7 +55,9 @@ int main() {
             lease.revoke();
         });
         wrong.join();
-        CHECK(!foreign_result && !lease.has_painted_frame());
+        CHECK(!foreign_result && lease.has_painted_frame());
+        // A foreign attempt cannot revoke or overwrite the genuine
+        // game owner's valid pending native paint.
         CHECK(lease.publish(paint(4,26)));
         CHECK(lease.consume(2,26,5,2,0,220,130,230,135));
         CHECK(!lease.consume(2,26,5,2,0,220,130,230,135));
