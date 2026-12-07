@@ -30,6 +30,12 @@ final class OriginalVanillaGuiWglFrameEvidence {
         long[] paintNativeOwner(long context,long dc,int fbWidth,int fbHeight);
         long[] currentNativeOwner();
     }
+    /** R515: the actual R467 disabled source Sprint state is painted
+     * only on catalog 25, and never grants native GUI input authority. */
+    interface SprintSourcePainter extends NativeOwnerPainter {
+        long[] paintSprintSource(long context,long dc,
+                                 int fbWidth,int fbHeight);
+    }
 
     private static final class Lease {
         final OriginalVanillaScreenOwnerPort owner;
@@ -46,6 +52,7 @@ final class OriginalVanillaGuiWglFrameEvidence {
         int[] boundedRows; // version-1 read-only row geometry.
         int[] boundedToggles; // version-2 preview-only switch geometry.
         long[] nativeOwnerPaint; // R514 exact v3 C++ owner frame tail.
+        long[] nativeSprintSourcePaint; // R515 read-only source row.
         long consumedToggleCandidateId;
         boolean poisoned;
         Lease(OriginalVanillaScreenOwnerPort owner,Object screen,
@@ -140,6 +147,37 @@ final class OriginalVanillaGuiWglFrameEvidence {
         };
     }
 
+    static SprintSourcePainter nativeSprintSourcePainter() {
+        return new SprintSourcePainter() {
+            @Override public boolean paint(long gl,long dc,int w,int h) {
+                return false;
+            }
+            @Override public int[] paintRows(long gl,long dc,int w,int h) {
+                return null;
+            }
+            @Override public int[] paintToggles(long gl,long dc,int w,int h) {
+                return null;
+            }
+            @Override public long[] paintNativeOwner(
+                    long gl,long dc,int w,int h) {
+                return null; // No R514 fallback for R515 source painting.
+            }
+            @Override public long[] currentNativeOwner() {
+                return OriginalVanillaGuiMountedTrial.r514NativeOwnerSnapshot();
+            }
+            @Override public long[] paintSprintSource(
+                    long gl,long dc,int w,int h) {
+                final long[] source=currentNativeOwner();
+                final long handle=OriginalVanillaGuiMountedTrial
+                    .r514NativeOwnerHandle();
+                if(handle==0 || source==null || source.length!=8)
+                    return null;
+                return RendererWglEvidence.paintOriginalSprintOwnerRow(
+                    handle,source[0],source[1],gl,dc,w,h);
+            }
+        };
+    }
+
     static boolean begin(OriginalVanillaScreenOwnerPort owner,
                          Object exactScreen,SnapshotReader reader) {
         return begin(owner,exactScreen,reader,null);
@@ -162,6 +200,7 @@ final class OriginalVanillaGuiWglFrameEvidence {
         s.boundedRows=null;
         s.boundedToggles=null;
         s.nativeOwnerPaint=null;
+        s.nativeSprintSourcePaint=null;
         s.guiWidth=s.guiHeight=0;
     }
 
@@ -180,6 +219,7 @@ final class OriginalVanillaGuiWglFrameEvidence {
         s.boundedRows=null;
         s.boundedToggles=null;
         s.nativeOwnerPaint=null;
+        s.nativeSprintSourcePaint=null;
         s.paintedFrameSequence=0;
         try {
             if(frameSequence<=0 ||
@@ -214,7 +254,29 @@ final class OriginalVanillaGuiWglFrameEvidence {
             if(s.painter!=null) {
                 // Source-owned draw, valid WGL/viewport; native renderer
                 // verifies its own state restoration before acknowledging.
-                if(s.painter instanceof NativeOwnerPainter) {
+                if(s.painter instanceof SprintSourcePainter) {
+                    final SprintSourcePainter painted=
+                        (SprintSourcePainter)s.painter;
+                    final long[] before=painted.currentNativeOwner();
+                    final long[] v4=painted.paintSprintSource(
+                        s.context,s.dc,s.fbWidth,s.fbHeight);
+                    final long[] after=painted.currentNativeOwner();
+                    if(!validNativeSprintSourcePaint(
+                            v4,s.fbWidth,s.fbHeight,before,after)) {
+                        ++s.refusedPaints;
+                        poison(s);
+                        return;
+                    }
+                    final int[] v2=new int[85];
+                    for(int i=0;i<85;i++)v2[i]=(int)v4[i];
+                    v2[0]=2; // The mouse switches are still previews.
+                    s.boundedToggles=v2;
+                    s.boundedRows=new int[45];
+                    System.arraycopy(v2,0,s.boundedRows,0,45);
+                    s.boundedRows[0]=1;
+                    s.nativeOwnerPaint=after.clone();
+                    s.nativeSprintSourcePaint=v4.clone();
+                } else if(s.painter instanceof NativeOwnerPainter) {
                     final NativeOwnerPainter joined=
                         (NativeOwnerPainter)s.painter;
                     final long[] before=joined.currentNativeOwner();
@@ -372,6 +434,47 @@ final class OriginalVanillaGuiWglFrameEvidence {
            s.paintedFrameSequence!=s.frameSequence)
             return null;
         return s.nativeOwnerPaint.clone();
+    }
+
+    /** R515 v4: exactly one source-painted disabled Sprint switch,
+     * but NO native MenuNativeOwnerPaint / GUI request authority. */
+    static boolean validNativeSprintSourcePaint(
+            long[] v,int fbW,int fbH,long[] before,long[] after) {
+        if(v==null || v.length!=96 || v[0]!=4 || v[2]!=1 ||
+           v[93]!=25 || before==null || before.length!=8 ||
+           v[94]!=before[0] || v[95]!=before[1])
+            return false;
+        final long[] old=new long[93];
+        System.arraycopy(v,0,old,0,93);
+        old[0]=3;
+        if(!validNativeOwnerPaint(old,fbW,fbH,before,after))
+            return false;
+        int matches=0;
+        for(int i=0;i<v[1];i++) {
+            if(v[5+5*i]!=25)continue;
+            if(v[45+5*i+4]!=1)return false;
+            ++matches;
+        }
+        return matches==1;
+    }
+
+    /**
+     * R515 read-only proof that the EXACT rendered Sprint catalog row
+     * used genuine source state. The returned state is an immutable
+     * diagnostic COPY and never an input or activation token.
+     */
+    static long[] paintedSprintSourceSnapshot(
+            OriginalVanillaScreenOwnerPort owner,Object exactScreen) {
+        final Lease s=LEASE.get();
+        if(s==null || s.poisoned || s.nativeSprintSourcePaint==null ||
+           owner!=s.owner || exactScreen!=s.screen ||
+           Thread.currentThread()!=s.thread ||
+           !owner.actionSourceFor(exactScreen) ||
+           s.paintedFrameSequence==0 ||
+           s.paintedFrameSequence!=s.frameSequence)
+            return null;
+        final long[] v=s.nativeSprintSourcePaint;
+        return new long[]{v[93],v[94],v[95],v[90],v[91]};
     }
 
     static void revokeIfOwner(OriginalVanillaScreenOwnerPort owner) {
