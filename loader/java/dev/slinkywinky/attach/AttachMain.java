@@ -57,6 +57,9 @@ public final class AttachMain {
             // R510 finite (six game ticks) first-party original GL11 preview.
             final boolean originalGuiGl11=args.length==4 &&
                 "--original-gui-gl11=6".equals(args[3]);
+            final boolean originalGuiRows=args.length==4 &&
+                "--original-gui-painted-rows=6".equals(args[3]);
+            final boolean originalGuiNative=originalGuiGl11||originalGuiRows;
             final String requestedOption = args.length == 4 ? args[3] : "";
             final boolean sourceExtended="--source-tick-readonly=600".equals(requestedOption);
             final boolean sourceHook=sourceExtended||
@@ -75,7 +78,11 @@ public final class AttachMain {
             final boolean continuousHook = "--hook-probe=continuous".equals(requestedOption);
             final boolean hookProbe = "--hook-probe".equals(requestedOption) ||
                                       extendedHook || continuousHook;
-            if (originalGuiGl11 &&
+            if (originalGuiRows &&
+                !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_PAINTED_ROWS")))
+                throw new IllegalArgumentException(
+                    "R511 requires independent painted-row diagnostic consent");
+            if (originalGuiNative &&
                 (!"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_GL11")) ||
                  !"1".equals(System.getenv("SLINKYWINKY_RENDER_CALLBACK")) ||
                  !"1".equals(System.getenv("SLINKYWINKY_RENDER_CONTEXT")) ||
@@ -167,7 +174,7 @@ public final class AttachMain {
             if (continuousHook && !"1".equals(System.getenv("SLINKYWINKY_CONTINUOUS_OBSERVATION")))
                 throw new IllegalArgumentException("Continuous hook requires SLINKYWINKY_CONTINUOUS_OBSERVATION=1");
             if (args.length == 4 && !tickProbe && !instrumentProbe &&
-                !renderPreflight && !renderCallback && !noHurtCamCanary && !noHurtCamActionTrial && !noHurtCamEightFrames && !renderContext && !renderWindowAudit && !renderOverlay && !renderMultiframe && !renderRetained && !renderOperator && !renderVisibility && !manualVisibility && !originalGuiGl11 && !hookProbe && !sourceDiagnostic) throw new IllegalArgumentException("Unknown option");
+                !renderPreflight && !renderCallback && !noHurtCamCanary && !noHurtCamActionTrial && !noHurtCamEightFrames && !renderContext && !renderWindowAudit && !renderOverlay && !renderMultiframe && !renderRetained && !renderOperator && !renderVisibility && !manualVisibility && !originalGuiNative && !hookProbe && !sourceDiagnostic) throw new IllegalArgumentException("Unknown option");
             final String pid = args[1];
             if (!pid.matches("[0-9]{1,10}"))
                 throw new IllegalArgumentException("Numeric PID required");
@@ -181,13 +188,13 @@ public final class AttachMain {
             if (sourceDiagnostic && test)
                 throw new IllegalArgumentException(
                     "R359 original source JNI cannot run in synthetic Attach test mode");
-            if ((renderCallback || noHurtCamCanary || noHurtCamActionTrial || noHurtCamEightFrames || renderContext || renderWindowAudit || renderOverlay || renderMultiframe || renderRetained || renderOperator || originalGuiGl11) && test)
+            if ((renderCallback || noHurtCamCanary || noHurtCamActionTrial || noHurtCamEightFrames || renderContext || renderWindowAudit || renderOverlay || renderMultiframe || renderRetained || renderOperator || originalGuiNative) && test)
                 throw new IllegalArgumentException("R75 cannot run in Attach test mode");
             if (!test && !recognizedMinecraft(target.displayName()))
                 throw new IllegalArgumentException("Refusing non-Minecraft target: " + target.displayName());
             VirtualMachine vm = VirtualMachine.attach(target);
             try {
-                if (instrumentProbe || hookProbe || sourceDiagnostic || renderPreflight || renderCallback || noHurtCamCanary || noHurtCamActionTrial || noHurtCamEightFrames || renderContext || renderWindowAudit || renderOverlay || renderMultiframe || renderRetained || renderOperator || renderVisibility || manualVisibility || originalGuiGl11) {
+                if (instrumentProbe || hookProbe || sourceDiagnostic || renderPreflight || renderCallback || noHurtCamCanary || noHurtCamActionTrial || noHurtCamEightFrames || renderContext || renderWindowAudit || renderOverlay || renderMultiframe || renderRetained || renderOperator || renderVisibility || manualVisibility || originalGuiNative) {
                     File instrumentationJar = new File(dll.getParentFile(), "slinkywinky_instrument.jar");
                     if (!instrumentationJar.isFile())
                         throw new IllegalArgumentException("Missing instrumentation agent JAR");
@@ -208,6 +215,8 @@ public final class AttachMain {
                         "minecraft-render-no-hurt-cam-action-trial-r482";
                     if (originalGuiGl11) options = "minecraft-original-guiscreen-gl11-r510|" +
                         new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
+                    if (originalGuiRows) options = "minecraft-original-guiscreen-rows-r511|" +
+                        new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
                     if (renderWindowAudit) options = "minecraft-render-window-audit-r101|" +
                         new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
                     if (renderOperator) options = "minecraft-render-menu-r100|" +
@@ -218,7 +227,7 @@ public final class AttachMain {
                         new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
                     if (renderVisibility) options = "minecraft-render-visibility-r93|" +
                         new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
-                    if ((renderContext || renderWindowAudit || renderOverlay || renderMultiframe || renderRetained || renderOperator || renderVisibility || manualVisibility || originalGuiGl11) && !new File(dll.getParentFile(),"slinkywinky_jni.dll").isFile())
+                    if ((renderContext || renderWindowAudit || renderOverlay || renderMultiframe || renderRetained || renderOperator || renderVisibility || manualVisibility || originalGuiNative) && !new File(dll.getParentFile(),"slinkywinky_jni.dll").isFile())
                         throw new IllegalArgumentException("R78 requires standalone JNI library");
                     if (hookProbe || sourceDiagnostic) {
                         File jniLibrary = new File(dll.getParentFile(), "slinkywinky_jni.dll");
@@ -253,6 +262,7 @@ public final class AttachMain {
             if(clickHook)receipt=" mode=original-click-readonly-r363";
             if(networkHook)receipt=" mode=original-network-readonly-r366";
             if(originalGuiGl11)receipt=" mode=original-gui-gl11-r510";
+            if(originalGuiRows)receipt=" mode=original-gui-painted-rows-r511";
             System.out.println("ATTACH_RESULT=SUCCESS pid=" + pid + receipt);
         } catch (Exception failure) {
             System.err.println("ATTACH_RESULT=FAIL " + failure.getClass().getSimpleName() + ": " + failure.getMessage());

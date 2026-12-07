@@ -646,6 +646,25 @@ public final class InstrumentationProbe {
     }
 
     public static void agentmain(String options, Instrumentation instrumentation) {
+        // R511: six owner-tick GL11 preview paint frames with
+        // read-only native-painted row geometry and no module actions.
+        final String originalRowsPrefix=
+            "minecraft-original-guiscreen-rows-r511|";
+        if(options!=null && options.startsWith(originalRowsPrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalRowsPrefix.length()),true,true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R511 source transformer cleanup unconfirmed",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R511 original GUI painted row diagnostic refused",failure);
+            }
+            return;
+        }
         // R510: separately opted-in, finite original GUI GL11 paint.
         // No real module toggle or input interception.
         final String originalGl11Prefix=
