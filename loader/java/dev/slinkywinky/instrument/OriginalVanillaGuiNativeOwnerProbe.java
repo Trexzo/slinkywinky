@@ -150,6 +150,9 @@ final class OriginalVanillaGuiNativeOwnerProbe {
             handle=0;
         }
         if(originalSourceBound)ObservedState.release();
-        return nativeClosed && !refused;
+        // A refused source observation and a successfully closed JNI
+        // handle are independent outcomes. The caller separately reads
+        // refused() when deciding acceptance; never misreport cleanup.
+        return nativeClosed;
     }
 }

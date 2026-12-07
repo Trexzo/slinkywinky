@@ -88,8 +88,8 @@ public final class R513OriginalGuiNativeOwnerSmoke {
                   nativeOwner.observed==1 && trial.refused() &&
                   trial.ownerSnapshot()==null,
                   "foreign owner allowed native JNI work");
-            check(!trial.closeOnOwner() && nativeOwner.closed==1,
-                  "foreign refusal promoted to acceptance");
+            check(trial.closeOnOwner() && nativeOwner.closed==1 &&
+                  trial.refused(),"foreign refusal was mistaken for cleanup failure");
         } else {
             final boolean expected=mode.equals("ok") ||
                                    mode.equals("close");
@@ -105,9 +105,10 @@ public final class R513OriginalGuiNativeOwnerSmoke {
             } else check(trial.ownerSnapshot()==null,
                          "forged owner state reused");
             final boolean closed=trial.closeOnOwner();
-            check(closed==mode.equals("ok") &&
-                  nativeOwner.closed==1 && trial.ownerSnapshot()==null,
-                  "native close/denial not recorded");
+            check(closed!=mode.equals("close") &&
+                  nativeOwner.closed==1 && trial.ownerSnapshot()==null &&
+                  trial.refused()==(!expected),
+                  "native close/denial conflated with source acceptance");
         }
         check(!trial.onOwnerTick(true) && !trial.closeOnOwner(),
               "closed native owner session reused");

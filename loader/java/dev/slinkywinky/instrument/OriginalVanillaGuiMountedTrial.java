@@ -62,8 +62,11 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         if(nativeOwnerProbe!=null) {
             nativeOwnerAcceptedTicks=nativeOwnerProbe.acceptedTicks();
             nativeOwnerClosedOnGameThread=nativeOwnerProbe.closeOnOwner();
-            if(!nativeOwnerClosedOnGameThread)refused=true;
-            nativeOwnerProbe=null;
+            if(!nativeOwnerClosedOnGameThread) {
+                refused=true;
+                // Unconfirmed native cleanup retains its admission gate.
+                // Never drop the opaque handle or retry on a supervisor.
+            } else nativeOwnerProbe=null;
         }
         closedOnOwner=successfullyClosed;
         active=false;
@@ -127,7 +130,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                     nativeOwnerProbe=OriginalVanillaGuiNativeOwnerProbe
                         .production(admittedGame);
                     if(!nativeOwnerProbe.onOwnerTick(
-                            port.actionSourceFor(ownedScreen))) {
+                            port.actionSourceFor(ownedScreen)) ||
+                       !port.actionSourceFor(ownedScreen)) {
                         refused=true;
                         finish(port.closeOwned() && port.retired());
                         return;
@@ -176,7 +180,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
             if(nativeOwnerReadOnly) {
                 if(nativeOwnerProbe==null ||
                    !nativeOwnerProbe.onOwnerTick(
-                       port.actionSourceFor(ownedScreen))) {
+                       port.actionSourceFor(ownedScreen)) ||
+                   !port.actionSourceFor(ownedScreen)) {
                     refused=true;
                     finish(port.closeOwned() && port.retired());
                     return;
