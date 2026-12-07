@@ -45,6 +45,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     private static OriginalVanillaGuiWglFrameEvidence.Painter gl11Painter;
     private static int wglMatchedClicks,wglRefusedClicks;
     private static int gl11MatchedClicks,gl11RefusedClicks;
+    private static int paintedRowHits,paintedRowMisses,lastPaintedRow=-1;
     private OriginalVanillaGuiMountedTrial(){}
 
     private static void finish(boolean successfullyClosed) {
@@ -180,6 +181,17 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                         if(matched)++gl11MatchedClicks;
                         else ++gl11RefusedClicks;
                     }
+                    if(gl11Painter instanceof
+                            OriginalVanillaGuiWglFrameEvidence.RowPainter) {
+                        final int row=matched?
+                            OriginalVanillaGuiWglFrameEvidence
+                                .paintedRowForConsumedCandidate(
+                                    port,ownedScreen,candidate):-1;
+                        if(row>=0) {
+                            ++paintedRowHits;
+                            lastPaintedRow=row;
+                        } else ++paintedRowMisses;
+                    }
                 }
             }
         } catch(Throwable failure) {
@@ -283,18 +295,25 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     }
 
     public static void start(final Instrumentation inst)throws Exception {
-        start(inst,null,false);
+        start(inst,null,false,false);
     }
 
     static void start(final Instrumentation inst,
                       String nativeWglDll)throws Exception {
-        start(inst,nativeWglDll,false);
+        start(inst,nativeWglDll,false,false);
     }
 
     static void start(final Instrumentation inst,
                       String nativeWglDll,boolean paintGl11)throws Exception {
-        // R509 is a passive WGL mode; R510 independently opts in to
-        // bounded GL11 drawing. R504 remains JNI-free.
+        start(inst,nativeWglDll,paintGl11,false);
+    }
+
+    static void start(final Instrumentation inst,
+                      String nativeWglDll,boolean paintGl11,
+                      boolean paintedRows)throws Exception {
+        // R511 gets bounded rows only through the existing native GL11
+        // paint. R504 remains JNI-free; R509 remains passive; R510 is
+        // the earlier bounded paint with no row data.
         Class<?> originalGui=
             OriginalGuiLoadedClassPreflight.admitGui(inst,true);
         ClassLoader gameLoader=originalGui.getClassLoader();
@@ -305,15 +324,20 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 originalGui,game);
         if(!inst.isModifiableClass(game))
             throw new IllegalStateException("R504 original tick not modifiable");
+        if(paintedRows && !paintGl11)
+            throw new IllegalArgumentException(
+                "R511 painted rows require actual GL11 painting");
         if(paintGl11 && nativeWglDll==null)
-            throw new IllegalArgumentException("R510 exact GL11 DLL missing");
+            throw new IllegalArgumentException("R510/R511 exact GL11 DLL missing");
         if(nativeWglDll!=null) {
             if(nativeWglDll.isEmpty())
                 throw new IllegalArgumentException("R509/R510 WGL DLL missing");
             wglReader=OriginalVanillaGuiWglFrameEvidence.nativeReader(
                 nativeWglDll);
-            gl11Painter=paintGl11?
-                OriginalVanillaGuiWglFrameEvidence.nativePainter():null;
+            gl11Painter=paintedRows?
+                OriginalVanillaGuiWglFrameEvidence.nativeRowPainter():
+                (paintGl11?
+                    OriginalVanillaGuiWglFrameEvidence.nativePainter():null);
         } else {
             wglReader=null;
             gl11Painter=null;
@@ -389,6 +413,9 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                         " wglRefused="+wglRefusedClicks+
                         " gl11Matched="+gl11MatchedClicks+
                         " gl11Refused="+gl11RefusedClicks+
+                        " paintedRowHits="+paintedRowHits+
+                        " paintedRowMisses="+paintedRowMisses+
+                        " lastPaintedRow="+lastPaintedRow+
                         " closedOnGameOwner="+closedOnOwner+
                         " bytecodeRestored="+bytecodeRestored+
                         " accepted="+done+
@@ -442,6 +469,9 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     static int fixtureWglRefusedClicks(){return wglRefusedClicks;}
     static int fixtureGl11MatchedClicks(){return gl11MatchedClicks;}
     static int fixtureGl11RefusedClicks(){return gl11RefusedClicks;}
+    static int fixturePaintedRowHits(){return paintedRowHits;}
+    static int fixturePaintedRowMisses(){return paintedRowMisses;}
+    static int fixtureLastPaintedRow(){return lastPaintedRow;}
     static int fixtureLastTickButton(){return lastTickButton;}
     static OriginalVanillaScreenOwnerPort fixtureOwner(){return port;}
 }
