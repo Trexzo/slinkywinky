@@ -3,6 +3,7 @@
 #include "slinkywinky/original_sprint_source_receipt.hpp"
 #include "slinkywinky/original_sprint_disabled_owner_bridge.hpp"
 #include "slinkywinky/original_sprint_painted_input_lease.hpp"
+#include "slinkywinky/original_sprint_owner_request_gate.hpp"
 #include "slinkywinky/hud_snapshot.hpp"
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -216,6 +217,9 @@ struct ObservationRuntime {
     // R516: one read-only actual GL11-painted Sprint mouse-intent lease.
     // Separate from the native module manager and its action state.
     slinkywinky::OriginalSprintPaintedInputLease sprint_input_lease;
+    // R517 keeps request-review authority in the SAME original owner
+    // context, never in Java GUI state or a synthetic feed.
+    slinkywinky::OriginalSprintOwnerRequestGate sprint_request_gate;
     slinkywinky::HudSnapshotMailbox mailbox;
 #ifdef _WIN32
     slinkywinky::HudIpcPublisher hud_ipc;
@@ -432,6 +436,8 @@ Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeCloseObservation(
 #ifdef _WIN32
     found->second->hud_ipc.revoke();
 #endif
+    found->second->sprint_request_gate.retire();
+    found->second->sprint_input_lease.revoke();
     const bool owner_retired=found->second->disabled_sprint_owner.retire();
     const bool sprint_revoked=found->second->original_sprint.revoke();
     const bool revoked=found->second->mailbox.revoke();
@@ -1173,11 +1179,11 @@ Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeDrawSprintIntentFrame(
 // against the switch rectangle that the native GL11 host actually drew.
 // This endpoint creates an INTENT RECEIPT only. Neither manager changes,
 // module requests, GUI input suppression nor gameplay writes occur.
-extern "C" JNIEXPORT jlongArray JNICALL
-Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeConsumeSprintIntent(
-    JNIEnv* env,jclass,jlong handle,jlong observedTick,
+static jlongArray r517_consume_sprint_intent(
+    JNIEnv* env,jlong handle,jlong observedTick,
     jlong generation,jlong candidateId,jlong drawFrameSequence,
-    jint button,jint downX,jint downY,jint upX,jint upY) {
+    jint button,jint downX,jint downY,jint upX,jint upY,
+    bool stage_request) {
     if(!env || handle<=0 || observedTick<=0 || generation<=0 ||
        candidateId<=0 || drawFrameSequence<=0)return nullptr;
     std::optional<slinkywinky::OriginalSprintInputIntent> intent;
@@ -1203,6 +1209,10 @@ Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeConsumeSprintIntent(
             static_cast<std::uint64_t>(observedTick),
             static_cast<std::uint64_t>(generation),
             button,downX,downY,upX,upY);
+        if(stage_request && (!intent ||
+           !found->second->sprint_request_gate.offer(
+               *intent,*nativeOwner)))
+            return nullptr;
     }
     if(!intent || intent->native_module_request ||
        intent->native_module_ack ||
@@ -1219,6 +1229,73 @@ Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeConsumeSprintIntent(
     };
     jlongArray out=env->NewLongArray(9);
     if(out)env->SetLongArrayRegion(out,0,9,values);
+    return out;
+}
+
+// ABI retained for R516 and existing read-only mouse intent consumers.
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeConsumeSprintIntent(
+    JNIEnv* env,jclass,jlong handle,jlong tick,jlong generation,
+    jlong id,jlong frame,jint button,jint x0,jint y0,jint x1,jint y1) {
+    return r517_consume_sprint_intent(
+        env,handle,tick,generation,id,frame,button,x0,y0,x1,y1,false);
+}
+
+// R517: only this separately consented endpoint submits the R516
+// original source-authenticated intent to the SAME actual C++ game owner
+// request gate. The source actual Sprint selection is NOT changed.
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeConsumeSprintIntentForOwnerReview(
+    JNIEnv* env,jclass,jlong handle,jlong tick,jlong generation,
+    jlong id,jlong frame,jint button,jint x0,jint y0,jint x1,jint y1) {
+    return r517_consume_sprint_intent(
+        env,handle,tick,generation,id,frame,button,x0,y0,x1,y1,true);
+}
+
+// The authentic original Sprint module owner performs a source-matched
+// review; with no authenticated movement/key/item-use input it explicitly
+// DENIES the enable request, never returns an activation ACK.
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeReviewSprintOwnerRequest(
+    JNIEnv* env,jclass,jlong handle,jlong candidateId,
+    jlong expectedTick,jlong expectedGeneration) {
+    if(!env || handle<=0 || candidateId<=0 ||
+       expectedTick<=0 || expectedGeneration<=0)return nullptr;
+    std::optional<slinkywinky::OriginalSprintRequestReview> review;
+    {
+        std::lock_guard<std::mutex> guard(observationMutex);
+        const auto found=observationContexts.find(handle);
+        if(found==observationContexts.end())return nullptr;
+        const auto source=found->second->original_sprint.snapshot();
+        const auto actual=found->second->disabled_sprint_owner.snapshot();
+        if(!source || !actual ||
+           source->source_tick!=static_cast<std::uint64_t>(expectedTick) ||
+           source->world_generation!=static_cast<std::uint64_t>(expectedGeneration) ||
+           actual->source_tick!=source->source_tick ||
+           actual->generation!=source->world_generation ||
+           actual->requested_enabled || actual->active_in_world) {
+            found->second->sprint_request_gate.retire();
+            return nullptr;
+        }
+        review=found->second->sprint_request_gate.review_on_real_owner(
+            found->second->disabled_sprint_owner,
+            static_cast<std::uint64_t>(candidateId),*actual);
+    }
+    if(!review || review->request_id==0 ||
+       review->request_id>static_cast<std::uint64_t>(
+           std::numeric_limits<jlong>::max()) ||
+       review->dispatched_to_live_controller || review->acknowledged ||
+       review->active_in_world || !review->denied_missing_authenticated_inputs)
+        return nullptr;
+    const jlong values[11]={
+        1,static_cast<jlong>(review->request_id),
+        static_cast<jlong>(review->candidate_id),
+        static_cast<jlong>(review->source_tick),
+        static_cast<jlong>(review->world_generation),
+        25,1,0,0,0,1
+    };
+    jlongArray out=env->NewLongArray(11);
+    if(out)env->SetLongArrayRegion(out,0,11,values);
     return out;
 }
 
