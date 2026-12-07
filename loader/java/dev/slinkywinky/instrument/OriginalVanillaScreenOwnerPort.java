@@ -23,6 +23,8 @@ public final class OriginalVanillaScreenOwnerPort {
     // in-world player epoch as the original successful screen open.
     private Object openedWorld,openedPlayer;
     private boolean started,retired;
+    // R518: exact original class-field ABI, read only on the owner tick.
+    private OriginalVanillaSprintMovementReader movementReader;
 
     private OriginalVanillaScreenOwnerPort(Class<?> g,Class<?> s,
             Class<?> ownedScreenType,Method getter,Method open,
@@ -137,6 +139,8 @@ public final class OriginalVanillaScreenOwnerPort {
                 retired=true;
                 OriginalVanillaGuiEventBridge.retireIfOwner(this);
                 openedScreen=openedWorld=openedPlayer=null;
+                if(movementReader!=null)movementReader.retire();
+                movementReader=null;
                 return false;
             }
             display.invoke(game,new Object[]{null});
@@ -150,6 +154,8 @@ public final class OriginalVanillaScreenOwnerPort {
             retired=true;
             OriginalVanillaGuiEventBridge.retireIfOwner(this);
             openedScreen=openedWorld=openedPlayer=null;
+            if(movementReader!=null)movementReader.retire();
+            movementReader=null;
             return true;
         }catch(Throwable failedClose){return false;}
     }
@@ -195,6 +201,27 @@ public final class OriginalVanillaScreenOwnerPort {
                 return null;
             return new int[]{width,height};
         }catch(Throwable failure){return null;}
+    }
+
+    /**
+     * R518: source-owned world/player are already checked by
+     * actionSourceFor(). Return ONLY genuine vanilla MovementInput
+     * forward/strafe values, with key/item-use availability UNKNOWN.
+     */
+    OriginalVanillaSprintMovementReader.Snapshot readSprintMovement(
+            Object exactScreen,long nativeTick,long nativeGeneration) {
+        if(!actionSourceFor(exactScreen) ||
+           nativeTick<=0 || nativeGeneration<=0)return null;
+        try {
+            if(movementReader==null)
+                movementReader=OriginalVanillaSprintMovementReader.admit(
+                    gameType);
+            return movementReader.read(
+                openedPlayer,nativeTick,nativeGeneration);
+        }catch(ReflectiveOperationException |
+               IllegalArgumentException | IllegalStateException failure) {
+            return null;
+        }
     }
 
     boolean retired(){return retired;}
