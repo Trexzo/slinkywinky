@@ -16,6 +16,10 @@ final class OriginalVanillaGuiWglFrameEvidence {
     interface Painter {
         boolean paint(long context,long dc,int fbWidth,int fbHeight);
     }
+    /** R511: one native GL11 paint returns immutable read-only rows. */
+    interface RowPainter extends Painter {
+        int[] paintRows(long context,long dc,int fbWidth,int fbHeight);
+    }
 
     private static final class Lease {
         final OriginalVanillaScreenOwnerPort owner;
@@ -29,6 +33,7 @@ final class OriginalVanillaGuiWglFrameEvidence {
         int guiWidth,guiHeight;
         int acceptedDraws,acceptedClicks,rejectedClicks;
         int paintedDraws,refusedPaints;
+        int[] boundedRows; // null except R511; never an action token.
         boolean poisoned;
         Lease(OriginalVanillaScreenOwnerPort owner,Object screen,
               SnapshotReader reader,Painter painter) {
@@ -62,6 +67,21 @@ final class OriginalVanillaGuiWglFrameEvidence {
         };
     }
 
+    static RowPainter nativeRowPainter() {
+        return new RowPainter() {
+            @Override public boolean paint(long context,long dc,
+                                           int fbWidth,int fbHeight) {
+                // Refuse accidental R510 scalar paint path.
+                return false;
+            }
+            @Override public int[] paintRows(long context,long dc,
+                                            int fbWidth,int fbHeight) {
+                return RendererWglEvidence.paintOriginalGuiBoundedRows(
+                    context,dc,fbWidth,fbHeight);
+            }
+        };
+    }
+
     static boolean begin(OriginalVanillaScreenOwnerPort owner,
                          Object exactScreen,SnapshotReader reader) {
         return begin(owner,exactScreen,reader,null);
@@ -81,6 +101,7 @@ final class OriginalVanillaGuiWglFrameEvidence {
         s.poisoned=true;
         s.frameSequence=0;
         s.paintedFrameSequence=0;
+        s.boundedRows=null;
         s.guiWidth=s.guiHeight=0;
     }
 
@@ -95,6 +116,9 @@ final class OriginalVanillaGuiWglFrameEvidence {
             return;
         }
         if(s.poisoned)return;
+        // A new draw never inherits a prior native row/paint receipt.
+        s.boundedRows=null;
+        s.paintedFrameSequence=0;
         try {
             if(frameSequence<=0 ||
                (s.frameSequence>0 && frameSequence<=s.frameSequence))
@@ -128,8 +152,17 @@ final class OriginalVanillaGuiWglFrameEvidence {
             if(s.painter!=null) {
                 // Source-owned draw, valid WGL/viewport; native renderer
                 // verifies its own state restoration before acknowledging.
-                if(!s.painter.paint(s.context,s.dc,
-                                    s.fbWidth,s.fbHeight)) {
+                if(s.painter instanceof RowPainter) {
+                    final int[] rows=((RowPainter)s.painter).paintRows(
+                        s.context,s.dc,s.fbWidth,s.fbHeight);
+                    if(!validBoundedRows(rows,s.fbWidth,s.fbHeight)) {
+                        ++s.refusedPaints;
+                        poison(s);
+                        return;
+                    }
+                    s.boundedRows=rows.clone();
+                } else if(!s.painter.paint(s.context,s.dc,
+                                          s.fbWidth,s.fbHeight)) {
                     ++s.refusedPaints;
                     poison(s);
                     return;
@@ -141,6 +174,39 @@ final class OriginalVanillaGuiWglFrameEvidence {
             // JNI or GL failures must never disrupt vanilla render.
             poison(s);
         }
+    }
+
+    /** R511 exact JNI wire; every row is only display metadata. */
+    static boolean validBoundedRows(int[] rows,int fbW,int fbH) {
+        if(rows==null || rows.length!=45 || rows[0]!=1 ||
+           rows[1]<1 || rows[1]>8 ||
+           rows[2]<0 || rows[2]>4 ||
+           rows[3]!=fbW || rows[4]!=fbH ||
+           fbW<320 || fbW>8192 || fbH<240 || fbH>8192)
+            return false;
+        int previous=-1;
+        for(int i=0;i<8;i++) {
+            final int p=5+5*i;
+            if(i>=rows[1]) {
+                // No hidden/unpainted rows behind the declared count.
+                for(int j=p;j<p+5;j++)if(rows[j]!=0)return false;
+                continue;
+            }
+            final int catalog=rows[p];
+            final int left=rows[p+1],top=rows[p+2];
+            final int right=rows[p+3],bottom=rows[p+4];
+            if(catalog<=previous || catalog>=67 ||
+               left<0 || top<0 || right>fbW || bottom>fbH ||
+               right-left<4 || bottom-top<4)return false;
+            for(int j=0;j<i;j++) {
+                final int old=5+5*j;
+                if(left<rows[old+3] && right>rows[old+1] &&
+                   top<rows[old+4] && bottom>rows[old+2])
+                    return false;
+            }
+            previous=catalog;
+        }
+        return true;
     }
 
     static void revokeIfOwner(OriginalVanillaScreenOwnerPort owner) {
@@ -195,6 +261,50 @@ final class OriginalVanillaGuiWglFrameEvidence {
             return false;
         }
         return matchesCandidate(owner,exactScreen,candidate);
+    }
+
+    /**
+     * R511: classify the same one-shot source click in the read-only
+     * GL11-painted rows. Must follow a successful painted-frame match
+     * on this exact owner tick. No hit kind can activate a module.
+     */
+    static int paintedRowForConsumedCandidate(
+            OriginalVanillaScreenOwnerPort owner,Object exactScreen,
+            OriginalVanillaGuiEventBridge.Candidate candidate) {
+        final Lease s=LEASE.get();
+        if(s==null || s.poisoned || s.boundedRows==null ||
+           owner!=s.owner || exactScreen!=s.screen ||
+           Thread.currentThread()!=s.thread ||
+           !owner.actionSourceFor(exactScreen) || candidate==null ||
+           candidate.button!=0 ||
+           candidate.id!=s.consumedCandidateId ||
+           candidate.pressFrameSequence!=s.paintedFrameSequence ||
+           candidate.releaseFrameSequence!=s.paintedFrameSequence ||
+           candidate.guiWidth!=s.guiWidth ||
+           candidate.guiHeight!=s.guiHeight)
+            return -1;
+        final int[] start=
+            OriginalVanillaGuiFramebufferMapper.toFramebuffer(
+                candidate.startX,candidate.startY,
+                s.guiWidth,s.guiHeight,s.fbWidth,s.fbHeight);
+        final int[] end=
+            OriginalVanillaGuiFramebufferMapper.toFramebuffer(
+                candidate.endX,candidate.endY,
+                s.guiWidth,s.guiHeight,s.fbWidth,s.fbHeight);
+        if(start==null || end==null)return -1;
+        for(int i=0;i<s.boundedRows[1];i++) {
+            final int k=5+i*5;
+            if(start[0]>=s.boundedRows[k+1] &&
+               start[0]<s.boundedRows[k+3] &&
+               end[0]>=s.boundedRows[k+1] &&
+               end[0]<s.boundedRows[k+3] &&
+               start[1]>=s.boundedRows[k+2] &&
+               start[1]<s.boundedRows[k+4] &&
+               end[1]>=s.boundedRows[k+2] &&
+               end[1]<s.boundedRows[k+4])
+                return s.boundedRows[k];
+        }
+        return -1;
     }
 
     static int fixturePaintedDraws(OriginalVanillaScreenOwnerPort owner) {
