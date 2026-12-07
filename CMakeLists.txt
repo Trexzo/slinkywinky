@@ -2044,6 +2044,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R513OriginalGuiNativeOwnerSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R514OriginalGuiNativeOwnerGl11Smoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R515OriginalGuiNativeSprintRowSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R516OriginalGuiSprintInputIntentSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R470OriginalNoHurtCamRenderTransactionSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R474OriginalRendererWeaveSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R476OriginalRenderCanarySmoke.java"
@@ -2262,6 +2263,42 @@ if(SLINKYWINKY_BUILD_ATTACH)
           dev.slinkywinky.attach.R494VanillaGuiInputEdgeAudit)
       set_tests_properties(r494_java8_gui_dispatch_source_negative_controls
         PROPERTIES TIMEOUT 30)
+      # R516: native input proof is a one-shot intent, never ACK/gameplay.
+      add_test(NAME r516_java8_original_gui_source_sprint_intent
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R516OriginalGuiSprintInputIntentSmoke)
+      set_tests_properties(r516_java8_original_gui_source_sprint_intent PROPERTIES TIMEOUT 30)
+      add_test(NAME r516_java8_original_gui_forged_intent
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R516OriginalGuiSprintInputIntentSmoke forged)
+      set_tests_properties(r516_java8_original_gui_forged_intent PROPERTIES TIMEOUT 30)
+      add_test(NAME r516_java8_original_gui_replayed_intent
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R516OriginalGuiSprintInputIntentSmoke replay)
+      set_tests_properties(r516_java8_original_gui_replayed_intent PROPERTIES TIMEOUT 30)
+      add_test(NAME r516_java8_original_gui_wrong_intent_world
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R516OriginalGuiSprintInputIntentSmoke generation)
+      set_tests_properties(r516_java8_original_gui_wrong_intent_world PROPERTIES TIMEOUT 30)
+      add_test(NAME r516_java8_original_gui_non_sprint_input
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R516OriginalGuiSprintInputIntentSmoke outside)
+      set_tests_properties(r516_java8_original_gui_non_sprint_input PROPERTIES TIMEOUT 30)
+      add_test(NAME r516_java8_original_gui_forged_native_owner
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R516OriginalGuiSprintInputIntentSmoke selected)
+      set_tests_properties(r516_java8_original_gui_forged_native_owner PROPERTIES TIMEOUT 30)
+      add_test(NAME r516_java8_original_gui_context_loss_after_intent
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R516OriginalGuiSprintInputIntentSmoke context)
+      set_tests_properties(r516_java8_original_gui_context_loss_after_intent PROPERTIES TIMEOUT 30)
       # R515: same real Sprint native owner is painted ONLY on catalog
       # 25 Move-tab row; requests remain explicitly disabled.
       add_test(NAME r515_java8_original_gui_source_sprint_row
