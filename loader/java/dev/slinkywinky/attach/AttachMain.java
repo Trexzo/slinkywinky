@@ -61,8 +61,11 @@ public final class AttachMain {
                 "--original-gui-painted-rows=6".equals(args[3]);
             final boolean originalGuiSwitches=args.length==4 &&
                 "--original-gui-preview-switches=6".equals(args[3]);
+            final boolean originalGuiNativeOwner=args.length==4 &&
+                "--original-gui-native-owner-readonly=6".equals(args[3]);
             final boolean originalGuiNative=
-                originalGuiGl11||originalGuiRows||originalGuiSwitches;
+                originalGuiGl11||originalGuiRows||
+                originalGuiSwitches||originalGuiNativeOwner;
             final String requestedOption = args.length == 4 ? args[3] : "";
             final boolean sourceExtended="--source-tick-readonly=600".equals(requestedOption);
             final boolean sourceHook=sourceExtended||
@@ -81,11 +84,15 @@ public final class AttachMain {
             final boolean continuousHook = "--hook-probe=continuous".equals(requestedOption);
             final boolean hookProbe = "--hook-probe".equals(requestedOption) ||
                                       extendedHook || continuousHook;
-            if (originalGuiSwitches &&
+            if (originalGuiNativeOwner &&
+                !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_NATIVE_OWNER_READONLY")))
+                throw new IllegalArgumentException(
+                    "R513 requires independent original native owner consent");
+            if ((originalGuiSwitches||originalGuiNativeOwner) &&
                 !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_PREVIEW_SWITCHES")))
                 throw new IllegalArgumentException(
                     "R512 requires separate preview-switch diagnostic consent");
-            if ((originalGuiRows||originalGuiSwitches) &&
+            if ((originalGuiRows||originalGuiSwitches||originalGuiNativeOwner) &&
                 !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_PAINTED_ROWS")))
                 throw new IllegalArgumentException(
                     "R511 requires independent painted-row diagnostic consent");
@@ -226,6 +233,8 @@ public final class AttachMain {
                         new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
                     if (originalGuiSwitches) options = "minecraft-original-guiscreen-switches-r512|" +
                         new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
+                    if (originalGuiNativeOwner) options = "minecraft-original-guiscreen-native-owner-readonly-r513|" +
+                        new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
                     if (renderWindowAudit) options = "minecraft-render-window-audit-r101|" +
                         new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
                     if (renderOperator) options = "minecraft-render-menu-r100|" +
@@ -273,6 +282,7 @@ public final class AttachMain {
             if(originalGuiGl11)receipt=" mode=original-gui-gl11-r510";
             if(originalGuiRows)receipt=" mode=original-gui-painted-rows-r511";
             if(originalGuiSwitches)receipt=" mode=original-gui-preview-switches-r512";
+            if(originalGuiNativeOwner)receipt=" mode=original-gui-native-owner-readonly-r513";
             System.out.println("ATTACH_RESULT=SUCCESS pid=" + pid + receipt);
         } catch (Exception failure) {
             System.err.println("ATTACH_RESULT=FAIL " + failure.getClass().getSimpleName() + ": " + failure.getMessage());

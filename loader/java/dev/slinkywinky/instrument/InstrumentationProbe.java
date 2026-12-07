@@ -663,6 +663,26 @@ public final class InstrumentationProbe {
     }
 
     public static void agentmain(String options, Instrumentation instrumentation) {
+        // R513: join actual source game ticks with the already-existing
+        // disabled native Sprint owner, while native GUI remains preview.
+        final String originalNativeOwnerPrefix=
+            "minecraft-original-guiscreen-native-owner-readonly-r513|";
+        if(options!=null && options.startsWith(originalNativeOwnerPrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalNativeOwnerPrefix.length()),
+                    true,true,true,true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R513 original source transformer cleanup unconfirmed",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R513 original native Sprint owner read refused",failure);
+            }
+            return;
+        }
         // R512: opt-in native GL11 painted switch geometry only. No
         // native owner source, requests, ACKs or preview-state writes.
         final String originalSwitchPrefix=

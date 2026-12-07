@@ -48,9 +48,23 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     private static int paintedRowHits,paintedRowMisses,lastPaintedRow=-1;
     // R512: local painted switch detection, never native module control.
     private static int previewSwitchHits,previewSwitchMisses,lastPreviewSwitch=-1;
+    // R513 actual source game tick -> existing JNI native disabled
+    // Sprint owner. Does not publish an editable GUI setting.
+    private static boolean nativeOwnerReadOnly;
+    private static OriginalVanillaGuiNativeOwnerProbe nativeOwnerProbe;
+    private static int nativeOwnerAcceptedTicks;
+    private static boolean nativeOwnerClosedOnGameThread;
     private OriginalVanillaGuiMountedTrial(){}
 
     private static void finish(boolean successfullyClosed) {
+        // Close only on the source game owner. The R513 native context
+        // is never destroyed from the supervisor or render worker.
+        if(nativeOwnerProbe!=null) {
+            nativeOwnerAcceptedTicks=nativeOwnerProbe.acceptedTicks();
+            nativeOwnerClosedOnGameThread=nativeOwnerProbe.closeOnOwner();
+            if(!nativeOwnerClosedOnGameThread)refused=true;
+            nativeOwnerProbe=null;
+        }
         closedOnOwner=successfullyClosed;
         active=false;
         completed.countDown();
@@ -109,6 +123,17 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                     finish(port.closeOwned() && port.retired());
                     return;
                 }
+                if(nativeOwnerReadOnly) {
+                    nativeOwnerProbe=OriginalVanillaGuiNativeOwnerProbe
+                        .production(admittedGame);
+                    if(!nativeOwnerProbe.onOwnerTick(
+                            port.actionSourceFor(ownedScreen))) {
+                        refused=true;
+                        finish(port.closeOwned() && port.retired());
+                        return;
+                    }
+                    nativeOwnerAcceptedTicks=nativeOwnerProbe.acceptedTicks();
+                }
                 System.out.println("R504_ORIGINAL_GAME_OWNER_GUI_MOUNTED "+
                     "gameThread=1 sameLoader=1 customScreen=r503"+
                     " gl11Preview="+(gl11Painter!=null)+
@@ -147,6 +172,16 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 if(receipt!=null)callbackEvents=receipt.accepted;
                 finish(port.closeOwned() && port.retired());
                 return;
+            }
+            if(nativeOwnerReadOnly) {
+                if(nativeOwnerProbe==null ||
+                   !nativeOwnerProbe.onOwnerTick(
+                       port.actionSourceFor(ownedScreen))) {
+                    refused=true;
+                    finish(port.closeOwned() && port.retired());
+                    return;
+                }
+                nativeOwnerAcceptedTicks=nativeOwnerProbe.acceptedTicks();
             }
             // R506: only the already-admitted SAME game tick may drain
             // the generated GuiScreen's latest released mouse candidate.
@@ -332,6 +367,15 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     static void start(final Instrumentation inst,
                       String nativeWglDll,boolean paintGl11,
                       boolean paintedRows,boolean paintedToggles)throws Exception {
+        start(inst,nativeWglDll,paintGl11,paintedRows,paintedToggles,false);
+    }
+
+    static void start(final Instrumentation inst,
+                      String nativeWglDll,boolean paintGl11,
+                      boolean paintedRows,boolean paintedToggles,
+                      boolean originalNativeOwnerReadOnly)throws Exception {
+        // R513 samples the original Minecraft tick into the existing
+        // disabled R467 Sprint module manager; no module requests.
         // R512 preview switches require the same actual native GL11
         // row paint. No module manager is attached by this mode.
         // R511 gets bounded rows only through the existing native GL11
@@ -347,6 +391,9 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 originalGui,game);
         if(!inst.isModifiableClass(game))
             throw new IllegalStateException("R504 original tick not modifiable");
+        if(originalNativeOwnerReadOnly && !paintedToggles)
+            throw new IllegalArgumentException(
+                "R513 source owner requires R512 native-painted switches");
         if(paintedToggles && (!paintGl11 || !paintedRows))
             throw new IllegalArgumentException(
                 "R512 switch receipt needs authenticated GL11 rows");
@@ -372,6 +419,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         }
         admittedGame=game;
         admittedScreen=firstParty;
+        nativeOwnerReadOnly=originalNativeOwnerReadOnly;
         final AtomicInteger transformed=new AtomicInteger();
         ClassFileTransformer weaver=new ClassFileTransformer() {
             @Override public byte[] transform(ClassLoader loader,String name,
@@ -447,6 +495,9 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                         " previewSwitchHits="+previewSwitchHits+
                         " previewSwitchMisses="+previewSwitchMisses+
                         " lastPreviewSwitch="+lastPreviewSwitch+
+                        " realNativeSprintOwner="+nativeOwnerReadOnly+
+                        " realOwnerTicks="+nativeOwnerAcceptedTicks+
+                        " realOwnerClosed="+nativeOwnerClosedOnGameThread+
                         " closedOnGameOwner="+closedOnOwner+
                         " bytecodeRestored="+bytecodeRestored+
                         " accepted="+done+
@@ -506,6 +557,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     static int fixturePreviewSwitchHits(){return previewSwitchHits;}
     static int fixturePreviewSwitchMisses(){return previewSwitchMisses;}
     static int fixtureLastPreviewSwitch(){return lastPreviewSwitch;}
+    static int fixtureNativeOwnerAcceptedTicks(){return nativeOwnerAcceptedTicks;}
+    static boolean fixtureNativeOwnerClosed(){return nativeOwnerClosedOnGameThread;}
     static int fixtureLastTickButton(){return lastTickButton;}
     static OriginalVanillaScreenOwnerPort fixtureOwner(){return port;}
 }
