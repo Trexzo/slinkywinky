@@ -35,6 +35,17 @@ public final class RendererWglEvidence {
     private static native long[] nativeDrawBoundedNativeOwnerReceipt(
         long ownerHandle,long expectedTick,long expectedGeneration,
         long context,long dc,int width,int height);
+    // R515 paints the actual disabled native Sprint source at its
+    // first-party Move-tab row, without GUI module-action authority.
+    private static native long[] nativeDrawBoundedSprintOwnerRow(
+        long ownerHandle,long expectedTick,long expectedGeneration,
+        long context,long dc,int width,int height);
+    static long[] paintOriginalSprintOwnerRow(
+        long ownerHandle,long tick,long generation,
+        long context,long dc,int width,int height) {
+        return nativeDrawBoundedSprintOwnerRow(ownerHandle,tick,generation,
+            context,dc,width,height);
+    }
     static long[] paintOriginalGuiWithNativeOwner(
         long handle,long tick,long generation,
         long context,long dc,int width,int height) {

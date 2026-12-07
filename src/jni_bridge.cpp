@@ -754,7 +754,15 @@ static jboolean drawValidatedMenuOverlay(
     slinkywinky::MenuGL11Mode mode,
     slinkywinky::WglRetainedMenuPreview* retained=nullptr,
     const slinkywinky::ModuleArrayListFeed* module_feed=nullptr,
-    slinkywinky::BoundedPaintedRowReceipt* painted_rows=nullptr) {
+    slinkywinky::BoundedPaintedRowReceipt* painted_rows=nullptr,
+    const slinkywinky::MenuNativeReadOnlySprintPaint* readonly_sprint=nullptr) {
+    if(readonly_sprint && (!painted_rows ||
+       readonly_sprint->source_sequence==0 ||
+       readonly_sprint->world_generation==0 ||
+       readonly_sprint->catalog_index!=25u ||
+       readonly_sprint->requested_enabled ||
+       readonly_sprint->active_in_world))
+        return JNI_FALSE;
     if(painted_rows) {
         *painted_rows=slinkywinky::BoundedPaintedRowReceipt{};
         if(retained || mode!=slinkywinky::MenuGL11Mode::BoundedOverlay)
@@ -803,12 +811,22 @@ static jboolean drawValidatedMenuOverlay(
         slinkywinky::WglMenuOverlayHost host;
         slinkywinky::MenuState menu;
         slinkywinky::MenuProfileBridge profile(menu);
+        // R515 only: local read-only Move page scrolls to the genuine
+        // Sprint descriptor at index 25. This changes neither original
+        // game state nor any live MenuState/GUI inputs.
+        if(readonly_sprint &&
+           (!menu.select(slinkywinky::MenuTab::Move) ||
+            !menu.scroll_by(2)))
+            return JNI_FALSE;
         if(!host.open(context,dc,static_cast<unsigned>(width),
                       static_cast<unsigned>(height)))
             return JNI_FALSE;
-        drawn=painted_rows?
-            host.draw_bounded_preview_rows(menu,&profile,*painted_rows):
-            host.draw(menu,&profile,mode);
+        drawn=readonly_sprint?
+            host.draw_bounded_readonly_sprint_rows(
+                menu,&profile,*readonly_sprint,*painted_rows):
+            (painted_rows?
+                host.draw_bounded_preview_rows(menu,&profile,*painted_rows):
+                host.draw(menu,&profile,mode));
         closed=host.close();
     }
     glGetIntegerv(GL_VIEWPORT,viewportAfter);
@@ -1033,6 +1051,70 @@ Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeDrawBoundedNativeOwner
     if(result)env->SetLongArrayRegion(
         result,0,static_cast<jsize>(values.size()),values.data());
     return result;
+}
+
+// R515: version-4 single native GL11 draw receipt. This endpoint
+// paints the actual DISABLED native Sprint state on the real Sprint row
+// of the read-only Move tab, not on synthetic GUI-owned module flags.
+// Wire: 96 longs: [v4, R511 eight row slots, R512 eight preview switches,
+// R514 genuine owner 8-long tail, source row 25, tick, generation].
+// All three predecessor JNI receipt methods are left unchanged.
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeDrawBoundedSprintOwnerRow(
+    JNIEnv* env,jclass,jlong handle,jlong expectedTick,jlong expectedGeneration,
+    jlong context,jlong dc,jint width,jint height) {
+    if(!env)return nullptr;
+    const auto before=r514_read_disabled_owner(
+        handle,expectedTick,expectedGeneration);
+    if(!before || (*before)[5]!=0 || (*before)[6]!=0)return nullptr;
+    const slinkywinky::MenuNativeReadOnlySprintPaint source{
+        static_cast<std::uint64_t>(expectedTick),
+        static_cast<std::uint64_t>(expectedGeneration),
+        25u,false,false
+    };
+    slinkywinky::BoundedPaintedRowReceipt rows{};
+    if(drawValidatedMenuOverlay(
+         context,dc,width,height,
+         slinkywinky::MenuGL11Mode::BoundedOverlay,
+         nullptr,nullptr,&rows,&source)!=JNI_TRUE ||
+       rows.count==0u || rows.count>8u ||
+       rows.tab!=static_cast<int>(slinkywinky::MenuTab::Move) ||
+       rows.viewport_width!=width || rows.viewport_height!=height)
+        return nullptr;
+    const auto after=r514_read_disabled_owner(
+        handle,expectedTick,expectedGeneration);
+    if(!after || *after!=*before)return nullptr;
+    unsigned match=0;
+    for(unsigned i=0;i<rows.count;++i)
+        if(rows.rows[i].catalog_index==25 &&
+           rows.switches[i].origin==1)++match;
+    if(match!=1u)return nullptr;
+
+    std::array<jlong,96> values{};
+    values[0]=4;values[1]=static_cast<jlong>(rows.count);
+    values[2]=rows.tab;values[3]=width;values[4]=height;
+    for(unsigned i=0;i<rows.count;++i) {
+        const auto& row=rows.rows[i];
+        const auto& sw=rows.switches[i];
+        const std::size_t k=5u+5u*i;
+        const std::size_t t=45u+5u*i;
+        values[k]=row.catalog_index;
+        values[k+1]=row.left;values[k+2]=row.top;
+        values[k+3]=row.right;values[k+4]=row.bottom;
+        if(sw.origin!=0 && sw.origin!=1)return nullptr;
+        values[t]=sw.left;values[t+1]=sw.top;
+        values[t+2]=sw.right;values[t+3]=sw.bottom;
+        values[t+4]=sw.origin; // Native action authority = NONE.
+    }
+    for(std::size_t i=0;i<before->size();++i)
+        values[85u+i]=(*before)[i];
+    values[93]=25;values[94]=expectedTick;
+    values[95]=expectedGeneration;
+    jlongArray out=env->NewLongArray(
+        static_cast<jsize>(values.size()));
+    if(out)env->SetLongArrayRegion(out,0,
+        static_cast<jsize>(values.size()),values.data());
+    return out;
 }
 
 // R99 owner-bound opt-in model. These exports are not called by R94/R95.

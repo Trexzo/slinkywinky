@@ -126,6 +126,43 @@ bool WglMenuOverlayHost::draw_bounded_preview_rows(
     return true;
 }
 
+// R515: a read-only real original Sprint owner is displayed at exactly
+// the source catalog row. Never insert MenuNativeOwnerPaint, which is a
+// separate GUI request/ACK authority model.
+bool WglMenuOverlayHost::draw_bounded_readonly_sprint_rows(
+        const MenuState& menu,const MenuProfileBridge* profile,
+        const MenuNativeReadOnlySprintPaint& source,
+        BoundedPaintedRowReceipt& result) {
+    result=BoundedPaintedRowReceipt{};
+    if(!current() || menu.tab()!=MenuTab::Move ||
+       source.catalog_index!=25u ||
+       source.source_sequence==0 || source.world_generation==0 ||
+       source.requested_enabled || source.active_in_world)
+        return false;
+    GLint viewport[4]{};
+    glGetIntegerv(GL_VIEWPORT,viewport);
+    if(viewport[0]!=0 || viewport[1]!=0 ||
+       viewport[2]!=static_cast<GLint>(width_) ||
+       viewport[3]!=static_cast<GLint>(height_))return false;
+    auto frame=session_.next(menu,profile);
+    if(!frame || !frame->native_owner_paint.empty() ||
+       frame->original_sprint_readonly_paint)return false;
+    frame->original_sprint_readonly_paint=source;
+    BoundedPaintedRowReceipt paintRows{};
+    // Fail BEFORE issuing any GL commands if Sprint is clipped or
+    // absent from the source-backed Move page.
+    if(!bounded_readonly_sprint_rows_from_frame(
+           *frame,source.source_sequence,source.world_generation,
+           paintRows))
+        return false;
+    if(!draw_menu_gl11(*frame,context_,dc_,
+                       MenuGL11Mode::BoundedOverlay))return false;
+    // The returned identity belongs to this exact frame, not another
+    // render session or an inferred interactive GUI owner.
+    result=paintRows;
+    return true;
+}
+
 // R399: the exact same GL11 renderer consumes an immutable owner-feed
 // acknowledgement, not MenuState::preview_enabled nor a GUI-local checkbox.
 bool WglMenuOverlayHost::draw(

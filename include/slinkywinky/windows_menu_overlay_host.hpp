@@ -40,6 +40,13 @@ public:
     bool draw_bounded_preview_rows(const MenuState& menu,
         const MenuProfileBridge* profile,
         BoundedPaintedRowReceipt& result);
+    // R515: native observation is REAL but explicitly read-only.
+    // Paint exactly one disabled Sprint row on the original Move tab,
+    // with no MenuNativeOwnerPaint and no module request permissions.
+    bool draw_bounded_readonly_sprint_rows(
+        const MenuState& menu,const MenuProfileBridge* profile,
+        const MenuNativeReadOnlySprintPaint& source,
+        BoundedPaintedRowReceipt& result);
     // R217: presentation-only acknowledged Sprint switch override.
     // Caller must validate the source; no profile or gameplay write.
     // The input-owner retained frame remains preview-only.
