@@ -22,6 +22,14 @@ public final class RendererWglEvidence {
         long context,long dc,int width,int height);
     private static native boolean nativeDrawReadOnlyOverlay(
         long context,long dc,int width,int height);
+    // R511: complete post-GL-state-checked painted row receipt in one
+    // JNI draw; never read native input or send a module-owner command.
+    private static native int[] nativeDrawBoundedRowReceipt(
+        long context,long dc,int width,int height);
+    static int[] paintOriginalGuiBoundedRows(
+        long context,long dc,int width,int height) {
+        return nativeDrawBoundedRowReceipt(context,dc,width,height);
+    }
     // R510 reuses the already-tested R91 bounded GL11 overlay.
     static boolean paintOriginalGuiBoundedOverlay(
             long context,long dc,int width,int height) {

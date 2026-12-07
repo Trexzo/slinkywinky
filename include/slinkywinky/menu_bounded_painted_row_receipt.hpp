@@ -45,7 +45,8 @@ inline bool bounded_painted_rows_from_frame(
     for(std::size_t i=0;i<frame.visible.size();++i) {
         const auto& item=frame.visible[i];
         if(item.catalog_index>=catalog.size() ||
-           item.catalog_index<=static_cast<std::size_t>(previous+1)-1u ||
+           (previous>=0 &&
+            item.catalog_index<=static_cast<std::size_t>(previous)) ||
            item.title!=catalog[item.catalog_index].name ||
            catalog[item.catalog_index].tab!=frame.tab)
             return false;

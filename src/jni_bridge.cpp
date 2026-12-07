@@ -752,7 +752,13 @@ static jboolean drawValidatedMenuOverlay(
     jlong expectedContext,jlong expectedDc,jint width,jint height,
     slinkywinky::MenuGL11Mode mode,
     slinkywinky::WglRetainedMenuPreview* retained=nullptr,
-    const slinkywinky::ModuleArrayListFeed* module_feed=nullptr) {
+    const slinkywinky::ModuleArrayListFeed* module_feed=nullptr,
+    slinkywinky::BoundedPaintedRowReceipt* painted_rows=nullptr) {
+    if(painted_rows) {
+        *painted_rows=slinkywinky::BoundedPaintedRowReceipt{};
+        if(retained || mode!=slinkywinky::MenuGL11Mode::BoundedOverlay)
+            return JNI_FALSE;
+    }
     if(expectedContext==0 || expectedDc==0 ||
        width<320 || width>8192 || height<240 || height>8192)
         return JNI_FALSE;
@@ -799,7 +805,9 @@ static jboolean drawValidatedMenuOverlay(
         if(!host.open(context,dc,static_cast<unsigned>(width),
                       static_cast<unsigned>(height)))
             return JNI_FALSE;
-        drawn=host.draw(menu,&profile,mode);
+        drawn=painted_rows?
+            host.draw_bounded_preview_rows(menu,&profile,*painted_rows):
+            host.draw(menu,&profile,mode);
         closed=host.close();
     }
     glGetIntegerv(GL_VIEWPORT,viewportAfter);
@@ -858,6 +866,44 @@ Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeDrawReadOnlyOverlay(
     JNIEnv*,jclass,jlong context,jlong dc,jint width,jint height) {
     return drawValidatedMenuOverlay(context,dc,width,height,
         slinkywinky::MenuGL11Mode::BoundedOverlay);
+}
+// R511: exact same GL11 renderer + post-paint WGL/GL-state checks as R91.
+// A single native call returns read-only bounds from the SAME painted
+// frame. NO input is read here; NO command or gameplay setting can change.
+// Wire: [version=1,count,tab,fbW,fbH, (catalog,left,top,right,bottom)*8].
+extern "C" JNIEXPORT jintArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeDrawBoundedRowReceipt(
+    JNIEnv* env,jclass,jlong context,jlong dc,jint width,jint height) {
+    if(!env)return nullptr;
+    slinkywinky::BoundedPaintedRowReceipt rows{};
+    if(drawValidatedMenuOverlay(
+         context,dc,width,height,
+         slinkywinky::MenuGL11Mode::BoundedOverlay,
+         nullptr,nullptr,&rows)!=JNI_TRUE ||
+       rows.count==0u || rows.count>8u ||
+       rows.viewport_width!=width || rows.viewport_height!=height ||
+       rows.tab<0 || rows.tab>4)
+        return nullptr;
+    std::array<jint,45> values{};
+    values[0]=1;
+    values[1]=static_cast<jint>(rows.count);
+    values[2]=static_cast<jint>(rows.tab);
+    values[3]=width;
+    values[4]=height;
+    for(unsigned i=0;i<rows.count;++i) {
+        const auto& row=rows.rows[i];
+        const std::size_t offset=5u+5u*i;
+        values[offset]=row.catalog_index;
+        values[offset+1]=row.left;
+        values[offset+2]=row.top;
+        values[offset+3]=row.right;
+        values[offset+4]=row.bottom;
+    }
+    jintArray result=env->NewIntArray(
+        static_cast<jsize>(values.size()));
+    if(result)env->SetIntArrayRegion(
+        result,0,static_cast<jsize>(values.size()),values.data());
+    return result;
 }
 // R99 owner-bound opt-in model. These exports are not called by R94/R95.
 namespace {
