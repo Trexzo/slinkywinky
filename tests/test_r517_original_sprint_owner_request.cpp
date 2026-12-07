@@ -13,9 +13,10 @@ static ObservationFrame observed(){
     return frame;
 }
 static void source_owner(OriginalSprintDisabledOwnerBridge& owner){
-    const auto frame=observed();
+    auto frame=observed();
     OriginalSprintSourceReceipt one{1,7,true,true,false};
     CHECK(owner.observe(frame,one,1));
+    frame.time_ms=200;
     OriginalSprintSourceReceipt two{2,7,true,true,false};
     CHECK(owner.observe(frame,two,1));
 }
