@@ -139,6 +139,26 @@ def class_fields(raw):
     return name, fields
 
 
+def audit_original_sprint_movement(read_class):
+    """R518: original SHA-pinned player movement input field descriptors.
+
+    These are the ACTUAL obfuscated vanilla 1.8.9 class members,
+    not deobfuscated names and not a gameplay-writing permission.
+    """
+    for owner, required in {
+        "bew": {"b": "Lbeu;"},
+        "beu": {"a": "F", "b": "F"},
+    }.items():
+        name, fields, _ = class_members(read_class(owner + ".class"))
+        if name != owner:
+            raise ValueError("R518 original player/input owner mismatch: " + owner)
+        for field, descriptor in required.items():
+            if fields.get(field) != descriptor:
+                raise ValueError(
+                    "R518 original movement field mismatch: " + owner + "." + field
+                )
+
+
 def audit_original_combat_packets(read_class):
     """Private JNI 1.8.9 source event3: C02=in, C0B=is, enum=is$a."""
     for expected in ("in", "is", "is$a"):
@@ -335,6 +355,11 @@ def audit_official_source_fields(client_jar):
         network_sha256=audit_original_network_send(game.read)
         audit_original_active_manager(game.read)
         audit_original_combat_packets(game.read)
+        audit_original_sprint_movement(game.read)
+    print("R518_ORIGINAL_189_MOVEMENT_FIELDS_STATIC_PASS "
+          "player=bew input=bew.b:Lbeu; strafe=beu.a:F "
+          "forward=beu.b:F originalJarSha1=verified "
+          "runtimeOwnership=unverified key=unknown itemUse=unknown")
     print("R501_ORIGINAL_189_GUISCREEN_SUBCLASS_ABI_PASS "
           "owner=axu ctor=()V callbacks=4 classFlags=" +
           str(subclass_abi["class_flags"]) + " ctorFlags=" +

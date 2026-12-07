@@ -8,6 +8,7 @@ from original_189_source_fields_audit import (
     audit_original_gui_screen_open, describe_original_gui_input_methods,
     audit_pinned_gui_candidate_names,
     audit_original_gui_subclass_abi,
+    audit_original_sprint_movement,
     class_fields
 )
 
@@ -66,6 +67,45 @@ class SourceFieldAuditTest(unittest.TestCase):
             "is.class": sample_class("is", [("b", "Lis$a;")]),
             "is$a.class": sample_class("is$a", []),
         }
+
+    def test_r518_original_movement_shape_passes(self):
+        self.items["bew.class"]=sample_class(
+            "bew",[("b","Lbeu;")])
+        self.items["beu.class"]=sample_class(
+            "beu",[("a","F"),("b","F")])
+        audit_original_sprint_movement(self.items.__getitem__)
+
+    def test_r518_movement_wrong_owner_refused(self):
+        self.items["bew.class"]=sample_class(
+            "not-bew",[("b","Lbeu;")])
+        self.items["beu.class"]=sample_class(
+            "beu",[("a","F"),("b","F")])
+        with self.assertRaises(ValueError):
+            audit_original_sprint_movement(self.items.__getitem__)
+
+    def test_r518_movement_wrong_player_descriptor_refused(self):
+        self.items["bew.class"]=sample_class(
+            "bew",[("b","Ljava/lang/Object;")])
+        self.items["beu.class"]=sample_class(
+            "beu",[("a","F"),("b","F")])
+        with self.assertRaises(ValueError):
+            audit_original_sprint_movement(self.items.__getitem__)
+
+    def test_r518_movement_wrong_float_descriptor_refused(self):
+        self.items["bew.class"]=sample_class(
+            "bew",[("b","Lbeu;")])
+        self.items["beu.class"]=sample_class(
+            "beu",[("a","F"),("b","D")])
+        with self.assertRaises(ValueError):
+            audit_original_sprint_movement(self.items.__getitem__)
+
+    def test_r518_movement_missing_field_refused(self):
+        self.items["bew.class"]=sample_class(
+            "bew",[("b","Lbeu;")])
+        self.items["beu.class"]=sample_class(
+            "beu",[("a","F")])
+        with self.assertRaises(ValueError):
+            audit_original_sprint_movement(self.items.__getitem__)
 
     def test_original_combat_packet_classes(self):
         audit_original_combat_packets(self.items.__getitem__)
