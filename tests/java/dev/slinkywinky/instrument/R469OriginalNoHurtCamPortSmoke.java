@@ -52,6 +52,38 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         writer.visitEnd();
         return writer.toByteArray();
     }
+    // R518: disposable original-name input fields. This is NOT a
+    // Mojang class file; actual source ABI is checked independently.
+    private static byte[] movementInput(){
+        ClassWriter writer=new ClassWriter(0);
+        writer.visit(V1_8,ACC_PUBLIC|ACC_SUPER,"beu",null,
+            "java/lang/Object",null);
+        writer.visitField(ACC_PUBLIC,"a","F",null,null).visitEnd();
+        writer.visitField(ACC_PUBLIC,"b","F",null,null).visitEnd();
+        constructor(writer,"java/lang/Object");
+        writer.visitEnd();
+        return writer.toByteArray();
+    }
+    private static byte[] playerWithMovement(){
+        ClassWriter writer=new ClassWriter(0);
+        writer.visit(V1_8,ACC_PUBLIC|ACC_SUPER,"bew",null,"pr",null);
+        writer.visitField(ACC_PUBLIC,"b","Lbeu;",null,null).visitEnd();
+        MethodVisitor init=writer.visitMethod(
+            ACC_PUBLIC,"<init>","()V",null,null);
+        init.visitCode();
+        init.visitVarInsn(ALOAD,0);
+        init.visitMethodInsn(INVOKESPECIAL,"pr","<init>","()V",false);
+        init.visitVarInsn(ALOAD,0);
+        init.visitTypeInsn(NEW,"beu");
+        init.visitInsn(DUP);
+        init.visitMethodInsn(INVOKESPECIAL,"beu","<init>","()V",false);
+        init.visitFieldInsn(PUTFIELD,"bew","b","Lbeu;");
+        init.visitInsn(RETURN);
+        init.visitMaxs(3,1);
+        init.visitEnd();
+        writer.visitEnd();
+        return writer.toByteArray();
+    }
     private static byte[] living(boolean wrongType,boolean omit){
         ClassWriter writer=new ClassWriter(0);
         writer.visit(V1_8,ACC_PUBLIC|ACC_SUPER,"pr",null,"pk",null);
@@ -252,7 +284,8 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         Map<String,byte[]> bytes=new HashMap<String,byte[]>();
         bytes.put("pk",simple("pk","java/lang/Object"));
         bytes.put("pr",living(wrongType,omit));
-        bytes.put("bew",simple("bew","pr"));
+        bytes.put("beu",movementInput());
+        bytes.put("bew",playerWithMovement());
         bytes.put("axu",guiScreen(originalAbstractBase));
         bytes.put("r492",OriginalVanillaGui189SubclassFactory.emit(
             "r492","a","b","c"));
