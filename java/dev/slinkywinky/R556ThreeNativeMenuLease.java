@@ -93,6 +93,27 @@ public final class R556ThreeNativeMenuLease {
         }
         ++validated;return true;
     }
+    /** R672: optional fifth effects source, with or without fourth Sprint.
+     * Both optional modules require separate user and native ACK, and
+     * an active state never exists without an actual requested state. */
+    public boolean admitOptionalFifthRows(
+            long sprintNativeGeneration,long antiNativeGeneration,
+            boolean sprintSeparatelyConsented,
+            boolean effectsSeparatelyConsented,
+            boolean sprintRequested,boolean sprintActive,
+            boolean antiRequested,boolean antiActive) {
+        ownerOnly();
+        if(closed || !effectsSeparatelyConsented ||
+           sprintNativeGeneration!=generation ||
+           antiNativeGeneration!=generation ||
+           (!sprintSeparatelyConsented &&
+               (sprintRequested || sprintActive)) ||
+           (sprintActive && !sprintRequested) ||
+           (antiActive && !antiRequested)) {
+            ++refused;return false;
+        }
+        ++validated;return true;
+    }
     public void close() {
         ownerOnly();closed=true;
     }
