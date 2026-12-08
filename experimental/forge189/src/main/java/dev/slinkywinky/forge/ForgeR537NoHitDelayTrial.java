@@ -3,6 +3,7 @@ package dev.slinkywinky.forge;
 import dev.slinkywinky.R536NoHitDelayNative;
 import dev.slinkywinky.R537ClickCooldownLease;
 import dev.slinkywinky.R539UnifiedLocalProfile;
+import dev.slinkywinky.R546ThreeNativeProfile;
 import java.io.File;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
@@ -29,6 +30,8 @@ public final class ForgeR537NoHitDelayTrial {
         Boolean.getBoolean("slinkywinky.r538NoHitDelayGui");
     private static final String CONSENT="SLINKYWINKY_R537_LOCAL_ACTIONS";
 
+    private static volatile ForgeR537NoHitDelayTrial r556Shared;
+    private final boolean r556Combined;
     private final Minecraft mc;
     private final Thread owner=Thread.currentThread();
     private final KeyBinding toggle=new KeyBinding(
@@ -72,6 +75,14 @@ public final class ForgeR537NoHitDelayTrial {
             }
         }
         mc=game;
+        r556Combined=Boolean.getBoolean(R546ThreeNativeProfile.PROPERTY);
+        if(r556Combined) {
+            if(!R546ThreeNativeProfile.current(username,home) ||
+               r556Shared!=null)
+                throw new IllegalStateException(
+                    "R556 independent native Hit source unavailable");
+            r556Shared=this;
+        }
         ClientRegistry.registerKeyBinding(toggle);
         FMLCommonHandler.instance().bus().register(this);
         System.out.println(
@@ -94,6 +105,7 @@ public final class ForgeR537NoHitDelayTrial {
         if(lease!=null)lease.close();
         if(nativeOwner!=null)nativeOwner.close();
         lease=null;nativeOwner=null;world=player=null;
+        if(r556Shared==this)r556Shared=null;
         closed=true;
         System.out.println(
             "R537_NO_HIT_DELAY_NATIVE_SOURCE_RETIRED "+
@@ -101,6 +113,76 @@ public final class ForgeR537NoHitDelayTrial {
             " exactClears="+exactClears+
             " denied="+deniedClicks);
     }
+    /** Only return a current, independently owned native Hit source. */
+    static ForgeR537NoHitDelayTrial r556SharedOwner(
+            Minecraft game,Object sourceWorld,Object sourcePlayer,
+            long sourceGeneration) {
+        final ForgeR537NoHitDelayTrial found=r556Shared;
+        if(found==null)return null;
+        found.checkOwner();
+        if(!found.r556Combined || found.mc!=game ||
+           found.nativeOwner==null || found.lease==null ||
+           found.world!=sourceWorld || found.player!=sourcePlayer ||
+           found.generation!=sourceGeneration ||
+           game.currentScreen!=null || !game.isSingleplayer())
+            return null;
+        return found;
+    }
+
+    /** R557 one combined original GuiScreen, independent Hit JNI owner. */
+    R536NoHitDelayNative.State r556NativeMenuState(
+            ForgeR556CombinedNativeMenu sourceScreen,
+            Object sourceWorld,Object sourcePlayer,Object sourceGame,
+            long sourceGeneration) {
+        checkOwner();
+        if(!r556Combined || nativeOwner==null || world==null ||
+           sourceScreen==null || mc.currentScreen!=sourceScreen ||
+           sourceWorld!=world || sourcePlayer!=player ||
+           sourceGame!=mc || sourceGeneration!=generation ||
+           mc.theWorld!=world || mc.thePlayer!=player ||
+           !mc.isSingleplayer())
+            throw new IllegalStateException("R557 foreign native Hit menu owner");
+        final R536NoHitDelayNative.State state=nativeOwner.state();
+        if(state.generation!=0 && state.generation!=generation)
+            throw new IllegalStateException("R557 stale native Hit world epoch");
+        return state;
+    }
+
+    void r556RequestFromMenu(ForgeR556CombinedNativeMenu screen,
+            dev.slinkywinky.R538NoHitGuiRequestGate gate,
+            Object sourceWorld,Object sourcePlayer,Object sourceGame,
+            long sourceGeneration) {
+        checkOwner();
+        if(!r556Combined || gate==null)
+            throw new IllegalStateException("R557 unapproved native Hit request");
+        final R536NoHitDelayNative.State before=
+            r556NativeMenuState(screen,sourceWorld,sourcePlayer,
+                sourceGame,sourceGeneration);
+        if(!gate.begin(screen,mc.currentScreen,world,player,mc,
+                generation,mc.isCallingFromMinecraftThread(),
+                mc.isSingleplayer(),before.requested,before.active,
+                before.generation))
+            throw new IllegalStateException(
+                "R557 native Hit GuiScreen source rejected");
+        final R536NoHitDelayNative.State after=
+            nativeOwner.request(!before.requested);
+        if(!gate.acknowledge(after.requested,after.active,
+                             after.generation))
+            throw new IllegalStateException(
+                "R557 independent native Hit ACK missing");
+        System.out.println(
+            "R538_REAL_MINECRAFT_GUISCREEN_NO_HIT_NATIVE_ACK "+
+            "generation="+generation+
+            " nativeGeneration="+after.generation+
+            " requested="+(after.requested?1:0)+
+            " active="+(after.active?1:0)+
+            " clicks="+gate.acknowledgedClicks()+
+            " source=vanilla_gui_actionPerformed");
+        System.out.println("R557_THREE_NATIVE_ROW_ACK module=NoHitDelay"+
+            " generation="+generation+
+            " requested="+(after.requested?1:0));
+    }
+
     /** R538 genuine original GuiScreen selected this existing JNI owner. */
     R536NoHitDelayNative.State r538NativeGuiState(
             Object sourceWorld,Object sourcePlayer,Object sourceGame,

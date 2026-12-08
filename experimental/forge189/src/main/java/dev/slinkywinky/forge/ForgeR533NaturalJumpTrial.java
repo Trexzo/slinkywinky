@@ -39,6 +39,9 @@ public final class ForgeR533NaturalJumpTrial {
     private final KeyBinding noSlowToggle=new KeyBinding(
         "R546 LOCAL No Slow native GUI",Keyboard.KEY_F8,
         "SlinkyWinky local trials");
+    private final KeyBinding combinedMenuToggle=new KeyBinding(
+        "R556 LOCAL three native modules",Keyboard.KEY_F7,
+        "SlinkyWinky local trials");
     private OwnedModuleActions r546SlowActions;
     private R547NoSlowSourceLease r546SlowLease;
     private int r546FieldWrites;
@@ -96,6 +99,7 @@ public final class ForgeR533NaturalJumpTrial {
                 throw new IllegalStateException("R546 another source owner exists");
             r546Active=this;
             ClientRegistry.registerKeyBinding(noSlowToggle);
+            ClientRegistry.registerKeyBinding(combinedMenuToggle);
         }
         ClientRegistry.registerKeyBinding(toggle);
         FMLCommonHandler.instance().bus().register(this);
@@ -345,6 +349,67 @@ public final class ForgeR533NaturalJumpTrial {
         }
     }
 
+    /** R556: read ONLY one of the two modules on the same real JNI owner. */
+    SprintObservationProbe.ControlState r556NativeMenuState(
+            ForgeR556CombinedNativeMenu sourceScreen,
+            Object sourceWorld,Object sourcePlayer,Object sourceInput,
+            long sourceGeneration,String module) {
+        assertOwner();
+        if(!r546Three || sourceScreen==null || nativeOwner==null ||
+           mc.currentScreen!=sourceScreen || mc.theWorld!=world ||
+           mc.thePlayer!=player || world==null ||
+           sourceWorld!=world || sourcePlayer!=player ||
+           sourceInput!=input || mc.thePlayer.movementInput!=input ||
+           generation!=sourceGeneration || !mc.isSingleplayer() ||
+           !(SprintObservationProbe.NO_JUMP_DELAY.equals(module) ||
+             SprintObservationProbe.NO_SLOW.equals(module)))
+            throw new IllegalStateException(
+                "R556 foreign or obsolete movement JNI module row");
+        return nativeOwner.moduleState(module);
+    }
+
+    /** R557: Minecraft's original GuiScreen click, then independent JNI ACK. */
+    void r556RequestFromMenu(ForgeR556CombinedNativeMenu sourceScreen,
+            dev.slinkywinky.R534JumpGuiRequestGate gate,
+            Object sourceWorld,Object sourcePlayer,Object sourceInput,
+            long sourceGeneration,String module) {
+        assertOwner();
+        if(gate==null || !r546Three)
+            throw new IllegalStateException("R557 missing module GUI gate");
+        final SprintObservationProbe.ControlState before=
+            r556NativeMenuState(sourceScreen,sourceWorld,sourcePlayer,
+                sourceInput,sourceGeneration,module);
+        if(!gate.begin(sourceScreen,mc.currentScreen,world,player,input,
+                generation,mc.isCallingFromMinecraftThread() &&
+                           mc.isSingleplayer(),
+                before.requestedEnabled,before.activeInWorld,
+                before.worldGeneration))
+            throw new IllegalStateException("R557 original source callback denied");
+        nativeOwner.setModuleEnabled(module,!before.requestedEnabled);
+        final SprintObservationProbe.ControlState after=
+            r556NativeMenuState(sourceScreen,sourceWorld,sourcePlayer,
+                sourceInput,sourceGeneration,module);
+        if(!gate.acknowledge(after.requestedEnabled,after.activeInWorld,
+                             after.worldGeneration))
+            throw new IllegalStateException("R557 native module ACK missing");
+        final boolean slow=SprintObservationProbe.NO_SLOW.equals(module);
+        if(slow && !after.requestedEnabled && r546SlowActions!=null)
+            r546SlowActions.release(
+                ForgeModuleActionPort.currentOrNull(mc));
+        final String label=slow?
+            "R549_REAL_MINECRAFT_GUISCREEN_NO_SLOW_NATIVE_ACK" :
+            "R534_REAL_MINECRAFT_GUISCREEN_JUMP_NATIVE_ACK";
+        System.out.println(label+" generation="+generation+
+            " requested="+(after.requestedEnabled?1:0)+
+            " active="+(after.activeInWorld?1:0)+
+            " clicks="+gate.acknowledgedClicks()+
+            " source=vanilla_gui_actionPerformed");
+        System.out.println("R557_THREE_NATIVE_ROW_ACK module="+
+            (slow?"NoSlow":"NoJumpDelay")+
+            " generation="+generation+
+            " requested="+(after.requestedEnabled?1:0));
+    }
+
     void r534AbortOnClientThread() {
         assertOwner();
         closeOwner();
@@ -454,6 +519,30 @@ public final class ForgeR533NaturalJumpTrial {
             reconcileWorld();
             if(world==null || mc.currentScreen!=null)return;
             beginOwner();
+            if(r546Three && combinedMenuToggle.isPressed()) {
+                final ForgeR537NoHitDelayTrial hit=
+                    ForgeR537NoHitDelayTrial.r556SharedOwner(
+                        mc,world,player,generation);
+                final SprintObservationProbe.ControlState j=
+                    nativeOwner.moduleState(SprintObservationProbe.NO_JUMP_DELAY);
+                final SprintObservationProbe.ControlState s=
+                    nativeOwner.moduleState(SprintObservationProbe.NO_SLOW);
+                if(hit==null || j.worldGeneration!=generation ||
+                   s.worldGeneration!=generation) {
+                    System.out.println(
+                        "R556_THREE_NATIVE_GUI_WAIT_FOR_SAME_SOURCE_WORLD");
+                    return;
+                }
+                mc.displayGuiScreen(new ForgeR556CombinedNativeMenu(
+                    this,hit,mc,world,player,input,generation));
+                System.out.println("R556_REAL_THREE_NATIVE_GUI_OPENED "+
+                    "generation="+generation+" modules=3");
+                // R553 log acceptance treats this combined source GuiScreen
+                // as the same original No Slow GUI admission surface.
+                System.out.println(
+                    "R549_REAL_NO_SLOW_GUI_OPENED generation="+generation);
+                return;
+            }
             if(r546Three && noSlowToggle.isPressed()) {
                 final SprintObservationProbe.ControlState observed=
                     nativeOwner.moduleState(SprintObservationProbe.NO_SLOW);
