@@ -95,6 +95,10 @@ jobs:
             }
           }
           Write-Host 'R550_TRIPLE_MODULE_LAUNCHER_STATIC_GATES_PASS'
+      - name: R556-R559 static-check three-row original GuiScreen JNI control
+        run: |
+          python -m unittest discover -s tests -p test_r560_three_native_menu_contract.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Configure injectable architecture
         run: cmake -S . -B build-inject -A x64 -DSLINKYWINKY_BUILD_ATTACH=ON -DSLINKYWINKY_BUILD_JNI=ON
       - name: Build native loader and JVMTI DLL

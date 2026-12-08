@@ -41,3 +41,32 @@ No Hit Delay. In the two- and three-module isolated native profiles,
 the optional preview key moves to F12. The real native GUI controls
 remain F8 (No Slow, three-module only), F9 (No Hit Delay) and
 F10 (No Jump Delay). Normal read-only preview retains F9.
+
+## R556–R560: one original GuiScreen for all three native modules
+
+R556 introduces a live, owner-coherent **F7 combined native control menu**,
+available ONLY inside the extra-consented R546 three-module TEMP profile.
+It renders three independent authoritative JNI requested/active states,
+using the native movement owner for No Jump Delay and No Slow, and the
+separate C++ No Hit Delay owner for the third row.
+
+- **F7** opens the combined native menu; F8/F9/F10 retain their existing
+  individual source GUIs. Ordinary preview remains F9 and shared profiles
+  use F12 for read-only preview to avoid the native No Hit Delay hotkey.
+- **R557** each real vanilla `GuiScreen.actionPerformed` dispatches a
+  single exact button identity, then rereads the same JNI owner for ACK;
+  neither a painted row nor Java menu state independently grants control.
+- **R558** source world, player, movement identity and generation are
+  required to match on every draw/click. The No Hit Delay native owner
+  is permitted to report generation 0 until its first real mouse event.
+- **R559** a closed GUI permanently retires the per-menu action leases.
+  Both owners stay separate and may continue receiving actual gameplay
+  input after the user closes the screen.
+- **R560** Java 8 source-negative controls and CI compile the same
+  implementation and verify the source adapters still use independent
+  JNI sessions. The old two-module profile remains unchanged.
+
+**Important:** this is a genuine Forge `GuiScreen` surface, not proof of
+the original standalone injected client's full GUI. All gameplay
+effects still require independent in-world trials and original-runtime
+comparison.

@@ -1987,6 +1987,8 @@ if(SLINKYWINKY_BUILD_ATTACH)
        "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R547NoSlowSourceLease.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R546ThreeNativeProfileSmoke.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R547NoSlowSourceLeaseSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R556ThreeNativeMenuLease.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R556ThreeNativeMenuLeaseSmoke.java"
      # R540: compile the full first-party SprintObservationProbe JNI
     # entrypoint and exercise BOTH genuine C++ modules in ONE Java8 JVM.
     COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
@@ -3192,7 +3194,15 @@ if(SLINKYWINKY_BUILD_ATTACH)
          r546_java8_three_module_temp_profile
          r547_java8_no_slow_source_lease
          PROPERTIES TIMEOUT 30)
-       # R540: actual first-party Java8/JNI and C++ native owner
+       # R556: combined source GUI spans two separate JNI owners and
+      # three module rows; identity, native epoch and thread verified.
+      add_test(NAME r556_java8_three_module_combined_gui_lease
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R556ThreeNativeMenuLeaseSmoke)
+      set_tests_properties(r556_java8_three_module_combined_gui_lease
+        PROPERTIES TIMEOUT 30)
+      # R540: actual first-party Java8/JNI and C++ native owner
       # selection, proposals, source generations and independent teardown.
       add_test(NAME r540_java8_two_real_native_owners_same_jvm
         COMMAND "${Java_JAVA_EXECUTABLE}"
