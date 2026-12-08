@@ -101,6 +101,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s tests -p test_r562_three_native_acceptance.py -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: R574 deterministic 66 native module original-parity ledger
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests -p test_r574_reconstruction_parity.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/audit_r574_reconstruction_parity.py --json-out r574-parity-ledger.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Configure injectable architecture
         run: cmake -S . -B build-inject -A x64 -DSLINKYWINKY_BUILD_ATTACH=ON -DSLINKYWINKY_BUILD_JNI=ON
       - name: Build native loader and JVMTI DLL
