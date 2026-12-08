@@ -153,6 +153,25 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/audit_r626_native_sprint_source.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: R654 fourth native Sprint actual-game action source audit
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests -p test_r654_fourth_native_sprint_action.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/audit_r654_fourth_native_sprint_action.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: R656 optional four-native source/GUI/field acceptance
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests -p test_r656_fourth_native_sprint_acceptance.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: R658 Windows Java8 JNI smoke compile dependency order
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests -p test_r658_java8_jni_dependency_order.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/audit_r658_java8_jni_dependency_order.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Configure injectable architecture
         run: cmake -S . -B build-inject -A x64 -DSLINKYWINKY_BUILD_ATTACH=ON -DSLINKYWINKY_BUILD_JNI=ON
       - name: Build native loader and JVMTI DLL

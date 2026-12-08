@@ -221,3 +221,28 @@ rather than overwriting a possible vanilla/user-owned sprint state.
 The original native injection/parity and complete 66 modules remain
 **UNVERIFIED**. This mode is experimental and must not be used on a
 production server.
+
+## R655–R658: actual verifier and Java8 build-order repairs
+
+Source code review found the older R565 one-pass verifier still read
+preflight, stdout and stderr from outdated tuple indexes after the
+staged JNI DLL was added. This would parse the **binary DLL as text**,
+parse the preflight as game stdout, and misidentify stderr. R655 fixes
+the exact 0=JAR, 1=DLL, 2=preflight, 3=stdout, 4=stderr slots and adds
+binary-native and missing/abort log regression tests.
+
+R657 fixes a separate actual **Windows Java8 compiler failure** in
+the original-vanilla audit: `R622` and `R653` first-party JNI
+smokes were included in the pure-Java prerequisite command before
+`SprintObservationProbe` was compiled. They now compile in the same
+later `javac` invocation as their JNI wrapper. The R658 source order
+auditor and mutation tests ensure JNI consumers cannot migrate back to
+the wrong compile stage.
+
+R656 is an optional fourth-source acceptance CLI: it requires the
+existing R606 staged JAR/DLL hashes, the real three native original
+GUI/action log receipts, renderer/potion/world/Sprint read-only source
+evidence, the 66-module ledger, **plus** the independently consented
+fourth native F7 Sprint GUI ON/OFF ACK and at least one source-owned
+`setSprinting(true)` effect. Passing is still **log consistency only**,
+not physical-key proof or original standalone client parity.
