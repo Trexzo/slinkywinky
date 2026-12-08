@@ -164,6 +164,25 @@ def main():
                                mouse_fork.stdout[-1600:] +
                                mouse_fork.stderr[-1600:])
         print(mouse_fork.stdout.rstrip(),flush=True)
+        # R526: independently bind LWJGL Mouse.next() in ave.s()V to
+        # axu.k()V's event button/coordinates and the R500 branch.
+        # This is static source polling, NOT physical input authority.
+        original_mouse_poll = subprocess.run(
+            [str(java), "-cp", str(audit) + os.pathsep + str(instrument),
+             "dev.slinkywinky.attach.R526OriginalMousePollingChainAudit",
+             str(destination.resolve())],
+            check=False, capture_output=True, text=True, timeout=60)
+        if (original_mouse_poll.returncode != 0 or
+                original_mouse_poll.stdout.count(
+                    "R526_MOUSE_NEXT_TO_GUI_POLL_SYNTHETIC_NEGATIVES_PASS ") != 1 or
+                original_mouse_poll.stdout.count(
+                    "R526_PINNED_MOJANG_189_MOUSE_POLL_CHAIN_PASS ") != 1 or
+                "R526_STATIC_ONLY_NO_INPUT_HOOK_NO_GAMEPLAY_ACK"
+                    not in original_mouse_poll.stdout):
+            raise RuntimeError("R526 original LWJGL polling audit failed: " +
+                               original_mouse_poll.stdout[-1800:] +
+                               original_mouse_poll.stderr[-1800:])
+        print(original_mouse_poll.stdout.rstrip(), flush=True)
         # R259: inspect actual SHA-1 and size-pinned Mojang 1.8.9
         # classfile descriptors and inheritance without class loading.
         import re
