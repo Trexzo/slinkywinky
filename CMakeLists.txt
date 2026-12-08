@@ -1950,6 +1950,12 @@ if(SLINKYWINKY_BUILD_ATTACH)
       -d "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R533NaturalJumpLease.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R533NaturalJumpLeaseSmoke.java"
+    # R534: a real GuiScreen native module click must be paired with
+    # a same-owner/same-generation acknowledgement before UI state changes.
+    COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
+      -d "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+      "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R534JumpGuiRequestGate.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R534JumpGuiRequestGateSmoke.java"
     # R532: compile pure original-target policy tests against the EXACT
     # production AttachMain, not a copied policy or mocked launcher.
     COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
@@ -3133,6 +3139,14 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
           dev.slinkywinky.instrument.R503OriginalGuiDefinitionSmoke)
       set_tests_properties(r503_java8_original_gui_loader_definition
+        PROPERTIES TIMEOUT 30)
+      # R534: real vanilla GuiScreen callback -> same JNI owner ACK
+      # fencing; refuses synthetic/out-of-order/foreign GUI input.
+      add_test(NAME r534_java8_natural_jump_gui_native_ack
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R534JumpGuiRequestGateSmoke)
+      set_tests_properties(r534_java8_natural_jump_gui_native_ack
         PROPERTIES TIMEOUT 30)
       # R533: opt-in real-world No Jump Delay action admission fence.
       add_test(NAME r533_java8_natural_jump_action_owner_fence

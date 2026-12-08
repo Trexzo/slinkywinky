@@ -32,7 +32,7 @@ Reference: user-supplied native C++ archive (not an authenticated commercial rel
 | move | `instant_stop` | Offline C++ controller (no verified live integration) | Validate host event timing, settings and world-owner lifecycle |
 | move | `inv_walk` | Offline C++ controller (candidate inventory/key/packet state; no game IO) | Identify state, host events and reference traces |
 | move | `keep_sprint` | Offline C++ controller (no verified live integration) | Validate host event timing, settings and world-owner lifecycle |
-| move | `no_jump_delay` | Offline C++ controller; R533 adds opt-in Forge 1.8.9 native JNI-to-real jumpTicks action candidate (not yet executed in a live R533 world) | Verify natural held-key hopping, native toggle/disable, source timing and original standalone-client integration |
+| move | `no_jump_delay` | Offline C++ controller; R533 native JNI-to-real jumpTicks action candidate and R534 real Minecraft GuiScreen-to-native ACK added in isolated Forge 1.8.9 (live R533/534 run still unverified) | Verify physical mouse GUI toggles, held-space hopping, disable/retire, original standalone-client parity |
 | move | `no_slow` | Offline C++ controller (no verified live integration) | Validate host event timing, settings and world-owner lifecycle |
 | move | `null_move` | Offline C++ controller (no verified live integration) | Validate host event timing, settings and world-owner lifecycle |
 | move | `safe_walk` | Offline C++ controller (no verified live integration) | Validate host event timing, settings and world-owner lifecycle |

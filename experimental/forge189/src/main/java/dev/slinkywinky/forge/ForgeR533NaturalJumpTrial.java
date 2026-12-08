@@ -27,6 +27,8 @@ import org.lwjgl.input.Keyboard;
  */
 public final class ForgeR533NaturalJumpTrial {
     private static final String PROPERTY="slinkywinky.r533NaturalJumpTrial";
+    private static final boolean R534_NATIVE_GUI=
+        Boolean.getBoolean("slinkywinky.r534NaturalJumpGui");
     private static final String CONSENT="SLINKYWINKY_R533_LOCAL_ACTIONS";
 
     private final Thread owner=Thread.currentThread();
@@ -101,6 +103,66 @@ public final class ForgeR533NaturalJumpTrial {
             "hops="+heldHops+" ownedCooldownWrites="+successfulWrites);
     }
 
+    /** R534 one actual vanilla GuiScreen click, never an input hook. */
+    SprintObservationProbe.ControlState r534NativeGuiState(
+            Object sourceWorld,Object sourcePlayer,Object sourceInput,
+            long sourceGeneration) {
+        assertOwner();
+        if(!R534_NATIVE_GUI || nativeOwner==null || world==null ||
+           mc.currentScreen==null || world!=sourceWorld ||
+           player!=sourcePlayer || input!=sourceInput ||
+           mc.theWorld!=world || mc.thePlayer!=player ||
+           mc.thePlayer.movementInput!=input ||
+           generation!=sourceGeneration ||
+           !mc.isSingleplayer())
+            throw new IllegalStateException(
+                "R534 stale GUI state requested against another owner");
+        return nativeOwner.moduleState(
+            SprintObservationProbe.NO_JUMP_DELAY);
+    }
+
+    void r534RequestFromGui(ForgeR534JumpControlScreen gui,
+            dev.slinkywinky.R534JumpGuiRequestGate gate,
+            Object sourceWorld,Object sourcePlayer,Object sourceInput,
+            long sourceGeneration) {
+        assertOwner();
+        if(gui==null || gate==null || mc.currentScreen!=gui ||
+           !R534_NATIVE_GUI)
+            throw new IllegalStateException("R534 unsupported GUI request");
+        final SprintObservationProbe.ControlState before=
+            r534NativeGuiState(sourceWorld,sourcePlayer,sourceInput,
+                sourceGeneration);
+        if(!gate.begin(gui,mc.currentScreen,world,player,input,
+                generation,mc.isCallingFromMinecraftThread() &&
+                           mc.isSingleplayer(),
+                before.requestedEnabled,before.activeInWorld,
+                before.worldGeneration))
+            throw new IllegalStateException(
+                "R534 GUI event not authenticated by owner fence");
+        nativeOwner.setModuleEnabled(
+            SprintObservationProbe.NO_JUMP_DELAY,
+            !before.requestedEnabled);
+        final SprintObservationProbe.ControlState after=
+            r534NativeGuiState(sourceWorld,sourcePlayer,sourceInput,
+                sourceGeneration);
+        if(!gate.acknowledge(after.requestedEnabled,after.activeInWorld,
+                             after.worldGeneration))
+            throw new IllegalStateException(
+                "R534 native JNI module toggle ACK invalid");
+        System.out.println(
+            "R534_REAL_MINECRAFT_GUISCREEN_JUMP_NATIVE_ACK "+
+            "generation="+generation+
+            " requested="+(after.requestedEnabled?1:0)+
+            " active="+(after.activeInWorld?1:0)+
+            " clicks="+gate.acknowledgedClicks()+
+            " source=vanilla_gui_actionPerformed");
+    }
+
+    void r534AbortOnClientThread() {
+        assertOwner();
+        closeOwner();
+    }
+
     private void beginOwner() {
         assertOwner();
         if(nativeOwner!=null)return;
@@ -169,6 +231,25 @@ public final class ForgeR533NaturalJumpTrial {
             if(world==null || mc.currentScreen!=null)return;
             beginOwner();
             if(toggle.isPressed()) {
+                if(R534_NATIVE_GUI) {
+                    final SprintObservationProbe.ControlState observed=
+                        nativeOwner.moduleState(
+                            SprintObservationProbe.NO_JUMP_DELAY);
+                    // World generation is minted by actual JNI client
+                    // observation; never create a GUI authority before it.
+                    if(observed.worldGeneration!=generation) {
+                        System.out.println(
+                            "R534_NATIVE_GUI_WAIT_FOR_JNI_WORLD_EPOCH");
+                        return;
+                    }
+                    mc.displayGuiScreen(new ForgeR534JumpControlScreen(
+                        this,world,player,input,generation));
+                    System.out.println(
+                        "R534_REAL_MINECRAFT_JUMP_GUI_OPENED "+
+                        "generation="+generation+
+                        " requested="+(observed.requestedEnabled?1:0));
+                    return;
+                }
                 final SprintObservationProbe.ControlState before=
                     nativeOwner.moduleState(
                         SprintObservationProbe.NO_JUMP_DELAY);
