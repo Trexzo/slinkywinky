@@ -52,6 +52,32 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         writer.visitEnd();
         return writer.toByteArray();
     }
+    // R520: SHA-mapped original EntityPlayer wn.bS()Z returns
+    // whether its original itemInUse field wn.g:Lzx; is non-null.
+    // These synthetic test bytes are NEVER bundled as Minecraft.
+    private static byte[] originalEntityPlayer(){
+        ClassWriter writer=new ClassWriter(0);
+        writer.visit(V1_8,ACC_PUBLIC|ACC_SUPER,"wn",null,"pr",null);
+        writer.visitField(ACC_PRIVATE,"g","Lzx;",null,null).visitEnd();
+        constructor(writer,"pr");
+        MethodVisitor method=writer.visitMethod(
+            ACC_PUBLIC,"bS","()Z",null,null);
+        method.visitCode();
+        method.visitVarInsn(ALOAD,0);
+        method.visitFieldInsn(GETFIELD,"wn","g","Lzx;");
+        org.objectweb.asm.Label notUsing=new org.objectweb.asm.Label();
+        method.visitJumpInsn(IFNULL,notUsing);
+        method.visitInsn(ICONST_1);
+        method.visitInsn(IRETURN);
+        method.visitLabel(notUsing);
+        method.visitFrame(F_SAME,0,null,0,null);
+        method.visitInsn(ICONST_0);
+        method.visitInsn(IRETURN);
+        method.visitMaxs(1,1);
+        method.visitEnd();
+        writer.visitEnd();
+        return writer.toByteArray();
+    }
     // R519: fake settings/key binding only; no physical key presses.
     private static byte[] keyBinding(){
         ClassWriter writer=new ClassWriter(0);
@@ -86,13 +112,13 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
     }
     private static byte[] playerWithMovement(){
         ClassWriter writer=new ClassWriter(0);
-        writer.visit(V1_8,ACC_PUBLIC|ACC_SUPER,"bew",null,"pr",null);
+        writer.visit(V1_8,ACC_PUBLIC|ACC_SUPER,"bew",null,"bet",null);
         writer.visitField(ACC_PUBLIC,"b","Lbeu;",null,null).visitEnd();
         MethodVisitor init=writer.visitMethod(
             ACC_PUBLIC,"<init>","()V",null,null);
         init.visitCode();
         init.visitVarInsn(ALOAD,0);
-        init.visitMethodInsn(INVOKESPECIAL,"pr","<init>","()V",false);
+        init.visitMethodInsn(INVOKESPECIAL,"bet","<init>","()V",false);
         init.visitVarInsn(ALOAD,0);
         init.visitTypeInsn(NEW,"beu");
         init.visitInsn(DUP);
@@ -305,6 +331,9 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         Map<String,byte[]> bytes=new HashMap<String,byte[]>();
         bytes.put("pk",simple("pk","java/lang/Object"));
         bytes.put("pr",living(wrongType,omit));
+        bytes.put("wn",originalEntityPlayer());
+        bytes.put("bet",simple("bet","wn"));
+        bytes.put("zx",simple("zx","java/lang/Object"));
         bytes.put("avb",keyBinding());
         bytes.put("avh",gameSettings());
         bytes.put("beu",movementInput());
