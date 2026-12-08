@@ -27,6 +27,8 @@ public final class OriginalVanillaScreenOwnerPort {
     private OriginalVanillaSprintMovementReader movementReader;
     // R519: original key binding observes only in-game memory state.
     private OriginalVanillaSprintKeyReader sprintKeyReader;
+    // R520 authentic original EntityPlayer wn.bS()Z item-use source.
+    private OriginalVanillaItemUseReader itemUseReader;
 
     private OriginalVanillaScreenOwnerPort(Class<?> g,Class<?> s,
             Class<?> ownedScreenType,Method getter,Method open,
@@ -145,6 +147,8 @@ public final class OriginalVanillaScreenOwnerPort {
                 movementReader=null;
                 if(sprintKeyReader!=null)sprintKeyReader.retire();
                 sprintKeyReader=null;
+                if(itemUseReader!=null)itemUseReader.retire();
+                itemUseReader=null;
                 return false;
             }
             display.invoke(game,new Object[]{null});
@@ -162,6 +166,8 @@ public final class OriginalVanillaScreenOwnerPort {
             movementReader=null;
             if(sprintKeyReader!=null)sprintKeyReader.retire();
             sprintKeyReader=null;
+            if(itemUseReader!=null)itemUseReader.retire();
+            itemUseReader=null;
             return true;
         }catch(Throwable failedClose){return false;}
     }
@@ -244,6 +250,26 @@ public final class OriginalVanillaScreenOwnerPort {
                 sprintKeyReader=OriginalVanillaSprintKeyReader.admit(gameType);
             return sprintKeyReader.read(
                 game,nativeTick,nativeGeneration);
+        }catch(ReflectiveOperationException |
+               IllegalArgumentException | IllegalStateException failure) {
+            return null;
+        }
+    }
+
+    /**
+     * R520: source-owned original world, exact player and GUI identity
+     * must still match. Only a read-only vanilla isUsingItem result
+     * crosses this boundary, never player action, key or module state.
+     */
+    OriginalVanillaItemUseReader.Snapshot readOriginalItemUse(
+            Object exactScreen,long nativeTick,long nativeGeneration) {
+        if(!actionSourceFor(exactScreen) || nativeTick<=0 ||
+           nativeGeneration<=0)return null;
+        try {
+            if(itemUseReader==null)
+                itemUseReader=OriginalVanillaItemUseReader.admit(gameType);
+            return itemUseReader.read(
+                openedPlayer,nativeTick,nativeGeneration);
         }catch(ReflectiveOperationException |
                IllegalArgumentException | IllegalStateException failure) {
             return null;
