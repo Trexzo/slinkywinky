@@ -2001,6 +2001,11 @@ if(SLINKYWINKY_BUILD_ATTACH)
        "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R642OwnedSprintActions.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R642OwnedSprintActionsSmoke.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R646OptionalFourthNativeMenuSmoke.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/AntiDebuffFieldActions.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R665FifthNativeAntiDebuffProfile.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R666OwnedAntiDebuffSourceActions.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R666OwnedAntiDebuffSourceActionsSmoke.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R674FifthNativeEffectsMenuLeaseSmoke.java"
      # R657: R622/R653 depend on SprintObservationProbe and MUST be
      # compiled with that JNI wrapper, not the earlier pure-Java8 batch.
      # R540: compile the full first-party SprintObservationProbe JNI
@@ -2011,6 +2016,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/SprintObservationProbe.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R622NativeSprintJniRealOwnerSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R653RealNativeSprintGamePortSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R677RealNativeAntiDebuffPortSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R540TwoNativeOwnersOneJvmSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R554ThreeNativeOwnersOneJvmSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R561FiveNativeModulesOneJvmSmoke.java"
@@ -3289,6 +3295,26 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
           dev.slinkywinky.R653RealNativeSprintGamePortSmoke)
       set_tests_properties(r653_java8_real_cpp_sprint_native_game_port
+        PROPERTIES TIMEOUT 45)
+      # R666-R677: fifth original-source-surrogate native effects action.
+      add_test(NAME r666_java8_fifth_native_effects_field_owner
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R666OwnedAntiDebuffSourceActionsSmoke)
+      set_tests_properties(r666_java8_fifth_native_effects_field_owner
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r674_java8_fifth_native_effects_gui_lease
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R674FifthNativeEffectsMenuLeaseSmoke)
+      set_tests_properties(r674_java8_fifth_native_effects_gui_lease
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r677_java8_real_cpp_native_effects_to_field_port
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          "-Djava.library.path=$<TARGET_FILE_DIR:slinkywinky_jni>"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R677RealNativeAntiDebuffPortSmoke)
+      set_tests_properties(r677_java8_real_cpp_native_effects_to_field_port
         PROPERTIES TIMEOUT 45)
       # R540: actual first-party Java8/JNI and C++ native owner
       # selection, proposals, source generations and independent teardown.

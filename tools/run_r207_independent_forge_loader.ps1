@@ -35,7 +35,8 @@ param(
  [string]$R539ExpectedJarSha256,
  [switch]$R546TripleNativeModuleTrial,
  [string]$R546ExpectedJarSha256,
- [switch]$R641FourthNativeSprintTrial
+ [switch]$R641FourthNativeSprintTrial,
+ [switch]$R665FifthNativeAntiDebuffTrial
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
@@ -73,6 +74,14 @@ if($R641FourthNativeSprintTrial) {
   if(-not $R546TripleNativeModuleTrial -or
      $env:SLINKYWINKY_R641_FOURTH_NATIVE_SPRINT_ACTION -ne '1') {
     throw 'R650 fourth native Sprint requires extra consent and R546 profile'
+  }
+}
+# R675: Anti Debuff has its own consent, independent of Sprint; the
+# original event18 is NOT attested by this Forge PlayerTick surrogate.
+if($R665FifthNativeAntiDebuffTrial) {
+  if(-not $R546TripleNativeModuleTrial -or
+     $env:SLINKYWINKY_R665_FIFTH_NATIVE_ANTIDEBUFF_ACTION -ne '1') {
+    throw 'R675 fifth native Anti Debuff requires independent TEMP consent'
   }
 }
 # R541: R539 is a NEW isolated dual-module profile, not a bypass for
@@ -458,6 +467,9 @@ if($R546TripleNativeModuleTrial){
   if($R641FourthNativeSprintTrial) {
     $argsList=@('-Dslinkywinky.r641FourthNativeSprintTrial=true')+$argsList
   }
+  if($R665FifthNativeAntiDebuffTrial) {
+    $argsList=@('-Dslinkywinky.r665FifthNativeAntiDebuffTrial=true')+$argsList
+  }
 }elseif($R539TwoNativeModuleTrial){
   # Both native owners run ONLY in the exact isolated R539 profile.
   # The only action targets are the existing jumpTicks and
@@ -564,6 +576,7 @@ $evidence=Join-Path $isolation 'R207_INDEPENDENT_FORGE_PREFLIGHT.txt'
  "R539_TWO_NATIVE_MODULE_LOCAL_PROFILE=$([bool]$R539TwoNativeModuleTrial)"
  "R546_THREE_NATIVE_MODULE_LOCAL_PROFILE=$([bool]$R546TripleNativeModuleTrial)"
  "R641_FOURTH_NATIVE_SPRINT_PROFILE=$([bool]$R641FourthNativeSprintTrial)"
+ "R665_FIFTH_NATIVE_ANTIDEBUFF_PROFILE=$([bool]$R665FifthNativeAntiDebuffTrial)"
  "R546_EXPECTED_SOURCE_JAR_SHA256=$([string]$R546ExpectedJarSha256)"
  "R546_EXPLICIT_POST_SLOW_AGENT=$([bool]$R546TripleNativeModuleTrial)"
  "R539_EXPECTED_SOURCE_JAR_SHA256=$([string]$R539ExpectedJarSha256)"
@@ -608,6 +621,9 @@ if($R546TripleNativeModuleTrial) {
   Write-Output 'R550_NATIVE_CONTROLS=F8_NoSlow,F9_NoHitDelay,F10_NoJumpDelay'
   if($R641FourthNativeSprintTrial) {
     Write-Output 'R650_FOURTH_NATIVE_SPRINT_PREFLIGHT_PASS source=F7_GUI distinctConsent=1'
+  }
+  if($R665FifthNativeAntiDebuffTrial) {
+    Write-Output 'R675_FIFTH_NATIVE_EFFECTS_PREFLIGHT_PASS source=F7_GUI originalEvent18=UNVERIFIED'
   }
   Write-Output 'R550_INPUT_PROVENANCE=local_inworld_acceptance_required'
 }elseif($R539TwoNativeModuleTrial) {

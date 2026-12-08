@@ -246,3 +246,30 @@ evidence, the 66-module ledger, **plus** the independently consented
 fourth native F7 Sprint GUI ON/OFF ACK and at least one source-owned
 `setSprinting(true)` effect. Passing is still **log consistency only**,
 not physical-key proof or original standalone client parity.
+
+## R665–R677: fifth native Anti Debuff local-world trial
+
+In addition to the three original R546 native modules, a **separately
+consented fifth native Anti Debuff** source is now available in the
+local Forge-only experimental trial. This requires
+`-R665FifthNativeAntiDebuffTrial` plus environment consent
+`SLINKYWINKY_R665_FIFTH_NATIVE_ANTIDEBUFF_ACTION=1`; its consent
+is independent of the fourth Sprint trial.
+
+The real F7 `GuiScreen.actionPerformed` button acknowledges the
+first-party JNI Anti Debuff module requested/active state. Only a
+genuine, same-owner Forge `PlayerTick.END` source may feed real
+blindness potion and nausea/portal observations into the native
+`observeFourModules` policy. A Java8 `R666` action lease then
+writes zero to the actual potion duration and portal fields through
+the existing `ForgeAntiDebuffFieldPort`, only if the native policy
+and distinct GUI/consent gates agree.
+
+**Crucial limit:** `[18,1,...]` in the native policy is explicitly a
+Forge `PlayerTick.END` *surrogate*, NOT proof that the original
+standalone SlinkyWinky event18 hook was reconstructed. The actual
+original event18 dispatcher remains `UNVERIFIED`. Existing three
+module defaults are unchanged; Anti Debuff and Sprint both start OFF.
+Tests cover the original Java8 fields (R666), the combined conditional
+F7 GUI (R674), and the real C++ JNI native Anti Debuff decision driving
+a disposable Java8 field port (R677). No CI test modifies Minecraft.
