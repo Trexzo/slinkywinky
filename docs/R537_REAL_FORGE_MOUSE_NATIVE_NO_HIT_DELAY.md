@@ -20,7 +20,7 @@ The separate R537 trial requires ALL of the following:
 - JDK 8, Forge 1.8.9, the first-party `slinkywinky_jni`
   native library and an integrated **singleplayer** world
 
-`F11` is registered by the trial as a manual **native
+`F9` is registered by the trial as a manual **native
 No Hit Delay ON/OFF** request. The module starts OFF and
 every native request requires an independently read
 `R536NoHitDelayNative.State` ACK.
@@ -66,7 +66,7 @@ When genuinely in an isolated local WorldClient:
    including source epoch, input sequence, before/after
    cooldown and native requested/active bits.
 
-Disabling F11 prohibits subsequent proposals and actions.
+Disabling F9 prohibits subsequent proposals and actions.
 World/player changes, leaving singleplayer, wrong thread,
 native failure and game-field uncertainty close the local
 trial rather than transferring old-world authority.
@@ -92,7 +92,7 @@ source behavior requiring original-combat callback parity.
 
 CI build results are **not a live physical mouse click**.
 The actual Forge 1.8.9 local player must exercise normal
-F11 enable/disable, genuine left clicks against an observed
+F9 enable/disable, genuine left clicks against an observed
 positive cooldown, same-field readback, GUI suppression,
 and world teardown before R537 is counted as a real in-world
 acceptance. Source-event priority in the original SlinkyWinky

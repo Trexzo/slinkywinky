@@ -2,6 +2,7 @@ package dev.slinkywinky.forge;
 
 import dev.slinkywinky.R536NoHitDelayNative;
 import dev.slinkywinky.R537ClickCooldownLease;
+import dev.slinkywinky.R539UnifiedLocalProfile;
 import java.io.File;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
@@ -32,7 +33,7 @@ public final class ForgeR537NoHitDelayTrial {
     private final Thread owner=Thread.currentThread();
     private final KeyBinding toggle=new KeyBinding(
         "R537 LOCAL No Hit Delay native toggle",
-        Keyboard.KEY_F11,"SlinkyWinky local trials");
+        Keyboard.KEY_F9,"SlinkyWinky local trials");
 
     private R536NoHitDelayNative nativeOwner;
     private R537ClickCooldownLease lease;
@@ -42,24 +43,33 @@ public final class ForgeR537NoHitDelayTrial {
     private boolean closed;
 
     ForgeR537NoHitDelayTrial(Minecraft game) {
-        if(!Boolean.getBoolean(PROPERTY) ||
-           !"1".equals(System.getenv(CONSENT)) || game==null ||
-           game.mcDataDir==null || game.getSession()==null ||
-           !"R537Offline".equals(game.getSession().getUsername()))
+        if(!Boolean.getBoolean(PROPERTY) || game==null ||
+           game.mcDataDir==null || game.getSession()==null)
             throw new IllegalStateException(
-                "R537 exact isolated source trial consent absent");
-        try {
-            File home=game.mcDataDir.getCanonicalFile();
-            File temp=new File(System.getProperty("java.io.tmpdir"))
-                .getCanonicalFile();
-            String approved=temp.getPath()+File.separator+
-                "slinkywinky-r537-independent-forge-";
-            if(!home.getPath().startsWith(approved))
+                "R537 native click source consent absent");
+        final File home=game.mcDataDir;
+        final String username=game.getSession().getUsername();
+        final boolean unified=
+            R539UnifiedLocalProfile.current(username,home);
+        final boolean legacy=
+            "R537Offline".equals(username) &&
+            "1".equals(System.getenv(CONSENT));
+        if(!legacy && !unified)
+            throw new IllegalStateException(
+                "R537 single-module or R539 shared source consent absent");
+        if(legacy) {
+            try {
+                File temp=new File(System.getProperty("java.io.tmpdir"))
+                    .getCanonicalFile();
+                String approved=temp.getPath()+File.separator+
+                    "slinkywinky-r537-independent-forge-";
+                if(!home.getCanonicalPath().startsWith(approved))
+                    throw new IllegalStateException(
+                        "R537 user game profile may not receive click writes");
+            }catch(java.io.IOException wrong) {
                 throw new IllegalStateException(
-                    "R537 user game profile may not receive click writes");
-        }catch(java.io.IOException wrong) {
-            throw new IllegalStateException(
-                "R537 isolated gameDir identity unavailable",wrong);
+                    "R537 isolated gameDir identity unavailable",wrong);
+            }
         }
         mc=game;
         ClientRegistry.registerKeyBinding(toggle);
@@ -67,7 +77,8 @@ public final class ForgeR537NoHitDelayTrial {
         System.out.println(
             "R537_NO_HIT_DELAY_REAL_FORGE_MOUSE_SOURCE_READY "+
             "nativeOwner=R536 mode=0 defaultEnabled=0 "+
-            "syntheticMouse=0 physicalInput=notProven");
+            "syntheticMouse=0 physicalInput=notProven"+
+            " unifiedR539="+(unified?1:0));
     }
 
     private void checkOwner() {

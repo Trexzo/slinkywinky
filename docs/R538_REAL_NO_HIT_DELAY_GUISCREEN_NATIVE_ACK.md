@@ -32,7 +32,7 @@ native owner fails closed during Forge initialization.
 
 ## Original owned UI callback
 
-The user's normal **F11** key opens
+The user's normal **F9** key opens
 `ForgeR538NoHitDelayScreen` with
 `Minecraft.displayGuiScreen` rather than toggling JNI directly.
 

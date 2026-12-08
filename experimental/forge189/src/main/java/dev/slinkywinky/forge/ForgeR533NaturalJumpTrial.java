@@ -2,6 +2,7 @@ package dev.slinkywinky.forge;
 
 import dev.slinkywinky.OwnedModuleActions;
 import dev.slinkywinky.R533NaturalJumpLease;
+import dev.slinkywinky.R539UnifiedLocalProfile;
 import dev.slinkywinky.SprintObservationProbe;
 import java.io.File;
 import net.minecraft.client.Minecraft;
@@ -48,31 +49,40 @@ public final class ForgeR533NaturalJumpTrial {
 
     public ForgeR533NaturalJumpTrial(Minecraft game) {
         if(!Boolean.getBoolean(PROPERTY) ||
-           !"1".equals(System.getenv(CONSENT)) ||
            game==null || game.mcDataDir==null ||
-           game.getSession()==null ||
-           !"R533Offline".equals(game.getSession().getUsername()))
+           game.getSession()==null)
             throw new IllegalStateException(
-                "R533 requires exact local-only native jump consent");
-
+                "R533 local native jump owner consent absent");
         final File home=game.mcDataDir;
-        final File temp=new File(System.getProperty("java.io.tmpdir"));
-        try {
-            final String root=temp.getCanonicalPath()+File.separator+
-                "slinkywinky-r533-independent-forge-";
-            if(!home.getCanonicalPath().startsWith(root))
-                throw new IllegalStateException(
-                    "R533 trial refused non-TEMP gameDir");
-        }catch(java.io.IOException malformed) {
+        final String username=game.getSession().getUsername();
+        final boolean unified=
+            R539UnifiedLocalProfile.current(username,home);
+        final boolean legacy=
+            "R533Offline".equals(username) &&
+            "1".equals(System.getenv(CONSENT));
+        if(!legacy && !unified)
             throw new IllegalStateException(
-                "R533 TEMP gameDir identity unavailable",malformed);
+                "R533 single-module or R539 shared source consent absent");
+        if(legacy) {
+            final File temp=new File(System.getProperty("java.io.tmpdir"));
+            try {
+                final String root=temp.getCanonicalPath()+File.separator+
+                    "slinkywinky-r533-independent-forge-";
+                if(!home.getCanonicalPath().startsWith(root))
+                    throw new IllegalStateException(
+                        "R533 trial refused non-TEMP gameDir");
+            }catch(java.io.IOException malformed) {
+                throw new IllegalStateException(
+                    "R533 TEMP gameDir identity unavailable",malformed);
+            }
         }
         mc=game;
         ClientRegistry.registerKeyBinding(toggle);
         FMLCommonHandler.instance().bus().register(this);
         System.out.println(
             "R533_NATURAL_JUMP_LOCAL_ISOLATION_GATE_PASS "+
-            "nativeControls=1 injectedKeys=0 userMustToggleF10=1");
+            "nativeControls=1 injectedKeys=0 userMustToggleF10=1"+
+            " unifiedR539="+(unified?1:0));
         System.out.flush();
     }
 

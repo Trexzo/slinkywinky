@@ -268,6 +268,15 @@ public final class ForgePreview {
         if(Boolean.getBoolean("slinkywinky.r533NaturalJumpTrial")) {
             new ForgeR533NaturalJumpTrial(Minecraft.getMinecraft());
         }
+        // R539: one new, independently consented TEMP/dummy profile
+        // can host both genuine native modules in the SAME Forge client.
+        // Never allow partial unified configuration to bypass per-module
+        // source/gameplay owner gates.
+        if(Boolean.getBoolean("slinkywinky.r539UnifiedNativeProfile") &&
+           (!Boolean.getBoolean("slinkywinky.r533NaturalJumpTrial") ||
+            !Boolean.getBoolean("slinkywinky.r537NoHitDelayTrial")))
+            throw new IllegalStateException(
+                "R539 unified profile requires both source modules");
         // R537/R538: second isolated native module and real GUI;
         // never active in the standard read-only preview.
         if(Boolean.getBoolean("slinkywinky.r538NoHitDelayGui") &&

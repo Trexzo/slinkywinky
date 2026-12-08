@@ -1973,6 +1973,12 @@ if(SLINKYWINKY_BUILD_ATTACH)
       -d "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R538NoHitGuiRequestGate.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R538NoHitGuiRequestGateSmoke.java"
+    # R539: one isolated TEMP/dummy game profile can host two different
+    # native module owners with independent real Minecraft field actions.
+    COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
+      -d "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+      "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R539UnifiedLocalProfile.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R539UnifiedLocalProfileSmoke.java"
     # R532: compile pure original-target policy tests against the EXACT
     # production AttachMain, not a copied policy or mocked launcher.
     COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
@@ -3156,6 +3162,14 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
           dev.slinkywinky.instrument.R503OriginalGuiDefinitionSmoke)
       set_tests_properties(r503_java8_original_gui_loader_definition
+        PROPERTIES TIMEOUT 30)
+      # R539: shared 2-module source profile, strict independent
+      # opt-in and canonical same-TEMP-parent admission.
+      add_test(NAME r539_java8_two_native_modules_unified_profile
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R539UnifiedLocalProfileSmoke)
+      set_tests_properties(r539_java8_two_native_modules_unified_profile
         PROPERTIES TIMEOUT 30)
       # R538: genuine vanilla GuiScreen No Hit Delay button ->
       # same native JNI module owner ACK, with stale/foreign refusal.
