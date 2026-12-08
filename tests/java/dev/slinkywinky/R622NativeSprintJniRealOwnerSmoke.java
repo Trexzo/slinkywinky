@@ -34,7 +34,7 @@ public final class R622NativeSprintJniRealOwnerSmoke {
                     true,true,true,
                     state.requestedEnabled,state.activeInWorld,
                     state.worldGeneration,d.sprint.admitted,
-                    d.sprint.worldReady,false,d.sprint.proposedKeyPressed),
+                    d.sprint.worldReady,false,d.sprint.proposedKeyPressed,true,false),
                     "actual JNI Sprint source proposed without owner ACK tick="+tick);
                 must(!d.hasJumpTicks && !d.noSlowEvaluated &&
                      !d.replaceInput,

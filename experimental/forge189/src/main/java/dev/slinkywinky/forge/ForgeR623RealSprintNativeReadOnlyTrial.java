@@ -136,7 +136,10 @@ public final class ForgeR623RealSprintNativeReadOnlyTrial {
                     state.requestedEnabled,state.activeInWorld,
                     state.worldGeneration,d.sprint.admitted,
                     d.sprint.worldReady,sprintKeyMemory,
-                    d.sprint.proposedKeyPressed))
+                    d.sprint.proposedKeyPressed,
+                    current.movementInput.moveForward!=0f ||
+                    current.movementInput.moveStrafe!=0f,
+                    using))
                 throw new IllegalStateException(
                     "R623 read-only native Sprint owner source rejected");
             if(lease.closed()) {

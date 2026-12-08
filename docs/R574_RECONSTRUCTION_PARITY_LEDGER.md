@@ -180,3 +180,16 @@ startup, exactly 128 source events in the same Forge world epoch as
 the input sampler, internally possible proposal/key-memory differences,
 and bounded JNI retirement. The original-gameplay status remains
 `UNVERIFIED`; this never enables Sprint in Minecraft.
+
+## R631–R634: same-source Sprint and world-input tick join
+
+The separate genuine JNI Sprint source receives the exact movement
+and item-use values observed on its Minecraft 1.8.9 client tick. Both
+read-only samplers now emit bounded 128-tick compact masks. The Sprint
+mask records *key-memory state, native proposal, movement activity and
+item-use activity* but no identities or raw coordinates. The combined
+audit can reconstruct the native proposal disagreement counts and
+independently compare **all 128 movement/item-use flags** against the
+separate world-input source mask. A forged, shifted or cross-world
+native Sprint source is no longer accepted merely because its
+summary counters look plausible.

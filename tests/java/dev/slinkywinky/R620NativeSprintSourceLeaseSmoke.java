@@ -12,7 +12,7 @@ public final class R620NativeSprintSourceLeaseSmoke {
             boolean proposedKey) {
         return owner.observe(w,p,input,epoch,tick,true,true,true,
             nativeRequested,nativeActive,epoch,sourceAdmitted,true,
-            observedKey,proposedKey);
+            observedKey,proposedKey,true,false);
     }
     public static void main(String[] args)throws Exception {
         must(args.length==0,"no host args");
@@ -48,8 +48,10 @@ public final class R620NativeSprintSourceLeaseSmoke {
         lease.close();
         must(!sample(lease,w,p,input,1,3,true,true,true,true,true),
             "retired local world accepted subsequent JNI proposal");
-        must(lease.denied()==7 && lease.closed(),
-            "JNI source owner retirement counter mismatch");
+        must(lease.denied()==7 && lease.closed() &&
+             lease.sourceMaskTrace().length()==4 &&
+             lease.sourceMaskHash().length()>0,
+            "JNI source owner retirement or trace mismatch");
         System.out.println("R620_READ_ONLY_NATIVE_SPRINT_SOURCE_JAVA8_PASS "+
             "nativePolicies=1 localGameAction=0 originalModuleParity=0 "+
             "clientOwnerThread=1 staleEpochRejected=1");

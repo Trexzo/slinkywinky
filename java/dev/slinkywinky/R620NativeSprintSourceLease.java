@@ -12,6 +12,14 @@ public final class R620NativeSprintSourceLease {
     private long epoch,lastTick;
     private int accepted,denied,nativeProposed,keyObserved,disagreements;
     private boolean closed;
+    // R631 one privacy-preserving nibble per source tick:
+    // bit0 = game's Sprint key-memory, bit1 = native Sprint proposal,
+    // bit2 = actual movement, bit3 = actual item use. No raw fields.
+    private final StringBuilder maskTrace=new StringBuilder(2*CAPACITY);
+    private long maskHash=0xcbf29ce484222325L;
+    private static final char[] HEX=
+        "0123456789abcdef".toCharArray();
+    private int sourceMotion,sourceUsing;
 
     public boolean observe(Object actualWorld,Object actualPlayer,
             Object actualInput,long generation,long tick,
@@ -19,7 +27,8 @@ public final class R620NativeSprintSourceLease {
             boolean nativeRequested,boolean nativeActive,
             long nativeGeneration,boolean sourceAdmitted,
             boolean nativeWorldReady,boolean keyMemoryDown,
-            boolean proposedKeyPressed) {
+            boolean proposedKeyPressed,boolean sourceMoving,
+            boolean sourceUsingItem) {
         ownerOnly();
         if(closed || actualWorld==null || actualPlayer==null ||
            actualInput==null || actualWorld==actualPlayer ||
@@ -42,6 +51,15 @@ public final class R620NativeSprintSourceLease {
         if(keyMemoryDown)++keyObserved;
         if(proposedKeyPressed)++nativeProposed;
         if(keyMemoryDown!=proposedKeyPressed)++disagreements;
+        if(sourceMoving)++sourceMotion;
+        if(sourceUsingItem)++sourceUsing;
+        final int mask=(keyMemoryDown?1:0) |
+            (proposedKeyPressed?2:0) |
+            (sourceMoving?4:0) |
+            (sourceUsingItem?8:0);
+        maskTrace.append(HEX[(mask>>>4)&15]);
+        maskTrace.append(HEX[mask&15]);
+        maskHash=(maskHash^mask)*0x100000001b3L;
         if(accepted==CAPACITY)close();
         return true;
     }
@@ -57,10 +75,15 @@ public final class R620NativeSprintSourceLease {
     public int accepted(){ownerOnly();return accepted;}
     public int denied(){ownerOnly();return denied;}
     public long generation(){ownerOnly();return epoch;}
+    public String sourceMaskTrace(){ownerOnly();return maskTrace.toString();}
+    public String sourceMaskHash(){ownerOnly();return Long.toHexString(maskHash);}
     public String summary() {
         ownerOnly();
         return "generation="+epoch+" samples="+accepted+
             " nativeProposed="+nativeProposed+" sprintKeyMemory="+keyObserved+
-            " proposalsDiffer="+disagreements+" denied="+denied;
+            " proposalsDiffer="+disagreements+" denied="+denied+
+            " motion="+sourceMotion+" itemUse="+sourceUsing+
+            " sprintMaskTrace="+maskTrace.toString()+
+            " sprintMaskHash="+Long.toHexString(maskHash);
     }
 }
