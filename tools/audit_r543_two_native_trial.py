@@ -52,11 +52,11 @@ def audit(text):
         # token. Never parse field-like metadata before the actual receipt.
         matching=[]
         for label in ABORTS:
-            if re.search(r"(?<![A-Za-z0-9_])"+re.escape(label)+r"(?=\\s|$)",line):
+            if re.search(r"(?<![A-Za-z0-9_])"+re.escape(label)+r"(?=\s|$)",line):
                 aborts.append({"line":number,"label":label})
         for label in KNOWN:
             marker=re.search(
-                r"(?<![A-Za-z0-9_])"+re.escape(label)+r"(?=\\s|$)",line)
+                r"(?<![A-Za-z0-9_])"+re.escape(label)+r"(?=\s|$)",line)
             if marker is not None:
                 matching.append((label,marker))
         if len(matching)>1:
