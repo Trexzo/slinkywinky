@@ -1088,6 +1088,7 @@ if(SLINKYWINKY_BUILD_JNI)
   find_package(JNI REQUIRED)
   add_library(slinkywinky_jni SHARED src/jni_bridge.cpp src/bridge.cpp
     reference_compat/src/sprint_observation_jni.cpp
+    reference_compat/src/r536_no_hit_delay_jni.cpp
     reference_compat/src/clutch_world_observation_jni.cpp
     reference_compat/src/relationship_roster_jni.cpp
     reference_compat/src/esp_world_snapshot_jni.cpp
@@ -1956,6 +1957,11 @@ if(SLINKYWINKY_BUILD_ATTACH)
       -d "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R534JumpGuiRequestGate.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R534JumpGuiRequestGateSmoke.java"
+    # R536: compile independent native No Hit Delay owner and JNI smoke.
+    COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
+      -d "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+      "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R536NoHitDelayNative.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R536NoHitDelayNativeSmoke.java"
     # R532: compile pure original-target policy tests against the EXACT
     # production AttachMain, not a copied policy or mocked launcher.
     COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
@@ -3140,6 +3146,15 @@ if(SLINKYWINKY_BUILD_ATTACH)
           dev.slinkywinky.instrument.R503OriginalGuiDefinitionSmoke)
       set_tests_properties(r503_java8_original_gui_loader_definition
         PROPERTIES TIMEOUT 30)
+      # R536: genuine Java8 -> independently owned native C++
+      # No Hit Delay source-policy JNI; no game field or input writes.
+      add_test(NAME r536_java8_native_no_hit_delay_source_policy
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          "-Djava.library.path=$<TARGET_FILE_DIR:slinkywinky_jni>"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R536NoHitDelayNativeSmoke)
+      set_tests_properties(r536_java8_native_no_hit_delay_source_policy
+        PROPERTIES TIMEOUT 35)
       # R534: real vanilla GuiScreen callback -> same JNI owner ACK
       # fencing; refuses synthetic/out-of-order/foreign GUI input.
       add_test(NAME r534_java8_natural_jump_gui_native_ack
