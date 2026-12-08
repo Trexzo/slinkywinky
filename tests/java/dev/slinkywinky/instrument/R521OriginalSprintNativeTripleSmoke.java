@@ -97,6 +97,7 @@ public final class R521OriginalSprintNativeTripleSmoke {
         if("active".equals(mode))next[6]=1;
         if("world".equals(mode))next[2]=0;
         if("nan".equals(mode))m=movement(2,7,Float.NaN,0.25f);
+        if("retire".equals(mode))handoff.retire();
         if("foreign".equals(mode)) {
             final AtomicBoolean rejected=new AtomicBoolean(false);
             Thread t=new Thread(new Runnable() {
