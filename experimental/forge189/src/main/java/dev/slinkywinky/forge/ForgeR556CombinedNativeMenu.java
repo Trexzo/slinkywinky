@@ -22,9 +22,10 @@ public final class ForgeR556CombinedNativeMenu extends GuiScreen {
     private final Object world,player,movement;
     private final long generation;
     private final R556ThreeNativeMenuLease lease;
-    private final R534JumpGuiRequestGate jumpGate,slowGate;
+    private final R534JumpGuiRequestGate jumpGate,slowGate,sprintGate;
+    private final boolean r641Fourth;
     private final R538NoHitGuiRequestGate hitGate;
-    private GuiButton jumpButton,hitButton,slowButton;
+    private GuiButton jumpButton,hitButton,slowButton,sprintButton;
     private boolean closed;
     private String dormantSprint="Sprint | native OFF (not wired)";
     private String dormantAnti="Anti Debuff | native OFF (event18 unverified)";
@@ -38,12 +39,15 @@ public final class ForgeR556CombinedNativeMenu extends GuiScreen {
         this.movementOwner=movementOwner;this.hitOwner=hitOwner;
         this.game=game;this.world=world;this.player=player;
         this.movement=movement;this.generation=generation;
+        r641Fourth=movementOwner.r641FourthSprintEnabled();
         lease=new R556ThreeNativeMenuLease(
             this,game,world,player,movement,generation);
         jumpGate=new R534JumpGuiRequestGate(
             this,world,player,movement,generation);
         slowGate=new R534JumpGuiRequestGate(
             this,world,player,movement,generation);
+        sprintGate=r641Fourth?new R534JumpGuiRequestGate(
+            this,world,player,movement,generation):null;
         hitGate=new R538NoHitGuiRequestGate(
             this,world,player,game,generation);
     }
@@ -77,7 +81,9 @@ public final class ForgeR556CombinedNativeMenu extends GuiScreen {
                 slow.requestedEnabled,slow.activeInWorld,
                 hit.requested,hit.active))
             throw new IllegalStateException("R556 three-module epoch/state split");
-        final SprintObservationProbe.ControlState sprint=
+        final SprintObservationProbe.ControlState sprint=r641Fourth?
+            movementOwner.r641SprintNativeMenuState(
+                this,world,player,movement,generation):
             movementOwner.r569DormantNativeMenuState(
                 this,world,player,movement,generation,
                 SprintObservationProbe.MODULE_NAME);
@@ -85,7 +91,21 @@ public final class ForgeR556CombinedNativeMenu extends GuiScreen {
             movementOwner.r569DormantNativeMenuState(
                 this,world,player,movement,generation,
                 SprintObservationProbe.ANTI_DEBUFF);
-        if(!lease.admitDormantRows(
+        if(r641Fourth) {
+            if(!lease.admitOptionalSprintRow(
+                    sprint.worldGeneration,anti.worldGeneration,
+                    true,sprint.requestedEnabled,sprint.activeInWorld,
+                    anti.requestedEnabled,anti.activeInWorld))
+                throw new IllegalStateException(
+                    "R646 independently consented Sprint row not coherent");
+            if(sprintButton==null)
+                throw new IllegalStateException(
+                    "R646 native Sprint GUI source not initialized");
+            sprintButton.displayString="Sprint | "+
+                (sprint.requestedEnabled?"ON":"OFF")+
+                (sprint.activeInWorld?"  Active":"")+
+                " (Fourth trial)";
+        }else if(!lease.admitDormantRows(
                 sprint.worldGeneration,anti.worldGeneration,
                 sprint.requestedEnabled,sprint.activeInWorld,
                 anti.requestedEnabled,anti.activeInWorld))
@@ -116,13 +136,18 @@ public final class ForgeR556CombinedNativeMenu extends GuiScreen {
         buttonList.add(jumpButton);
         buttonList.add(hitButton);
         buttonList.add(slowButton);
+        if(r641Fourth) {
+            sprintButton=new GuiButton(559,width/2-110,height/2+38,220,23,
+                "Sprint | OFF (Fourth trial)");
+            buttonList.add(sprintButton);
+        }
     }
     @Override protected void actionPerformed(GuiButton clicked)
             throws IOException {
-        updateRows();
-        if(!clicked.visible || !clicked.enabled)
-            throw new IllegalStateException("R557 disabled GUI control");
         try {
+            updateRows();
+            if(clicked==null || !clicked.visible || !clicked.enabled)
+                throw new IllegalStateException("R557 disabled GUI control");
             if(clicked==jumpButton && clicked.id==556) {
                 movementOwner.r556RequestFromMenu(this,jumpGate,
                     world,player,movement,generation,
@@ -134,6 +159,10 @@ public final class ForgeR556CombinedNativeMenu extends GuiScreen {
                 movementOwner.r556RequestFromMenu(this,slowGate,
                     world,player,movement,generation,
                     SprintObservationProbe.NO_SLOW);
+            }else if(r641Fourth && clicked==sprintButton &&
+                     clicked.id==559 && sprintGate!=null) {
+                movementOwner.r641SprintRequestFromMenu(this,sprintGate,
+                    world,player,movement,generation);
             }else{
                 throw new IllegalStateException("R557 unknown GUI button");
             }
@@ -149,15 +178,20 @@ public final class ForgeR556CombinedNativeMenu extends GuiScreen {
         updateRows();
         drawDefaultBackground();
         drawCenteredString(fontRendererObj,
-            "SlinkyWinky | 3 native controls + 2 verified OFF",
+            r641Fourth?
+                "SlinkyWinky | 4 consented native controls + Anti OFF":
+                "SlinkyWinky | 3 native controls + 2 verified OFF",
             width/2,height/2-91,0xffffff);
+        if(!r641Fourth)
+            drawCenteredString(fontRendererObj,
+                dormantSprint,width/2,height/2+44,0x999999);
         drawCenteredString(fontRendererObj,
-            dormantSprint,width/2,height/2+44,0x999999);
+            dormantAnti,width/2,r641Fourth?height/2+73:height/2+57,
+            0x999999);
         drawCenteredString(fontRendererObj,
-            dormantAnti,width/2,height/2+57,0x999999);
-        drawCenteredString(fontRendererObj,
-            "Only the three buttons have real source action authority",
-            width/2,height/2+82,0xb0b0b0);
+            r641Fourth?"Sprint requires separate TEMP consent + GUI click":
+                "Only the three buttons have real source action authority",
+            width/2,r641Fourth?height/2+92:height/2+82,0xb0b0b0);
         drawCenteredString(fontRendererObj,
             "F7 menu | F8 Slow | F9 Hit | F10 Jump | Esc close",
             width/2,height/2+95,0xb0b0b0);
@@ -168,11 +202,14 @@ public final class ForgeR556CombinedNativeMenu extends GuiScreen {
         if(!lease.closed())lease.close();
         if(!jumpGate.isClosed())jumpGate.close();
         if(!slowGate.isClosed())slowGate.close();
+        if(sprintGate!=null && !sprintGate.isClosed())sprintGate.close();
         if(!hitGate.closed())hitGate.close();
         System.out.println("R559_THREE_NATIVE_COMBINED_GUI_RETIRED "+
             "jumpClicks="+jumpGate.acknowledgedClicks()+
             " hitClicks="+hitGate.acknowledgedClicks()+
-            " noSlowClicks="+slowGate.acknowledgedClicks());
+            " noSlowClicks="+slowGate.acknowledgedClicks()+
+            " sprintClicks="+(sprintGate==null?0:
+                 sprintGate.acknowledgedClicks()));
         super.onGuiClosed();
     }
     @Override public boolean doesGuiPauseGame() {

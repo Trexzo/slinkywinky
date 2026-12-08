@@ -73,6 +73,26 @@ public final class R556ThreeNativeMenuLease {
         }
         ++validated;return true;
     }
+    /**
+     * R646: only the separate fourth-module TEMP consent permits a
+     * source-ACKed Sprint JNI state; Anti Debuff remains hard OFF.
+     * The ordinary three-module admission path remains unchanged.
+     */
+    public boolean admitOptionalSprintRow(
+            long sprintNativeGeneration,long antiNativeGeneration,
+            boolean separatelyConsented,
+            boolean sprintRequested,boolean sprintActive,
+            boolean antiRequested,boolean antiActive) {
+        ownerOnly();
+        if(closed || !separatelyConsented ||
+           sprintNativeGeneration!=generation ||
+           antiNativeGeneration!=generation ||
+           (sprintActive && !sprintRequested) ||
+           antiRequested || antiActive) {
+            ++refused;return false;
+        }
+        ++validated;return true;
+    }
     public void close() {
         ownerOnly();closed=true;
     }
