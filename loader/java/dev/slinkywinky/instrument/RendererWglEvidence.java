@@ -92,6 +92,14 @@ public final class RendererWglEvidence {
         return nativeReviewSprintOwnerRequest(
             ownerHandle,candidateId,sourceTick,generation);
     }
+    // R523 is an opt-in source-matched DENIAL, never activation/ACK.
+    private static native long[] nativeReviewSprintSourceMatchedDenial(
+        long ownerHandle,long candidateId,long sourceTick,long generation);
+    static long[] reviewOriginalSprintSourceMatchedDenial(
+        long ownerHandle,long candidateId,long sourceTick,long generation) {
+        return nativeReviewSprintSourceMatchedDenial(
+            ownerHandle,candidateId,sourceTick,generation);
+    }
     // R521: separate same-tick Java original-source assertions enter
     // native C++ ONLY as read-only data, with a second native readback.
     private static native int nativeStoreOriginalSprintSourceTriple(

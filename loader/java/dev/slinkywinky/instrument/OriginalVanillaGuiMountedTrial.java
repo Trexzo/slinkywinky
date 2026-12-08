@@ -80,6 +80,9 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     private static boolean lastUsingItem;
     // R521: no action — same native owner only receives a data receipt.
     private static boolean nativeSourceTripleReadOnly;
+    // R523 is an additional explicit read-only owner denial mode.
+    private static boolean sprintSourceJoinReadOnly;
+    private static OriginalVanillaSprintSourceHandoff.Receipt lastNativeTripleReceipt;
     private static OriginalVanillaSprintSourceHandoff sourceTripleHandoff;
     private static OriginalVanillaSprintMovementReader.Snapshot lastMovementSource;
     private static OriginalVanillaSprintKeyReader.Snapshot lastKeySource;
@@ -222,6 +225,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         ++sourceTripleAccepted;
         lastTripleTick=result.tick;
         lastTripleGeneration=result.generation;
+        lastNativeTripleReceipt=result;
         return true;
     }
 
@@ -233,6 +237,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         lastMovementSource=null;
         lastKeySource=null;
         lastItemSource=null;
+        lastNativeTripleReceipt=null;
         // Close only on the source game owner. The R513 native context
         // is never destroyed from the supervisor or render worker.
         if(nativeOwnerProbe!=null) {
@@ -452,9 +457,15 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                                 nativeIntentLastCandidate=
                                     sprintOwnerRequestReview?intent[2]:intent[1];
                                 if(sprintOwnerRequestReview &&
-                                   intent.length==11 && intent[10]==1 &&
-                                   intent[7]==0 && intent[8]==0 &&
-                                   intent[9]==0) {
+                                   ((sprintSourceJoinReadOnly &&
+                                     intent.length==18 && intent[17]==1 &&
+                                     intent[11]==1 && intent[12]==0 &&
+                                     intent[13]==0 && intent[14]==0 &&
+                                     intent[15]==0 && intent[16]==0) ||
+                                    (!sprintSourceJoinReadOnly &&
+                                     intent.length==11 && intent[10]==1 &&
+                                     intent[7]==0 && intent[8]==0 &&
+                                     intent[9]==0))) {
                                     ++ownerRequestDenials;
                                     lastOwnerRequestId=intent[1];
                                 }
@@ -741,6 +752,10 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 originalGui,game);
         if(!inst.isModifiableClass(game))
             throw new IllegalStateException("R504 original tick not modifiable");
+        if("1".equals(System.getenv("SLINKYWINKY_R523_SOURCE_MATCHED_DENIAL")) &&
+           !readNativeSourceTriple)
+            throw new IllegalArgumentException(
+                "R523 source-matched denial requires R521 triple and R517");
         if(readNativeSourceTriple && !readOriginalItemUse)
             throw new IllegalArgumentException(
                 "R521 native read-only triple requires R520 original item-use");
@@ -782,7 +797,12 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
             wglReader=OriginalVanillaGuiWglFrameEvidence.nativeReader(
                 nativeWglDll);
             gl11Painter=reviewOriginalOwnerRequest?
-                OriginalVanillaGuiWglFrameEvidence.nativeOwnerRequestReviewPainter():
+                (readNativeSourceTriple &&
+                 "1".equals(System.getenv("SLINKYWINKY_R523_SOURCE_MATCHED_DENIAL"))?
+                    OriginalVanillaGuiWglFrameEvidence
+                        .nativeSourceMatchedRequestReviewPainter():
+                    OriginalVanillaGuiWglFrameEvidence
+                        .nativeOwnerRequestReviewPainter()):
                 (validateInputIntent?
                     OriginalVanillaGuiWglFrameEvidence.nativeInputLeasePainter():
                     (readOnlySprintOnRow?
@@ -810,6 +830,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         sprintBindingReadOnly=readOriginalSprintKey;
         itemUseReadOnly=readOriginalItemUse;
         nativeSourceTripleReadOnly=readNativeSourceTriple;
+        sprintSourceJoinReadOnly=readNativeSourceTriple &&
+            "1".equals(System.getenv("SLINKYWINKY_R523_SOURCE_MATCHED_DENIAL"));
         final AtomicInteger transformed=new AtomicInteger();
         ClassFileTransformer weaver=new ClassFileTransformer() {
             @Override public byte[] transform(ClassLoader loader,String name,
@@ -938,6 +960,27 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 clean && !started);
             throw new IllegalStateException("R504 supervisor unavailable",failure);
         }
+    }
+
+    // R523 provides the currently validated R521 JAVA-source values
+    // on the SAME original owner thread. These are not physical input
+    // authority, a gameplay action or a module ACK.
+    static long[] r523NativeSourceTripleReceipt() {
+        if(!sprintSourceJoinReadOnly || port==null || ownedScreen==null ||
+           !port.actionSourceFor(ownedScreen) || nativeOwnerProbe==null ||
+           lastNativeTripleReceipt==null)return null;
+        final long[] current=nativeOwnerProbe.ownerSnapshot();
+        final OriginalVanillaSprintSourceHandoff.Receipt sample=
+            lastNativeTripleReceipt;
+        if(current==null || current.length!=8 ||
+           current[0]!=sample.tick || current[1]!=sample.generation ||
+           current[5]!=0 || current[6]!=0 || current[7]!=1)return null;
+        return new long[]{
+            sample.tick,sample.generation,
+            Float.floatToRawIntBits(sample.forward)&0xffffffffL,
+            Float.floatToRawIntBits(sample.strafe)&0xffffffffL,
+            sample.sprintPressed?1L:0L,sample.usingItem?1L:0L
+        };
     }
 
     /** Source-only JNI observation handle; never forwards GUI input. */

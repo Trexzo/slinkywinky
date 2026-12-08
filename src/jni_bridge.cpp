@@ -5,6 +5,7 @@
 #include "slinkywinky/original_sprint_painted_input_lease.hpp"
 #include "slinkywinky/original_sprint_owner_request_gate.hpp"
 #include "slinkywinky/original_sprint_read_only_inputs.hpp"
+#include "slinkywinky/original_sprint_source_control_join.hpp"
 #include "slinkywinky/hud_snapshot.hpp"
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -1392,6 +1393,70 @@ Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeReadOriginalSprintSour
     };
     jlongArray out=env->NewLongArray(12);
     if(out)env->SetLongArrayRegion(out,0,12,values);
+    return out;
+}
+
+
+/** R523: same-owner R522 source-matched Sprint request DENIAL.
+ * No game input, packet, native module activation or gameplay ACK.
+ * [accepted,requestId,candidate,tick,generation,catalog,enable,
+ *  forwardRawBits,strafeRawBits,keyPressed,usingItem,sourceMatched,
+ *  physicalOwned,gameplayPermission,dispatched,acknowledged,active,denied].
+ */
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeReviewSprintSourceMatchedDenial(
+    JNIEnv* env,jclass,jlong handle,jlong candidateId,
+    jlong expectedTick,jlong expectedGeneration) {
+    if(!env || handle<=0 || candidateId<=0 ||
+       expectedTick<=0 || expectedGeneration<=0)return nullptr;
+    std::optional<slinkywinky::OriginalSprintSourceControlDenial> result;
+    {
+        std::lock_guard<std::mutex> guard(observationMutex);
+        const auto found=observationContexts.find(handle);
+        if(found==observationContexts.end())return nullptr;
+        auto& session=*found->second;
+        const auto source=session.original_sprint.snapshot();
+        const auto owner=session.disabled_sprint_owner.snapshot();
+        if(!source || !owner ||
+           source->source_tick!=static_cast<std::uint64_t>(expectedTick) ||
+           source->world_generation!=static_cast<std::uint64_t>(expectedGeneration) ||
+           owner->source_tick!=source->source_tick ||
+           owner->generation!=source->world_generation ||
+           !source->world_ready || !source->sprint_known ||
+           owner->requested_enabled || owner->active_in_world) {
+            session.sprint_request_gate.retire();
+            return nullptr;
+        }
+        result=slinkywinky::OriginalSprintSourceControlJoin::review(
+            session.sprint_request_gate,session.disabled_sprint_owner,
+            session.sprint_input_sources,
+            static_cast<std::uint64_t>(candidateId),
+            static_cast<std::uint64_t>(expectedTick),
+            static_cast<std::uint64_t>(expectedGeneration));
+    }
+    if(!result || result->request_id==0 ||
+       result->request_id>static_cast<std::uint64_t>(
+           std::numeric_limits<jlong>::max()) ||
+       !result->source_inputs_matched || result->physical_input_owned ||
+       result->gameplay_permission || result->dispatched_to_live_controller ||
+       result->acknowledged || result->active_in_world)return nullptr;
+    std::uint32_t forwardBits=0,strafeBits=0;
+    static_assert(sizeof(float)==sizeof(std::uint32_t),"float raw bits");
+    std::memcpy(&forwardBits,&result->forward,sizeof(float));
+    std::memcpy(&strafeBits,&result->strafe,sizeof(float));
+    const jlong values[18]={
+        1,static_cast<jlong>(result->request_id),
+        static_cast<jlong>(result->candidate_id),
+        static_cast<jlong>(result->source_tick),
+        static_cast<jlong>(result->world_generation),
+        25,1,static_cast<jlong>(forwardBits),
+        static_cast<jlong>(strafeBits),
+        result->sprint_key_pressed?1L:0L,
+        result->using_item?1L:0L,
+        1,0,0,0,0,0,1
+    };
+    jlongArray out=env->NewLongArray(18);
+    if(out)env->SetLongArrayRegion(out,0,18,values);
     return out;
 }
 

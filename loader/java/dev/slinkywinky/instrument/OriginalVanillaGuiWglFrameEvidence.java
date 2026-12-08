@@ -51,6 +51,31 @@ final class OriginalVanillaGuiWglFrameEvidence {
         long[] reviewOriginalRequest(
             long candidateId,long currentTick,long generation);
     }
+    // R523 is a distinct 18-long native denial protocol. R517's
+    // existing 11-long read-only denial MUST NOT satisfy this schema.
+    interface SourceMatchedRequestReviewPainter
+            extends OwnerRequestReviewPainter { }
+
+    static boolean r523SourceDenialValid(
+            long[] expected,long[] denied,
+            long candidateId,long tick,long generation) {
+        return expected!=null && expected.length==6 &&
+            candidateId>0 && tick>0 && generation>0 &&
+            expected[0]==tick && expected[1]==generation &&
+            expected[2]>=0 && expected[2]<=0xffffffffL &&
+            expected[3]>=0 && expected[3]<=0xffffffffL &&
+            (expected[4]==0 || expected[4]==1) &&
+            (expected[5]==0 || expected[5]==1) &&
+            denied!=null && denied.length==18 &&
+            denied[0]==1 && denied[1]>0 &&
+            denied[2]==candidateId && denied[3]==tick &&
+            denied[4]==generation && denied[5]==25 && denied[6]==1 &&
+            denied[7]==expected[2] && denied[8]==expected[3] &&
+            denied[9]==expected[4] && denied[10]==expected[5] &&
+            denied[11]==1 && denied[12]==0 && denied[13]==0 &&
+            denied[14]==0 && denied[15]==0 && denied[16]==0 &&
+            denied[17]==1;
+    }
 
     private static final class Lease {
         final OriginalVanillaScreenOwnerPort owner;
@@ -287,6 +312,53 @@ final class OriginalVanillaGuiWglFrameEvidence {
                     .r514NativeOwnerHandle();
                 if(handle==0)return null;
                 return RendererWglEvidence.reviewOriginalSprintOwnerRequest(
+                    handle,candidateId,tick,generation);
+            }
+        };
+    }
+
+    static SourceMatchedRequestReviewPainter
+            nativeSourceMatchedRequestReviewPainter() {
+        // Reuse R517's original GL11 painted geometry and one-shot
+        // native request staging; only the final owner review differs.
+        final OwnerRequestReviewPainter original=nativeOwnerRequestReviewPainter();
+        return new SourceMatchedRequestReviewPainter() {
+            @Override public boolean paint(long gl,long dc,int w,int h) {
+                return original.paint(gl,dc,w,h);
+            }
+            @Override public int[] paintRows(long gl,long dc,int w,int h) {
+                return original.paintRows(gl,dc,w,h);
+            }
+            @Override public int[] paintToggles(long gl,long dc,int w,int h) {
+                return original.paintToggles(gl,dc,w,h);
+            }
+            @Override public long[] paintNativeOwner(
+                    long gl,long dc,int w,int h) {
+                return original.paintNativeOwner(gl,dc,w,h);
+            }
+            @Override public long[] paintSprintSource(
+                    long gl,long dc,int w,int h) {
+                return original.paintSprintSource(gl,dc,w,h);
+            }
+            @Override public long[] currentNativeOwner() {
+                return original.currentNativeOwner();
+            }
+            @Override public long[] paintInputLease(
+                    long seq,long gl,long dc,int w,int h) {
+                return original.paintInputLease(seq,gl,dc,w,h);
+            }
+            @Override public long[] consumeIntent(
+                    long tick,long gen,long id,long sequence,int button,
+                    int downX,int downY,int upX,int upY) {
+                return original.consumeIntent(tick,gen,id,sequence,button,
+                    downX,downY,upX,upY);
+            }
+            @Override public long[] reviewOriginalRequest(
+                    long candidateId,long tick,long generation) {
+                final long handle=OriginalVanillaGuiMountedTrial
+                    .r514NativeOwnerHandle();
+                if(handle==0)return null;
+                return RendererWglEvidence.reviewOriginalSprintSourceMatchedDenial(
                     handle,candidateId,tick,generation);
             }
         };
@@ -679,6 +751,14 @@ final class OriginalVanillaGuiWglFrameEvidence {
                 final long[] denied=((OwnerRequestReviewPainter)s.painter)
                     .reviewOriginalRequest(
                         candidate.id,current[0],current[1]);
+                if(s.painter instanceof SourceMatchedRequestReviewPainter) {
+                    final long[] expected=OriginalVanillaGuiMountedTrial
+                        .r523NativeSourceTripleReceipt();
+                    if(!r523SourceDenialValid(expected,denied,
+                            candidate.id,current[0],current[1]))
+                        return null;
+                    return denied.clone();
+                }
                 if(denied==null || denied.length!=11 ||
                    denied[0]!=1 || denied[1]<=0 ||
                    denied[2]!=candidate.id ||
