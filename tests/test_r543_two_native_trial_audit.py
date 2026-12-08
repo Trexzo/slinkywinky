@@ -28,6 +28,46 @@ class AuditTests(unittest.TestCase):
         self.assertIs(result["physical_input_proven"],False)
         self.assertIs(result["original_runtime_parity_verified"],False)
         self.assertIs(result["original_minecraft_attested"],False)
+    def multi(self):
+        rows=good().splitlines()
+        at=next(i for i,row in enumerate(rows)
+                if "R537_REAL_MINECRAFT_CLICK_COOLDOWN_NATIVE_CLEAR" in row)
+        second=rows[at].replace("event=1","event=2").replace("before=9","before=7")
+        rows.insert(at+1,second)
+        rows=[row.replace("mousePresses=1 exactClears=1",
+                          "mousePresses=2 exactClears=2")
+              for row in rows]
+        return "\n".join(rows)+"\n"
+
+    def test_realistic_multiple_clicks_admitted(self):
+        # A genuine local session often clicks repeatedly; duplicates of
+        # source events remain refused, but distinct events are allowed.
+        trace=self.multi()
+        result=mod.audit(trace)
+        self.assertEqual(result["status"],"PASS",result["errors"])
+        self.assertEqual(result["distinct_click_clears"],2)
+        self.assertIs(result["physical_input_proven"],False)
+    def test_repeated_click_event_id_refused(self):
+        self.assertRejected(self.multi().replace("event=2","event=1"))
+    def test_gap_in_retired_clear_count_refused(self):
+        self.assertRejected(self.multi().replace(
+            "mousePresses=2 exactClears=2",
+            "mousePresses=2 exactClears=3"))
+    def test_foreign_world_epoch_click_refused(self):
+        self.assertRejected(self.multi().replace("worldEpoch=8 event=2",
+                                                 "worldEpoch=9 event=2"))
+    def test_after_disable_extra_click_refused(self):
+        rows=self.multi().splitlines()
+        click=next(row for row in rows
+            if "R537_REAL_MINECRAFT_CLICK_COOLDOWN_NATIVE_CLEAR" in row
+            and "event=2" in row)
+        rows.remove(click)
+        off=next(i for i,row in enumerate(rows)
+            if "R538_REAL_MINECRAFT_GUISCREEN_NO_HIT_NATIVE_ACK" in row
+            and "requested=0" in row)
+        rows.insert(off+1,click)
+        self.assertRejected("\n".join(rows)+"\n")
+
     def test_empty(self):self.assertRejected("")
     def test_no_jump_owner(self):
         self.assertRejected(good().replace("R533_NATURAL_JUMP_LOCAL_OWNER_RETIRED","OTHER"))

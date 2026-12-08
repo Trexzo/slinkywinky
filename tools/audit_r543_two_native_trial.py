@@ -47,11 +47,13 @@ def audit(text):
                 break
     errors=[]
     if aborts:errors.append("source abort/uncertain cleanup recorded")
-    for label in (JUMP_READY,HIT_READY,JUMP_HOPS,HIT_CLEAR,JUMP_CLOSE,HIT_CLOSE):
+    for label in (JUMP_READY,HIT_READY,JUMP_HOPS,JUMP_CLOSE,HIT_CLOSE):
         matches=[e for e in events if e[1]==label]
         if len(matches)!=1:
             errors.append(label+" expected exactly once, got "+str(len(matches)))
     by_label=lambda label:[e for e in events if e[1]==label]
+    if not by_label(HIT_CLEAR):
+        errors.append('no original-source click cooldown clear recorded')
     def ack_cycle(label):
         items=by_label(label)
         accepted=[]
@@ -84,8 +86,9 @@ def audit(text):
     def order(label,ack,close):
         sample=by_label(label)
         retired=by_label(close)
-        if len(ack)==2 and len(sample)==1 and len(retired)==1:
-            if not (ack[0][0]<sample[0][0]<ack[1][0]<retired[0][0]):
+        if len(ack)==2 and sample and len(retired)==1:
+            if any(not (ack[0][0]<item[0]<ack[1][0]<retired[0][0])
+                   for item in sample):
                 errors.append(label+" outside enabled original-owner lifetime")
     order(JUMP_HOPS,jump,JUMP_CLOSE)
     order(HIT_CLEAR,hit,HIT_CLOSE)
@@ -98,14 +101,19 @@ def audit(text):
         if not (j.get("hops","").isdigit() and int(j["hops"])>=2 and
                 j.get("writes","").isdigit() and int(j["writes"])>0):
             errors.append("jump witness must contain repeated hops and writes")
-    if by_label(HIT_CLEAR):
-        h=by_label(HIT_CLEAR)[0][2]
+    clicks=by_label(HIT_CLEAR)
+    last_event=0
+    for _,_,h in clicks:
         for k,v in (("after","0"),("JNIrequested","1"),
                     ("JNIactive","1"),("source","FML_MouseInputEvent")):
             if h.get(k)!=v:errors.append("hit witness missing "+k)
         if not (h.get("before","").isdigit() and int(h["before"])>0 and
-                h.get("event","").isdigit() and int(h["event"])>0):
-            errors.append("hit witness missing exact pre-clear/source event")
+                h.get("event","").isdigit() and int(h["event"])>last_event):
+            errors.append("hit source event ID missing, repeated or out of order")
+        if h.get("event","").isdigit():
+            last_event=int(h["event"])
+        if len(hit)==2 and h.get("worldEpoch")!=hit[0][2].get("generation"):
+            errors.append("hit input source event belongs to another world epoch")
     if by_label(JUMP_CLOSE) and by_label(JUMP_HOPS):
         done=by_label(JUMP_CLOSE)[0][2]
         if not(done.get("hops","").isdigit() and
@@ -117,13 +125,14 @@ def audit(text):
         done=by_label(HIT_CLOSE)[0][2]
         if not(done.get("mousePresses","").isdigit() and
                done.get("exactClears","").isdigit() and
-               int(done["exactClears"])>=1 and
-               int(done["mousePresses"])>=int(done["exactClears"])):
+               int(done["exactClears"])==len(clicks) and
+               int(done["mousePresses"])>=int(done["exactClears"]) and
+               (not clicks or int(done["mousePresses"])>=last_event)):
             errors.append("hit owner retirement counters invalid")
     return {"schema":1,"status":"PASS" if not errors else "FAIL",
-            "checks":"R543_R539_TWO_NATIVE_MODULE_LOG_CONSISTENCY",
+            "checks":"R544_R539_MULTI_CLICK_NATIVE_LOG_CONSISTENCY",
             "log_line_count":len(text.splitlines()),
-            "events_seen":len(events),
+            "events_seen":len(events),"distinct_click_clears":len(clicks),
             "abort_count":len(aborts),"errors":errors,
             "original_minecraft_attested":False,
             "physical_input_proven":False,"original_runtime_parity_verified":False,

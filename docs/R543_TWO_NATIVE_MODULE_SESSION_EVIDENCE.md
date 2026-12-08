@@ -40,9 +40,12 @@ with `FML_MouseInputEvent`, exact pre-clear field state
 and native active/requested acknowledgements.
 
 Both owners must independently retire after disable, with
-consistent nonzero write/event counts. Duplicate or missing
-receipts, stale epochs, action-after-disable and any abort or
-uncertain cleanup are rejected. The auditor does not modify
+consistent nonzero write/event counts. No Hit Delay may emit any
+positive number of source-owned clicks during the enabled interval;
+each original FML mouse event ID must be strictly increasing,
+in the admitted world epoch, with a matching retirement clear count.
+Duplicate/replayed event IDs, missing receipts, stale epochs,
+action-after-disable and any abort or uncertain cleanup are rejected. The auditor does not modify
 source receipts or silently invent missing counters.
 
 ## Interpretation
@@ -72,3 +75,14 @@ launching Minecraft.
 Draft PR #5 remains unmerged; only two of the 66 target
 modules have these Forge native gameplay integration paths,
 and even those remain pending full original-client parity.
+
+## R544 multi-click correction
+
+R543 originally expected exactly one cooldown-clear event, which
+would falsely reject normal repeated clicking in a user-supervised
+session. R544 allows multiple strictly increasing source-owned click
+receipts while rejecting duplicate source event IDs, late clicks,
+foreign world epochs, and a mismatch between the actual clear count
+and the final native owner retirement counter. The separate jump
+repeated-hop milestone remains one bounded proof marker. A successful
+trace still does **not** attest real physical mouse provenance.
