@@ -114,14 +114,44 @@ class ConsolidatedAudit(unittest.TestCase):
             "sprintMaskHash="+("f"*16),1))
     def test_native_sprint_real_world_input_mismatch(self):
         original=sprint_masks(128)
-        # Flip the movement bit on one tick; repair native hash and
-        # summary count, which still must fail independent world join.
-        changed="07"+original[2:]
+        # Swap movement flags between adjacent original input ticks,
+        # preserving counts, local JNI hash and retirement identity.
+        # Only the independent world-to-Sprint tick join can reject it.
+        changed="07"+"03"+original[4:]
         transcript=good().replace(
             "sprintMaskTrace="+original+
             " sprintMaskHash="+mask_hash(original),
             "sprintMaskTrace="+changed+
-            " sprintMaskHash="+mask_hash(changed),1)
+            " sprintMaskHash="+mask_hash(changed))
+        self.deny(transcript)
+
+    def test_matching_item_use_in_both_real_source_tracks(self):
+        # Synthetic accepted scenario: one item-use tick on both
+        # independently observable Forge source channels.
+        transcript=good()
+        for n in (32,64,96,128):
+            old=masks(n)
+            new=old[:8]+"48"+old[10:]
+            transcript=transcript.replace(
+                "maskTrace="+old+" maskHash="+mask_hash(old),
+                "maskTrace="+new+" maskHash="+mask_hash(new))
+        old=sprint_masks()
+        new=old[:8]+format(int(old[8:10],16)|8,"02x")+old[10:]
+        transcript=transcript.replace(
+            "sprintMaskTrace="+old+" sprintMaskHash="+mask_hash(old),
+            "sprintMaskTrace="+new+" sprintMaskHash="+mask_hash(new))
+        transcript=transcript.replace("itemUse=0","itemUse=1")
+        result=mod.audit(transcript)
+        self.assertEqual(result["status"],"PASS",result)
+
+    def test_item_use_native_source_shift_denied(self):
+        transcript=good()
+        old=sprint_masks()
+        new=old[:8]+format(int(old[8:10],16)|8,"02x")+old[10:]
+        transcript=transcript.replace(
+            "sprintMaskTrace="+old+" sprintMaskHash="+mask_hash(old),
+            "sprintMaskTrace="+new+" sprintMaskHash="+mask_hash(new))
+        transcript=transcript.replace("itemUse=0","itemUse=1")
         self.deny(transcript)
     def test_native_sprint_proposal_count_forged(self):
         self.deny(good().replace(
