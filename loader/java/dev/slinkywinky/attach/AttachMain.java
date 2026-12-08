@@ -4,6 +4,7 @@ import com.sun.tools.attach.VirtualMachine;
 import com.sun.tools.attach.VirtualMachineDescriptor;
 import java.io.File;
 import java.util.List;
+import java.util.Properties;
 
 /** Java 8's supported same-user Attach API; no Forge, memory patching or stealth. */
 public final class AttachMain {
@@ -11,6 +12,43 @@ public final class AttachMain {
         return name != null && (name.contains("net.minecraft.launchwrapper.Launch") ||
             name.contains("net.minecraft.client.main.Main") ||
             name.contains("GradleStart") || name.contains("GradleStartCommon"));
+    }
+    // R532: this is an EXPLICIT launcher-only read-only original-input
+    // admission. It never uses the native DLL path or test-mode bypass.
+    // These pure policy checks are exercised without any VM.attach().
+    static final String ORIGINAL_MOUSE_OPTION=
+        "--original-mouse-polling-loaded-r527";
+    static final String ORIGINAL_MOUSE_AGENT_MODE=
+        "minecraft-original-mouse-polling-loaded-r527";
+    static void requireOriginalMouseConsent(String request,
+            String consent,boolean syntheticTest) {
+        if(!ORIGINAL_MOUSE_OPTION.equals(request) ||
+           !"1".equals(consent) || syntheticTest)
+            throw new IllegalArgumentException(
+                "R532 original mouse loaded-class admission requires "+
+                "exact read-only option, independent consent and "+
+                "non-synthetic Java8 target");
+    }
+    private static boolean originalLaunchName(String name) {
+        if(name==null)return false;
+        return name.equals("net.minecraft.launchwrapper.Launch") ||
+               name.startsWith("net.minecraft.launchwrapper.Launch ") ||
+               name.equals("net.minecraft.client.main.Main") ||
+               name.startsWith("net.minecraft.client.main.Main ");
+    }
+    static void requireOriginalMouseTarget(String descriptor,
+            String sunCommand,String javaVersion) {
+        // GradleStart and arbitrary Java launchers are not accepted here,
+        // even though other AttachMain diagnostic modes may support them.
+        if(!originalLaunchName(descriptor) ||
+           !originalLaunchName(sunCommand) ||
+           javaVersion==null || !javaVersion.startsWith("1.8.")) {
+            throw new IllegalArgumentException(
+                "R532 requires genuine-looking Java8 Minecraft launcher "+
+                "identity in BOTH Attach descriptor and JVM system props");
+        }
+        // These are necessary but not sufficient checks: R502/R527
+        // independently pins loaded original Mojang bytecode and JAR.
     }
     private static VirtualMachineDescriptor descriptor(String pid) {
         for (VirtualMachineDescriptor d : VirtualMachine.list()) {
@@ -87,6 +125,13 @@ public final class AttachMain {
                 originalGuiMovement||originalGuiSprintKey||
                 originalGuiItemUse||originalGuiNativeTriple;
             final String requestedOption = args.length == 4 ? args[3] : "";
+            final boolean originalMouseR527=
+                ORIGINAL_MOUSE_OPTION.equals(requestedOption);
+            if(originalMouseR527)
+                requireOriginalMouseConsent(
+                    requestedOption,
+                    System.getenv("SLINKYWINKY_ORIGINAL_MOUSE_POLLING_READONLY"),
+                    "1".equals(System.getenv("SLINKYWINKY_ATTACH_TEST")));
             final boolean sourceExtended="--source-tick-readonly=600".equals(requestedOption);
             final boolean sourceHook=sourceExtended||
                 "--source-tick-readonly".equals(requestedOption);
@@ -240,7 +285,8 @@ public final class AttachMain {
             if (continuousHook && !"1".equals(System.getenv("SLINKYWINKY_CONTINUOUS_OBSERVATION")))
                 throw new IllegalArgumentException("Continuous hook requires SLINKYWINKY_CONTINUOUS_OBSERVATION=1");
             if (args.length == 4 && !tickProbe && !instrumentProbe &&
-                !renderPreflight && !renderCallback && !noHurtCamCanary && !noHurtCamActionTrial && !noHurtCamEightFrames && !renderContext && !renderWindowAudit && !renderOverlay && !renderMultiframe && !renderRetained && !renderOperator && !renderVisibility && !manualVisibility && !originalGuiNative && !hookProbe && !sourceDiagnostic) throw new IllegalArgumentException("Unknown option");
+                !renderPreflight && !renderCallback && !noHurtCamCanary && !noHurtCamActionTrial && !noHurtCamEightFrames && !renderContext && !renderWindowAudit && !renderOverlay && !renderMultiframe && !renderRetained && !renderOperator && !renderVisibility && !manualVisibility && !originalGuiNative && !originalMouseR527 &&
+                !hookProbe && !sourceDiagnostic) throw new IllegalArgumentException("Unknown option");
             final String pid = args[1];
             if (!pid.matches("[0-9]{1,10}"))
                 throw new IllegalArgumentException("Numeric PID required");
@@ -250,6 +296,9 @@ public final class AttachMain {
             VirtualMachineDescriptor target = descriptor(pid);
             if (target == null) throw new IllegalArgumentException("Target is not an attachable JVM owned by this user");
             final boolean test = "1".equals(System.getenv("SLINKYWINKY_ATTACH_TEST"));
+            if(originalMouseR527 && test)
+                throw new IllegalArgumentException(
+                    "R532 original loaded mouse preflight forbids fixture JVMs");
             // Never allow the synthetic Attach-test bypass for the original-only R75 hook.
             if (sourceDiagnostic && test)
                 throw new IllegalArgumentException(
@@ -260,7 +309,16 @@ public final class AttachMain {
                 throw new IllegalArgumentException("Refusing non-Minecraft target: " + target.displayName());
             VirtualMachine vm = VirtualMachine.attach(target);
             try {
-                if (instrumentProbe || hookProbe || sourceDiagnostic || renderPreflight || renderCallback || noHurtCamCanary || noHurtCamActionTrial || noHurtCamEightFrames || renderContext || renderWindowAudit || renderOverlay || renderMultiframe || renderRetained || renderOperator || renderVisibility || manualVisibility || originalGuiNative) {
+                if(originalMouseR527) {
+                    // Must happen before loadAgent. A launcher label alone
+                    // is not enough; JVM properties must independently
+                    // identify Java 8 and an original-compatible main.
+                    final Properties props=vm.getSystemProperties();
+                    requireOriginalMouseTarget(target.displayName(),
+                        props==null?null:props.getProperty("sun.java.command"),
+                        props==null?null:props.getProperty("java.version"));
+                }
+                if (originalMouseR527 || instrumentProbe || hookProbe || sourceDiagnostic || renderPreflight || renderCallback || noHurtCamCanary || noHurtCamActionTrial || noHurtCamEightFrames || renderContext || renderWindowAudit || renderOverlay || renderMultiframe || renderRetained || renderOperator || renderVisibility || manualVisibility || originalGuiNative) {
                     File instrumentationJar = new File(dll.getParentFile(), "slinkywinky_instrument.jar");
                     if (!instrumentationJar.isFile())
                         throw new IllegalArgumentException("Missing instrumentation agent JAR");
@@ -315,6 +373,8 @@ public final class AttachMain {
                         new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
                     if ((renderContext || renderWindowAudit || renderOverlay || renderMultiframe || renderRetained || renderOperator || renderVisibility || manualVisibility || originalGuiNative) && !new File(dll.getParentFile(),"slinkywinky_jni.dll").isFile())
                         throw new IllegalArgumentException("R78 requires standalone JNI library");
+                    if(originalMouseR527)
+                        options=ORIGINAL_MOUSE_AGENT_MODE;
                     if (hookProbe || sourceDiagnostic) {
                         File jniLibrary = new File(dll.getParentFile(), "slinkywinky_jni.dll");
                         if (!jniLibrary.isFile())
@@ -359,6 +419,17 @@ public final class AttachMain {
             if(originalGuiSprintKey)receipt=" mode=original-gui-sprint-key-source-r519";
             if(originalGuiItemUse)receipt=" mode=original-gui-item-use-source-r520";
             if(originalGuiNativeTriple)receipt=" mode=original-gui-native-source-triple-r521";
+            if(originalMouseR527) {
+                // VM.loadAgent returned, but output from agentmain is sent
+                // to the TARGET JVM. Require its R527 PASS and RELEASED
+                // receipts before stating that original admission passed.
+                System.out.println("R532_ORIGINAL_MOUSE_LIVE_ATTACH_API_RETURNED "+
+                    "pid="+pid+" mode=original-mouse-loaded-r527 "+
+                    "lookFor=R527_LOADED_ORIGINAL_189_MOUSE_POLL_CHAIN_PASS "+
+                    "and=R527_PASSIVE_MOUSE_POLLING_ADMISSION_RELEASED "+
+                    "liveReceipt=not_observed_by_launcher");
+                return;
+            }
             System.out.println("ATTACH_RESULT=SUCCESS pid=" + pid + receipt);
         } catch (Exception failure) {
             System.err.println("ATTACH_RESULT=FAIL " + failure.getClass().getSimpleName() + ": " + failure.getMessage());
