@@ -1,0 +1,74 @@
+# R543 — two-native-module live-session log consistency gate
+
+R541 provides an isolated Forge 1.8.9 launcher for a single
+user-operated R539 No Jump Delay + No Hit Delay session. The
+R540 actual Java8 JNI test proves two native owners coexist on
+synthetic source data, but neither proves the real Minecraft
+field-action trace. R543 provides a deliberately conservative
+offline audit for the next acceptance step.
+
+## Usage (does not launch the game)
+
+After manually executing the documented R541 isolated launcher
+and a supervised local singleplayer test, save the **unmodified**
+Minecraft process stdout log. Then run:
+
+```powershell
+python tools/audit_r543_two_native_trial.py --log C:\path\to\local-r539-stdout.log --json-out C:\path\to\r543-report.json
+```
+
+This command reads one UTF-8 log (max 2MB), produces a JSON
+report and returns exit code 2 on failure. It never uses Java
+Attach, a native DLL, OS input hooks or a Minecraft launcher.
+
+## What must appear in order
+
+Both isolated R539 source gates must report `unifiedR539=1`.
+The actual `R534_REAL_MINECRAFT_GUISCREEN_JUMP_NATIVE_ACK`
+and `R538_REAL_MINECRAFT_GUISCREEN_NO_HIT_NATIVE_ACK`
+receipts must each contain one `requested=1 active=1`
+followed by one `requested=0 active=0`, with original
+`vanilla_gui_actionPerformed` source and unchanged module
+world generation.
+
+Inside each enabled interval, the Jump owner must report
+`R533_NATURAL_JUMP_LOCAL_REPEATED_HOPS_OBSERVED` with
+at least two same-held-key hops and at least one approved
+cooldown write, while the Hit owner must report
+`R537_REAL_MINECRAFT_CLICK_COOLDOWN_NATIVE_CLEAR`
+with `FML_MouseInputEvent`, exact pre-clear field state
+and native active/requested acknowledgements.
+
+Both owners must independently retire after disable, with
+consistent nonzero write/event counts. Duplicate or missing
+receipts, stale epochs, action-after-disable and any abort or
+uncertain cleanup are rejected. The auditor does not modify
+source receipts or silently invent missing counters.
+
+## Interpretation
+
+`status=PASS` means **only the provided text passed
+the known log-consistency policy**. Logs can be fabricated,
+truncated, reordered, replayed or lack hardware provenance;
+this is NOT a cryptographic attestation of the Minecraft
+client, real keyboard/mouse events, visual behavior, or
+standalone original 66-module reconstruction.
+
+The report explicitly sets
+`physical_input_proven=false`,
+`original_minecraft_attested=false` and
+`original_runtime_parity_verified=false`.
+The user must separately verify the actual game behavior,
+original source fidelity, and clean world changes.
+
+`tests/test_r543_two_native_trial_audit.py` contains a
+positive synthetic trace and independent negative cases
+for missing owners, duplicated actions, stale session,
+invalid source, missing input counters, retirement failures,
+aborts, oversized/binary logs and misleading claims.
+The tests run in the Windows Java8 agent workflow, without
+launching Minecraft.
+
+Draft PR #5 remains unmerged; only two of the 66 target
+modules have these Forge native gameplay integration paths,
+and even those remain pending full original-client parity.

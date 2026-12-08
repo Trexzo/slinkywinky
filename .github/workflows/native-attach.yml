@@ -28,6 +28,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/test_vanilla_observation_evidence.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_r543_two_native_trial_audit.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: R541 statically verify two-module local Forge launcher (never start game)
         shell: pwsh
         run: |
