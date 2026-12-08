@@ -68,6 +68,11 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     private static int movementSamples,movementRefusals;
     private static long lastMovementTick,lastMovementGeneration;
     private static float lastForward,lastStrafe;
+    // R519: authentic in-game keybinding memory, not hardware input.
+    private static boolean sprintBindingReadOnly;
+    private static int sprintBindingSamples,sprintBindingRefusals;
+    private static long lastSprintKeyTick,lastSprintKeyGeneration;
+    private static boolean lastSprintKeyPressed;
     private static int nativeIntentAccepted,nativeIntentRejected;
     private static long nativeIntentLastCandidate;
     private static int genuineOwnerPaintedFrames;
@@ -100,6 +105,39 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         lastMovementGeneration=sampled.worldGeneration;
         lastForward=sampled.forward;
         lastStrafe=sampled.strafe;
+        return true;
+    }
+
+    private static boolean sampleOriginalSprintBindingOwner() {
+        if(!sprintBindingReadOnly)return true;
+        if(!movementReadOnly || port==null || ownedScreen==null ||
+           nativeOwnerProbe==null || !port.actionSourceFor(ownedScreen)) {
+            ++sprintBindingRefusals;
+            return false;
+        }
+        final long[] source=nativeOwnerProbe.ownerSnapshot();
+        if(source==null || source.length!=8 || source[0]<=0 ||
+           source[1]<=0 || source[2]!=1 || source[5]!=0 ||
+           source[6]!=0 || source[7]!=1 ||
+           lastMovementTick!=source[0] ||
+           lastMovementGeneration!=source[1]) {
+            ++sprintBindingRefusals;
+            return false;
+        }
+        final OriginalVanillaSprintKeyReader.Snapshot sampled=
+            port.readSprintKeyBinding(
+                ownedScreen,source[0],source[1]);
+        if(sampled==null || !sampled.sprintBindingKnown ||
+           sampled.itemUseKnown ||
+           sampled.sourceTick!=source[0] ||
+           sampled.worldGeneration!=source[1]) {
+            ++sprintBindingRefusals;
+            return false;
+        }
+        ++sprintBindingSamples;
+        lastSprintKeyTick=sampled.sourceTick;
+        lastSprintKeyGeneration=sampled.worldGeneration;
+        lastSprintKeyPressed=sampled.pressed;
         return true;
     }
 
@@ -186,7 +224,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                     }
                     nativeOwnerAcceptedTicks=nativeOwnerProbe.acceptedTicks();
                 }
-                if(!sampleOriginalMovementOwner()) {
+                if(!sampleOriginalMovementOwner() ||
+                   !sampleOriginalSprintBindingOwner()) {
                     refused=true;
                     finish(port.closeOwned() && port.retired());
                     return;
@@ -241,7 +280,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 }
                 nativeOwnerAcceptedTicks=nativeOwnerProbe.acceptedTicks();
             }
-            if(!sampleOriginalMovementOwner()) {
+            if(!sampleOriginalMovementOwner() ||
+               !sampleOriginalSprintBindingOwner()) {
                 refused=true;
                 finish(port.closeOwned() && port.retired());
                 return;
@@ -519,6 +559,24 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                       boolean validateInputIntent,
                       boolean reviewOriginalOwnerRequest,
                       boolean readOriginalMovement)throws Exception {
+        start(inst,nativeWglDll,paintGl11,paintedRows,paintedToggles,
+              originalNativeOwnerReadOnly,joinOwnerToGl11Frame,
+              readOnlySprintOnRow,validateInputIntent,
+              reviewOriginalOwnerRequest,readOriginalMovement,false);
+    }
+
+    static void start(final Instrumentation inst,
+                      String nativeWglDll,boolean paintGl11,
+                      boolean paintedRows,boolean paintedToggles,
+                      boolean originalNativeOwnerReadOnly,
+                      boolean joinOwnerToGl11Frame,
+                      boolean readOnlySprintOnRow,
+                      boolean validateInputIntent,
+                      boolean reviewOriginalOwnerRequest,
+                      boolean readOriginalMovement,
+                      boolean readOriginalSprintKey)throws Exception {
+        // R519 source authenticates in-game keybinding memory only.
+        // This is NOT physical keyboard ownership or item use.
         // R518 reads ACTUAL vanilla player movement input, not a
         // synthetic UI switch or a native Sprint activation.
         // R517 actual native Sprint owner reviews a request and
@@ -547,6 +605,9 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 originalGui,game);
         if(!inst.isModifiableClass(game))
             throw new IllegalStateException("R504 original tick not modifiable");
+        if(readOriginalSprintKey && !readOriginalMovement)
+            throw new IllegalArgumentException(
+                "R519 keybinding audit requires real R518 movement input");
         if(readOriginalMovement && !reviewOriginalOwnerRequest)
             throw new IllegalArgumentException(
                 "R518 movement audit requires real R517 owner review");
@@ -604,6 +665,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         sprintInputIntentReadOnly=validateInputIntent;
         sprintOwnerRequestReview=reviewOriginalOwnerRequest;
         movementReadOnly=readOriginalMovement;
+        sprintBindingReadOnly=readOriginalSprintKey;
         final AtomicInteger transformed=new AtomicInteger();
         ClassFileTransformer weaver=new ClassFileTransformer() {
             @Override public byte[] transform(ClassLoader loader,String name,
@@ -692,7 +754,13 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                         " movementRefusals="+movementRefusals+
                         " sourceMovementTick="+lastMovementTick+
                         " sourceMovementGeneration="+lastMovementGeneration+
-                        " sprintKeyKnown=false itemUseKnown=false"+
+                        " sprintBindingSourceSamples="+sprintBindingSamples+
+                        " sprintBindingRefusals="+sprintBindingRefusals+
+                        " sprintBindingTick="+lastSprintKeyTick+
+                        " sprintBindingGeneration="+lastSprintKeyGeneration+
+                        " sprintBindingPressed="+lastSprintKeyPressed+
+                        " sprintBindingKnown="+sprintBindingReadOnly+
+                        " physicalKeyProof=false itemUseKnown=false"+
                         " nativeIntentAccepted="+nativeIntentAccepted+
                         " nativeIntentRejected="+nativeIntentRejected+
                         " lastNativeIntentCandidate="+nativeIntentLastCandidate+
@@ -769,6 +837,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         sprintOwnerRequestReview=painter instanceof
             OriginalVanillaGuiWglFrameEvidence.OwnerRequestReviewPainter;
     }
+    static int fixtureSprintBindingSamples(){return sprintBindingSamples;}
+    static int fixtureSprintBindingRefusals(){return sprintBindingRefusals;}
     static int fixtureMovementSamples(){return movementSamples;}
     static int fixtureMovementRefusals(){return movementRefusals;}
     static float fixtureLastMovementForward(){return lastForward;}
