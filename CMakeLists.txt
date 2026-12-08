@@ -1994,6 +1994,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R581TwoSourceReadOnlyLeaseSmoke.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R586WorldSourceTimeline.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R586WorldSourceTimelineSmoke.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R611WorldSourceCapacityStressSmoke.java"
      # R540: compile the full first-party SprintObservationProbe JNI
     # entrypoint and exercise BOTH genuine C++ modules in ONE Java8 JVM.
     COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
@@ -3231,6 +3232,14 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
           dev.slinkywinky.R586WorldSourceTimelineSmoke)
       set_tests_properties(r586_java8_bounded_world_module_source_timeline
+        PROPERTIES TIMEOUT 30)
+      # R611: enforce exactly 128 bounded source frames and identical
+      # JVM counter digests across independent Java object identities.
+      add_test(NAME r611_java8_bounded_world_source_128frame_stress
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R611WorldSourceCapacityStressSmoke)
+      set_tests_properties(r611_java8_bounded_world_source_128frame_stress
         PROPERTIES TIMEOUT 30)
       # R540: actual first-party Java8/JNI and C++ native owner
       # selection, proposals, source generations and independent teardown.

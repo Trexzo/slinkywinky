@@ -120,3 +120,14 @@ Even a `PASS` means **source-log and artifact consistency only**.
 The output does **not** prove original standalone-client parity, all
 66 gameplay modules, a physical keypress or the identity of a human
 operator. CI uses disposable source-shaped files, not user data.
+
+## R611: bounded-source stress and deterministic audit receipts
+
+The same Java 8 source class that receives the new actual Forge
+world-input frame is stress-tested for two independently initialized
+full **128-frame** lifetimes. CTest validates auto-retirement at the
+exact cap, refuses the 129th frame, rejects foreign-thread access,
+and checks a deterministic counter-only digest that does not contain
+world/player object identity, names or login information.
+A passing stress test proves resource admission/teardown behavior,
+not client gameplay parity.
