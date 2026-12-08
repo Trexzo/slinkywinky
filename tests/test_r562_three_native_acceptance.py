@@ -63,6 +63,29 @@ class AcceptanceTests(unittest.TestCase):
         self.assertFalse(result["physical_input_proven"])
         self.assertFalse(result["original_client_attested"])
         self.assertFalse(result["all_66_modules_reconstructed"])
+    def test_dll_binary_must_not_be_parsed_as_preflight(self):
+        # The real R565 staged native DLL is binary. The verifier
+        # must parse index 2 (preflight), not index 1 (DLL bytes).
+        (self.root/"natives"/"slinkywinky_jni.dll").write_bytes(
+            b"\\x00native binary fixture\\xff")
+        native=hashlib.sha256(
+            (self.root/"natives"/"slinkywinky_jni.dll").read_bytes()
+        ).hexdigest()
+        self.preflight=[x.replace(
+            "NATIVE_JNI_SHA256="+self.native_sha,
+            "NATIVE_JNI_SHA256="+native) for x in self.preflight]
+        self.put_preflight()
+        self.assertEqual(self.check()["status"],"PASS")
+
+    def test_stderr_is_not_mistaken_for_stdout(self):
+        (self.root/"r207-forge-stderr.log").write_text(
+            "R548_NO_SLOW_SOURCE_ABORT bad source",encoding="utf-8")
+        self.deny()
+
+    def test_missing_real_stdout_rejected(self):
+        (self.root/"r207-forge-stdout.log").unlink()
+        self.deny()
+
     def test_missing_extra_consent_witness(self):
         self.preflight.remove(
             "R546_THREE_NATIVE_MODULE_LOCAL_PROFILE=True")

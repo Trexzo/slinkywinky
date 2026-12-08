@@ -71,7 +71,9 @@ def verify(root, expected_sha, repository_root=None):
         if not check_sha(jar,expected_sha):
             errors.append("staged Forge JAR SHA256 mismatch")
         props={}
-        for line in read_text(root/relative[1]).splitlines():
+        # R655: relative[1] is the staged DLL, not text. Adding the
+        # native artifact shifted the old preflight/stdout/stderr slots.
+        for line in read_text(root/relative[2]).splitlines():
             if "=" in line:
                 key,val=line.split("=",1)
                 if key in props:
@@ -91,9 +93,9 @@ def verify(root, expected_sha, repository_root=None):
             errors.append("staged native JNI DLL SHA256 does not match preflight")
         if not any((root/"saves").glob("*/level.dat")):
             errors.append("no isolated local-world save evidence")
-        source=read_text(root/relative[2])
-        stderr=read_text(root/relative[3]) if (
-            root/relative[3]).exists() else ""
+        source=read_text(root/relative[3])
+        stderr=read_text(root/relative[4]) if (
+            root/relative[4]).exists() else ""
         for bad in (
             "R548_NO_SLOW_SOURCE_ABORT",
             "R548_NO_SLOW_CLEANUP_UNCERTAIN",
