@@ -504,6 +504,18 @@ if(BUILD_TESTING)
   target_compile_features(slinkywinky_r517_owner_request_tests PRIVATE cxx_std_17)
   add_test(NAME r517_original_sprint_request_real_owner_denial
     COMMAND slinkywinky_r517_owner_request_tests)
+  # R521: owner-bound read-only java-sourced movement/key/item-use
+  # receipt, no native Sprint enable or game-world writes.
+  add_executable(slinkywinky_r521_sprint_input_tests
+    tests/test_r521_original_sprint_read_only_input.cpp)
+  target_link_libraries(slinkywinky_r521_sprint_input_tests
+    PRIVATE slinkywinky_core Threads::Threads)
+  target_include_directories(slinkywinky_r521_sprint_input_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_r521_sprint_input_tests PRIVATE cxx_std_17)
+  add_test(NAME r521_original_sprint_source_triple_no_actions
+    COMMAND slinkywinky_r521_sprint_input_tests)
   add_executable(slinkywinky_menu_mouse_gesture_tests tests/test_menu_mouse_gesture.cpp)
   target_link_libraries(slinkywinky_menu_mouse_gesture_tests PRIVATE slinkywinky_core)
   add_test(NAME native_menu_mouse_gesture_safety COMMAND slinkywinky_menu_mouse_gesture_tests)
