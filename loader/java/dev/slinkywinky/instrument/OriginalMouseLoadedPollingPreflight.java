@@ -2,11 +2,8 @@ package dev.slinkywinky.instrument;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
-import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
 import java.security.MessageDigest;
-import java.security.ProtectionDomain;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.MethodVisitor;
@@ -195,44 +192,10 @@ public final class OriginalMouseLoadedPollingPreflight implements Opcodes {
         final String jarAxu=sourceAxu==null?"":sha256(sourceAxu);
         require(AVE_HASH.equals(jarAve) && AXU_HASH.equals(jarAxu),
                 "loaded-source JAR is not exact pinned Mojang input");
-        final byte[][] execution=new byte[2][];
-        final AtomicInteger gameSeen=new AtomicInteger();
-        final AtomicInteger guiSeen=new AtomicInteger();
-        final ClassFileTransformer observer=new ClassFileTransformer() {
-            @Override public byte[] transform(ClassLoader owner,String name,
-                    Class<?> type,ProtectionDomain domain,byte[] raw) {
-                if(owner!=loader || raw==null)return null;
-                if(type==game) {
-                    execution[0]=raw.clone();
-                    gameSeen.incrementAndGet();
-                } else if(type==gui) {
-                    execution[1]=raw.clone();
-                    guiSeen.incrementAndGet();
-                }
-                return null;
-            }
-        };
-        try {
-            instrumentation.addTransformer(observer,true);
-        } catch(Throwable failure) {
-            throw new RendererLivePreflight.InspectorRemovalUncertain(
-                "R527 passive observer registration uncertain",failure);
-        }
-        try {
-            instrumentation.retransformClasses(game,gui);
-        } finally {
-            final boolean removed;
-            try {removed=instrumentation.removeTransformer(observer);}
-            catch(Throwable failure) {
-                throw new RendererLivePreflight.InspectorRemovalUncertain(
-                    "R527 passive observer removal unconfirmed",failure);
-            }
-            if(!removed)
-                throw new RendererLivePreflight.InspectorRemovalUncertain(
-                    "R527 passive observer may remain registered");
-        }
-        require(gameSeen.get()==1 && guiSeen.get()==1,
-                "runtime mouse input owners not captured once each");
+        // R528: the passive two-class retransformation transaction has
+        // independently executable removal/duplicate/foreign-input tests.
+        final byte[][] execution=OriginalMousePassiveCapture.capture(
+            instrumentation,game,gui);
         RendererLivePreflight.checkPinnedRuntimeInput(game,execution[0]);
         RendererLivePreflight.checkPinnedRuntimeGuiScreen(gui,execution[1]);
         validatePair(sourceAve,execution[0],sourceAxu,execution[1],
