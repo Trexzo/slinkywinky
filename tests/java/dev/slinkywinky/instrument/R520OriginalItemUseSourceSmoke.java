@@ -27,6 +27,24 @@ public final class R520OriginalItemUseSourceSmoke {
         final OriginalVanillaScreenOwnerPort owner=
             OriginalVanillaScreenOwnerPort.bind(
                 fixture.gameClass,fixture.loader,gui);
+        final Class<?> settingsClass=Class.forName(
+            "avh",true,fixture.loader);
+        final Class<?> keyClass=Class.forName(
+            "avb",true,fixture.loader);
+        final Object settings=settingsClass.newInstance();
+        final Object key=keyClass.newInstance();
+        final Field keyName=keyClass.getDeclaredField("d");
+        final Field pressed=keyClass.getDeclaredField("h");
+        keyName.setAccessible(true);
+        pressed.setAccessible(true);
+        keyName.set(key,"key.sprint");
+        pressed.setBoolean(key,true);
+        settingsClass.getField("ae").set(settings,key);
+        fixture.gameClass.getField("t").set(fixture.game,settings);
+        final Object input=fixture.originalPlayer.getClass()
+            .getField("b").get(fixture.originalPlayer);
+        input.getClass().getField("a").setFloat(input,0.25f);
+        input.getClass().getField("b").setFloat(input,1.0f);
         final Object screen=gui.newInstance();
         check(owner.open(screen) && owner.actionSourceFor(screen),
               "exact game screen and source world/player not admitted");
@@ -37,6 +55,18 @@ public final class R520OriginalItemUseSourceSmoke {
         inUse.setAccessible(true);
         final Object actualStack=stack.newInstance();
         inUse.set(fixture.originalPlayer,actualStack);
+        final OriginalVanillaSprintMovementReader.Snapshot move=
+            owner.readSprintMovement(screen,1,2);
+        final OriginalVanillaSprintKeyReader.Snapshot sprintKey=
+            owner.readSprintKeyBinding(screen,1,2);
+        check(move!=null && sprintKey!=null &&
+              move.sourceTick==1 && sprintKey.sourceTick==1 &&
+              move.worldGeneration==2 &&
+              sprintKey.worldGeneration==2 &&
+              move.forward==1.0f && move.strafe==0.25f &&
+              sprintKey.pressed && sprintKey.sprintBindingKnown &&
+              !sprintKey.itemUseKnown,
+              "R518/R519 source inputs not authenticated on same tick");
         final OriginalVanillaItemUseReader.Snapshot first=
             owner.readOriginalItemUse(screen,1,2);
         check(first!=null && first.sourceTick==1 &&
@@ -75,6 +105,13 @@ public final class R520OriginalItemUseSourceSmoke {
         }
         final boolean shouldPass=!mode.equals("world") &&
             !mode.equals("player");
+        final OriginalVanillaSprintMovementReader.Snapshot move2=
+            owner.readSprintMovement(screen,2,2);
+        final OriginalVanillaSprintKeyReader.Snapshot key2=
+            owner.readSprintKeyBinding(screen,2,2);
+        check((move2!=null)==shouldPass &&
+              (key2!=null)==shouldPass,
+              "R518/R519 owner source parity lost on second tick");
         final OriginalVanillaItemUseReader.Snapshot second=
             owner.readOriginalItemUse(screen,2,2);
         check((second!=null)==shouldPass,
@@ -84,6 +121,10 @@ public final class R520OriginalItemUseSourceSmoke {
                   second.worldGeneration==2 &&
                   second.usingItem!=mode.equals("released") &&
                   second.itemUseKnown &&
+                  move2.sourceTick==second.sourceTick &&
+                  key2.sourceTick==second.sourceTick &&
+                  move2.worldGeneration==second.worldGeneration &&
+                  key2.worldGeneration==second.worldGeneration &&
                   !second.physicalInputOwned &&
                   !second.moduleEnabled,
                   "read-only vanilla isUsingItem result disagrees");
@@ -101,7 +142,8 @@ public final class R520OriginalItemUseSourceSmoke {
         check(foreignRejected,"foreign non-vanilla class admitted");
         System.out.println("R520_ORIGINAL_189_ITEM_USE_SOURCE_PASS "+
             "mode="+mode+" owner=wn method=bS()Z player=bew "+
-            "itemKnown=1 physicalInputOwned=0 moduleEnabled=0 "+
+            "itemKnown=1 sourceTripletJoined=1 "+
+            "physicalInputOwned=0 moduleEnabled=0 "+
             "gameWrites=0 noRealMinecraft=1");
     }
 }
