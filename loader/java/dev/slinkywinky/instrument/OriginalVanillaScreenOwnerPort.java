@@ -25,6 +25,8 @@ public final class OriginalVanillaScreenOwnerPort {
     private boolean started,retired;
     // R518: exact original class-field ABI, read only on the owner tick.
     private OriginalVanillaSprintMovementReader movementReader;
+    // R519: original key binding observes only in-game memory state.
+    private OriginalVanillaSprintKeyReader sprintKeyReader;
 
     private OriginalVanillaScreenOwnerPort(Class<?> g,Class<?> s,
             Class<?> ownedScreenType,Method getter,Method open,
@@ -141,6 +143,8 @@ public final class OriginalVanillaScreenOwnerPort {
                 openedScreen=openedWorld=openedPlayer=null;
                 if(movementReader!=null)movementReader.retire();
                 movementReader=null;
+                if(sprintKeyReader!=null)sprintKeyReader.retire();
+                sprintKeyReader=null;
                 return false;
             }
             display.invoke(game,new Object[]{null});
@@ -156,6 +160,8 @@ public final class OriginalVanillaScreenOwnerPort {
             openedScreen=openedWorld=openedPlayer=null;
             if(movementReader!=null)movementReader.retire();
             movementReader=null;
+            if(sprintKeyReader!=null)sprintKeyReader.retire();
+            sprintKeyReader=null;
             return true;
         }catch(Throwable failedClose){return false;}
     }
@@ -218,6 +224,26 @@ public final class OriginalVanillaScreenOwnerPort {
                     gameType);
             return movementReader.read(
                 openedPlayer,nativeTick,nativeGeneration);
+        }catch(ReflectiveOperationException |
+               IllegalArgumentException | IllegalStateException failure) {
+            return null;
+        }
+    }
+
+    /**
+     * R519: the game singleton is guaranteed by the exact screen owner
+     * session, the current world/player object identity and thread.
+     * This observes the original pressed memory bit, not hardware input.
+     */
+    OriginalVanillaSprintKeyReader.Snapshot readSprintKeyBinding(
+            Object exactScreen,long nativeTick,long nativeGeneration) {
+        if(!actionSourceFor(exactScreen) || nativeTick<=0 ||
+           nativeGeneration<=0)return null;
+        try {
+            if(sprintKeyReader==null)
+                sprintKeyReader=OriginalVanillaSprintKeyReader.admit(gameType);
+            return sprintKeyReader.read(
+                game,nativeTick,nativeGeneration);
         }catch(ReflectiveOperationException |
                IllegalArgumentException | IllegalStateException failure) {
             return null;
