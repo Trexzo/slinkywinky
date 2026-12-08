@@ -2088,6 +2088,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R529OriginalMouseSessionFenceSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R530ActualJvmPremainAgent.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R530ActualJvmPassiveTrial.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R531RealJvmOriginalShapePollingTrial.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R503OriginalGuiDefinitionSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R504OriginalGuiMountedTrialSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R505OriginalGuiEscapeOwnerSmoke.java"
@@ -3120,6 +3121,16 @@ if(SLINKYWINKY_BUILD_ATTACH)
           dev.slinkywinky.instrument.R503OriginalGuiDefinitionSmoke)
       set_tests_properties(r503_java8_original_gui_loader_definition
         PROPERTIES TIMEOUT 30)
+      # R531: real Java8 JVM executes generated ave.s -> Mouse.next ->
+      # axu.k, using the same read-only production R527/R528/R529 gates.
+      add_test(NAME r531_java8_actual_vm_original_shape_chain
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          "-javaagent:$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_r530_test_agent.jar=R530_DISPOSABLE_PASSIVE_ONLY"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R531RealJvmOriginalShapePollingTrial)
+      set_tests_properties(r531_java8_actual_vm_original_shape_chain
+        PROPERTIES TIMEOUT 40
+          ENVIRONMENT "SLINKYWINKY_R530_DISPOSABLE_FIXTURE=1;SLINKYWINKY_R531_DISPOSABLE_FIXTURE=1")
       # R530: genuine Java8 VM Instrumentation, disposable -javaagent.
       # Same production R528 passive capture + R529 admission fence.
       add_test(NAME r530_java8_actual_vm_passive_capture
