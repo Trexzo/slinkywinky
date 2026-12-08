@@ -663,6 +663,41 @@ public final class InstrumentationProbe {
     }
 
     public static void agentmain(String options, Instrumentation instrumentation) {
+        // R527: explicit read-only original ave+axu execution-shape proof.
+        // R526's SHA-pinned static Mouse.next branch must be identical to
+        // the classes loaded by the current JVM. No input interception.
+        if("minecraft-original-mouse-polling-loaded-r527".equals(options)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            boolean removalConfirmed=true;
+            boolean admitted=false;
+            try {
+                OriginalMouseLoadedPollingPreflight.run(instrumentation);
+                admitted=true;
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                removalConfirmed=false; // Never allow unsafe second Attach.
+                throw new IllegalStateException(
+                    "R527 passive original mouse observer cleanup uncertain",
+                    uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R527 loaded original mouse-polling preflight refused",
+                    failure);
+            } catch(Error error) {
+                removalConfirmed=false;
+                throw error;
+            } finally {
+                if(removalConfirmed) {
+                    hookInstalled.set(false);
+                    if(admitted) {
+                        System.out.println(
+                            "R527_PASSIVE_MOUSE_POLLING_ADMISSION_RELEASED");
+                        System.out.flush();
+                    }
+                }
+            }
+            return;
+        }
         // R521: native owner receives an immutable, separately read-back
         // source TRIPLE. Never interpret this as an activation or ACK.
         final String originalNativeTriplePrefix=
