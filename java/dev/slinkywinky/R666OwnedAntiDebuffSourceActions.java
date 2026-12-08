@@ -1,0 +1,121 @@
+package dev.slinkywinky;
+
+/**
+ * R666 genuine Forge PlayerTick.END -> independently consented JNI C++
+ * Anti Debuff proposal -> R382 exact Java field writer. The source tick
+ * is a *surrogate*, NEVER commercial/original event18 attestation.
+ *
+ * Only a selected native module and fresh client/world/player/input
+ * source can propose actual local Minecraft field changes. No potion
+ * seeding, GUI/key injection, network writes or cross-module action.
+ */
+public final class R666OwnedAntiDebuffSourceActions {
+    public static final class Input {
+        public final long generation,tick,nativeGeneration;
+        public final boolean consented,guiSelected,sourceReady,clientThread,
+            localSingleplayer,nativeRequested,nativeActive,
+            nativeAdmitted,nativeWorldReady,blindnessProposal,nauseaProposal;
+        public Input(long generation,long tick,long nativeGeneration,
+                boolean consented,boolean guiSelected,boolean sourceReady,
+                boolean clientThread,boolean localSingleplayer,
+                boolean nativeRequested,boolean nativeActive,
+                boolean nativeAdmitted,boolean nativeWorldReady,
+                boolean blindnessProposal,boolean nauseaProposal) {
+            this.generation=generation;this.tick=tick;
+            this.nativeGeneration=nativeGeneration;
+            this.consented=consented;this.guiSelected=guiSelected;
+            this.sourceReady=sourceReady;this.clientThread=clientThread;
+            this.localSingleplayer=localSingleplayer;
+            this.nativeRequested=nativeRequested;this.nativeActive=nativeActive;
+            this.nativeAdmitted=nativeAdmitted;
+            this.nativeWorldReady=nativeWorldReady;
+            this.blindnessProposal=blindnessProposal;
+            this.nauseaProposal=nauseaProposal;
+        }
+    }
+    public static final class Receipt {
+        public final boolean admitted,blindnessWritten,portalWritten;
+        public final long generation,tick;
+        Receipt(boolean yes,boolean blind,boolean portal,
+                long epoch,long observedTick) {
+            admitted=yes;blindnessWritten=blind;portalWritten=portal;
+            generation=epoch;tick=observedTick;
+        }
+    }
+    private final Thread owner=Thread.currentThread();
+    private final AntiDebuffFieldActions fields=new AntiDebuffFieldActions();
+    private Object world,player,input;
+    private long epoch,lastTick;
+    private boolean closed;
+    private int refused,blindnessWrites,portalWrites;
+
+    public Receipt apply(Input next,AntiDebuffFieldActions.Port port,
+            Object realMovementInput) {
+        ownerOnly();
+        if(closed)
+            throw new IllegalStateException("R666 native effects owner closed");
+        if(next==null || port==null || realMovementInput==null ||
+           next.generation<=0 || next.tick<=0 ||
+           next.nativeGeneration!=next.generation ||
+           !next.consented || !next.guiSelected || !next.sourceReady ||
+           !next.clientThread || !next.localSingleplayer ||
+           !next.nativeRequested || !next.nativeActive ||
+           !next.nativeAdmitted || !next.nativeWorldReady) {
+            ++refused;return new Receipt(false,false,false,epoch,lastTick);
+        }
+        final Object nextWorld=port.worldIdentity();
+        final Object nextPlayer=port.playerIdentity();
+        if(nextWorld==null || nextPlayer==null || nextWorld==nextPlayer ||
+           nextWorld==realMovementInput || nextPlayer==realMovementInput ||
+           (world!=null && (world!=nextWorld || player!=nextPlayer ||
+                input!=realMovementInput || epoch!=next.generation))) {
+            // A new world requires an entirely new R666 owner instance.
+            if(world!=null)close();
+            ++refused;return new Receipt(false,false,false,epoch,lastTick);
+        }
+        if(next.tick<=lastTick) {
+            ++refused;return new Receipt(false,false,false,epoch,lastTick);
+        }
+        if(world==null) {
+            world=nextWorld;player=nextPlayer;input=realMovementInput;
+            epoch=next.generation;
+        }
+        lastTick=next.tick;
+        final boolean blind=next.blindnessProposal &&
+            port.blindnessEffectPresent() && port.blindnessDuration()>0;
+        final boolean portal=next.nauseaProposal &&
+            (port.timeInPortal()!=0f || port.prevTimeInPortal()!=0f);
+        if(!blind && !portal)
+            return new Receipt(true,false,false,epoch,lastTick);
+        final AntiDebuffFieldActions.Result result=fields.apply(
+            port,epoch,AntiDebuffFieldActions.SOURCE_EVENT,
+            true,true,blind,portal);
+        if(!result.admitted ||
+           (blind && !result.blindnessDurationCleared) ||
+           (portal && !result.portalFieldsCleared))
+            throw new IllegalStateException("R666 C++ source field ACK missing");
+        if(result.blindnessDurationCleared)++blindnessWrites;
+        if(result.portalFieldsCleared)++portalWrites;
+        return new Receipt(true,result.blindnessDurationCleared,
+            result.portalFieldsCleared,epoch,lastTick);
+    }
+    public void release() {
+        ownerOnly();
+        // Unlike a keyboard or movement modifier, the original effects
+        // implementation does not restore blindness or portal values.
+        world=player=input=null;epoch=lastTick=0L;
+    }
+    public void close() {
+        ownerOnly();
+        if(closed)return;
+        fields.retire();release();closed=true;
+    }
+    private void ownerOnly() {
+        if(Thread.currentThread()!=owner)
+            throw new IllegalStateException("R666 foreign game effect owner");
+    }
+    public int blindnessWrites(){ownerOnly();return blindnessWrites;}
+    public int portalWrites(){ownerOnly();return portalWrites;}
+    public int refused(){ownerOnly();return refused;}
+    public boolean closed(){ownerOnly();return closed;}
+}
