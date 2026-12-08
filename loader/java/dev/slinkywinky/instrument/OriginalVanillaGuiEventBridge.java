@@ -28,6 +28,9 @@ public final class OriginalVanillaGuiEventBridge {
         int drawWidth,drawHeight,heldGuiWidth,heldGuiHeight;
         float lastDrawPartial=-1f;
         long nextCandidateId=1;
+        // R525: original mouse-callback sequencing, not hardware input.
+        long mouseCallbackSequence,lastAdmittedMouseCallbackSequence;
+        Candidate frameBoundCandidate;
         Candidate pending;
         boolean escapePending;
         Session(OriginalVanillaScreenOwnerPort source){this.source=source;}
@@ -192,6 +195,14 @@ public final class OriginalVanillaGuiEventBridge {
                session.accepted!=count+1)return;
             final int[] dimensions=
                 session.source.sourceGuiBounds(exactScreen);
+            if(session.mouseCallbackSequence==Long.MAX_VALUE) {
+                SESSIONS.remove();
+                return;
+            }
+            ++session.mouseCallbackSequence;
+            // Another admitted source callback invalidates any
+            // previously drained frame-bound candidate.
+            session.frameBoundCandidate=null;
             if(kind==1) {
                 // A new physical/candidate interaction supersedes any
                 // unconsumed prior release before a native handoff.
@@ -301,6 +312,7 @@ public final class OriginalVanillaGuiEventBridge {
         final Session session=SESSIONS.get();
         if(session!=null && session.source==owner) {
             session.pending=null;
+            session.frameBoundCandidate=null;
             if(session.heldButton>=0) {
                 session.heldButton=-1;
                 session.heldFrameSequence=0;
@@ -342,6 +354,7 @@ public final class OriginalVanillaGuiEventBridge {
             OriginalVanillaScreenOwnerPort owner,Object exactScreen) {
         final Session session=SESSIONS.get();
         final Candidate candidate=takeCandidate(owner,exactScreen);
+        if(session!=null)session.frameBoundCandidate=null;
         if(session==null || SESSIONS.get()!=session ||
            candidate==null || session.frameSequence==0 ||
            candidate.pressFrameSequence==0 ||
@@ -364,7 +377,43 @@ public final class OriginalVanillaGuiEventBridge {
            candidate.startY>=dimensions[1] ||
            candidate.endY>=dimensions[1])
             return null;
+        if(session.mouseCallbackSequence<2)return null;
+        session.frameBoundCandidate=candidate;
+        session.lastAdmittedMouseCallbackSequence=
+            session.mouseCallbackSequence;
         return candidate;
+    }
+
+    /**
+     * R525: JNI-eligible request must refer to the SAME object minted
+     * by the original first-party GUI callback session, not a copied
+     * Candidate with identical values. Same owner thread, source
+     * screen, immutable source candidate and mouse sequence required.
+     * This is NOT physical device input authentication.
+     */
+    static boolean sourceCallbackCandidateOwned(
+            OriginalVanillaScreenOwnerPort owner,Object exactScreen,
+            Candidate candidate) {
+        final Session session=SESSIONS.get();
+        return session!=null && owner!=null && candidate!=null &&
+            session.source==owner &&
+            session.frameBoundCandidate==candidate &&
+            owner.actionSourceFor(exactScreen) &&
+            session.mouseCallbackSequence>=2 &&
+            session.mouseCallbackSequence==
+                session.lastAdmittedMouseCallbackSequence &&
+            candidate.id>0 && candidate.id==session.nextCandidateId-1 &&
+            candidate.guiWidth==session.drawWidth &&
+            candidate.guiHeight==session.drawHeight;
+    }
+
+    // Package-private fixture query ONLY; same-thread, same-owner.
+    static Candidate fixtureLastSourceCallbackCandidate(
+            OriginalVanillaScreenOwnerPort owner,Object exactScreen) {
+        final Session session=SESSIONS.get();
+        return session!=null && session.source==owner &&
+            owner.actionSourceFor(exactScreen)?
+            session.frameBoundCandidate:null;
     }
 
     static Receipt snapshot() {

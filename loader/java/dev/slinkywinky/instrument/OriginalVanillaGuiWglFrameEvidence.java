@@ -705,6 +705,8 @@ final class OriginalVanillaGuiWglFrameEvidence {
            Thread.currentThread()!=s.thread ||
            !owner.actionSourceFor(exactScreen) || candidate==null ||
            candidate.button!=0 ||
+           !OriginalVanillaGuiEventBridge.sourceCallbackCandidateOwned(
+               owner,exactScreen,candidate) ||
            candidate.id<=s.consumedNativeIntentCandidateId ||
            candidate.id!=s.consumedToggleCandidateId ||
            candidate.id!=s.consumedCandidateId ||
