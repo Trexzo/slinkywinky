@@ -663,6 +663,27 @@ public final class InstrumentationProbe {
     }
 
     public static void agentmain(String options, Instrumentation instrumentation) {
+        // R519: exact original in-game sprint binding memory state,
+        // with R518 movement from the SAME original source tick.
+        // Hardware key and item-use provenance remain UNKNOWN.
+        final String originalKeyPrefix=
+            "minecraft-original-guiscreen-sprint-key-source-r519|";
+        if(options!=null && options.startsWith(originalKeyPrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalKeyPrefix.length()),
+                    true,true,true,true,true,true,true,true,true,true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R519 original source key transformer cleanup uncertain",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R519 original keybinding memory source refused",failure);
+            }
+            return;
+        }
         // R518: actual vanilla EntityPlayerSP.b MovementInput.a/b on
         // the SAME authenticated original Minecraft owner tick.
         // No key-binding / item-use provenance yet; native Sprint OFF.

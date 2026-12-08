@@ -73,12 +73,14 @@ public final class AttachMain {
                 "--original-gui-sprint-owner-review=6".equals(args[3]);
             final boolean originalGuiMovement=args.length==4 &&
                 "--original-gui-movement-source=6".equals(args[3]);
+            final boolean originalGuiSprintKey=args.length==4 &&
+                "--original-gui-sprint-key-source=6".equals(args[3]);
             final boolean originalGuiNative=
                 originalGuiGl11||originalGuiRows||
                 originalGuiSwitches||originalGuiNativeOwner||
                 originalGuiNativePaint||originalGuiSprintSource||
                 originalGuiSprintIntent||originalGuiOwnerReview||
-                originalGuiMovement;
+                originalGuiMovement||originalGuiSprintKey;
             final String requestedOption = args.length == 4 ? args[3] : "";
             final boolean sourceExtended="--source-tick-readonly=600".equals(requestedOption);
             final boolean sourceHook=sourceExtended||
@@ -97,35 +99,39 @@ public final class AttachMain {
             final boolean continuousHook = "--hook-probe=continuous".equals(requestedOption);
             final boolean hookProbe = "--hook-probe".equals(requestedOption) ||
                                       extendedHook || continuousHook;
-            if (originalGuiMovement &&
+            if (originalGuiSprintKey &&
+                !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_SPRINT_KEY_SOURCE_READONLY")))
+                throw new IllegalArgumentException(
+                    "R519 authentic vanilla sprint binding memory requires independent read-only consent");
+            if ((originalGuiMovement||originalGuiSprintKey) &&
                 !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_MOVEMENT_SOURCE_READONLY")))
                 throw new IllegalArgumentException(
                     "R518 original movement fields require independent read-only consent");
-            if ((originalGuiOwnerReview||originalGuiMovement) &&
+            if ((originalGuiOwnerReview||originalGuiMovement||originalGuiSprintKey) &&
                 !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_SPRINT_OWNER_REVIEW")))
                 throw new IllegalArgumentException(
                     "R517 requires independent genuine native owner request review consent");
-            if ((originalGuiSprintIntent||originalGuiOwnerReview||originalGuiMovement) &&
+            if ((originalGuiSprintIntent||originalGuiOwnerReview||originalGuiMovement||originalGuiSprintKey) &&
                 !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_SPRINT_INTENT_READONLY")))
                 throw new IllegalArgumentException(
                     "R516 original Sprint intent requires separate read-only consent");
-            if ((originalGuiSprintSource||originalGuiSprintIntent||originalGuiOwnerReview||originalGuiMovement) &&
+            if ((originalGuiSprintSource||originalGuiSprintIntent||originalGuiOwnerReview||originalGuiMovement||originalGuiSprintKey) &&
                 !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_SPRINT_SOURCE_GL11")))
                 throw new IllegalArgumentException(
                     "R515 needs independent read-only Sprint source paint consent");
-            if ((originalGuiNativePaint||originalGuiSprintSource||originalGuiSprintIntent||originalGuiOwnerReview||originalGuiMovement) &&
+            if ((originalGuiNativePaint||originalGuiSprintSource||originalGuiSprintIntent||originalGuiOwnerReview||originalGuiMovement||originalGuiSprintKey) &&
                 !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_NATIVE_OWNER_GL11")))
                 throw new IllegalArgumentException(
                     "R514 requires independent native owner-to-GL11 consent");
-            if ((originalGuiNativeOwner||originalGuiNativePaint||originalGuiSprintSource||originalGuiSprintIntent||originalGuiOwnerReview||originalGuiMovement) &&
+            if ((originalGuiNativeOwner||originalGuiNativePaint||originalGuiSprintSource||originalGuiSprintIntent||originalGuiOwnerReview||originalGuiMovement||originalGuiSprintKey) &&
                 !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_NATIVE_OWNER_READONLY")))
                 throw new IllegalArgumentException(
                     "R513 requires independent original native owner consent");
-            if ((originalGuiSwitches||originalGuiNativeOwner||originalGuiNativePaint||originalGuiSprintSource||originalGuiSprintIntent||originalGuiOwnerReview||originalGuiMovement) &&
+            if ((originalGuiSwitches||originalGuiNativeOwner||originalGuiNativePaint||originalGuiSprintSource||originalGuiSprintIntent||originalGuiOwnerReview||originalGuiMovement||originalGuiSprintKey) &&
                 !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_PREVIEW_SWITCHES")))
                 throw new IllegalArgumentException(
                     "R512 requires separate preview-switch diagnostic consent");
-            if ((originalGuiRows||originalGuiSwitches||originalGuiNativeOwner||originalGuiNativePaint||originalGuiSprintSource||originalGuiSprintIntent||originalGuiOwnerReview||originalGuiMovement) &&
+            if ((originalGuiRows||originalGuiSwitches||originalGuiNativeOwner||originalGuiNativePaint||originalGuiSprintSource||originalGuiSprintIntent||originalGuiOwnerReview||originalGuiMovement||originalGuiSprintKey) &&
                 !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_GUI_PAINTED_ROWS")))
                 throw new IllegalArgumentException(
                     "R511 requires independent painted-row diagnostic consent");
@@ -278,6 +284,8 @@ public final class AttachMain {
                         new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
                     if (originalGuiMovement) options = "minecraft-original-guiscreen-movement-source-r518|" +
                         new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
+                    if (originalGuiSprintKey) options = "minecraft-original-guiscreen-sprint-key-source-r519|" +
+                        new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
                     if (renderWindowAudit) options = "minecraft-render-window-audit-r101|" +
                         new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
                     if (renderOperator) options = "minecraft-render-menu-r100|" +
@@ -331,6 +339,7 @@ public final class AttachMain {
             if(originalGuiSprintIntent)receipt=" mode=original-gui-sprint-intent-readonly-r516";
             if(originalGuiOwnerReview)receipt=" mode=original-gui-sprint-owner-review-r517";
             if(originalGuiMovement)receipt=" mode=original-gui-movement-source-r518";
+            if(originalGuiSprintKey)receipt=" mode=original-gui-sprint-key-source-r519";
             System.out.println("ATTACH_RESULT=SUCCESS pid=" + pid + receipt);
         } catch (Exception failure) {
             System.err.println("ATTACH_RESULT=FAIL " + failure.getClass().getSimpleName() + ": " + failure.getMessage());
