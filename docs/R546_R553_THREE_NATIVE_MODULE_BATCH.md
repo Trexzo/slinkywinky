@@ -170,3 +170,13 @@ until at least one valid render pair has bound the source fence. A
 Java8 negative test proves a player receipt alone cannot establish
 a renderer owner, while the static source contract refuses removing
 this runtime-startup safeguard. No gameplay write is involved.
+
+## R600–R610 consolidated acceptance
+
+The R606 verifier replaces the need to manually inspect separate
+R562, R553 and R574 reports: one command checks the strict TEMP
+artifact/native byte identities, one 3-module GUI/native session and
+the bounded read-only renderer, potion and world-input source receipts.
+Its PASS is **not** original commercial-client behavior parity,
+physical-input proof or a 66-module reconstruction. Every actual
+gameplay module still needs an original-runtime independent signoff.

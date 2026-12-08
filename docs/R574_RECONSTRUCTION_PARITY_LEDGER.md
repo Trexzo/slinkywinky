@@ -92,3 +92,31 @@ separate status. No candidate is promoted to original gameplay parity.
 R596 CI rejects bypassed source ownership, fabricated input, target
 and item-use values, outgoing writes, missing module test registration,
 and a falsely verified original-client report.
+
+## R600–R610: one combined source/native acceptance
+
+The read-only R600 audit verifies the **same local Forge transcript**
+contains the original 3-action JNI/GUI source receipts, paired
+`FML RenderTick.START/END` and real potion observations, and exactly
+four bounded world-input receipt windows (32/64/96/128 ticks). It refuses
+missing, duplicated, reordered, cross-world, nonmonotonic or falsely
+attested game data, including any source abort/cleanup mismatch.
+
+The **single R606 acceptance command** combines the actual reviewed
+reobfuscated JAR and native JNI DLL SHA256 (R565), strict TEMP/offline
+profile consents (R546/R562), R553 three-action GUI/action logs,
+R600 read-only world-source receipts, and the canonical 66-target
+module ledger. This provides one review entry point, not multiple
+separate installs or independent application steps.
+
+Example, only if a real, user-controlled isolated R546 session already
+exists and the exact reviewed JAR digest is known:
+
+```powershell
+python tools/verify_r606_one_pass_isolated_acceptance.py --instance-root "$env:TEMP\slinkywinky-r539-independent-forge-EXACT_SUFFIX" --expected-jar-sha256 "ACTUAL_REVIEWED_64_HEX_SHA" --json-out "$HOME\Downloads\R606-source-evidence.json"
+```
+
+Even a `PASS` means **source-log and artifact consistency only**.
+The output does **not** prove original standalone-client parity, all
+66 gameplay modules, a physical keypress or the identity of a human
+operator. CI uses disposable source-shaped files, not user data.

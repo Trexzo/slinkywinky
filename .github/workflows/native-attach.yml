@@ -139,6 +139,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/audit_r596_world_source_contract.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: R600-R606 unified native action and world source verification
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests -p test_r600_consolidated_source_session.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_r606_one_pass_isolated_acceptance.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Configure injectable architecture
         run: cmake -S . -B build-inject -A x64 -DSLINKYWINKY_BUILD_ATTACH=ON -DSLINKYWINKY_BUILD_JNI=ON
       - name: Build native loader and JVMTI DLL
