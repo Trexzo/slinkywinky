@@ -35,6 +35,9 @@ class ReadOnlySourceContract(unittest.TestCase):
         self.changed("shadow",
             "getActivePotionEffect(Potion.blindness)",
             "getUntrustedPotion()")
+    def test_player_tick_before_first_paired_render_is_ignored(self):
+        self.changed("shadow","lease.renderPairs()==0",
+                     "lease.renderPairs()<0")
     def test_missing_player_readonly_receipt(self):
         self.changed("shadow","lease.observedPlayer(","lease.fakePlayer(")
     def test_fake_original_event18_claim(self):

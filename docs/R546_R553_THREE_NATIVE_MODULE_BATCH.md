@@ -160,3 +160,13 @@ event is *not* falsely claimed to be Slinky's authenticated original
 native event18. The R379 and R391 separate real-field development
 trials remain unchanged. Actual standalone renderer/event dispatch
 and settings parity are still outstanding.
+
+## R585: correct source-event startup ordering
+
+The real Forge client can produce `PlayerTick.END` before the first
+paired `RenderTick.START/END` after a world loads. R585 makes the
+read-only potion observer **ignore**, rather than abort, that early tick
+until at least one valid render pair has bound the source fence. A
+Java8 negative test proves a player receipt alone cannot establish
+a renderer owner, while the static source contract refuses removing
+this runtime-startup safeguard. No gameplay write is involved.

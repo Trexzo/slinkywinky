@@ -9,6 +9,8 @@ public final class R581TwoSourceReadOnlyLeaseSmoke {
         must(args.length==0,"host input not allowed");
         Object world=new Object(),player=new Object();
         R581TwoSourceReadOnlyLease lease=new R581TwoSourceReadOnlyLease();
+        must(!lease.observedPlayer(world,player,1,1,true,true,
+            0,0f,0f),"pre-render player tick gained source authority");
         must(!lease.renderEnd(world,player,1,1,true,true,10),
             "END without source START accepted");
         must(lease.renderStart(world,player,1,1,true,true,10),
@@ -53,7 +55,7 @@ public final class R581TwoSourceReadOnlyLeaseSmoke {
         must(!lease.renderStart(world,player,2,3,true,true,10),
             "retired read-only lease reused");
         must(lease.renderPairs()==2 && lease.playerSamples()==2 &&
-             lease.closed() && lease.denials()==11,
+             lease.closed() && lease.denials()==12,
             "source evidence counters drift");
         System.out.println("R581_TWO_REAL_FORGE_SOURCE_OBSERVERS_JAVA8_PASS "+
             "renderStartEndPairs=2 playerEffectObservations=2 "+

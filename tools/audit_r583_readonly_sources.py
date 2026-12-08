@@ -24,6 +24,7 @@ REQUIRED={
         "blind.getDuration()", "current.timeInPortal",
         "current.prevTimeInPortal", "lease.observedPlayer(",
         "source=FML_PlayerTick_END originalEvent18=UNVERIFIED",
+        "lease.renderPairs()==0",
         "source=FML_RenderTick_START_END originalHook=UNVERIFIED",
         "R581_TWO_SOURCE_OBSERVATION_ABORT", "lease.retire()",
     ),

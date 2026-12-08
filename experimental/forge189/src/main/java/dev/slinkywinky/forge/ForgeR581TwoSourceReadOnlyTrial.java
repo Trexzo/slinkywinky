@@ -119,7 +119,11 @@ public final class ForgeR581TwoSourceReadOnlyTrial {
         if(closed || event.phase!=TickEvent.Phase.END)return;
         try {
             requireOwner();
-            if(!bind() || event.player!=mc.thePlayer)return;
+            // PlayerTick may precede the very first camera render in a
+            // newly entered Forge world. Do not condemn a valid world
+            // until the first genuine START/END pair has been admitted.
+            if(!bind() || event.player!=mc.thePlayer ||
+               lease.renderPairs()==0)return;
             final EntityPlayerSP current=mc.thePlayer;
             final PotionEffect blind=current.getActivePotionEffect(Potion.blindness);
             final int duration=blind==null?0:blind.getDuration();
