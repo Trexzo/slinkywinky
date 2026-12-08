@@ -1802,6 +1802,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaSprintMovementReader.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaSprintKeyReader.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaItemUseReader.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaSprintSourceHandoff.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalGuiLoadedClassPreflight.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaGuiSubclassInstaller.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaGuiMountedTrial.java"
@@ -1955,6 +1956,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaSprintMovementReader.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaSprintKeyReader.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaItemUseReader.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaSprintSourceHandoff.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalGuiLoadedClassPreflight.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaGuiSubclassInstaller.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaGuiMountedTrial.java"
@@ -2079,6 +2081,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R518OriginalVanillaMovementSourceSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R519OriginalSprintKeySourceSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R520OriginalItemUseSourceSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R521OriginalSprintNativeTripleSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R470OriginalNoHurtCamRenderTransactionSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R474OriginalRendererWeaveSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R476OriginalRenderCanarySmoke.java"
@@ -2296,6 +2299,134 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_render_audit.jar;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
           dev.slinkywinky.attach.R494VanillaGuiInputEdgeAudit)
       set_tests_properties(r494_java8_gui_dispatch_source_negative_controls
+        PROPERTIES TIMEOUT 30)
+      # R521: native read-only source-triple protocol; fake transport
+      # tests NEVER assert original game mutation or actual JNI success.
+      add_test(NAME r521_java8_original_native_source_triple_ok
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke)
+      set_tests_properties(r521_java8_original_native_source_triple_ok
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r521_java8_original_native_source_triple_replay
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke replay)
+      set_tests_properties(r521_java8_original_native_source_triple_replay
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r521_java8_original_native_source_triple_foreign
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke foreign)
+      set_tests_properties(r521_java8_original_native_source_triple_foreign
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r521_java8_original_native_source_triple_stale
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke stale)
+      set_tests_properties(r521_java8_original_native_source_triple_stale
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r521_java8_original_native_source_triple_epoch
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke epoch)
+      set_tests_properties(r521_java8_original_native_source_triple_epoch
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r521_java8_original_native_source_triple_nohandle
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke nohandle)
+      set_tests_properties(r521_java8_original_native_source_triple_nohandle
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r521_java8_original_native_source_triple_active
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke active)
+      set_tests_properties(r521_java8_original_native_source_triple_active
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r521_java8_original_native_source_triple_world
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke world)
+      set_tests_properties(r521_java8_original_native_source_triple_world
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r521_java8_original_native_source_triple_nan
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke nan)
+      set_tests_properties(r521_java8_original_native_source_triple_nan
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r521_java8_original_native_source_triple_storefail
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke storefail)
+      set_tests_properties(r521_java8_original_native_source_triple_storefail
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r521_java8_original_native_source_triple_wrongbit
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke wrongbit)
+      set_tests_properties(r521_java8_original_native_source_triple_wrongbit
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r521_java8_original_native_source_triple_wrongkey
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke wrongkey)
+      set_tests_properties(r521_java8_original_native_source_triple_wrongkey
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r521_java8_original_native_source_triple_wrongitem
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke wrongitem)
+      set_tests_properties(r521_java8_original_native_source_triple_wrongitem
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r521_java8_original_native_source_triple_permission
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke permission)
+      set_tests_properties(r521_java8_original_native_source_triple_permission
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r521_java8_original_native_source_triple_physical
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke physical)
+      set_tests_properties(r521_java8_original_native_source_triple_physical
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r521_java8_original_native_source_triple_unknown
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke unknown)
+      set_tests_properties(r521_java8_original_native_source_triple_unknown
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r521_java8_original_native_source_triple_wrongtick
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke wrongtick)
+      set_tests_properties(r521_java8_original_native_source_triple_wrongtick
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r521_java8_original_native_source_triple_wronggeneration
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke wronggeneration)
+      set_tests_properties(r521_java8_original_native_source_triple_wronggeneration
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r521_java8_original_native_source_triple_missing
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke missing)
+      set_tests_properties(r521_java8_original_native_source_triple_missing
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r521_java8_original_native_source_triple_exception
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke exception)
+      set_tests_properties(r521_java8_original_native_source_triple_exception
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r521_java8_original_native_source_triple_retire
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke retire)
+      set_tests_properties(r521_java8_original_native_source_triple_retire
         PROPERTIES TIMEOUT 30)
       # R520: read genuine original EntityPlayer wn.bS()Z item-use
       # state; no original game mutation or native Sprint activation.
