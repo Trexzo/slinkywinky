@@ -101,6 +101,12 @@ def audit(contents):
             problems.append("GUI button identity "+str(number)+" not unique")
     if gui.count("r556RequestFromMenu(this,")!=3:
         problems.append("exactly three separate native click callbacks required")
+    # Read-only native policy rows cannot be silently removed or painted
+    # without reading both independent OFF snapshots on each frame.
+    if gui.count("r569DormantNativeMenuState(")!=2:
+        problems.append("exactly two native OFF-only policy reads required")
+    if gui.count("lease.admitDormantRows(")!=1:
+        problems.append("one source-coherent dormant JNI fence required")
     if gui.count("void onGuiClosed()")!=1:
         problems.append("GUI retirement callback missing")
     # CMake must register one executable test, not just mention its name.
