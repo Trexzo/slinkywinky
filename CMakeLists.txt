@@ -1997,18 +1997,20 @@ if(SLINKYWINKY_BUILD_ATTACH)
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R611WorldSourceCapacityStressSmoke.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R620NativeSprintSourceLease.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R620NativeSprintSourceLeaseSmoke.java"
-       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R622NativeSprintJniRealOwnerSmoke.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R641FourthNativeSprintProfile.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R642OwnedSprintActions.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R642OwnedSprintActionsSmoke.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R646OptionalFourthNativeMenuSmoke.java"
-       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R653RealNativeSprintGamePortSmoke.java"
+     # R657: R622/R653 depend on SprintObservationProbe and MUST be
+     # compiled with that JNI wrapper, not the earlier pure-Java8 batch.
      # R540: compile the full first-party SprintObservationProbe JNI
     # entrypoint and exercise BOTH genuine C++ modules in ONE Java8 JVM.
     COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
       -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
       -d "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/SprintObservationProbe.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R622NativeSprintJniRealOwnerSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R653RealNativeSprintGamePortSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R540TwoNativeOwnersOneJvmSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R554ThreeNativeOwnersOneJvmSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R561FiveNativeModulesOneJvmSmoke.java"

@@ -67,7 +67,7 @@ class AcceptanceTests(unittest.TestCase):
         # The real R565 staged native DLL is binary. The verifier
         # must parse index 2 (preflight), not index 1 (DLL bytes).
         (self.root/"natives"/"slinkywinky_jni.dll").write_bytes(
-            b"\\x00native binary fixture\\xff")
+            b"\x00native binary fixture\xff")
         native=hashlib.sha256(
             (self.root/"natives"/"slinkywinky_jni.dll").read_bytes()
         ).hexdigest()
