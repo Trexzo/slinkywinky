@@ -1,0 +1,159 @@
+package dev.slinkywinky.forge;
+
+import dev.slinkywinky.R534JumpGuiRequestGate;
+import dev.slinkywinky.R538NoHitGuiRequestGate;
+import dev.slinkywinky.R556ThreeNativeMenuLease;
+import dev.slinkywinky.R536NoHitDelayNative;
+import dev.slinkywinky.SprintObservationProbe;
+import java.io.IOException;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.gui.GuiScreen;
+
+/**
+ * R556-R559: real in-world GuiScreen with three independent JNI-owner rows.
+ * Every button click is an original Minecraft GuiScreen callback. This is
+ * an isolated source trial, NOT original standalone client parity.
+ */
+public final class ForgeR556CombinedNativeMenu extends GuiScreen {
+    private final ForgeR533NaturalJumpTrial movementOwner;
+    private final ForgeR537NoHitDelayTrial hitOwner;
+    private final Minecraft game;
+    private final Object world,player,movement;
+    private final long generation;
+    private final R556ThreeNativeMenuLease lease;
+    private final R534JumpGuiRequestGate jumpGate,slowGate;
+    private final R538NoHitGuiRequestGate hitGate;
+    private GuiButton jumpButton,hitButton,slowButton;
+    private boolean closed;
+
+    ForgeR556CombinedNativeMenu(ForgeR533NaturalJumpTrial movementOwner,
+            ForgeR537NoHitDelayTrial hitOwner,Minecraft game,
+            Object world,Object player,Object movement,long generation) {
+        if(movementOwner==null || hitOwner==null || game==null ||
+           world==null || player==null || movement==null || generation<=0)
+            throw new IllegalArgumentException("R556 native menu source missing");
+        this.movementOwner=movementOwner;this.hitOwner=hitOwner;
+        this.game=game;this.world=world;this.player=player;
+        this.movement=movement;this.generation=generation;
+        lease=new R556ThreeNativeMenuLease(
+            this,game,world,player,movement,generation);
+        jumpGate=new R534JumpGuiRequestGate(
+            this,world,player,movement,generation);
+        slowGate=new R534JumpGuiRequestGate(
+            this,world,player,movement,generation);
+        hitGate=new R538NoHitGuiRequestGate(
+            this,world,player,game,generation);
+    }
+    private void checkScreen() {
+        Minecraft now=Minecraft.getMinecraft();
+        if(closed || lease.closed() || now!=game || mc==null || mc!=now ||
+           !game.isSingleplayer() ||
+           !game.isCallingFromMinecraftThread() ||
+           game.currentScreen!=this || game.theWorld!=world ||
+           game.thePlayer!=player || game.thePlayer==null ||
+           game.thePlayer.movementInput!=movement)
+            throw new IllegalStateException("R556 stale/foreign menu source");
+    }
+    private void updateRows() {
+        checkScreen();
+        SprintObservationProbe.ControlState jump=
+            movementOwner.r556NativeMenuState(
+                this,world,player,movement,generation,
+                SprintObservationProbe.NO_JUMP_DELAY);
+        SprintObservationProbe.ControlState slow=
+            movementOwner.r556NativeMenuState(
+                this,world,player,movement,generation,
+                SprintObservationProbe.NO_SLOW);
+        R536NoHitDelayNative.State hit=
+            hitOwner.r556NativeMenuState(
+                this,world,player,game,generation);
+        if(!lease.admit(this,game.currentScreen,game,world,player,movement,
+                generation,true,game.isSingleplayer(),
+                jump.worldGeneration,slow.worldGeneration,hit.generation,
+                jump.requestedEnabled,jump.activeInWorld,
+                slow.requestedEnabled,slow.activeInWorld,
+                hit.requested,hit.active))
+            throw new IllegalStateException("R556 three-module epoch/state split");
+        jumpButton.displayString="No Jump Delay | "+
+            (jump.requestedEnabled?"ON":"OFF")+
+            (jump.activeInWorld?"  Active":"");
+        hitButton.displayString="No Hit Delay | "+
+            (hit.requested?"ON":"OFF")+
+            (hit.active?"  Active":"");
+        slowButton.displayString="No Slow | "+
+            (slow.requestedEnabled?"ON":"OFF")+
+            (slow.activeInWorld?"  Active":"");
+    }
+    @Override public void initGui() {
+        super.initGui();
+        if(closed)throw new IllegalStateException("R556 retired menu");
+        buttonList.clear();
+        jumpButton=new GuiButton(556,width/2-110,height/2-40,220,23,
+            "No Jump Delay | OFF");
+        hitButton=new GuiButton(557,width/2-110,height/2-8,220,23,
+            "No Hit Delay | OFF");
+        slowButton=new GuiButton(558,width/2-110,height/2+24,220,23,
+            "No Slow | OFF");
+        buttonList.add(jumpButton);
+        buttonList.add(hitButton);
+        buttonList.add(slowButton);
+    }
+    @Override protected void actionPerformed(GuiButton clicked)
+            throws IOException {
+        updateRows();
+        if(!clicked.visible || !clicked.enabled)
+            throw new IllegalStateException("R557 disabled GUI control");
+        try {
+            if(clicked==jumpButton && clicked.id==556) {
+                movementOwner.r556RequestFromMenu(this,jumpGate,
+                    world,player,movement,generation,
+                    SprintObservationProbe.NO_JUMP_DELAY);
+            }else if(clicked==hitButton && clicked.id==557) {
+                hitOwner.r556RequestFromMenu(this,hitGate,
+                    world,player,game,generation);
+            }else if(clicked==slowButton && clicked.id==558) {
+                movementOwner.r556RequestFromMenu(this,slowGate,
+                    world,player,movement,generation,
+                    SprintObservationProbe.NO_SLOW);
+            }else{
+                throw new IllegalStateException("R557 unknown GUI button");
+            }
+            updateRows();
+        }catch(RuntimeException refused) {
+            System.err.println("R557_THREE_NATIVE_MENU_SOURCE_ABORT "+refused);
+            try {movementOwner.r534AbortOnClientThread();}
+            finally {hitOwner.r538AbortOnClientThread();}
+            mc.displayGuiScreen(null);
+        }
+    }
+    @Override public void drawScreen(int mouseX,int mouseY,float partialTicks) {
+        updateRows();
+        drawDefaultBackground();
+        drawCenteredString(fontRendererObj,
+            "SlinkyWinky | isolated three-native control",
+            width/2,height/2-70,0xffffff);
+        drawCenteredString(fontRendererObj,
+            "Original GuiScreen clicks; JNI owner ACK per module",
+            width/2,height/2+58,0xb0b0b0);
+        drawCenteredString(fontRendererObj,
+            "F7 menu | F8 Slow | F9 Hit | F10 Jump | Esc close",
+            width/2,height/2+71,0xb0b0b0);
+        super.drawScreen(mouseX,mouseY,partialTicks);
+    }
+    @Override public void onGuiClosed() {
+        closed=true;
+        if(!lease.closed())lease.close();
+        if(!jumpGate.isClosed())jumpGate.close();
+        if(!slowGate.isClosed())slowGate.close();
+        if(!hitGate.closed())hitGate.close();
+        System.out.println("R559_THREE_NATIVE_COMBINED_GUI_RETIRED "+
+            "jumpClicks="+jumpGate.acknowledgedClicks()+
+            " hitClicks="+hitGate.acknowledgedClicks()+
+            " noSlowClicks="+slowGate.acknowledgedClicks());
+        super.onGuiClosed();
+    }
+    @Override public boolean doesGuiPauseGame() {
+        return false;
+    }
+}

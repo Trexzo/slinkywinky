@@ -1,0 +1,65 @@
+package dev.slinkywinky;
+
+/**
+ * R556 unified source-screen session for three independently controlled
+ * native module states. This is identity/provenance validation only.
+ * JNI owners must still acknowledge each GUI action separately.
+ */
+public final class R556ThreeNativeMenuLease {
+    private final Thread owner=Thread.currentThread();
+    private final Object screen,game,world,player,movement;
+    private final long generation;
+    private boolean closed;
+    private int validated,refused;
+
+    public R556ThreeNativeMenuLease(Object screen,Object game,
+            Object world,Object player,Object movement,long generation) {
+        if(screen==null || game==null || world==null ||
+           player==null || movement==null || generation<=0)
+            throw new IllegalArgumentException("R556 missing three-module source owner");
+        this.screen=screen;this.game=game;this.world=world;
+        this.player=player;this.movement=movement;
+        this.generation=generation;
+    }
+    private void ownerOnly() {
+        if(Thread.currentThread()!=owner)
+            throw new IllegalStateException("R556 foreign GUI source thread");
+    }
+    /**
+     * The Hit native JNI owner may have no source event yet (generation=0);
+     * both movement module owners share one native generation strictly.
+     */
+    public boolean admit(Object actualScreen,Object activeScreen,
+            Object actualGame,Object actualWorld,Object actualPlayer,
+            Object actualMovement,long worldGeneration,
+            boolean clientThread,boolean local,
+            long jumpNativeGeneration,long slowNativeGeneration,
+            long hitNativeGeneration,
+            boolean jumpRequested,boolean jumpActive,
+            boolean slowRequested,boolean slowActive,
+            boolean hitRequested,boolean hitActive) {
+        ownerOnly();
+        if(closed || actualScreen!=screen || activeScreen!=screen ||
+           actualGame!=game || actualWorld!=world ||
+           actualPlayer!=player || actualMovement!=movement ||
+           worldGeneration!=generation || !clientThread || !local ||
+           jumpNativeGeneration!=generation ||
+           slowNativeGeneration!=generation ||
+           (hitNativeGeneration!=0 && hitNativeGeneration!=generation) ||
+           (jumpActive && !jumpRequested) ||
+           (slowActive && !slowRequested) ||
+           (hitActive && !hitRequested)) {
+            ++refused;
+            return false;
+        }
+        ++validated;
+        return true;
+    }
+    public void close() {
+        ownerOnly();closed=true;
+    }
+    public boolean closed(){return closed;}
+    public int validated(){return validated;}
+    public int refused(){return refused;}
+    public long generation(){return generation;}
+}
