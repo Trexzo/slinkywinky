@@ -1992,6 +1992,8 @@ if(SLINKYWINKY_BUILD_ATTACH)
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R569DormantNativeRowsSmoke.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R581TwoSourceReadOnlyLease.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R581TwoSourceReadOnlyLeaseSmoke.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R586WorldSourceTimeline.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R586WorldSourceTimelineSmoke.java"
      # R540: compile the full first-party SprintObservationProbe JNI
     # entrypoint and exercise BOTH genuine C++ modules in ONE Java8 JVM.
     COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
@@ -3221,6 +3223,14 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
           dev.slinkywinky.R581TwoSourceReadOnlyLeaseSmoke)
       set_tests_properties(r581_java8_renderer_player_source_fence_readonly
+        PROPERTIES TIMEOUT 30)
+      # R586: one bounded actual-game world, held-item, movement,
+      # target-ray, jump and potion source sampler; strictly read-only.
+      add_test(NAME r586_java8_bounded_world_module_source_timeline
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R586WorldSourceTimelineSmoke)
+      set_tests_properties(r586_java8_bounded_world_module_source_timeline
         PROPERTIES TIMEOUT 30)
       # R540: actual first-party Java8/JNI and C++ native owner
       # selection, proposals, source generations and independent teardown.

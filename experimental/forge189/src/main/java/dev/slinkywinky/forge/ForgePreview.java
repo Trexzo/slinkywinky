@@ -308,6 +308,11 @@ public final class ForgePreview {
         if(Boolean.getBoolean("slinkywinky.r546ThreeNativeModuleTrial")) {
             new ForgeR581TwoSourceReadOnlyTrial(Minecraft.getMinecraft());
         }
+        // R586: one bounded, read-only original-world input/target
+        // evidence stream in the *same* extra-consented R546 profile.
+        if(Boolean.getBoolean("slinkywinky.r546ThreeNativeModuleTrial")) {
+            new ForgeR586WorldSourceObserver(Minecraft.getMinecraft());
+        }
         // R379: no default No Hurt Cam activation. Only a separate,
         // six-frame local TEMP/dummy-session trial is admitted.
         if (Boolean.getBoolean("slinkywinky.r379NoHurtCamForgeTrial")) {

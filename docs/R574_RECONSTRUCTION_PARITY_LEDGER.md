@@ -54,3 +54,22 @@ cases and Java 8 source-fence smoke. A single optional GitHub Actions
 artifact includes the **66-module parity ledger**, its SHA256 and the
 integrated source notes. That artifact is documentation, not a game
 installer or verified full reconstruction.
+
+## R586–R590: one actual-world read-only input/target evidence stream
+
+The R546 extra-consented isolated Forge session can now capture a
+**bounded 128-tick source timeline**, in addition to its three separately
+authorized gameplay controls. It derives genuine `PlayerTick.END`
+original-client data from the currently owned player and world:
+movement forward/strafe, actual position/on-ground state, held item and
+item-use, original cached `objectMouseOver` block/entity target ray,
+player-health/potion state, and a **read-only** jump cooldown field.
+
+The source is useful for candidate module families (Sprint, Strafe,
+No Slow, No Jump Delay, Aim Assist, Reach, Weapons, Clutch, Anti Debuff)
+but it does not request, enable or execute any of those modules.
+All frames are single-source, thread/world/player/epoch checked and
+finite/bounded. The local read-only sampler retires after 128 admitted
+ticks and emits a compact count/digest receipt, with no usernames or
+world/save contents. The same Java8 class runs negative integration
+tests for stale/forged world owners and malformed source values.

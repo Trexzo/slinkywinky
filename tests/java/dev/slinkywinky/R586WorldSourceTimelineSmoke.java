@@ -11,7 +11,7 @@ public final class R586WorldSourceTimelineSmoke {
             int itemId,int cooldown,int blind) {
         return new R586WorldSourceTimeline.Frame(
             world,player,input,epoch,tick,true,true,true,true,
-            using,itemId!=-1,forward,0.2f,20f,0f,0f,
+            using,itemId!=-1,forward,kind==2?0.4f:0f,20f,0f,0f,
             1.0,65.0,2.0,distance,cooldown,itemId,blind,kind);
     }
     public static void main(String[] args)throws Exception {
