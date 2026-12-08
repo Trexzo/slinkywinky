@@ -28,7 +28,8 @@ class EffectsQuarantineSourceContract(unittest.TestCase):
         self.deny("r694","nativeOwner.observeFourModules(",
                   "nativeOwner.fakeEffects(")
     def test_java_failure_case_is_required(self):
-        self.deny("r693","partialPortalWrite()","omittedPortalWrite()")
+        self.deny("r693","\n        partialPortalWrite();",
+                  "\n        omittedPortalWrite();")
     def test_temporal_stress_must_cover_replay(self):
         self.deny("r695","gate.refused()==ticks*4","gate.refused()==0")
     def test_live_original_event_claim_is_refused(self):
@@ -38,6 +39,20 @@ class EffectsQuarantineSourceContract(unittest.TestCase):
         self.deny("cmake",
                   "add_test(NAME r694_java8_real_cpp_effects_failure_quarantine",
                   "add_test(NAME removed_r694")
+    def test_same_epoch_replay_fence_is_required(self):
+        self.deny("owner","next.tick<=highWaterTick","next.tick<0")
+    def test_different_world_rearm_is_refused(self):
+        self.deny("owner","next.generation!=leasedGeneration",
+                  "next.generation<0")
+    def test_post_write_field_identity_is_required(self):
+        self.deny("owner","port.playerIdentity()!=nextPlayer",
+                  "port.playerIdentity()==nextPlayer")
+    def test_real_native_jni_policy_is_required(self):
+        self.deny("r701","nativeOwner.observeFourModules(",
+                  "nativeOwner.fakeEffects(")
+    def test_cross_module_fault_owner_is_required(self):
+        self.deny("r704","failedEffectsMustNotStrandRenderer()",
+                  "removedFieldFaultScenario()")
     def test_missing_workflow_java_gate_refused(self):
         self.deny("workflow","cmake --build build-r697 --parallel 4",
                   "echo no game tests")

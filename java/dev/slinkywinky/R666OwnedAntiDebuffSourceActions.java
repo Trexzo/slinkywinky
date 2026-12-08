@@ -45,7 +45,7 @@ public final class R666OwnedAntiDebuffSourceActions {
     private final Thread owner=Thread.currentThread();
     private final AntiDebuffFieldActions fields=new AntiDebuffFieldActions();
     private Object world,player,input;
-    private long epoch,lastTick;
+    private long epoch,lastTick,leasedGeneration,highWaterTick;
     private boolean closed;
     private int refused,blindnessWrites,portalWrites,writeFailures;
 
@@ -67,6 +67,16 @@ public final class R666OwnedAntiDebuffSourceActions {
         // leave this owner capable of a second write. No field rollback:
         // the recovered source never restores blindness/portal state.
         try {
+            // R699: release() must retain accepted JNI source history.
+            if(leasedGeneration!=0 && next.generation!=leasedGeneration) {
+                close();
+                ++refused;
+                return new Receipt(false,false,false,epoch,lastTick);
+            }
+            if(next.tick<=highWaterTick) {
+                ++refused;
+                return new Receipt(false,false,false,epoch,lastTick);
+            }
             final Object nextWorld=port.worldIdentity();
             final Object nextPlayer=port.playerIdentity();
             if(nextWorld==null || nextPlayer==null || nextWorld==nextPlayer ||
@@ -85,6 +95,8 @@ public final class R666OwnedAntiDebuffSourceActions {
                 epoch=next.generation;
             }
             lastTick=next.tick;
+            leasedGeneration=next.generation;
+            highWaterTick=next.tick;
             final boolean blind=next.blindnessProposal &&
                 port.blindnessEffectPresent() && port.blindnessDuration()>0;
             final boolean portal=next.nauseaProposal &&
@@ -94,6 +106,11 @@ public final class R666OwnedAntiDebuffSourceActions {
             final AntiDebuffFieldActions.Result result=fields.apply(
                 port,epoch,AntiDebuffFieldActions.SOURCE_EVENT,
                 true,true,blind,portal);
+            // R701: fields cannot be acknowledged after Port identity drift.
+            if(port.worldIdentity()!=nextWorld ||
+               port.playerIdentity()!=nextPlayer)
+                throw new IllegalStateException(
+                    "R701 effects Port identity moved during field write");
             if(!result.admitted ||
                (blind && !result.blindnessDurationCleared) ||
                (portal && !result.portalFieldsCleared))
@@ -112,6 +129,7 @@ public final class R666OwnedAntiDebuffSourceActions {
         ownerOnly();
         // Unlike a keyboard or movement modifier, the original effects
         // implementation does not restore blindness or portal values.
+        // Active lease resets, but replay watermark survives GUI OFF.
         world=player=input=null;epoch=lastTick=0L;
     }
     public void close() {
@@ -127,5 +145,7 @@ public final class R666OwnedAntiDebuffSourceActions {
     public int portalWrites(){ownerOnly();return portalWrites;}
     public int refused(){ownerOnly();return refused;}
     public int writeFailures(){ownerOnly();return writeFailures;}
+    public long lastAcceptedSourceTick(){ownerOnly();return highWaterTick;}
+    public long leasedWorldGeneration(){ownerOnly();return leasedGeneration;}
     public boolean closed(){ownerOnly();return closed;}
 }
