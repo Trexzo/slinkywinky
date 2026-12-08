@@ -92,6 +92,28 @@ public final class RendererWglEvidence {
         return nativeReviewSprintOwnerRequest(
             ownerHandle,candidateId,sourceTick,generation);
     }
+    // R521: separate same-tick Java original-source assertions enter
+    // native C++ ONLY as read-only data, with a second native readback.
+    private static native int nativeStoreOriginalSprintSourceTriple(
+        long handle,long tick,long generation,float forward,
+        float strafe,boolean sprintPressed,boolean usingItem);
+    private static native long[] nativeReadOriginalSprintSourceTriple(
+        long handle,long tick,long generation);
+    static OriginalVanillaSprintSourceHandoff.Transport
+            originalSprintSourceTransport() {
+        return new OriginalVanillaSprintSourceHandoff.Transport() {
+            @Override public int store(long handle,long tick,long generation,
+                    float forward,float strafe,boolean key,boolean item) {
+                return nativeStoreOriginalSprintSourceTriple(
+                    handle,tick,generation,forward,strafe,key,item);
+            }
+            @Override public long[] read(long handle,long tick,long generation) {
+                return nativeReadOriginalSprintSourceTriple(
+                    handle,tick,generation);
+            }
+        };
+    }
+
     static long[] paintOriginalGuiWithNativeOwner(
         long handle,long tick,long generation,
         long context,long dc,int width,int height) {
