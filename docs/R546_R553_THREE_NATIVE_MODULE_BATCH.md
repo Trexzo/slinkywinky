@@ -180,3 +180,21 @@ the bounded read-only renderer, potion and world-input source receipts.
 Its PASS is **not** original commercial-client behavior parity,
 physical-input proof or a 66-module reconstruction. Every actual
 gameplay module still needs an original-runtime independent signoff.
+
+## R612–R629: one source-witness and real native Sprint integration batch
+
+A compact 7-bit per-tick source mask is emitted by the 128-frame
+world-input observer. The R600 auditor independently reconstructs
+all reported counters and their FNV64 checksum, validates exact
+32/64/96/128 prefix windows, and refuses forged or missing retirement
+evidence. The mask is only movement/item-use/target-category/effects
+flags, not raw player position or identity.
+
+A **second genuine C++ JNI Sprint policy** receives actual Minecraft
+`PlayerTick.END` movement, item-use, position and sprint-key-memory
+observations for 128 client frames, on a separate read-only native owner.
+The existing F7 three-action gameplay owner continues to hold Sprint OFF.
+The R620 Java8 fence, R622 first-party JNI smoke, R626 adversarial
+source audit, and R629 consolidated read-only Sprint receipts all run
+from one GitHub CI gate. These are native-policy proposals, never a
+physical-key or original-gameplay parity claim.

@@ -146,6 +146,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s tests -p test_r606_one_pass_isolated_acceptance.py -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: R626 verify real-source native Sprint read-only JNI policy
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests -p test_r626_native_sprint_source.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/audit_r626_native_sprint_source.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Configure injectable architecture
         run: cmake -S . -B build-inject -A x64 -DSLINKYWINKY_BUILD_ATTACH=ON -DSLINKYWINKY_BUILD_JNI=ON
       - name: Build native loader and JVMTI DLL
