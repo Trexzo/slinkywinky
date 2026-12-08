@@ -193,3 +193,12 @@ independently compare **all 128 movement/item-use flags** against the
 separate world-input source mask. A forged, shifted or cross-world
 native Sprint source is no longer accepted merely because its
 summary counters look plausible.
+
+R635 completes the same-event **Sprint-to-world-source join**:
+R600 replays all 128 low-entropy Sprint masks, independently derives
+native-proposal, original key-memory, disagreement, movement and
+item-use counters, recomputes FNV64 and checks each movement/item-use
+bit against the independent Forge world sampler at the **same tick**.
+Retirement must contain identical bounded native evidence. Deliberate
+native-source forgeries, repaired hashes with shifted input, and
+inflated proposal counts are negative tests.

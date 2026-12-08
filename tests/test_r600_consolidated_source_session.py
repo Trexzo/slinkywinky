@@ -9,14 +9,8 @@ from test_r553_three_native_trial_audit import good as triple_good
 
 ARMED="R586_WORLD_INPUT_READONLY_ARMED nativeModuleWrites=0 source=Forge_PlayerTick_END"
 SPRINT_ARMED="R620_SPRINT_NATIVE_READONLY_ARMED nativePolicyRequested=1 gameWrites=0 source=Forge_PlayerTick_END"
-SPRINT_PASS=("R623_REAL_FORGE_SPRINT_NATIVE_READONLY_PASS "+
-    "generation=1 samples=128 nativeProposed=32 sprintKeyMemory=12 "+
-    "proposalsDiffer=24 denied=0 readOnly=1 gameAction=0 "+
-    "originalSprintParity=UNVERIFIED source=Forge_PlayerTick_END")
-SPRINT_RETIRE=("R623_REAL_FORGE_SPRINT_NATIVE_READONLY_RETIRED "+
-    "generation=1 samples=128 nativeProposed=32 sprintKeyMemory=12 "+
-    "proposalsDiffer=24 denied=0 reason=bounded_128_native_sources "+
-    "nativeOwnerClosed=1 gameWrites=0")
+SPRINT_PASS=""
+SPRINT_RETIRE=""
 RENDER="R581_NO_HURT_CAM_FORGE_RENDER_READ_ONLY_PASS renderPairs=8 source=FML_RenderTick_START_END originalHook=UNVERIFIED gameplayWrites=0"
 EFFECTS="R581_ANTI_DEBUFF_PLAYER_FIELDS_READ_ONLY_PASS playerTicks=8 source=FML_PlayerTick_END originalEvent18=UNVERIFIED gameplayWrites=0"
 DIGEST="deaddeadbeef1234"
@@ -24,11 +18,35 @@ def masks(count):
     # Synthetic all-grounded alternating motion fixture (not a game).
     return "".join("44" if i%2==0 else "40"
                    for i in range(1,count+1))
+def sprint_masks(count=128):
+    # Synthetic proposal first 32 ticks, key-memory first 10 plus
+    # ticks 33–34; movement is on even ticks, item-use absent.
+    def one(i):
+        bit=(1 if i<=10 or i in (33,34) else 0)
+        bit|=(2 if i<=32 else 0)
+        bit|=(4 if i%2==0 else 0)
+        return format(bit,"02x")
+    return "".join(one(i) for i in range(1,count+1))
 def mask_hash(mask):
     digest=mod.FNV_OFFSET
     for i in range(0,len(mask),2):
         digest=((digest^int(mask[i:i+2],16))*mod.FNV_PRIME)&mod.MASK64
     return format(digest,"x")
+def sprint_fields():
+    trace=sprint_masks(128)
+    return ("generation=1 samples=128 nativeProposed=32 "+
+            "sprintKeyMemory=12 proposalsDiffer=24 denied=0 "+
+            "motion=64 itemUse=0 sprintMaskTrace="+trace+
+            " sprintMaskHash="+mask_hash(trace))
+def sprint_pass():
+    return ("R623_REAL_FORGE_SPRINT_NATIVE_READONLY_PASS "+
+            sprint_fields()+" readOnly=1 gameAction=0 "+
+            "originalSprintParity=UNVERIFIED "+
+            "source=Forge_PlayerTick_END")
+def sprint_retire():
+    return ("R623_REAL_FORGE_SPRINT_NATIVE_READONLY_RETIRED "+
+            sprint_fields()+" reason=bounded_128_native_sources "+
+            "nativeOwnerClosed=1 gameWrites=0")
 def fields(count):
     trace=masks(count)
     return ("generation=1 frames=%d motion=%d itemUse=0 entityTarget=0 "
@@ -48,7 +66,7 @@ def good():
     pieces.append("R590_SOURCE_WORLD_FAMILY_READONLY_RETIRED "+
                   fields(128)+" reason=bounded_128_source_ticks "+
                   "gameFieldWrites=0 originalNativeModuleParity=UNVERIFIED")
-    pieces.extend((RENDER,EFFECTS,SPRINT_PASS,SPRINT_RETIRE))
+    pieces.extend((RENDER,EFFECTS,sprint_pass(),sprint_retire()))
     return "\n".join(pieces)+"\n"
 
 class ConsolidatedAudit(unittest.TestCase):
@@ -86,8 +104,30 @@ class ConsolidatedAudit(unittest.TestCase):
             "maskTrace="+masks(32)+" maskHash="+mask_hash(masks(32)),
             "maskTrace="+trace+" maskHash="+mask_hash(trace),1)
         self.deny(capture)
+    def test_native_sprint_mask_missing(self):
+        self.deny(good().replace(
+            "sprintMaskTrace="+sprint_masks(128),
+            "sprintMaskTrace=missing",1))
+    def test_native_sprint_mask_hash_forged(self):
+        self.deny(good().replace(
+            "sprintMaskHash="+mask_hash(sprint_masks()),
+            "sprintMaskHash="+("f"*16),1))
+    def test_native_sprint_real_world_input_mismatch(self):
+        original=sprint_masks(128)
+        # Flip the movement bit on one tick; repair native hash and
+        # summary count, which still must fail independent world join.
+        changed="07"+original[2:]
+        transcript=good().replace(
+            "sprintMaskTrace="+original+
+            " sprintMaskHash="+mask_hash(original),
+            "sprintMaskTrace="+changed+
+            " sprintMaskHash="+mask_hash(changed),1)
+        self.deny(transcript)
+    def test_native_sprint_proposal_count_forged(self):
+        self.deny(good().replace(
+            "nativeProposed=32","nativeProposed=33",1))
     def test_native_sprint_jni_source_missing(self):
-        self.deny(good().replace(SPRINT_PASS,""))
+        self.deny(good().replace(sprint_pass(),""))
     def test_native_sprint_source_epoch_mismatch(self):
         self.deny(good().replace(
             "R623_REAL_FORGE_SPRINT_NATIVE_READONLY_PASS generation=1",
@@ -100,7 +140,7 @@ class ConsolidatedAudit(unittest.TestCase):
         self.deny(good().replace("originalSprintParity=UNVERIFIED",
                                  "originalSprintParity=VERIFIED"))
     def test_native_sprint_jni_retirement_missing(self):
-        self.deny(good().replace(SPRINT_RETIRE,""))
+        self.deny(good().replace(sprint_retire(),""))
     def test_native_sprint_jni_source_abort(self):
         self.deny(good()+"R623_SPRINT_NATIVE_READONLY_ABORT world replaced\n")
     def test_native_sprint_native_owner_not_closed(self):

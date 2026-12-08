@@ -67,6 +67,47 @@ def parse_masks(fields,expected_frames):
     counts["denied"]=0
     return raw,counts
 
+def parse_sprint_mask(fields,world_mask,expected_frames):
+    """Independently join per-tick C++ Sprint JNI to original Forge input.
+
+    Bit0: vanilla sprint key memory; bit1: JNI proposed Sprint key;
+    bit2: any Minecraft movement input; bit3: item-use phase.
+    The latter two MUST match the separate world-input frame-by-frame.
+    """
+    raw=fields.get("sprintMaskTrace","")
+    if len(raw)!=2*expected_frames or not re.fullmatch(
+            r"[0-9a-f]{2,256}",raw):
+        raise ValueError("missing/invalid bounded native Sprint maskTrace")
+    values=[int(raw[i:i+2],16) for i in range(0,len(raw),2)]
+    if any(value&~15 for value in values):
+        raise ValueError("unknown real-source JNI Sprint mask flags")
+    digest=FNV_OFFSET
+    for value in values:
+        digest=((digest^value)*FNV_PRIME)&MASK64
+    if fields.get("sprintMaskHash")!=format(digest,"x"):
+        raise ValueError("real Sprint JNI source maskHash mismatch")
+    if len(world_mask)!=len(raw):
+        raise ValueError("world input/Sprint JNI frame counts differ")
+    world=[int(world_mask[i:i+2],16)
+           for i in range(0,len(world_mask),2)]
+    for index,(native,game) in enumerate(zip(values,world),1):
+        if (native&12)!=(game&12):
+            raise ValueError(
+                "real native Sprint source diverged from Forge movement/item "+
+                "at tick "+str(index))
+    counts={
+        "nativeProposed":sum(bool(v&2) for v in values),
+        "sprintKeyMemory":sum(bool(v&1) for v in values),
+        "proposalsDiffer":sum(bool(v&1)!=bool(v&2) for v in values),
+        "motion":sum(bool(v&4) for v in values),
+        "itemUse":sum(bool(v&8) for v in values),
+    }
+    for name,value in counts.items():
+        if int_field(fields,name)!=value:
+            raise ValueError(
+                "Sprint native read-only receipt counter mismatch: "+name)
+    return raw
+
 def int_field(data,key):
     value=data.get(key,"")
     if not re.fullmatch(r"[0-9]+",value):
@@ -209,6 +250,7 @@ def audit(text):
             key=int_field(observed,"sprintKeyMemory")
             differs=int_field(observed,"proposalsDiffer")
             denied=int_field(observed,"denied")
+            sprint_mask=parse_sprint_mask(observed,previous_trace,n)
             if n!=128 or generation!=epoch or denied!=0:
                 errors.append("native Sprint source frames/epoch incorrect")
             if (proposed>n or key>n or
@@ -217,7 +259,9 @@ def audit(text):
                 (proposed+key-differs)%2):
                 errors.append("native Sprint proposal/key-memory comparison impossible")
             for name in ("generation","samples","nativeProposed",
-                         "sprintKeyMemory","proposalsDiffer","denied"):
+                         "sprintKeyMemory","proposalsDiffer","denied",
+                         "motion","itemUse","sprintMaskTrace",
+                         "sprintMaskHash"):
                 if retired.get(name)!=observed.get(name):
                     errors.append("Sprint JNI source retirement state mismatch: "+name)
             if (observed.get("readOnly")!="1" or
