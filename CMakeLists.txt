@@ -2001,6 +2001,8 @@ if(SLINKYWINKY_BUILD_ATTACH)
        "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R641FourthNativeSprintProfile.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R642OwnedSprintActions.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R642OwnedSprintActionsSmoke.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R646OptionalFourthNativeMenuSmoke.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R653RealNativeSprintGamePortSmoke.java"
      # R540: compile the full first-party SprintObservationProbe JNI
     # entrypoint and exercise BOTH genuine C++ modules in ONE Java8 JVM.
     COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
@@ -3270,6 +3272,22 @@ if(SLINKYWINKY_BUILD_ATTACH)
           dev.slinkywinky.R642OwnedSprintActionsSmoke)
       set_tests_properties(r642_java8_fourth_native_sprint_gui_action_gate
         PROPERTIES TIMEOUT 30)
+      # R646: three-native GUI default vs optional Sprint fourth source.
+      add_test(NAME r646_java8_fourth_native_source_gui_lease
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R646OptionalFourthNativeMenuSmoke)
+      set_tests_properties(r646_java8_fourth_native_source_gui_lease
+        PROPERTIES TIMEOUT 30)
+      # R653: real first-party Sprint C++ JNI proposal applies to exactly
+      # one Java8 mock Port, without writing any actual Minecraft state.
+      add_test(NAME r653_java8_real_cpp_sprint_native_game_port
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          "-Djava.library.path=$<TARGET_FILE_DIR:slinkywinky_jni>"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R653RealNativeSprintGamePortSmoke)
+      set_tests_properties(r653_java8_real_cpp_sprint_native_game_port
+        PROPERTIES TIMEOUT 45)
       # R540: actual first-party Java8/JNI and C++ native owner
       # selection, proposals, source generations and independent teardown.
       add_test(NAME r540_java8_two_real_native_owners_same_jvm
