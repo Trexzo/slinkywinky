@@ -144,3 +144,11 @@ hash. The R600 auditor can independently reconstruct every listed
 family counter, its four prefix windows and the retirement hash.
 Passing this consistency check does **not** make a forged transcript
 a real physical-input or original-client witness.
+
+R616 additionally makes the consolidated source auditor independently
+replay those compact **128 per-frame bit masks**. It checks every
+32-frame prefix against earlier windows, reconstructs all target,
+movement, item-use, blindness, cooldown and grounded counters,
+recomputes the FNV64 hash and matches the final retirement receipt.
+Adversarial tests reject forged hashes, missing evidence, counter
+inconsistencies, reordered prefixes and unknown mask categories.

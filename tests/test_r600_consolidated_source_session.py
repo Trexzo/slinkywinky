@@ -11,10 +11,21 @@ ARMED="R586_WORLD_INPUT_READONLY_ARMED nativeModuleWrites=0 source=Forge_PlayerT
 RENDER="R581_NO_HURT_CAM_FORGE_RENDER_READ_ONLY_PASS renderPairs=8 source=FML_RenderTick_START_END originalHook=UNVERIFIED gameplayWrites=0"
 EFFECTS="R581_ANTI_DEBUFF_PLAYER_FIELDS_READ_ONLY_PASS playerTicks=8 source=FML_PlayerTick_END originalEvent18=UNVERIFIED gameplayWrites=0"
 DIGEST="deaddeadbeef1234"
+def masks(count):
+    # Synthetic all-grounded alternating motion fixture (not a game).
+    return "".join("44" if i%2==0 else "40"
+                   for i in range(1,count+1))
+def mask_hash(mask):
+    digest=mod.FNV_OFFSET
+    for i in range(0,len(mask),2):
+        digest=((digest^int(mask[i:i+2],16))*mod.FNV_PRIME)&mod.MASK64
+    return format(digest,"x")
 def fields(count):
+    trace=masks(count)
     return ("generation=1 frames=%d motion=%d itemUse=0 entityTarget=0 "
             "blockTarget=0 blindness=0 jumpCooldown=0 grounded=%d "
-            "denied=0 digest=%s")%(count,count//2,count,DIGEST)
+            "denied=0 digest=%s maskTrace=%s maskHash=%s")%(
+                count,count//2,count,DIGEST,trace,mask_hash(trace))
 
 def good():
     pieces=triple_good().splitlines()
@@ -41,6 +52,30 @@ class ConsolidatedAudit(unittest.TestCase):
         self.assertEqual(result["status"],"PASS",result)
         self.assertEqual(result["world_input_frames_verified"],4)
         self.assertEqual(result["additional_gameplay_modules_reconstructed"],0)
+    def test_missing_mask_witness(self):
+        self.deny(good().replace(" maskTrace="+masks(32)," maskTrace=missing",1))
+    def test_mask_counter_inconsistent(self):
+        self.deny(good().replace("frames=64 motion=32","frames=64 motion=33"))
+    def test_mask_hash_forged(self):
+        self.deny(good().replace(
+            "maskHash="+mask_hash(masks(96)),
+            "maskHash="+("a"*16),1))
+    def test_mask_prefix_replaced_with_same_counts(self):
+        capture=good()
+        old=masks(64)
+        # Flip first two categories while keeping the same count/length,
+        # then repair only that window's hash (prefix should still fail).
+        changed="44"+"40"+old[4:]
+        rewritten=capture.replace(
+            "maskTrace="+old+" maskHash="+mask_hash(old),
+            "maskTrace="+changed+" maskHash="+mask_hash(changed),1)
+        self.deny(rewritten)
+    def test_mask_unknown_target_kind(self):
+        trace="43"+masks(32)[2:]
+        capture=good().replace(
+            "maskTrace="+masks(32)+" maskHash="+mask_hash(masks(32)),
+            "maskTrace="+trace+" maskHash="+mask_hash(trace),1)
+        self.deny(capture)
     def test_missing_world_source(self):
         self.deny(good().replace(ARMED,""))
     def test_missing_source_retire(self):

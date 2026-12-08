@@ -29,6 +29,39 @@ COUNTERS=(
     "motion","itemUse","entityTarget","blockTarget",
     "blindness","jumpCooldown","grounded","denied",
 )
+MASK_FIELDS={
+    "motion":4,"itemUse":8,"blindness":16,
+    "jumpCooldown":32,"grounded":64,
+}
+FNV_OFFSET=0xcbf29ce484222325
+FNV_PRIME=0x100000001b3
+MASK64=(1<<64)-1
+
+def parse_masks(fields,expected_frames):
+    """Independently verify bounded actual source category counts.
+
+    Only low-entropy source categories are retained; a PASS here
+    cannot establish physical input or commercial-client origin.
+    """
+    raw=fields.get("maskTrace","")
+    if len(raw)!=2*expected_frames or not re.fullmatch(
+            r"[0-9a-f]{2,256}",raw):
+        raise ValueError("missing or malformed bounded source maskTrace")
+    values=[int(raw[i:i+2],16) for i in range(0,len(raw),2)]
+    if any((value&128) or (value&3)==3 for value in values):
+        raise ValueError("unknown source family flags or target kind")
+    digest=FNV_OFFSET
+    for value in values:
+        digest=((digest^value)*FNV_PRIME)&MASK64
+    if fields.get("maskHash")!=format(digest,"x"):
+        raise ValueError("bounded source maskHash mismatch")
+    counts={key:sum(1 for value in values if value&bit)
+            for key,bit in MASK_FIELDS.items()}
+    counts["entityTarget"]=sum(1 for value in values if value&3==2)
+    counts["blockTarget"]=sum(1 for value in values if value&3==1)
+    counts["denied"]=0
+    return raw,counts
+
 def int_field(data,key):
     value=data.get(key,"")
     if not re.fullmatch(r"[0-9]+",value):
@@ -71,6 +104,7 @@ def audit(text):
     if len(frames)!=4:
         errors.append("bounded world timeline must have four receipts")
     counts=[]
+    previous_trace=""
     epoch=None
     previous=-1
     for line,fields in frames:
@@ -89,6 +123,12 @@ def audit(text):
             if not re.fullmatch(r"[0-9a-f]{8,16}",fields.get("digest","")):
                 errors.append("missing deterministic bounded source digest")
             counter={key:int_field(fields,key) for key in COUNTERS}
+            trace,recomputed=parse_masks(fields,n)
+            if trace[:len(previous_trace)]!=previous_trace:
+                errors.append("bounded source mask prefix changed between windows")
+            previous_trace=trace
+            if any(counter[key]!=recomputed[key] for key in COUNTERS):
+                errors.append("source family counter disagrees with frame masks")
             if counter["denied"]!=0:
                 errors.append("source sampler accepted prior refused events")
             if any(value>n for value in counter.values()):
@@ -121,6 +161,11 @@ def audit(text):
             if counts and any(int_field(fields,key)!=counts[-1][key]
                               for key in COUNTERS):
                 errors.append("world observer retirement counters drift")
+            trace,recomputed=parse_masks(fields,end)
+            if trace!=previous_trace or any(
+                    int_field(fields,key)!=recomputed[key]
+                    for key in COUNTERS):
+                errors.append("retired source mask does not match final window")
         except ValueError as bad:errors.append(str(bad))
     for name,key,value,minimum in (
         ("render","source","FML_RenderTick_START_END",8),
