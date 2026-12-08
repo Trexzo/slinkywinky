@@ -58,6 +58,10 @@ public final class R611WorldSourceCapacityStressSmoke {
         final String b=fill(second);
         must(a.equals(b),
             "deterministic source counter digest depended on object identity");
+        must(first.compactTrace().length()==256 &&
+             first.compactTrace().equals(second.compactTrace()) &&
+             first.compactHash().equals(second.compactHash()),
+            "R612 bounded per-tick masked source evidence drift");
         final boolean[] foreign={false};
         Thread wrong=new Thread(() -> {
             try {first.summary();}

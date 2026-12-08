@@ -47,6 +47,15 @@ public final class R586WorldSourceTimeline {
         entityTargets,blockTargets,blindnessSamples,jumpCooldownSamples,
         groundedSamples;
     private boolean closed;
+    // R612: 128 read-only frame *flags*, never raw coordinates,
+    // usernames, world object identity, inventory contents or keys.
+    // 2 bytes of lowercase hex per frame: 2 bits target category,
+    // motion bit 2, usingItem bit 3, blindness bit 4, cooldown bit 5,
+    // grounded bit 6. The audit independently recomputes counters.
+    private final StringBuilder compactTrace=new StringBuilder(2*CAPACITY);
+    private long compactHash=0xcbf29ce484222325L;
+    private static final char[] HEX=
+        "0123456789abcdef".toCharArray();
 
     public boolean accept(Frame frame) {
         ownerOnly();
@@ -93,6 +102,15 @@ public final class R586WorldSourceTimeline {
         if(frame.blindnessTicks>0)++blindnessSamples;
         if(frame.jumpCooldown>0)++jumpCooldownSamples;
         if(frame.onGround)++groundedSamples;
+        int mask=frame.targetKind |
+            ((frame.forward!=0f || frame.strafe!=0f)?4:0) |
+            (frame.usingItem?8:0) |
+            (frame.blindnessTicks>0?16:0) |
+            (frame.jumpCooldown>0?32:0) |
+            (frame.onGround?64:0);
+        compactTrace.append(HEX[(mask>>>4)&15]);
+        compactTrace.append(HEX[mask&15]);
+        compactHash=(compactHash^mask)*0x100000001b3L;
         // A non-cryptographic, deterministic counter digest, NOT game
         // attestation. Do not mix usernames/world names/credentials.
         digest=mix(digest,frame.tick);
@@ -135,6 +153,8 @@ public final class R586WorldSourceTimeline {
     public int jumpCooldownSamples(){ownerOnly();return jumpCooldownSamples;}
     public int groundedSamples(){ownerOnly();return groundedSamples;}
     public long generation(){ownerOnly();return epoch;}
+    public String compactTrace(){ownerOnly();return compactTrace.toString();}
+    public String compactHash(){ownerOnly();return Long.toHexString(compactHash);}
     public String summary() {
         ownerOnly();
         return "generation="+epoch+" frames="+frames+
@@ -143,6 +163,8 @@ public final class R586WorldSourceTimeline {
             " blindness="+blindnessSamples+
             " jumpCooldown="+jumpCooldownSamples+
             " grounded="+groundedSamples+" denied="+denials+
-            " digest="+Long.toHexString(digest);
+            " digest="+Long.toHexString(digest)+
+            " maskTrace="+compactTrace.toString()+
+            " maskHash="+Long.toHexString(compactHash);
     }
 }

@@ -131,3 +131,16 @@ and checks a deterministic counter-only digest that does not contain
 world/player object identity, names or login information.
 A passing stress test proves resource admission/teardown behavior,
 not client gameplay parity.
+
+## R612–R615: independently auditable masked source events
+
+The 128-frame source collector now records a compact **two-character
+hex mask per admitted frame**, containing only target *category*,
+nonzero movement, item-use, blindness, positive cooldown and on-ground
+flags. It never includes coordinates, item IDs, player names, user
+identities or full key state. Every 32-frame snapshot and retirement
+receipt contains the bounded mask sequence and a deterministic FNV64
+hash. The R600 auditor can independently reconstruct every listed
+family counter, its four prefix windows and the retirement hash.
+Passing this consistency check does **not** make a forged transcript
+a real physical-input or original-client witness.
