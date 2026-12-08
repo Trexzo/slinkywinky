@@ -192,19 +192,28 @@ public final class OriginalMouseLoadedPollingPreflight implements Opcodes {
         final String jarAxu=sourceAxu==null?"":sha256(sourceAxu);
         require(AVE_HASH.equals(jarAve) && AXU_HASH.equals(jarAxu),
                 "loaded-source JAR is not exact pinned Mojang input");
-        // R528: the passive two-class retransformation transaction has
-        // independently executable removal/duplicate/foreign-input tests.
+        // R529: snapshot the EXACT already-admitted JVM class identities
+        // before, after capture/confirmed removal and after validation.
+        final OriginalMouseAdmissionSessionFence.Session session=
+            OriginalMouseAdmissionSessionFence.begin(
+                instrumentation,game,gui);
+        // R528: finite read-only two-class passive transaction.
         final byte[][] execution=OriginalMousePassiveCapture.capture(
             instrumentation,game,gui);
+        session.afterCapture(instrumentation);
         RendererLivePreflight.checkPinnedRuntimeInput(game,execution[0]);
         RendererLivePreflight.checkPinnedRuntimeGuiScreen(gui,execution[1]);
         validatePair(sourceAve,execution[0],sourceAxu,execution[1],
                      AVE_HASH,AXU_HASH);
+        session.afterValidation(instrumentation);
+        require(session.verifiedReadOnly(),
+                "original owner JVM admission session not completed");
         System.out.println(
             "R527_LOADED_ORIGINAL_189_MOUSE_POLL_CHAIN_PASS "+
             "owner=ave.s()V poll=Mouse.next()Z handler=axu.k()V "+
             "loader=exact originalCodeShape=equivalent classes=2 "+
-            "observerRemoved=1 physicalInput=unverified gameActions=0");
+            "observerRemoved=1 sessionFence=verified "+
+            "physicalInput=unverified gameActions=0");
         System.out.flush();
     }
     private OriginalMouseLoadedPollingPreflight(){}
