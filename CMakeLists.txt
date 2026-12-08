@@ -1968,6 +1968,11 @@ if(SLINKYWINKY_BUILD_ATTACH)
       -d "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R537ClickCooldownLease.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R537ClickCooldownLeaseSmoke.java"
+    # R538: source GuiScreen JNI state request/ACK identity fence.
+    COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
+      -d "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+      "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R538NoHitGuiRequestGate.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R538NoHitGuiRequestGateSmoke.java"
     # R532: compile pure original-target policy tests against the EXACT
     # production AttachMain, not a copied policy or mocked launcher.
     COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
@@ -3151,6 +3156,14 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
           dev.slinkywinky.instrument.R503OriginalGuiDefinitionSmoke)
       set_tests_properties(r503_java8_original_gui_loader_definition
+        PROPERTIES TIMEOUT 30)
+      # R538: genuine vanilla GuiScreen No Hit Delay button ->
+      # same native JNI module owner ACK, with stale/foreign refusal.
+      add_test(NAME r538_java8_real_no_hit_gui_native_ack
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R538NoHitGuiRequestGateSmoke)
+      set_tests_properties(r538_java8_real_no_hit_gui_native_ack
         PROPERTIES TIMEOUT 30)
       # R537: a real Forge mouse callback may authorize exactly one
       # JVM cooldown zero write after native source policy ACK.

@@ -24,6 +24,8 @@ import org.lwjgl.input.Mouse;
  */
 public final class ForgeR537NoHitDelayTrial {
     private static final String PROPERTY="slinkywinky.r537NoHitDelayTrial";
+    private static final boolean R538_NATIVE_GUI=
+        Boolean.getBoolean("slinkywinky.r538NoHitDelayGui");
     private static final String CONSENT="SLINKYWINKY_R537_LOCAL_ACTIONS";
 
     private final Minecraft mc;
@@ -88,6 +90,60 @@ public final class ForgeR537NoHitDelayTrial {
             " exactClears="+exactClears+
             " denied="+deniedClicks);
     }
+    /** R538 genuine original GuiScreen selected this existing JNI owner. */
+    R536NoHitDelayNative.State r538NativeGuiState(
+            Object sourceWorld,Object sourcePlayer,Object sourceGame,
+            long sourceGeneration) {
+        checkOwner();
+        if(!R538_NATIVE_GUI || nativeOwner==null || world==null ||
+           sourceWorld!=world || sourcePlayer!=player ||
+           sourceGame!=mc || sourceGeneration!=generation ||
+           mc.currentScreen==null || mc.theWorld!=world ||
+           mc.thePlayer!=player || !mc.isSingleplayer())
+            throw new IllegalStateException(
+                "R538 stale native No Hit Delay GUI world owner");
+        return nativeOwner.state();
+    }
+
+    void r538RequestFromGui(ForgeR538NoHitDelayScreen screen,
+            dev.slinkywinky.R538NoHitGuiRequestGate gate,
+            Object sourceWorld,Object sourcePlayer,Object sourceGame,
+            long sourceGeneration) {
+        checkOwner();
+        if(!R538_NATIVE_GUI || screen==null || gate==null ||
+           mc.currentScreen!=screen)
+            throw new IllegalStateException(
+                "R538 unowned or disabled native GUI request");
+        final R536NoHitDelayNative.State before=
+            r538NativeGuiState(sourceWorld,sourcePlayer,sourceGame,
+                sourceGeneration);
+        if(!gate.begin(screen,mc.currentScreen,world,player,mc,
+                generation,mc.isCallingFromMinecraftThread(),
+                mc.isSingleplayer(),before.requested,before.active,
+                before.generation))
+            throw new IllegalStateException(
+                "R538 original GuiScreen event untrusted");
+        final R536NoHitDelayNative.State after=
+            nativeOwner.request(!before.requested);
+        if(!gate.acknowledge(after.requested,after.active,
+                             after.generation))
+            throw new IllegalStateException(
+                "R538 first-party native No Hit Delay GUI ACK missing");
+        System.out.println(
+            "R538_REAL_MINECRAFT_GUISCREEN_NO_HIT_NATIVE_ACK "+
+            "generation="+generation+
+            " nativeGeneration="+after.generation+
+            " requested="+(after.requested?1:0)+
+            " active="+(after.active?1:0)+
+            " clicks="+gate.acknowledgedClicks()+
+            " source=vanilla_gui_actionPerformed");
+    }
+
+    void r538AbortOnClientThread() {
+        checkOwner();
+        retire();
+    }
+
     private void openOwner() {
         checkOwner();
         if(nativeOwner!=null)return;
@@ -129,6 +185,15 @@ public final class ForgeR537NoHitDelayTrial {
             if(mc.currentScreen!=null)return;
             openOwner();
             if(toggle.isPressed()) {
+                if(R538_NATIVE_GUI) {
+                    mc.displayGuiScreen(new ForgeR538NoHitDelayScreen(
+                        this,world,player,mc,generation));
+                    System.out.println(
+                        "R538_REAL_MINECRAFT_NO_HIT_GUI_OPENED "+
+                        "generation="+generation+
+                        " nativeGeneration="+nativeOwner.state().generation);
+                    return;
+                }
                 R536NoHitDelayNative.State before=nativeOwner.state();
                 R536NoHitDelayNative.State after=nativeOwner.request(
                     !before.requested);

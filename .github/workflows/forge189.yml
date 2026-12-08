@@ -12,6 +12,8 @@ on:
       - 'java/dev/slinkywinky/R537ClickCooldownLease.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR537ClickCooldownPort.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR537NoHitDelayTrial.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR538NoHitDelayScreen.java'
+      - 'java/dev/slinkywinky/R538NoHitGuiRequestGate.java'
       - 'java/dev/slinkywinky/R533NaturalJumpLease.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeChestEspDebugRenderer.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeEntityEspDebugRenderer.java'
@@ -77,6 +79,8 @@ on:
       - 'java/dev/slinkywinky/R537ClickCooldownLease.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR537ClickCooldownPort.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR537NoHitDelayTrial.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR538NoHitDelayScreen.java'
+      - 'java/dev/slinkywinky/R538NoHitGuiRequestGate.java'
       - 'java/dev/slinkywinky/R533NaturalJumpLease.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeChestEspDebugRenderer.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeEntityEspDebugRenderer.java'
@@ -203,6 +207,8 @@ jobs:
             dev/slinkywinky/R537ClickCooldownLease.class \
             dev/slinkywinky/forge/ForgeR537ClickCooldownPort.class \
             dev/slinkywinky/forge/ForgeR537NoHitDelayTrial.class \
+            dev/slinkywinky/forge/ForgeR538NoHitDelayScreen.class \
+            dev/slinkywinky/R538NoHitGuiRequestGate.class \
             dev/slinkywinky/R533NaturalJumpLease.class \
             dev/slinkywinky/forge/ForgeChestEspDebugRenderer.class \
             dev/slinkywinky/forge/ForgeEntityEspDebugRenderer.class \

@@ -268,8 +268,16 @@ public final class ForgePreview {
         if(Boolean.getBoolean("slinkywinky.r533NaturalJumpTrial")) {
             new ForgeR533NaturalJumpTrial(Minecraft.getMinecraft());
         }
-        // R537: second isolated native module -> real game-field action,
+        // R537/R538: second isolated native module and real GUI;
         // never active in the standard read-only preview.
+        if(Boolean.getBoolean("slinkywinky.r538NoHitDelayGui") &&
+           !Boolean.getBoolean("slinkywinky.r537NoHitDelayTrial"))
+            throw new IllegalStateException(
+                "R538 No Hit Delay GUI requires the R537 local source owner");
+        if(Boolean.getBoolean("slinkywinky.r534NaturalJumpGui") &&
+           !Boolean.getBoolean("slinkywinky.r533NaturalJumpTrial"))
+            throw new IllegalStateException(
+                "R534 Jump GUI requires the R533 local source owner");
         if(Boolean.getBoolean("slinkywinky.r537NoHitDelayTrial")) {
             new ForgeR537NoHitDelayTrial(Minecraft.getMinecraft());
         }
