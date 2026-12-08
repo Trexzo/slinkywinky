@@ -1034,6 +1034,10 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
             OriginalVanillaGuiWglFrameEvidence.InputLeasePainter;
         sprintOwnerRequestReview=painter instanceof
             OriginalVanillaGuiWglFrameEvidence.OwnerRequestReviewPainter;
+        // Test-only source transport supplied by a synthetic painter,
+        // never by the production JVM or its JNI owner.
+        sprintSourceJoinReadOnly=painter instanceof
+            OriginalVanillaGuiWglFrameEvidence.SourceMatchedRequestReviewPainter;
     }
     static int fixtureNativeTripleSamples(){return sourceTripleAccepted;}
     static int fixtureNativeTripleRefusals(){return sourceTripleRefusals;}

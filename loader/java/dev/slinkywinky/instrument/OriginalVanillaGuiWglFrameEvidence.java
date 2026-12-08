@@ -54,18 +54,35 @@ final class OriginalVanillaGuiWglFrameEvidence {
     // R523 is a distinct 18-long native denial protocol. R517's
     // existing 11-long read-only denial MUST NOT satisfy this schema.
     interface SourceMatchedRequestReviewPainter
-            extends OwnerRequestReviewPainter { }
+            extends OwnerRequestReviewPainter {
+        // Original owner-only R521 source receipt. Fixture implementers
+        // supply synthetic values explicitly; they cannot claim gameplay.
+        long[] currentSourceTriple();
+    }
+
+    static boolean r524SourceSnapshotValid(
+            long[] sample,long tick,long generation) {
+        if(sample==null || sample.length!=6 ||
+           tick<=0 || generation<=0 ||
+           sample[0]!=tick || sample[1]!=generation ||
+           sample[2]<0 || sample[2]>0xffffffffL ||
+           sample[3]<0 || sample[3]>0xffffffffL ||
+           (sample[4]!=0 && sample[4]!=1) ||
+           (sample[5]!=0 && sample[5]!=1))
+            return false;
+        final float forward=Float.intBitsToFloat((int)sample[2]);
+        final float strafe=Float.intBitsToFloat((int)sample[3]);
+        return !Float.isNaN(forward) && !Float.isInfinite(forward) &&
+               !Float.isNaN(strafe) && !Float.isInfinite(strafe) &&
+               forward>=-1.0f && forward<=1.0f &&
+               strafe>=-1.0f && strafe<=1.0f;
+    }
 
     static boolean r523SourceDenialValid(
             long[] expected,long[] denied,
             long candidateId,long tick,long generation) {
-        return expected!=null && expected.length==6 &&
-            candidateId>0 && tick>0 && generation>0 &&
-            expected[0]==tick && expected[1]==generation &&
-            expected[2]>=0 && expected[2]<=0xffffffffL &&
-            expected[3]>=0 && expected[3]<=0xffffffffL &&
-            (expected[4]==0 || expected[4]==1) &&
-            (expected[5]==0 || expected[5]==1) &&
+        return candidateId>0 &&
+            r524SourceSnapshotValid(expected,tick,generation) &&
             denied!=null && denied.length==18 &&
             denied[0]==1 && denied[1]>0 &&
             denied[2]==candidateId && denied[3]==tick &&
@@ -342,6 +359,10 @@ final class OriginalVanillaGuiWglFrameEvidence {
             }
             @Override public long[] currentNativeOwner() {
                 return original.currentNativeOwner();
+            }
+            @Override public long[] currentSourceTriple() {
+                return OriginalVanillaGuiMountedTrial
+                    .r523NativeSourceTripleReceipt();
             }
             @Override public long[] paintInputLease(
                     long seq,long gl,long dc,int w,int h) {
@@ -748,13 +769,28 @@ final class OriginalVanillaGuiWglFrameEvidence {
                 // Only the independently published native owner can
                 // deny the proposed enable request. A Java preview
                 // cannot forge a module ACK or call the controller.
+                final SourceMatchedRequestReviewPainter matched=
+                    s.painter instanceof SourceMatchedRequestReviewPainter?
+                    (SourceMatchedRequestReviewPainter)s.painter:null;
+                // R524: refuse missing/stale/invalid original source
+                // BEFORE invoking the native denial reviewer.
+                final long[] currentSource=matched==null?null:
+                    matched.currentSourceTriple();
+                final long[] before=currentSource==null?null:
+                    currentSource.clone();
+                if(matched!=null &&
+                   !r524SourceSnapshotValid(
+                       before,current[0],current[1]))
+                    return null;
                 final long[] denied=((OwnerRequestReviewPainter)s.painter)
                     .reviewOriginalRequest(
                         candidate.id,current[0],current[1]);
-                if(s.painter instanceof SourceMatchedRequestReviewPainter) {
-                    final long[] expected=OriginalVanillaGuiMountedTrial
-                        .r523NativeSourceTripleReceipt();
-                    if(!r523SourceDenialValid(expected,denied,
+                if(matched!=null) {
+                    // A concurrent/source-world change cannot be used to
+                    // validate a denial for the earlier painted GUI frame.
+                    final long[] after=matched.currentSourceTriple();
+                    if(!java.util.Arrays.equals(before,after) ||
+                       !r523SourceDenialValid(before,denied,
                             candidate.id,current[0],current[1]))
                         return null;
                     return denied.clone();

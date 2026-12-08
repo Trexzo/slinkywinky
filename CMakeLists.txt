@@ -2095,6 +2095,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R520OriginalItemUseSourceSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R521OriginalSprintNativeTripleSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R523OriginalSprintSourceJoinSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R524OriginalGuiSprintInputIntentSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R470OriginalNoHurtCamRenderTransactionSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R474OriginalRendererWeaveSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R476OriginalRenderCanarySmoke.java"
@@ -2313,6 +2314,143 @@ if(SLINKYWINKY_BUILD_ATTACH)
           dev.slinkywinky.attach.R494VanillaGuiInputEdgeAudit)
       set_tests_properties(r494_java8_gui_dispatch_source_negative_controls
         PROPERTIES TIMEOUT 30)
+      # R524: original GUI source-shaped R523 denial path. No JNI or
+      # physical input; 27 independent original GUI paint/click cases.
+      add_test(NAME r524_java8_original_gui_source_join_ok
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke)
+      set_tests_properties(r524_java8_original_gui_source_join_ok PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_forged
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke forged)
+      set_tests_properties(r524_java8_original_gui_source_join_forged PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_replay
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke replay)
+      set_tests_properties(r524_java8_original_gui_source_join_replay PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_generation
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke generation)
+      set_tests_properties(r524_java8_original_gui_source_join_generation PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_outside
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke outside)
+      set_tests_properties(r524_java8_original_gui_source_join_outside PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_selected
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke selected)
+      set_tests_properties(r524_java8_original_gui_source_join_selected PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_context
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke context)
+      set_tests_properties(r524_java8_original_gui_source_join_context PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_legacy
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke legacy)
+      set_tests_properties(r524_java8_original_gui_source_join_legacy PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_ownerack
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke ownerack)
+      set_tests_properties(r524_java8_original_gui_source_join_ownerack PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_ownerdispatch
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke ownerdispatch)
+      set_tests_properties(r524_java8_original_gui_source_join_ownerdispatch PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_owneractive
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke owneractive)
+      set_tests_properties(r524_java8_original_gui_source_join_owneractive PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_ownerworld
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke ownerworld)
+      set_tests_properties(r524_java8_original_gui_source_join_ownerworld PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_wrongid
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke wrongid)
+      set_tests_properties(r524_java8_original_gui_source_join_wrongid PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_badbits
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke badbits)
+      set_tests_properties(r524_java8_original_gui_source_join_badbits PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_badkey
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke badkey)
+      set_tests_properties(r524_java8_original_gui_source_join_badkey PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_baditem
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke baditem)
+      set_tests_properties(r524_java8_original_gui_source_join_baditem PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_physical
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke physical)
+      set_tests_properties(r524_java8_original_gui_source_join_physical PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_permission
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke permission)
+      set_tests_properties(r524_java8_original_gui_source_join_permission PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_nosource
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke nosource)
+      set_tests_properties(r524_java8_original_gui_source_join_nosource PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_nodenial
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke nodenial)
+      set_tests_properties(r524_java8_original_gui_source_join_nodenial PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_missing
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke missing)
+      set_tests_properties(r524_java8_original_gui_source_join_missing PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_stale
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke stale)
+      set_tests_properties(r524_java8_original_gui_source_join_stale PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_sourceworld
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke sourceworld)
+      set_tests_properties(r524_java8_original_gui_source_join_sourceworld PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_nan
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke nan)
+      set_tests_properties(r524_java8_original_gui_source_join_nan PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_range
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke range)
+      set_tests_properties(r524_java8_original_gui_source_join_range PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_sourceboolean
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke sourceboolean)
+      set_tests_properties(r524_java8_original_gui_source_join_sourceboolean PROPERTIES TIMEOUT 30)
+      add_test(NAME r524_java8_original_gui_source_join_flip
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke flip)
+      set_tests_properties(r524_java8_original_gui_source_join_flip PROPERTIES TIMEOUT 30)
       # R523 Java8 refusal receipt validation. No real game launch.
       add_test(NAME r523_java8_original_sprint_source_join_denied
         COMMAND "${Java_JAVA_EXECUTABLE}"
