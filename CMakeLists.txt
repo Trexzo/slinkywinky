@@ -1998,6 +1998,9 @@ if(SLINKYWINKY_BUILD_ATTACH)
        "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R620NativeSprintSourceLease.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R620NativeSprintSourceLeaseSmoke.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R622NativeSprintJniRealOwnerSmoke.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R641FourthNativeSprintProfile.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R642OwnedSprintActions.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R642OwnedSprintActionsSmoke.java"
      # R540: compile the full first-party SprintObservationProbe JNI
     # entrypoint and exercise BOTH genuine C++ modules in ONE Java8 JVM.
     COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
@@ -3259,6 +3262,14 @@ if(SLINKYWINKY_BUILD_ATTACH)
           dev.slinkywinky.R622NativeSprintJniRealOwnerSmoke)
       set_tests_properties(r622_java8_real_cpp_sprint_readonly_jni_policy
         PROPERTIES TIMEOUT 45)
+      # R641-R650: fourth native Sprint local field-action admission
+      # remains explicitly OFF in the ordinary three-module profile.
+      add_test(NAME r642_java8_fourth_native_sprint_gui_action_gate
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R642OwnedSprintActionsSmoke)
+      set_tests_properties(r642_java8_fourth_native_sprint_gui_action_gate
+        PROPERTIES TIMEOUT 30)
       # R540: actual first-party Java8/JNI and C++ native owner
       # selection, proposals, source generations and independent teardown.
       add_test(NAME r540_java8_two_real_native_owners_same_jvm

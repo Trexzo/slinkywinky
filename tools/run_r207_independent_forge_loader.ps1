@@ -34,7 +34,8 @@ param(
  [switch]$R539TwoNativeModuleTrial,
  [string]$R539ExpectedJarSha256,
  [switch]$R546TripleNativeModuleTrial,
- [string]$R546ExpectedJarSha256
+ [string]$R546ExpectedJarSha256,
+ [switch]$R641FourthNativeSprintTrial
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
@@ -64,6 +65,15 @@ if($R546TripleNativeModuleTrial) {
   }
 }elseif($R546ExpectedJarSha256) {
   throw 'R550 triple digest cannot override unrelated test mode'
+}
+# R650: the fourth game field action is never part of ordinary R546.
+# It must be an explicit, additional consent on the same fresh TEMP
+# three-native local world; no other mode or child process inherits it.
+if($R641FourthNativeSprintTrial) {
+  if(-not $R546TripleNativeModuleTrial -or
+     $env:SLINKYWINKY_R641_FOURTH_NATIVE_SPRINT_ACTION -ne '1') {
+    throw 'R650 fourth native Sprint requires extra consent and R546 profile'
+  }
 }
 # R541: R539 is a NEW isolated dual-module profile, not a bypass for
 # older pinned single-feature modes. Source JAR SHA is supplied
@@ -445,6 +455,9 @@ if($R546TripleNativeModuleTrial){
     '-Dslinkywinky.r534NaturalJumpGui=true',
     '-Dslinkywinky.r537NoHitDelayTrial=true',
     '-Dslinkywinky.r538NoHitDelayGui=true')+$argsList
+  if($R641FourthNativeSprintTrial) {
+    $argsList=@('-Dslinkywinky.r641FourthNativeSprintTrial=true')+$argsList
+  }
 }elseif($R539TwoNativeModuleTrial){
   # Both native owners run ONLY in the exact isolated R539 profile.
   # The only action targets are the existing jumpTicks and
@@ -550,6 +563,7 @@ $evidence=Join-Path $isolation 'R207_INDEPENDENT_FORGE_PREFLIGHT.txt'
  "REOBF_SHA256=$expectedJar"
  "R539_TWO_NATIVE_MODULE_LOCAL_PROFILE=$([bool]$R539TwoNativeModuleTrial)"
  "R546_THREE_NATIVE_MODULE_LOCAL_PROFILE=$([bool]$R546TripleNativeModuleTrial)"
+ "R641_FOURTH_NATIVE_SPRINT_PROFILE=$([bool]$R641FourthNativeSprintTrial)"
  "R546_EXPECTED_SOURCE_JAR_SHA256=$([string]$R546ExpectedJarSha256)"
  "R546_EXPLICIT_POST_SLOW_AGENT=$([bool]$R546TripleNativeModuleTrial)"
  "R539_EXPECTED_SOURCE_JAR_SHA256=$([string]$R539ExpectedJarSha256)"
@@ -592,6 +606,9 @@ Write-Output "R207_STAGED_MOD=$staged"
 if($R546TripleNativeModuleTrial) {
   Write-Output "R550_THREE_NATIVE_MODULE_PREFLIGHT_PASS username=$offlineUsername profile=$isolation"
   Write-Output 'R550_NATIVE_CONTROLS=F8_NoSlow,F9_NoHitDelay,F10_NoJumpDelay'
+  if($R641FourthNativeSprintTrial) {
+    Write-Output 'R650_FOURTH_NATIVE_SPRINT_PREFLIGHT_PASS source=F7_GUI distinctConsent=1'
+  }
   Write-Output 'R550_INPUT_PROVENANCE=local_inworld_acceptance_required'
 }elseif($R539TwoNativeModuleTrial) {
   Write-Output "R541_TWO_NATIVE_MODULE_PREFLIGHT_PASS username=$offlineUsername profile=$isolation"

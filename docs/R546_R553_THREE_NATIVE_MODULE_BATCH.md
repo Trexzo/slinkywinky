@@ -198,3 +198,26 @@ The R620 Java8 fence, R622 first-party JNI smoke, R626 adversarial
 source audit, and R629 consolidated read-only Sprint receipts all run
 from one GitHub CI gate. These are native-policy proposals, never a
 physical-key or original-gameplay parity claim.
+
+## R641–R650: isolated optional fourth source/action Sprint trial
+
+The normal R546 trial **still starts three controllable modules and
+two dormant native states**. An entirely separate `-R641FourthNativeSprintTrial`
+launch switch additionally requires the environment consent
+`SLINKYWINKY_R641_FOURTH_NATIVE_SPRINT_ACTION=1`, existing R539
+and R546 consents, the exact SHA-reviewed Forge JAR and a fresh
+dummy-account TEMP local singleplayer world. Without all those
+conditions Sprint stays OFF in the gameplay-control owner.
+
+Under that extra consent alone, F7 shows a fourth **Sprint** native
+button. A genuine `GuiScreen.actionPerformed` mouse click is checked
+by the same world/player/input owner lease, then sent to the real
+first-party JNI module manager. Native requested/active readback
+is mandatory. Only when real C++ Sprint produces a movement-phase
+`proposeSetSprinting` decision will the Java8 guarded Minecraft
+port call `setSprinting(true)`; it never forges a Sprint key,
+movement vector, speed setting or packet. On disable it stops writing
+rather than overwriting a possible vanilla/user-owned sprint state.
+The original native injection/parity and complete 66 modules remain
+**UNVERIFIED**. This mode is experimental and must not be used on a
+production server.
