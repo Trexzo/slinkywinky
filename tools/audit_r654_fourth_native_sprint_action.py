@@ -140,7 +140,7 @@ def audit(contents):
  if gui.count("new GuiButton(559,")!=1 or (
      gui.count("buttonList.add(sprintButton)")!=1):
   errors.append("fourth native button not exactly conditional")
- if gui.count("if(r641Fourth) {")!=2:
+ if gui.count("if(r641Fourth) {")!=3:
   errors.append("fourth native GUI lost one of its independent opt-in gates")
  if contents.get("lease","").count("antiRequested || antiActive")!=2:
   errors.append("Anti Debuff must remain hard OFF in both GUI modes")

@@ -12,6 +12,7 @@ WRAPPER="java/dev/slinkywinky/SprintObservationProbe.java"
 DEPENDENT=(
     "tests/java/dev/slinkywinky/R622NativeSprintJniRealOwnerSmoke.java",
     "tests/java/dev/slinkywinky/R653RealNativeSprintGamePortSmoke.java",
+    "tests/java/dev/slinkywinky/R677RealNativeAntiDebuffPortSmoke.java",
     "tests/java/dev/slinkywinky/R540TwoNativeOwnersOneJvmSmoke.java",
     "tests/java/dev/slinkywinky/R554ThreeNativeOwnersOneJvmSmoke.java",
     "tests/java/dev/slinkywinky/R561FiveNativeModulesOneJvmSmoke.java",
@@ -24,6 +25,10 @@ EARLY=(
     "java/dev/slinkywinky/R642OwnedSprintActions.java",
     "tests/java/dev/slinkywinky/R642OwnedSprintActionsSmoke.java",
     "tests/java/dev/slinkywinky/R646OptionalFourthNativeMenuSmoke.java",
+    "java/dev/slinkywinky/R665FifthNativeAntiDebuffProfile.java",
+    "java/dev/slinkywinky/R666OwnedAntiDebuffSourceActions.java",
+    "tests/java/dev/slinkywinky/R666OwnedAntiDebuffSourceActionsSmoke.java",
+    "tests/java/dev/slinkywinky/R674FifthNativeEffectsMenuLeaseSmoke.java",
 )
 def audit(source):
     errors=[]
@@ -59,6 +64,9 @@ def audit(source):
       "r642_java8_fourth_native_sprint_gui_action_gate",
       "r646_java8_fourth_native_source_gui_lease",
       "r653_java8_real_cpp_sprint_native_game_port",
+      "r666_java8_fifth_native_effects_field_owner",
+      "r674_java8_fifth_native_effects_gui_lease",
+      "r677_java8_real_cpp_native_effects_to_field_port",
     ):
         if source.count("add_test(NAME "+name)!=1:
             errors.append("missing/duplicated actual native/JVM regression test: "+name)
