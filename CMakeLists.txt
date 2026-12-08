@@ -2086,6 +2086,8 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R527OriginalMouseLoadedPollingSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R528OriginalMousePassiveCaptureSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R529OriginalMouseSessionFenceSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R530ActualJvmPremainAgent.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R530ActualJvmPassiveTrial.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R503OriginalGuiDefinitionSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R504OriginalGuiMountedTrialSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R505OriginalGuiEscapeOwnerSmoke.java"
@@ -2203,6 +2205,13 @@ if(SLINKYWINKY_BUILD_ATTACH)
     COMMAND "${Java_JAR_EXECUTABLE}" cfm
       "$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_r251_test_agent.jar"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/r251-lease-attach-agent.mf"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/r530-real-jvm-passive-agent.mf"
+      -C "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes" .
+    # R530: test-only -javaagent JAR for a real disposable Java8 JVM.
+    # This never becomes a production agent/release artifact.
+    COMMAND "${Java_JAR_EXECUTABLE}" cfm
+      "$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_r530_test_agent.jar"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/r530-real-jvm-passive-agent.mf"
       -C "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes" .
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:slinkywinky_agent>"
       "$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_agent.dll"
@@ -3111,6 +3120,16 @@ if(SLINKYWINKY_BUILD_ATTACH)
           dev.slinkywinky.instrument.R503OriginalGuiDefinitionSmoke)
       set_tests_properties(r503_java8_original_gui_loader_definition
         PROPERTIES TIMEOUT 30)
+      # R530: genuine Java8 VM Instrumentation, disposable -javaagent.
+      # Same production R528 passive capture + R529 admission fence.
+      add_test(NAME r530_java8_actual_vm_passive_capture
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          "-javaagent:$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_r530_test_agent.jar=R530_DISPOSABLE_PASSIVE_ONLY"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R530ActualJvmPassiveTrial)
+      set_tests_properties(r530_java8_actual_vm_passive_capture
+        PROPERTIES TIMEOUT 40
+          ENVIRONMENT "SLINKYWINKY_R530_DISPOSABLE_FIXTURE=1")
       # R529: complete passive owner identity checks before capture, after
       # confirmed observer removal, and after bytecode shape validation.
       add_test(NAME r529_java8_original_mouse_session_fence
