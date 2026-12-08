@@ -1995,6 +1995,9 @@ if(SLINKYWINKY_BUILD_ATTACH)
        "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R586WorldSourceTimeline.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R586WorldSourceTimelineSmoke.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R611WorldSourceCapacityStressSmoke.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R620NativeSprintSourceLease.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R620NativeSprintSourceLeaseSmoke.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R622NativeSprintJniRealOwnerSmoke.java"
      # R540: compile the full first-party SprintObservationProbe JNI
     # entrypoint and exercise BOTH genuine C++ modules in ONE Java8 JVM.
     COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
@@ -3241,6 +3244,21 @@ if(SLINKYWINKY_BUILD_ATTACH)
           dev.slinkywinky.R611WorldSourceCapacityStressSmoke)
       set_tests_properties(r611_java8_bounded_world_source_128frame_stress
         PROPERTIES TIMEOUT 30)
+      # R620-R623: actual Java8 JNI-backed C++ Sprint source policy
+      # tests independent of all three gameplay module owners.
+      add_test(NAME r620_java8_native_sprint_source_identity_lease
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R620NativeSprintSourceLeaseSmoke)
+      set_tests_properties(r620_java8_native_sprint_source_identity_lease
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r622_java8_real_cpp_sprint_readonly_jni_policy
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          "-Djava.library.path=$<TARGET_FILE_DIR:slinkywinky_jni>"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R622NativeSprintJniRealOwnerSmoke)
+      set_tests_properties(r622_java8_real_cpp_sprint_readonly_jni_policy
+        PROPERTIES TIMEOUT 45)
       # R540: actual first-party Java8/JNI and C++ native owner
       # selection, proposals, source generations and independent teardown.
       add_test(NAME r540_java8_two_real_native_owners_same_jvm

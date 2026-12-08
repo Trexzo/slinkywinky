@@ -152,3 +152,24 @@ movement, item-use, blindness, cooldown and grounded counters,
 recomputes the FNV64 hash and matches the final retirement receipt.
 Adversarial tests reject forged hashes, missing evidence, counter
 inconsistencies, reordered prefixes and unknown mask categories.
+
+## R620–R625: genuine real-world C++ Sprint decisions, read-only
+
+The isolated R546 world now has a **separate first-party JNI Sprint
+policy owner**. Its native Sprint selection is local to that
+read-only owner, not the existing three-action JNI owner whose Sprint
+and Anti Debuff modules remain strictly OFF. On every actual Forge
+`PlayerTick.END`, the code supplies true Minecraft position, movement,
+item-use, GUI, current sprinting state and key-binding-memory state to
+the C++ `SprintObservationProbe.observeModules` JNI boundary.
+
+A 128-tick Java8 source lease independently verifies the C++ owner
+selected/active state, singleplayer client thread and exact
+world/player/input generation. It reports native Sprint *proposals*
+and comparisons against Minecraft's key-binding memory, but it
+never calls `setSprinting`, rewrites `KeyBinding.pressed` or edits
+motion. An actual key-binding-memory read does **not** prove
+physical keyboard ownership. Another Java8 test exercises the
+real C++ JNI library for 128 source-shaped ticks, with other
+native module policies OFF. This advances real-source/native
+integration for Sprint without falsely counting gameplay parity.

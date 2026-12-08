@@ -313,6 +313,12 @@ public final class ForgePreview {
         if(Boolean.getBoolean("slinkywinky.r546ThreeNativeModuleTrial")) {
             new ForgeR586WorldSourceObserver(Minecraft.getMinecraft());
         }
+        // R623: the actual Forge PlayerTick passes source data to a
+        // separately owned real C++ Sprint policy, read-only. This
+        // NEVER enables Sprint in the three-action gameplay owner.
+        if(Boolean.getBoolean("slinkywinky.r546ThreeNativeModuleTrial")) {
+            new ForgeR623RealSprintNativeReadOnlyTrial(Minecraft.getMinecraft());
+        }
         // R379: no default No Hurt Cam activation. Only a separate,
         // six-frame local TEMP/dummy-session trial is admitted.
         if (Boolean.getBoolean("slinkywinky.r379NoHurtCamForgeTrial")) {

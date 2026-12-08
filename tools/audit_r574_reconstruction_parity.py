@@ -44,6 +44,8 @@ SOURCE_CANDIDATES={
     "sprint":(
         "loader/java/dev/slinkywinky/instrument/OriginalVanillaSprintMovementReader.java",
         "java/dev/slinkywinky/SprintObservationProbe.java",
+        "experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR623RealSprintNativeReadOnlyTrial.java",
+        "java/dev/slinkywinky/R620NativeSprintSourceLease.java",
     ),
 }
 # These modules have only original client WORLD SIGNALS now. Such data
