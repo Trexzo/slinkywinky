@@ -1979,6 +1979,13 @@ if(SLINKYWINKY_BUILD_ATTACH)
       -d "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R539UnifiedLocalProfile.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R539UnifiedLocalProfileSmoke.java"
+    # R540: compile the full first-party SprintObservationProbe JNI
+    # entrypoint and exercise BOTH genuine C++ modules in ONE Java8 JVM.
+    COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
+      -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+      -d "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+      "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/SprintObservationProbe.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R540TwoNativeOwnersOneJvmSmoke.java"
     # R532: compile pure original-target policy tests against the EXACT
     # production AttachMain, not a copied policy or mocked launcher.
     COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
@@ -3163,6 +3170,15 @@ if(SLINKYWINKY_BUILD_ATTACH)
           dev.slinkywinky.instrument.R503OriginalGuiDefinitionSmoke)
       set_tests_properties(r503_java8_original_gui_loader_definition
         PROPERTIES TIMEOUT 30)
+      # R540: actual first-party Java8/JNI and C++ native owner
+      # selection, proposals, source generations and independent teardown.
+      add_test(NAME r540_java8_two_real_native_owners_same_jvm
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          "-Djava.library.path=$<TARGET_FILE_DIR:slinkywinky_jni>"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R540TwoNativeOwnersOneJvmSmoke)
+      set_tests_properties(r540_java8_two_real_native_owners_same_jvm
+        PROPERTIES TIMEOUT 45)
       # R539: shared 2-module source profile, strict independent
       # opt-in and canonical same-TEMP-parent admission.
       add_test(NAME r539_java8_two_native_modules_unified_profile
