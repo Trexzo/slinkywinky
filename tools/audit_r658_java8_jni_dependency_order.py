@@ -27,7 +27,7 @@ EARLY=(
 )
 def audit(source):
     errors=[]
-    start=source.find("# R546-R547: third-module TEMP profile")
+    start=source.find("# R539: one isolated TEMP/dummy game profile")
     middle=source.find("# R540: compile the full first-party SprintObservationProbe JNI")
     end=source.find("# R532: compile pure original-target policy tests")
     if min(start,middle,end)<0 or not start<middle<end:
