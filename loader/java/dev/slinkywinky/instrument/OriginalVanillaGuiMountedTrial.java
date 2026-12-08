@@ -78,6 +78,14 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     private static int itemUseSamples,itemUseRefusals;
     private static long lastItemUseTick,lastItemUseGeneration;
     private static boolean lastUsingItem;
+    // R521: no action — same native owner only receives a data receipt.
+    private static boolean nativeSourceTripleReadOnly;
+    private static OriginalVanillaSprintSourceHandoff sourceTripleHandoff;
+    private static OriginalVanillaSprintMovementReader.Snapshot lastMovementSource;
+    private static OriginalVanillaSprintKeyReader.Snapshot lastKeySource;
+    private static OriginalVanillaItemUseReader.Snapshot lastItemSource;
+    private static int sourceTripleAccepted,sourceTripleRefusals;
+    private static long lastTripleTick,lastTripleGeneration;
     private static int nativeIntentAccepted,nativeIntentRejected;
     private static long nativeIntentLastCandidate;
     private static int genuineOwnerPaintedFrames;
@@ -106,6 +114,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
             return false;
         }
         ++movementSamples;
+        lastMovementSource=sampled;
         lastMovementTick=sampled.sourceTick;
         lastMovementGeneration=sampled.worldGeneration;
         lastForward=sampled.forward;
@@ -140,6 +149,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
             return false;
         }
         ++sprintBindingSamples;
+        lastKeySource=sampled;
         lastSprintKeyTick=sampled.sourceTick;
         lastSprintKeyGeneration=sampled.worldGeneration;
         lastSprintKeyPressed=sampled.pressed;
@@ -176,13 +186,53 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
             return false;
         }
         ++itemUseSamples;
+        lastItemSource=sampled;
         lastItemUseTick=sampled.sourceTick;
         lastItemUseGeneration=sampled.worldGeneration;
         lastUsingItem=sampled.usingItem;
         return true;
     }
 
+    private static boolean sampleOriginalNativeTriple() {
+        if(!nativeSourceTripleReadOnly)return true;
+        if(!movementReadOnly || !sprintBindingReadOnly ||
+           !itemUseReadOnly || port==null || ownedScreen==null ||
+           nativeOwnerProbe==null || !port.actionSourceFor(ownedScreen) ||
+           lastMovementSource==null || lastKeySource==null ||
+           lastItemSource==null) {
+            ++sourceTripleRefusals;
+            return false;
+        }
+        final long[] source=nativeOwnerProbe.ownerSnapshot();
+        final long handle=nativeOwnerProbe.nativeHandleForReadOnlyPaint();
+        if(source==null || handle<=0) {
+            ++sourceTripleRefusals;
+            return false;
+        }
+        if(sourceTripleHandoff==null)
+            sourceTripleHandoff=new OriginalVanillaSprintSourceHandoff();
+        final OriginalVanillaSprintSourceHandoff.Receipt result=
+            sourceTripleHandoff.submit(
+                RendererWglEvidence.originalSprintSourceTransport(),
+                handle,source,lastMovementSource,lastKeySource,lastItemSource);
+        if(result==null) {
+            ++sourceTripleRefusals;
+            return false;
+        }
+        ++sourceTripleAccepted;
+        lastTripleTick=result.tick;
+        lastTripleGeneration=result.generation;
+        return true;
+    }
+
     private static void finish(boolean successfullyClosed) {
+        if(sourceTripleHandoff!=null) {
+            sourceTripleHandoff.retire();
+            sourceTripleHandoff=null;
+        }
+        lastMovementSource=null;
+        lastKeySource=null;
+        lastItemSource=null;
         // Close only on the source game owner. The R513 native context
         // is never destroyed from the supervisor or render worker.
         if(nativeOwnerProbe!=null) {
@@ -267,7 +317,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 }
                 if(!sampleOriginalMovementOwner() ||
                    !sampleOriginalSprintBindingOwner() ||
-                   !sampleOriginalItemUseOwner()) {
+                   !sampleOriginalItemUseOwner() ||
+                   !sampleOriginalNativeTriple()) {
                     refused=true;
                     finish(port.closeOwned() && port.retired());
                     return;
@@ -324,7 +375,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
             }
             if(!sampleOriginalMovementOwner() ||
                !sampleOriginalSprintBindingOwner() ||
-               !sampleOriginalItemUseOwner()) {
+               !sampleOriginalItemUseOwner() ||
+               !sampleOriginalNativeTriple()) {
                 refused=true;
                 finish(port.closeOwned() && port.retired());
                 return;
@@ -636,6 +688,27 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                       boolean readOriginalMovement,
                       boolean readOriginalSprintKey,
                       boolean readOriginalItemUse)throws Exception {
+        start(inst,nativeWglDll,paintGl11,paintedRows,paintedToggles,
+              originalNativeOwnerReadOnly,joinOwnerToGl11Frame,
+              readOnlySprintOnRow,validateInputIntent,
+              reviewOriginalOwnerRequest,readOriginalMovement,
+              readOriginalSprintKey,readOriginalItemUse,false);
+    }
+
+    static void start(final Instrumentation inst,
+                      String nativeWglDll,boolean paintGl11,
+                      boolean paintedRows,boolean paintedToggles,
+                      boolean originalNativeOwnerReadOnly,
+                      boolean joinOwnerToGl11Frame,
+                      boolean readOnlySprintOnRow,
+                      boolean validateInputIntent,
+                      boolean reviewOriginalOwnerRequest,
+                      boolean readOriginalMovement,
+                      boolean readOriginalSprintKey,
+                      boolean readOriginalItemUse,
+                      boolean readNativeSourceTriple)throws Exception {
+        // R521: data-only JNI handoff after three original source readers
+        // all matched the same native owner tick. No Sprint activation.
         // R520 original EntityPlayer item-use phase, read only,
         // never a fabricated game-input owner or native Sprint ACK.
         // R519 source authenticates in-game keybinding memory only.
@@ -668,6 +741,9 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 originalGui,game);
         if(!inst.isModifiableClass(game))
             throw new IllegalStateException("R504 original tick not modifiable");
+        if(readNativeSourceTriple && !readOriginalItemUse)
+            throw new IllegalArgumentException(
+                "R521 native read-only triple requires R520 original item-use");
         if(readOriginalItemUse && !readOriginalSprintKey)
             throw new IllegalArgumentException(
                 "R520 item-use audit requires real R519 Sprint key source");
@@ -733,6 +809,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         movementReadOnly=readOriginalMovement;
         sprintBindingReadOnly=readOriginalSprintKey;
         itemUseReadOnly=readOriginalItemUse;
+        nativeSourceTripleReadOnly=readNativeSourceTriple;
         final AtomicInteger transformed=new AtomicInteger();
         ClassFileTransformer weaver=new ClassFileTransformer() {
             @Override public byte[] transform(ClassLoader loader,String name,
@@ -833,6 +910,11 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                         " itemUseSourceGeneration="+lastItemUseGeneration+
                         " usingOriginalItem="+lastUsingItem+
                         " itemUseKnown="+itemUseReadOnly+
+                        " nativeTripleSamples="+sourceTripleAccepted+
+                        " nativeTripleRefusals="+sourceTripleRefusals+
+                        " nativeTripleTick="+lastTripleTick+
+                        " nativeTripleGeneration="+lastTripleGeneration+
+                        " nativeTripleReadOnly="+nativeSourceTripleReadOnly+
                         " physicalKeyProof=false actionAuthority=false"+
                         " nativeIntentAccepted="+nativeIntentAccepted+
                         " nativeIntentRejected="+nativeIntentRejected+
@@ -910,6 +992,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         sprintOwnerRequestReview=painter instanceof
             OriginalVanillaGuiWglFrameEvidence.OwnerRequestReviewPainter;
     }
+    static int fixtureNativeTripleSamples(){return sourceTripleAccepted;}
+    static int fixtureNativeTripleRefusals(){return sourceTripleRefusals;}
     static int fixtureItemUseSamples(){return itemUseSamples;}
     static int fixtureItemUseRefusals(){return itemUseRefusals;}
     static int fixtureSprintBindingSamples(){return sprintBindingSamples;}
