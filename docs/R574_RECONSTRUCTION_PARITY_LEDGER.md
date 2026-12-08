@@ -173,3 +173,10 @@ physical keyboard ownership. Another Java8 test exercises the
 real C++ JNI library for 128 source-shaped ticks, with other
 native module policies OFF. This advances real-source/native
 integration for Sprint without falsely counting gameplay parity.
+
+R629 extends the same end-to-end text validator to the **real C++
+Sprint read-only owner**: it requires a distinct first-party JNI owner
+startup, exactly 128 source events in the same Forge world epoch as
+the input sampler, internally possible proposal/key-memory differences,
+and bounded JNI retirement. The original-gameplay status remains
+`UNVERIFIED`; this never enables Sprint in Minecraft.

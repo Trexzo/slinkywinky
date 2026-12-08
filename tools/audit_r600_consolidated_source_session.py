@@ -17,6 +17,9 @@ LABELS={
     "retire":"R590_SOURCE_WORLD_FAMILY_READONLY_RETIRED",
     "render":"R581_NO_HURT_CAM_FORGE_RENDER_READ_ONLY_PASS",
     "effects":"R581_ANTI_DEBUFF_PLAYER_FIELDS_READ_ONLY_PASS",
+    "sprintReady":"R620_SPRINT_NATIVE_READONLY_ARMED",
+    "sprintPass":"R623_REAL_FORGE_SPRINT_NATIVE_READONLY_PASS",
+    "sprintRetire":"R623_REAL_FORGE_SPRINT_NATIVE_READONLY_RETIRED",
 }
 ABORTS=(
     "R586_WORLD_INPUT_READONLY_ABORT",
@@ -24,6 +27,8 @@ ABORTS=(
     "R581_TWO_SOURCE_OBSERVATION_ABORT",
     "R581_TWO_SOURCE_CLEANUP_UNCERTAIN",
     "R557_THREE_NATIVE_MENU_SOURCE_ABORT",
+    "R623_SPRINT_NATIVE_READONLY_ABORT",
+    "R623_SPRINT_NATIVE_CLEANUP_UNCERTAIN",
 )
 COUNTERS=(
     "motion","itemUse","entityTarget","blockTarget",
@@ -97,7 +102,8 @@ def audit(text):
     events,errors=parse(text)
     if baseline["status"]!="PASS":
         errors.append("R553 three-native original GUI/source log incomplete")
-    for kind in ("armed","retire","render","effects"):
+    for kind in ("armed","retire","render","effects",
+                 "sprintReady","sprintPass","sprintRetire"):
         if len(events[kind])!=1:
             errors.append(kind+" must have exactly one source receipt")
     frames=events["frame"]
@@ -182,13 +188,56 @@ def audit(text):
             original="originalHook" if name=="render" else "originalEvent18"
             if fields.get(original)!="UNVERIFIED":
                 errors.append(name+" falsely attests original module hook")
+    sprintReady=events["sprintReady"]
+    sprintPass=events["sprintPass"]
+    sprintRetire=events["sprintRetire"]
+    if sprintReady and sprintPass and sprintRetire:
+        if not (sprintReady[0][0]<sprintPass[0][0]<
+                sprintRetire[0][0]):
+            errors.append("real C++ Sprint owner admission must precede proposals/retirement")
+        ready=sprintReady[0][1]
+        if (ready.get("nativePolicyRequested")!="1" or
+            ready.get("gameWrites")!="0" or
+            ready.get("source")!="Forge_PlayerTick_END"):
+            errors.append("native Sprint source bootstrap invalid")
+        _,observed=sprintPass[0]
+        _,retired=sprintRetire[0]
+        try:
+            n=int_field(observed,"samples")
+            generation=int_field(observed,"generation")
+            proposed=int_field(observed,"nativeProposed")
+            key=int_field(observed,"sprintKeyMemory")
+            differs=int_field(observed,"proposalsDiffer")
+            denied=int_field(observed,"denied")
+            if n!=128 or generation!=epoch or denied!=0:
+                errors.append("native Sprint source frames/epoch incorrect")
+            if (proposed>n or key>n or
+                differs<abs(proposed-key) or
+                differs>min(proposed+key,2*n-proposed-key) or
+                (proposed+key-differs)%2):
+                errors.append("native Sprint proposal/key-memory comparison impossible")
+            for name in ("generation","samples","nativeProposed",
+                         "sprintKeyMemory","proposalsDiffer","denied"):
+                if retired.get(name)!=observed.get(name):
+                    errors.append("Sprint JNI source retirement state mismatch: "+name)
+            if (observed.get("readOnly")!="1" or
+                observed.get("gameAction")!="0" or
+                observed.get("originalSprintParity")!="UNVERIFIED" or
+                observed.get("source")!="Forge_PlayerTick_END"):
+                errors.append("native Sprint source falsely asserts original gameplay")
+            if (retired.get("reason")!="bounded_128_native_sources" or
+                retired.get("nativeOwnerClosed")!="1" or
+                retired.get("gameWrites")!="0"):
+                errors.append("Sprint read-only C++ JNI owner not safely retired")
+        except ValueError as bad:errors.append(str(bad))
     return {
         "schema":1,"status":"PASS" if not errors else "FAIL",
         "checks":"R600_CONSOLIDATED_THREE_NATIVE_PLUS_WORLD_SOURCES",
         "three_native_baseline":baseline["status"],
         "world_input_frames_verified":len(frames),
         "world_input_generation":epoch,
-        "read_only_observers":["renderer","potion_fields","world_input"],
+        "read_only_observers":["renderer","potion_fields",
+                               "world_input","real_cpp_sprint_policy"],
         "errors":errors,
         "physical_input_proven":False,
         "commercial_original_client_attested":False,
