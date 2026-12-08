@@ -139,6 +139,28 @@ def class_fields(raw):
     return name, fields
 
 
+def audit_original_sprint_key(read_class):
+    """R519: exact authentic Mojang vanilla Sprint binding fields.
+
+    Class metadata only. An original keybinding pressed memory bit is
+    NOT physical keypress provenance and never becomes action authority.
+    """
+    for owner, required in {
+        "ave": {"t": "Lavh;"},
+        "avh": {"ae": "Lavb;"},
+        "avb": {"h": "Z", "d": "Ljava/lang/String;"},
+    }.items():
+        name, fields, _ = class_members(read_class(owner + ".class"))
+        if name != owner:
+            raise ValueError("R519 original Sprint key owner mismatch: " + owner)
+        for field, descriptor in required.items():
+            if fields.get(field) != descriptor:
+                raise ValueError(
+                    "R519 original Sprint key field mismatch: " +
+                    owner + "." + field
+                )
+
+
 def audit_original_sprint_movement(read_class):
     """R518: original SHA-pinned player movement input field descriptors.
 
@@ -356,6 +378,12 @@ def audit_official_source_fields(client_jar):
         audit_original_active_manager(game.read)
         audit_original_combat_packets(game.read)
         audit_original_sprint_movement(game.read)
+        audit_original_sprint_key(game.read)
+    print("R519_ORIGINAL_189_SPRINT_KEY_FIELDS_STATIC_PASS "
+          "owner=ave.t:Lavh; options=avh.ae:Lavb; "
+          "pressed=avb.h:Z label=avb.d:Ljava/lang/String; "
+          "jarSha1=verified physicalKey=unknown itemUse=unknown "
+          "gameplayWrites=0")
     print("R518_ORIGINAL_189_MOVEMENT_FIELDS_STATIC_PASS "
           "player=bew input=bew.b:Lbeu; strafe=beu.a:F "
           "forward=beu.b:F originalJarSha1=verified "

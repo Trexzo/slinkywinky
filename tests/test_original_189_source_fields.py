@@ -9,6 +9,7 @@ from original_189_source_fields_audit import (
     audit_pinned_gui_candidate_names,
     audit_original_gui_subclass_abi,
     audit_original_sprint_movement,
+    audit_original_sprint_key,
     class_fields
 )
 
@@ -67,6 +68,53 @@ class SourceFieldAuditTest(unittest.TestCase):
             "is.class": sample_class("is", [("b", "Lis$a;")]),
             "is$a.class": sample_class("is$a", []),
         }
+
+    def _r519_sprint_binding_fixture(self):
+        self.items["ave.class"]=sample_class(
+            "ave",[("t","Lavh;")])
+        self.items["avh.class"]=sample_class(
+            "avh",[("ae","Lavb;")])
+        self.items["avb.class"]=sample_class(
+            "avb",[("h","Z"),("d","Ljava/lang/String;")])
+
+    def test_r519_sprint_key_shape_passes(self):
+        self._r519_sprint_binding_fixture()
+        audit_original_sprint_key(self.items.__getitem__)
+
+    def test_r519_sprint_key_wrong_owner_denied(self):
+        self._r519_sprint_binding_fixture()
+        self.items["avh.class"]=sample_class(
+            "fake-options",[("ae","Lavb;")])
+        with self.assertRaises(ValueError):
+            audit_original_sprint_key(self.items.__getitem__)
+
+    def test_r519_sprint_key_wrong_game_descriptor_denied(self):
+        self._r519_sprint_binding_fixture()
+        self.items["ave.class"]=sample_class(
+            "ave",[("t","Ljava/lang/Object;")])
+        with self.assertRaises(ValueError):
+            audit_original_sprint_key(self.items.__getitem__)
+
+    def test_r519_sprint_key_wrong_binding_descriptor_denied(self):
+        self._r519_sprint_binding_fixture()
+        self.items["avh.class"]=sample_class(
+            "avh",[("ae","Lother;")])
+        with self.assertRaises(ValueError):
+            audit_original_sprint_key(self.items.__getitem__)
+
+    def test_r519_sprint_key_wrong_pressed_type_denied(self):
+        self._r519_sprint_binding_fixture()
+        self.items["avb.class"]=sample_class(
+            "avb",[("h","I"),("d","Ljava/lang/String;")])
+        with self.assertRaises(ValueError):
+            audit_original_sprint_key(self.items.__getitem__)
+
+    def test_r519_sprint_key_no_identity_label_denied(self):
+        self._r519_sprint_binding_fixture()
+        self.items["avb.class"]=sample_class(
+            "avb",[("h","Z")])
+        with self.assertRaises(ValueError):
+            audit_original_sprint_key(self.items.__getitem__)
 
     def test_r518_original_movement_shape_passes(self):
         self.items["bew.class"]=sample_class(
