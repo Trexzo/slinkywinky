@@ -119,3 +119,14 @@ accepts one authentic changed axis while rejecting unchanged,
 nonfinite, missing or out-of-range two-axis receipts. A pure
 strafe-only user action no longer produces a false log-audit failure.
 This is field integrity, not physical input attestation.
+
+## R565–R568: isolate actual native DLL bytes
+
+Only the opt-in R546 triple-module launcher stages the reviewed
+`slinkywinky_jni.dll` into its fresh TEMP native directory. It compares
+the staged and supplied SHA256 before launch and removes the external
+JNI fallback search path for this mode, preserving all older modes.
+The R562 evidence verifier independently hashes the actual staged DLL
+and cross-checks the recorded native digest and staging flag. Missing,
+swapped or forged native bytes are fail-closed in negative tests.
+No native binaries are committed or executed by this source-only gate.

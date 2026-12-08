@@ -376,6 +376,17 @@ $natives=Join-Path $isolation 'natives'
 New-Item -ItemType Directory -Path @($mods,$natives)|Out-Null
 $staged=Join-Path $mods 'slinkywinky-preview-r207-reobf.jar'
 Copy-Item -LiteralPath $jar -Destination $staged
+# R565: stage the actual first-party JNI file under this NEW TEMP instance.
+$stagedJni=Join-Path $natives 'slinkywinky_jni.dll'
+if($R546TripleNativeModuleTrial) {
+  $originalJni=Join-Path $jni 'slinkywinky_jni.dll'
+  Copy-Item -LiteralPath $originalJni -Destination $stagedJni
+  $originalJniSha=(Get-FileHash -LiteralPath $originalJni -Algorithm SHA256).Hash.ToLowerInvariant()
+  $stagedJniSha=(Get-FileHash -LiteralPath $stagedJni -Algorithm SHA256).Hash.ToLowerInvariant()
+  if($originalJniSha -ne $stagedJniSha) {
+    throw 'R565 isolated first-party JNI DLL copy failed SHA256 attestation'
+  }
+}
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $nativeCount=0
@@ -399,7 +410,7 @@ foreach($archive in $nativePaths){
 if($nativeCount -lt 3){throw 'R207 required LWJGL/JInput natives not extracted'}
 $classpath=(@($libraryPaths.ToArray()) + @($forgeLoader,$mcJar)) -join ';'
 $assets=Join-Path $root 'assets'
-$javaNatives=$natives+';'+$jni
+$javaNatives=if($R546TripleNativeModuleTrial){$natives}else{$natives+';'+$jni}
 $argsList=@(
  '-Xms384m','-Xmx2048m',
  "-Djava.library.path=$javaNatives",
@@ -531,6 +542,8 @@ if($R546TripleNativeModuleTrial){
 }elseif($R208LocalWorldTest){
   $argsList=@('-Dslinkywinky.r208LocalWorldTest=true')+$argsList
 }
+$nativeProofDll=if($R546TripleNativeModuleTrial){$stagedJni}else{Join-Path $jni 'slinkywinky_jni.dll'}
+$nativeProofHash=(Get-FileHash -LiteralPath $nativeProofDll -Algorithm SHA256).Hash.ToLowerInvariant()
 $evidence=Join-Path $isolation 'R207_INDEPENDENT_FORGE_PREFLIGHT.txt'
 @(
  'R207_INDEPENDENT_FORGE_PREFLIGHT_PASS'
@@ -556,7 +569,8 @@ $evidence=Join-Path $isolation 'R207_INDEPENDENT_FORGE_PREFLIGHT.txt'
  "R302_ESP_NATIVE_READONLY=$([bool]$R302EspWorldTest)"
  "R289_ROSTER_WORLD_TEST=$([bool]$R289RosterWorldTest)"
  "R289_ROSTER_NATIVE_READONLY=$([bool]$R289RosterWorldTest)"
- "NATIVE_JNI_SHA256=$((Get-FileHash (Join-Path $jni 'slinkywinky_jni.dll') -Algorithm SHA256).Hash.ToLowerInvariant())"
+ "NATIVE_JNI_SHA256=$nativeProofHash"
+  "R565_NATIVE_JNI_TEMP_STAGED=$([bool]$R546TripleNativeModuleTrial)"
  "R224_LOCAL_STRAFE_READONLY=$([bool]$R224LocalStrafeReadOnlyTest)"
  "PLAYER_TICK_TEST=$([bool]$R209PlayerTickTest)"
  "R213_LOCAL_ACTION_ACCEPTANCE=$([bool]$R213LocalActionAcceptance)"

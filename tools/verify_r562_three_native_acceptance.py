@@ -21,6 +21,7 @@ REQUIRED_PREFLIGHT={
     "R546_THREE_NATIVE_MODULE_LOCAL_PROFILE":"True",
     "R546_EXPLICIT_POST_SLOW_AGENT":"True",
     "R539_TWO_NATIVE_MODULE_LOCAL_PROFILE":"False",
+    "R565_NATIVE_JNI_TEMP_STAGED":"True",
     "PROFILE":"ISOLATED_TEMPORARY",
     "LOGIN":"OFFLINE_DUMMY",
 }
@@ -56,6 +57,7 @@ def verify(root, expected_sha, repository_root=None):
         # Never follow symlinks out of this isolated evidence tree.
         relative=(
             "mods/slinkywinky-preview-r207-reobf.jar",
+            "natives/slinkywinky_jni.dll",
             "R207_INDEPENDENT_FORGE_PREFLIGHT.txt",
             "r207-forge-stdout.log",
             "r207-forge-stderr.log",
@@ -82,9 +84,11 @@ def verify(root, expected_sha, repository_root=None):
             props.get("R546_EXPECTED_SOURCE_JAR_SHA256","").lower()!=
             expected_sha.lower()):
             errors.append("JAR digest not bound to preflight record")
-        if not re.fullmatch(r"[0-9a-fA-F]{64}",
-                            props.get("NATIVE_JNI_SHA256","")):
+        native_sha=props.get("NATIVE_JNI_SHA256","")
+        if not re.fullmatch(r"[0-9a-fA-F]{64}",native_sha):
             errors.append("missing native DLL digest witness")
+        elif not check_sha(root/relative[1],native_sha):
+            errors.append("staged native JNI DLL SHA256 does not match preflight")
         if not any((root/"saves").glob("*/level.dat")):
             errors.append("no isolated local-world save evidence")
         source=read_text(root/relative[2])
@@ -116,7 +120,7 @@ def verify(root, expected_sha, repository_root=None):
     return {
         "schema":1,
         "status":"PASS" if not errors else "FAIL",
-        "checks":"R562_THREE_NATIVE_READ_ONLY_INTEGRATED_ACCEPTANCE",
+        "checks":"R565_SHA_BOUND_THREE_NATIVE_READ_ONLY_ACCEPTANCE",
         "profile":name,
         "sha256_expected":expected_sha.lower(),
         "native_modules_in_trial":["No Jump Delay","No Slow","No Hit Delay"],
