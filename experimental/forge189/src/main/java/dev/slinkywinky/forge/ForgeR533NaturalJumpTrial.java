@@ -5,6 +5,8 @@ import dev.slinkywinky.R533NaturalJumpLease;
 import dev.slinkywinky.R539UnifiedLocalProfile;
 import dev.slinkywinky.R546ThreeNativeProfile;
 import dev.slinkywinky.R547NoSlowSourceLease;
+import dev.slinkywinky.R641FourthNativeSprintProfile;
+import dev.slinkywinky.R642OwnedSprintActions;
 import dev.slinkywinky.SprintObservationProbe;
 import java.io.File;
 import net.minecraft.client.Minecraft;
@@ -36,6 +38,9 @@ public final class ForgeR533NaturalJumpTrial {
 
     private static volatile ForgeR533NaturalJumpTrial r546Active;
     private final boolean r546Three;
+    private final boolean r641Fourth;
+    private R642OwnedSprintActions r641Actions;
+    private int r641FieldWrites;
     private final KeyBinding noSlowToggle=new KeyBinding(
         "R546 LOCAL No Slow native GUI",Keyboard.KEY_F8,
         "SlinkyWinky local trials");
@@ -94,6 +99,11 @@ public final class ForgeR533NaturalJumpTrial {
         if(r546Three && !R546ThreeNativeProfile.current(username,home))
             throw new IllegalStateException(
                 "R546 third native gameplay module not independently consented");
+        r641Fourth=Boolean.getBoolean(R641FourthNativeSprintProfile.PROPERTY);
+        if(r641Fourth && (!r546Three ||
+           !R641FourthNativeSprintProfile.current(username,home)))
+            throw new IllegalStateException(
+                "R641 fourth-native Sprint separate consent/TEMP source denied");
         if(r546Three) {
             if(r546Active!=null)
                 throw new IllegalStateException("R546 another source owner exists");
@@ -122,6 +132,7 @@ public final class ForgeR533NaturalJumpTrial {
         } finally {
             nativeOwner=null;actions=null;lease=null;
             r546SlowActions=null;r546SlowLease=null;
+            r641Actions=null;
             closed=true;
         }
     }
@@ -144,13 +155,21 @@ public final class ForgeR533NaturalJumpTrial {
                 } finally {
                     if(r546SlowLease!=null)r546SlowLease.close();
                     if(r546Active==this)r546Active=null;
-                    nativeOwnerCloseAndClear();
+                    try{
+                        if(r641Actions!=null)r641Actions.close();
+                    }finally{
+                        nativeOwnerCloseAndClear();
+                    }
                 }
             }
         }
         if(r546Three)
             System.out.println("R546_THREE_MODULE_NO_SLOW_OWNER_RETIRED "+
                 "preConsumeWrites="+r546FieldWrites);
+        if(r641Fourth)
+            System.out.println("R645_FOURTH_SPRINT_GAME_FIELD_OWNER_RETIRED "+
+                "writtenSprinting="+r641FieldWrites+
+                " distinctConsent=1");
         System.out.println(
             "R533_NATURAL_JUMP_LOCAL_OWNER_RETIRED "+
             "hops="+heldHops+" ownedCooldownWrites="+successfulWrites);
@@ -397,6 +416,65 @@ public final class ForgeR533NaturalJumpTrial {
         return state;
     }
 
+    /** R643: extra-consented fourth REAL native module; others untouched. */
+    boolean r641FourthSprintEnabled(){return r641Fourth;}
+
+    SprintObservationProbe.ControlState r641SprintNativeMenuState(
+            ForgeR556CombinedNativeMenu sourceScreen,
+            Object sourceWorld,Object sourcePlayer,Object sourceInput,
+            long sourceGeneration) {
+        assertOwner();
+        if(!r641Fourth)
+            throw new IllegalStateException("R643 fourth source not opted in");
+        r556NativeMenuState(sourceScreen,sourceWorld,sourcePlayer,
+            sourceInput,sourceGeneration,SprintObservationProbe.NO_SLOW);
+        final SprintObservationProbe.ControlState actual=
+            nativeOwner.moduleState(SprintObservationProbe.MODULE_NAME);
+        if(actual.worldGeneration!=generation ||
+           (actual.activeInWorld && !actual.requestedEnabled))
+            throw new IllegalStateException(
+                "R643 native Sprint state is not source-coherent");
+        return actual;
+    }
+
+    /** R644: original GUI click -> fourth native request and native ACK. */
+    void r641SprintRequestFromMenu(
+            ForgeR556CombinedNativeMenu screen,
+            dev.slinkywinky.R534JumpGuiRequestGate gate,
+            Object sourceWorld,Object sourcePlayer,Object sourceInput,
+            long sourceGeneration) {
+        assertOwner();
+        if(!r641Fourth || gate==null)
+            throw new IllegalStateException("R644 fourth native GUI denied");
+        final SprintObservationProbe.ControlState before=
+            r641SprintNativeMenuState(screen,sourceWorld,sourcePlayer,
+                sourceInput,sourceGeneration);
+        if(!gate.begin(screen,mc.currentScreen,world,player,input,
+                generation,mc.isCallingFromMinecraftThread() &&
+                           mc.isSingleplayer(),
+                before.requestedEnabled,before.activeInWorld,
+                before.worldGeneration))
+            throw new IllegalStateException(
+                "R644 Sprint GUI source request refused");
+        nativeOwner.setModuleEnabled(SprintObservationProbe.MODULE_NAME,
+            !before.requestedEnabled);
+        final SprintObservationProbe.ControlState after=
+            r641SprintNativeMenuState(screen,sourceWorld,sourcePlayer,
+                sourceInput,sourceGeneration);
+        if(!gate.acknowledge(after.requestedEnabled,after.activeInWorld,
+                             after.worldGeneration))
+            throw new IllegalStateException("R644 JNI Sprint native ACK invalid");
+        if(!after.requestedEnabled && r641Actions!=null)
+            r641Actions.release();
+        System.out.println(
+            "R644_REAL_MINECRAFT_GUISCREEN_SPRINT_NATIVE_ACK "+
+            "generation="+generation+
+            " requested="+(after.requestedEnabled?1:0)+
+            " active="+(after.activeInWorld?1:0)+
+            " clicks="+gate.acknowledgedClicks()+
+            " source=vanilla_gui_actionPerformed distinctConsent=1");
+    }
+
     /** R557: Minecraft's original GuiScreen click, then independent JNI ACK. */
     void r556RequestFromMenu(ForgeR556CombinedNativeMenu sourceScreen,
             dev.slinkywinky.R534JumpGuiRequestGate gate,
@@ -455,6 +533,10 @@ public final class ForgeR533NaturalJumpTrial {
                 r546SlowActions=new OwnedModuleActions();
                 r546SlowLease=new R547NoSlowSourceLease();
                 nativeOwner.setNoSlowSettings(1.0f,1.0f,1.0f);
+            }
+            if(r641Fourth) {
+                r641Actions=new R642OwnedSprintActions();
+                nativeOwner.setSettings(false,true,true,true);
             }
             // The one native controlled module starts intentionally OFF.
             nativeOwner.setModuleEnabled(
@@ -708,6 +790,53 @@ public final class ForgeR533NaturalJumpTrial {
                 if(action.jumpTicksWritten)++successfulWrites;
             }else{
                 actions.release(port);
+            }
+
+            // R645: only a fourth, separately consented R641 GUI click
+            // may turn the same real C++ Sprint policy into one source
+            // setSprinting(true) write. This NEVER injects a key or speed.
+            if(r641Fourth && r641Actions!=null) {
+                final SprintObservationProbe.ControlState sprint=
+                    nativeOwner.moduleState(SprintObservationProbe.MODULE_NAME);
+                final R642OwnedSprintActions.Receipt sprintWritten=
+                    r641Actions.apply(new R642OwnedSprintActions.Input(
+                        generation,current,sprint.worldGeneration,
+                        R641FourthNativeSprintProfile.current(
+                            mc.getSession().getUsername(),mc.mcDataDir),
+                        sprint.requestedEnabled,guiClosed,
+                        mc.isCallingFromMinecraftThread(),
+                        mc.isSingleplayer(),sprint.requestedEnabled,
+                        sprint.activeInWorld,decision.sprint.admitted,
+                        decision.sprint.worldReady,
+                        decision.sprint.proposeSetSprinting,
+                        decision.sprint.proposeSetSprinting),
+                    new R642OwnedSprintActions.Port() {
+                        public Object worldIdentity(){return mc.theWorld;}
+                        public Object playerIdentity(){return mc.thePlayer;}
+                        public Object movementIdentity(){
+                            return mc.thePlayer==null?null:
+                                mc.thePlayer.movementInput;
+                        }
+                        public boolean readSprinting(){
+                            return local.isSprinting();
+                        }
+                        public void writeSprinting(boolean enabled){
+                            if(!enabled)throw new IllegalStateException(
+                                "R645 unsourced Sprint OFF action");
+                            local.setSprinting(true);
+                        }
+                    });
+                if(sprintWritten.wroteSprinting) {
+                    ++r641FieldWrites;
+                    System.out.println(
+                        "R645_REAL_FORGE_NATIVE_SPRINT_SOURCE_WRITE "+
+                        "generation="+generation+
+                        " sourceMs="+current+
+                        " nativeActive=1 requested=1 "+
+                        " beforeSprinting=0 afterSprinting=1 "+
+                        " source=Forge_PlayerTick_END "+
+                        "keyInjected=0 distinctConsent=1");
+                }
             }
 
             // Genuine client player positions and jump-key state.
