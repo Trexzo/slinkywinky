@@ -99,6 +99,8 @@ jobs:
         run: |
           python -m unittest discover -s tests -p test_r560_three_native_menu_contract.py -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_r562_three_native_acceptance.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Configure injectable architecture
         run: cmake -S . -B build-inject -A x64 -DSLINKYWINKY_BUILD_ATTACH=ON -DSLINKYWINKY_BUILD_JNI=ON
       - name: Build native loader and JVMTI DLL

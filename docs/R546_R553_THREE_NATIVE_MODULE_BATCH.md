@@ -70,3 +70,41 @@ separate C++ No Hit Delay owner for the third row.
 the original standalone injected client's full GUI. All gameplay
 effects still require independent in-world trials and original-runtime
 comparison.
+
+## R561: five native policy selections, two actual JNI owners
+
+An additional Java 8 test uses the real C++ module managers (not Java
+mocks) to select and evaluate **Sprint, No Jump Delay, No Slow, Anti Debuff,
+and No Hit Delay** together. It verifies all four atomic
+movement/effects JNI states, a fifth independent click owner,
+independent disable and module re-entry, world epoch separation,
+foreign-thread denial and retirement. This is native integration,
+**not five live gameplay modules**; only the original isolated Forge
+No Jump Delay, No Hit Delay and No Slow candidate actions are in the
+R546 runtime profile. Native event18 inputs are source-shaped test values.
+
+## R562: one read-only acceptance command
+
+After one separately authorized local Forge run (not during ordinary CI),
+the source-tree utility `tools/verify_r562_three_native_acceptance.py`
+can check the entire isolated R546 session in one pass. Its inputs are
+the direct TEMP child profile and the reviewed reobfuscated JAR SHA256.
+It verifies the staged JAR bytes, both explicit consents in the launch
+preflight, native DLL SHA witness, isolated local-world save presence,
+real-source logging and R545/R553/R560 receipt/source contracts.
+
+Example for an *existing* user-controlled profile only:
+
+```powershell
+python tools/verify_r562_three_native_acceptance.py --instance-root "$env:TEMP\slinkywinky-r539-independent-forge-EXACT_SUFFIX" --expected-jar-sha256 "ACTUAL_REVIEWED_64_HEX_SHA"
+```
+
+This does not launch a client, download or change game assets, nor
+authenticate physical input. The output always sets
+`physical_input_proven=false`,
+`original_client_attested=false` and
+`all_66_modules_reconstructed=false`.
+
+**No intermediate user installation is necessary** to review this
+GitHub PR; a live acceptance test should only happen after exact-head
+CI succeeds.
