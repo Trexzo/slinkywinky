@@ -1,0 +1,53 @@
+name: R697 fifth native effects field-failure quarantine
+on:
+  push:
+    branches:
+      - reconstruction/r423-candidate-dispatch-static
+    paths:
+      - 'java/dev/slinkywinky/R666OwnedAntiDebuffSourceActions.java'
+      - 'tests/java/dev/slinkywinky/R69*AntiDebuff*Smoke.java'
+      - 'tests/java/dev/slinkywinky/R694NativeAntiDebuffFaultQuarantineSmoke.java'
+      - 'tools/audit_r697_effects_quarantine_source.py'
+      - 'tests/test_r697_effects_quarantine_source.py'
+      - 'CMakeLists.txt'
+      - '.github/workflows/r697-effects-quarantine.yml'
+  pull_request:
+    paths:
+      - 'java/dev/slinkywinky/R666OwnedAntiDebuffSourceActions.java'
+      - 'tests/java/dev/slinkywinky/R69*AntiDebuff*Smoke.java'
+      - 'tests/java/dev/slinkywinky/R694NativeAntiDebuffFaultQuarantineSmoke.java'
+      - 'tools/audit_r697_effects_quarantine_source.py'
+      - 'tests/test_r697_effects_quarantine_source.py'
+      - 'CMakeLists.txt'
+      - '.github/workflows/r697-effects-quarantine.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+jobs:
+  source-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 tools/audit_r697_effects_quarantine_source.py
+          python3 -m unittest discover -s tests -p test_r697_effects_quarantine_source.py -v
+  java8-native-jni:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Build genuine native JNI and Java8 regression gates
+        run: |
+          cmake -S . -B build-r697 -DCMAKE_BUILD_TYPE=Release -DSLINKYWINKY_BUILD_JNI=ON
+          cmake --build build-r697 --parallel 4
+      - name: Execute effects quarantine and 4096-frame temporal regression
+        run: |
+          # original event18 remains unverified; this runs disposable Port/JNI cases.
+          ctest --test-dir build-r697 --output-on-failure -R '^r69[345]_java8_'

@@ -47,7 +47,7 @@ public final class R666OwnedAntiDebuffSourceActions {
     private Object world,player,input;
     private long epoch,lastTick;
     private boolean closed;
-    private int refused,blindnessWrites,portalWrites;
+    private int refused,blindnessWrites,portalWrites,writeFailures;
 
     public Receipt apply(Input next,AntiDebuffFieldActions.Port port,
             Object realMovementInput) {
@@ -63,41 +63,50 @@ public final class R666OwnedAntiDebuffSourceActions {
            !next.nativeAdmitted || !next.nativeWorldReady) {
             ++refused;return new Receipt(false,false,false,epoch,lastTick);
         }
-        final Object nextWorld=port.worldIdentity();
-        final Object nextPlayer=port.playerIdentity();
-        if(nextWorld==null || nextPlayer==null || nextWorld==nextPlayer ||
-           nextWorld==realMovementInput || nextPlayer==realMovementInput ||
-           (world!=null && (world!=nextWorld || player!=nextPlayer ||
-                input!=realMovementInput || epoch!=next.generation))) {
-            // A new world requires an entirely new R666 owner instance.
-            if(world!=null)close();
-            ++refused;return new Receipt(false,false,false,epoch,lastTick);
+        // R693: a Port callback or partial game-field write must never
+        // leave this owner capable of a second write. No field rollback:
+        // the recovered source never restores blindness/portal state.
+        try {
+            final Object nextWorld=port.worldIdentity();
+            final Object nextPlayer=port.playerIdentity();
+            if(nextWorld==null || nextPlayer==null || nextWorld==nextPlayer ||
+               nextWorld==realMovementInput || nextPlayer==realMovementInput ||
+               (world!=null && (world!=nextWorld || player!=nextPlayer ||
+                    input!=realMovementInput || epoch!=next.generation))) {
+                // A new world requires an entirely new R666 owner instance.
+                if(world!=null)close();
+                ++refused;return new Receipt(false,false,false,epoch,lastTick);
+            }
+            if(next.tick<=lastTick) {
+                ++refused;return new Receipt(false,false,false,epoch,lastTick);
+            }
+            if(world==null) {
+                world=nextWorld;player=nextPlayer;input=realMovementInput;
+                epoch=next.generation;
+            }
+            lastTick=next.tick;
+            final boolean blind=next.blindnessProposal &&
+                port.blindnessEffectPresent() && port.blindnessDuration()>0;
+            final boolean portal=next.nauseaProposal &&
+                (port.timeInPortal()!=0f || port.prevTimeInPortal()!=0f);
+            if(!blind && !portal)
+                return new Receipt(true,false,false,epoch,lastTick);
+            final AntiDebuffFieldActions.Result result=fields.apply(
+                port,epoch,AntiDebuffFieldActions.SOURCE_EVENT,
+                true,true,blind,portal);
+            if(!result.admitted ||
+               (blind && !result.blindnessDurationCleared) ||
+               (portal && !result.portalFieldsCleared))
+                throw new IllegalStateException("R666 C++ source field ACK missing");
+            if(result.blindnessDurationCleared)++blindnessWrites;
+            if(result.portalFieldsCleared)++portalWrites;
+            return new Receipt(true,result.blindnessDurationCleared,
+                result.portalFieldsCleared,epoch,lastTick);
+        } catch (RuntimeException | Error failure) {
+            ++writeFailures;
+            close();
+            throw failure;
         }
-        if(next.tick<=lastTick) {
-            ++refused;return new Receipt(false,false,false,epoch,lastTick);
-        }
-        if(world==null) {
-            world=nextWorld;player=nextPlayer;input=realMovementInput;
-            epoch=next.generation;
-        }
-        lastTick=next.tick;
-        final boolean blind=next.blindnessProposal &&
-            port.blindnessEffectPresent() && port.blindnessDuration()>0;
-        final boolean portal=next.nauseaProposal &&
-            (port.timeInPortal()!=0f || port.prevTimeInPortal()!=0f);
-        if(!blind && !portal)
-            return new Receipt(true,false,false,epoch,lastTick);
-        final AntiDebuffFieldActions.Result result=fields.apply(
-            port,epoch,AntiDebuffFieldActions.SOURCE_EVENT,
-            true,true,blind,portal);
-        if(!result.admitted ||
-           (blind && !result.blindnessDurationCleared) ||
-           (portal && !result.portalFieldsCleared))
-            throw new IllegalStateException("R666 C++ source field ACK missing");
-        if(result.blindnessDurationCleared)++blindnessWrites;
-        if(result.portalFieldsCleared)++portalWrites;
-        return new Receipt(true,result.blindnessDurationCleared,
-            result.portalFieldsCleared,epoch,lastTick);
     }
     public void release() {
         ownerOnly();
@@ -117,5 +126,6 @@ public final class R666OwnedAntiDebuffSourceActions {
     public int blindnessWrites(){ownerOnly();return blindnessWrites;}
     public int portalWrites(){ownerOnly();return portalWrites;}
     public int refused(){ownerOnly();return refused;}
+    public int writeFailures(){ownerOnly();return writeFailures;}
     public boolean closed(){ownerOnly();return closed;}
 }

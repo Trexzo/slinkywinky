@@ -2005,6 +2005,8 @@ if(SLINKYWINKY_BUILD_ATTACH)
        "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R665FifthNativeAntiDebuffProfile.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R666OwnedAntiDebuffSourceActions.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R666OwnedAntiDebuffSourceActionsSmoke.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R693AntiDebuffFailureQuarantineSmoke.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R695AntiDebuffTemporalStressSmoke.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R674FifthNativeEffectsMenuLeaseSmoke.java"
      # R657: R622/R653 depend on SprintObservationProbe and MUST be
      # compiled with that JNI wrapper, not the earlier pure-Java8 batch.
@@ -2017,6 +2019,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R622NativeSprintJniRealOwnerSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R653RealNativeSprintGamePortSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R677RealNativeAntiDebuffPortSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R694NativeAntiDebuffFaultQuarantineSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R540TwoNativeOwnersOneJvmSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R554ThreeNativeOwnersOneJvmSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R561FiveNativeModulesOneJvmSmoke.java"
@@ -3316,6 +3319,26 @@ if(SLINKYWINKY_BUILD_ATTACH)
           dev.slinkywinky.R677RealNativeAntiDebuffPortSmoke)
       set_tests_properties(r677_java8_real_cpp_native_effects_to_field_port
         PROPERTIES TIMEOUT 45)
+      # R693-R697: executable owner and genuine C++ JNI error gates.
+      add_test(NAME r693_java8_effects_failure_quarantine
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R693AntiDebuffFailureQuarantineSmoke)
+      set_tests_properties(r693_java8_effects_failure_quarantine
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r694_java8_real_cpp_effects_failure_quarantine
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          "-Djava.library.path=$<TARGET_FILE_DIR:slinkywinky_jni>"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R694NativeAntiDebuffFaultQuarantineSmoke)
+      set_tests_properties(r694_java8_real_cpp_effects_failure_quarantine
+        PROPERTIES TIMEOUT 45)
+      add_test(NAME r695_java8_effects_temporal_stress
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R695AntiDebuffTemporalStressSmoke)
+      set_tests_properties(r695_java8_effects_temporal_stress
+        PROPERTIES TIMEOUT 30)
       # R540: actual first-party Java8/JNI and C++ native owner
       # selection, proposals, source generations and independent teardown.
       add_test(NAME r540_java8_two_real_native_owners_same_jvm
