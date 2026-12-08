@@ -1,0 +1,39 @@
+# R574 — source-to-gameplay reconstruction ledger
+
+The native decrypted-binary pointer table contains **66 target modules**,
+while the combined reference inventory includes **67 candidate descriptors**.
+`chest_stealer` is descriptor-only and **not** a 67th target. The accepted
+per-category source inventory is Block 7, Combat 17, Move 10, Utility 18
+and Visual 15 (including the excluded descriptor). The executable ledger
+parses the canonical [MODULE_MATRIX](MODULE_MATRIX.md) and refuses
+unexpected additions, deletions, category changes and duplicate modules.
+
+The ledger marks six modules as **source integration candidates** because
+the repository contains first-party source/JNI/Forge paths:
+No Jump Delay, No Slow, No Hit Delay, Anti Debuff, No Hurt Cam and Sprint.
+This is NOT six fully reconstructed gameplay modules. Every row still
+reports `original_gameplay_parity_verified=false`, because neither
+first-party Forge fixtures nor simulated dispatch prove original standalone
+runtime equivalence. There is no automatic promotion from a passing unit
+test to the original-gameplay state.
+
+The generated JSON is deterministic and includes each target module,
+its candidate stage, original matrix next-fidelity check, source path
+inventory and explicit unverified/unsupported acceptance flags.
+
+To inspect the whole target in one run:
+
+```powershell
+python tools/audit_r574_reconstruction_parity.py --json-out R574-parity-ledger.json
+```
+
+This does not install or launch Minecraft, mutate source data or access
+any original executable. The CI mutation suite refuses fabricated
+completion, removed modules and missing integration sources.
+
+**Required next acceptance stages:** authenticate each module's original
+runtime event hook; implement compatible native JNI and source-bound
+field action; original GUI/setting provenance; actual in-game and
+world-transition behavior; compare against original client traces; then
+independent per-module signoff. Until all 66 stages are genuinely proven,
+the PR stays a reconstruction candidate.
