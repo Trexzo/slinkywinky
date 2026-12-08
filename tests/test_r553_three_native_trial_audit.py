@@ -10,7 +10,7 @@ from test_r543_two_native_trial_audit import good as two_native
 AGENT="[SlinkyWinkyR546] R546_THREE_NATIVE_AGENT_ADMITTED"
 OPEN="R549_REAL_NO_SLOW_GUI_OPENED generation=8"
 ON="R549_REAL_MINECRAFT_GUISCREEN_NO_SLOW_NATIVE_ACK generation=8 requested=1 active=1 clicks=1 source=vanilla_gui_actionPerformed"
-WRITE="R548_REAL_MINECRAFT_PRECONSUME_NO_SLOW_NATIVE_WRITE worldEpoch=8 sourceMs=1000 beforeForward=0.2 afterForward=1.0 source=EntityPlayerSP_onLivingUpdate_postSlow"
+WRITE="R548_REAL_MINECRAFT_PRECONSUME_NO_SLOW_NATIVE_WRITE worldEpoch=8 sourceMs=1000 beforeForward=0.2 afterForward=1.0 beforeStrafe=0.0 afterStrafe=0.0 source=EntityPlayerSP_onLivingUpdate_postSlow"
 OFF="R549_REAL_MINECRAFT_GUISCREEN_NO_SLOW_NATIVE_ACK generation=8 requested=0 active=0 clicks=2 source=vanilla_gui_actionPerformed"
 RETIRE="R546_THREE_MODULE_NO_SLOW_OWNER_RETIRED preConsumeWrites=1"
 
@@ -77,6 +77,25 @@ class ThreeNativeAudit(unittest.TestCase):
         self.deny(good().replace("afterForward=1.0","afterForward=nan"))
     def test_fake_no_effect_field(self):
         self.deny(good().replace("afterForward=1.0","afterForward=0.2"))
+
+    def test_strafe_only_native_effect_is_valid(self):
+        trace=good().replace(
+            "beforeForward=0.2 afterForward=1.0 beforeStrafe=0.0 afterStrafe=0.0",
+            "beforeForward=0.0 afterForward=0.0 beforeStrafe=0.2 afterStrafe=1.0")
+        self.assertEqual(audit.audit(trace)["status"],"PASS")
+
+    def test_strafe_only_without_effect_rejected(self):
+        trace=good().replace(
+            "beforeForward=0.2 afterForward=1.0 beforeStrafe=0.0 afterStrafe=0.0",
+            "beforeForward=0.0 afterForward=0.0 beforeStrafe=0.2 afterStrafe=0.2")
+        self.deny(trace)
+
+    def test_missing_strafe_receipt_rejected(self):
+        trace=good().replace(" beforeStrafe=0.0 afterStrafe=0.0","")
+        self.deny(trace)
+
+    def test_nonfinite_strafe_receipt_rejected(self):
+        self.deny(good().replace("afterStrafe=0.0","afterStrafe=nan"))
     def test_cross_owner_epoch(self):
         self.deny(good().replace("NO_SLOW_NATIVE_ACK generation=8",
                                  "NO_SLOW_NATIVE_ACK generation=9"))

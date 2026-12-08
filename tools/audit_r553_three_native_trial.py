@@ -117,11 +117,14 @@ def audit(text):
         try:
             before=float(fields.get("beforeForward","nan"))
             after=float(fields.get("afterForward","nan"))
+            before_strafe=float(fields.get("beforeStrafe","nan"))
+            after_strafe=float(fields.get("afterStrafe","nan"))
             import math
-            if (not math.isfinite(before) or not math.isfinite(after) or
-                abs(before)>32 or abs(after)>32 or
-                abs(before-after)<1e-5):
-                errors.append("No Slow forward-field outcome unsupported")
+            axes=(before,after,before_strafe,after_strafe)
+            if (not all(math.isfinite(x) and abs(x)<=32 for x in axes) or
+                (abs(before-after)<1e-5 and
+                 abs(before_strafe-after_strafe)<1e-5)):
+                errors.append("No Slow two-axis movement outcome unsupported")
         except ValueError:
             errors.append("No Slow movement field receipt malformed")
 

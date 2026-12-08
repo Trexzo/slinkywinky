@@ -328,15 +328,19 @@ public final class ForgeR533NaturalJumpTrial {
                     true,true,decision.proposedForward,decision.proposedStrafe,
                     false,false,0,true),port);
             if(!written.admitted || !written.noSlowWritten ||
-               written.noSlowBlockedByPhase || written.jumpTicksWritten)
+               written.noSlowBlockedByPhase || written.jumpTicksWritten ||
+               Float.compare(port.readForward(),decision.proposedForward)!=0 ||
+               Float.compare(port.readStrafe(),decision.proposedStrafe)!=0)
                 throw new IllegalStateException(
-                    "R548 native No Slow preconsume action not acknowledged");
+                    "R563 native No Slow real two-axis field action not acknowledged");
             r546SlowLease.actualWrite(true);
             ++r546FieldWrites;
             System.out.println("R548_REAL_MINECRAFT_PRECONSUME_NO_SLOW_NATIVE_WRITE "+
                 "worldEpoch="+generation+" sourceMs="+now+
                 " beforeForward="+forward+
                 " afterForward="+port.readForward()+
+                " beforeStrafe="+strafe+
+                " afterStrafe="+port.readStrafe()+
                 " source=EntityPlayerSP_onLivingUpdate_postSlow");
         }catch(RuntimeException | LinkageError failure) {
             System.err.println("R548_NO_SLOW_SOURCE_ABORT "+failure);

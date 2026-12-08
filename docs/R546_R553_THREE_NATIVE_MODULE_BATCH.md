@@ -108,3 +108,14 @@ authenticate physical input. The output always sets
 **No intermediate user installation is necessary** to review this
 GitHub PR; a live acceptance test should only happen after exact-head
 CI succeeds.
+
+## R563 two-axis field action and audit
+
+The original JNI No Slow action can legitimately affect **strafe**
+without altering the forward component. R563 verifies that both live
+Minecraft movement fields match the JNI-owned proposed forward/strafe
+values after the action, logs both before/after components, and
+accepts one authentic changed axis while rejecting unchanged,
+nonfinite, missing or out-of-range two-axis receipts. A pure
+strafe-only user action no longer produces a false log-audit failure.
+This is field integrity, not physical input attestation.
