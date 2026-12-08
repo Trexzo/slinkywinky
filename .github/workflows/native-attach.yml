@@ -52,7 +52,7 @@ jobs:
             '-Dslinkywinky.r537NoHitDelayTrial=true',
             '-Dslinkywinky.r538NoHitDelayGui=true',
             'R541_TWO_NATIVE_MODULE_PREFLIGHT_PASS',
-            "if(-not $Launch){exit 0}"
+            'if(-not $Launch){exit 0}'
           )
           foreach ($needle in $required) {
             if (!$source.Contains($needle)) {

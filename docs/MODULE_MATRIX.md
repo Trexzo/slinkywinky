@@ -32,7 +32,7 @@ Reference: user-supplied native C++ archive (not an authenticated commercial rel
 | move | `instant_stop` | Offline C++ controller (no verified live integration) | Validate host event timing, settings and world-owner lifecycle |
 | move | `inv_walk` | Offline C++ controller (candidate inventory/key/packet state; no game IO) | Identify state, host events and reference traces |
 | move | `keep_sprint` | Offline C++ controller (no verified live integration) | Validate host event timing, settings and world-owner lifecycle |
-| move | `no_jump_delay` | Native JNI-to-jumpTicks field action + real GuiScreen ACK (R533–R535); R539 adds opt-in combined Forge profile alongside No Hit Delay; live in-world results unverified | Verify real Space/key and GUI action, combined disable/teardown, and original standalone-client parity |
+| move | `no_jump_delay` | Offline C++ controller + native JNI-to-jumpTicks field action + real GuiScreen ACK (R533–R535); R539 adds opt-in combined Forge profile alongside No Hit Delay; live in-world results unverified | Verify real Space/key and GUI action, combined disable/teardown, and original standalone-client parity |
 | move | `no_slow` | Offline C++ controller (no verified live integration) | Validate host event timing, settings and world-owner lifecycle |
 | move | `null_move` | Offline C++ controller (no verified live integration) | Validate host event timing, settings and world-owner lifecycle |
 | move | `safe_walk` | Offline C++ controller (no verified live integration) | Validate host event timing, settings and world-owner lifecycle |
@@ -49,7 +49,7 @@ Reference: user-supplied native C++ archive (not an authenticated commercial rel
 | utility | `friends` | Offline C++ controller (UUID table and relationship-bit snapshot) | Verify remaining original settings, host callbacks and runtime integration |
 | utility | `inv_manager` | Offline C++ controller (supplied score ranking and paired-kind subset) | Recover remaining original policy and lifecycle; no host actions |
 | utility | `item_use_fix` | Offline C++ controller (no verified live integration) | Validate host event timing, settings and world-owner lifecycle |
-| utility | `no_hit_delay` | Native source event-14 JNI-to-leftClickCounter action + real GuiScreen ACK (R536–R538); R539 adds opt-in combined Forge profile alongside No Jump Delay; live in-world results unverified | Verify real FML mouse event timing, GUI toggle, combined disable/teardown and standalone-client parity |
+| utility | `no_hit_delay` | Offline C++ controller + native source event-14 JNI-to-leftClickCounter action + real GuiScreen ACK (R536–R538); R539 adds opt-in combined Forge profile alongside No Jump Delay; live in-world results unverified | Verify real FML mouse event timing, GUI toggle, combined disable/teardown and standalone-client parity |
 | utility | `no_item_release` | Offline C++ controller (no verified live integration) | Validate host event timing, settings and world-owner lifecycle |
 | utility | `no_use_delay` | Offline C++ controller (no verified live integration) | Validate host event timing, settings and world-owner lifecycle |
 | utility | `ping_fix` | Offline C++ controller (no verified live integration) | Validate host event timing, settings and world-owner lifecycle |
