@@ -49,10 +49,22 @@ public final class R540TwoNativeOwnersOneJvmSmoke {
         final R536NoHitDelayNative nativeHit=new R536NoHitDelayNative();
         boolean jumpClosed=false,hitClosed=false;
         try {
+            // R540.1: the source Sprint controller initializes with Sprint
+            // selected. The isolated R533 gameplay owner explicitly
+            // de-selects every unrelated native module before admitting a
+            // gameplay source. This test must mirror that real initialization
+            // rather than invent a default-OFF ABI.
+            for(String module:new String[]{
+                    SprintObservationProbe.MODULE_NAME,
+                    SprintObservationProbe.NO_SLOW,
+                    SprintObservationProbe.NO_JUMP_DELAY,
+                    SprintObservationProbe.ANTI_DEBUFF}) {
+                nativeJump.setModuleEnabled(module,false);
+            }
             must(!nativeJump.moduleState(
                     SprintObservationProbe.NO_JUMP_DELAY).requestedEnabled &&
                  !nativeHit.state().requested,
-                 "one of two native owners did not initialize OFF");
+                 "explicit native owner baseline not OFF");
             noOtherModules(nativeJump);
 
             // BOTH module selections are independently owned by native C++.

@@ -30,10 +30,39 @@ param(
  [switch]$R307SourceScreenTest,
  [string]$R307ExpectedJarSha256,
  [switch]$R379NoHurtCamTrial,
- [string]$R379ExpectedJarSha256
+ [string]$R379ExpectedJarSha256,
+ [switch]$R539TwoNativeModuleTrial,
+ [string]$R539ExpectedJarSha256
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
+# R541: R539 is a NEW isolated dual-module profile, not a bypass for
+# older pinned single-feature modes. Source JAR SHA is supplied
+# explicitly and verified against the actual staged artifact.
+if($R539TwoNativeModuleTrial) {
+  if($R539ExpectedJarSha256 -notmatch '^[0-9a-fA-F]{64}$') {
+    throw 'R541 requires exact reviewed R539 reobfuscated Forge JAR SHA256'
+  }
+  if($env:SLINKYWINKY_R539_UNIFIED_NATIVE_ACTIONS -ne '1') {
+    throw 'R541 independent two-module local-action consent missing'
+  }
+  if($R379NoHurtCamTrial -or $R307SourceScreenTest -or
+     $R306PlayerScreenTest -or $R305SourcePhaseTest -or
+     $R304EntityRenderTest -or $R303ChestRenderTest -or
+     $R302EspWorldTest -or $R289RosterWorldTest -or
+     $R224LocalStrafeReadOnlyTest -or $R208LocalWorldTest -or
+     $R209PlayerTickTest -or $R213LocalActionAcceptance -or
+     $R214LocalNoSlowAcceptance -or $R215VanillaInputTest -or
+     $R216DisplacementTest -or $R217ItemCategoriesTest -or
+     $R379ExpectedJarSha256 -or $R307ExpectedJarSha256 -or
+     $R306ExpectedJarSha256 -or $R305ExpectedJarSha256 -or
+     $R304ExpectedJarSha256 -or $R303ExpectedJarSha256 -or
+     $R302ExpectedJarSha256) {
+    throw 'R541 dual native module trial must be the ONLY acceptance mode'
+  }
+}elseif($R539ExpectedJarSha256) {
+  throw 'R541 expected JAR SHA cannot override an unrelated mode'
+}
 # R379 is a separate SHA-pinned, source-authenticated local-world mode.
 if($R379NoHurtCamTrial) {
   if($R379ExpectedJarSha256 -notmatch '^[0-9a-fA-F]{64}$') {
@@ -146,7 +175,9 @@ if($R289RosterWorldTest -and
     $R217ItemCategoriesTest -or $R224LocalStrafeReadOnlyTest)) {
   throw 'R289 real roster test must be the ONLY selected mode'
 }
-$expectedJar=if($R379NoHurtCamTrial){
+$expectedJar=if($R539TwoNativeModuleTrial){
+  $R539ExpectedJarSha256.ToLowerInvariant()
+}elseif($R379NoHurtCamTrial){
   $R379ExpectedJarSha256.ToLowerInvariant()
 }elseif($R307SourceScreenTest){
   'f9a2e95fe689b2f59bd964935abaf1275cf1258773e16cd2cb472aa8625bf0c7'
@@ -181,7 +212,7 @@ $expectedJar=if($R379NoHurtCamTrial){
 }else{
   'f331bb3367236b15846288b3afb3c4d054d0e1b5bab941290e78dff121769e87'
 }
-$offlineUsername=if($R379NoHurtCamTrial){'R379Offline'}elseif($R307SourceScreenTest){'R307Offline'}elseif($R306PlayerScreenTest){'R306Offline'}elseif($R305SourcePhaseTest){'R305Offline'}elseif($R304EntityRenderTest){'R304Offline'}elseif($R303ChestRenderTest){'R303Offline'}elseif($R302EspWorldTest){'R302Offline'}elseif($R289RosterWorldTest){'R278Offline'}elseif($R224LocalStrafeReadOnlyTest){'R224Offline'}elseif($R217ItemCategoriesTest){'R217Offline'}elseif($R216DisplacementTest){'R216Offline'}elseif($R215VanillaInputTest){'R215Offline'}elseif($R214LocalNoSlowAcceptance){'R214Offline'}elseif($R213LocalActionAcceptance){'R213Offline'}elseif($R209PlayerTickTest){'R209Offline'}elseif($R208LocalWorldTest){'R208Offline'}else{'R207Offline'}
+$offlineUsername=if($R539TwoNativeModuleTrial){'R539Offline'}elseif($R379NoHurtCamTrial){'R379Offline'}elseif($R307SourceScreenTest){'R307Offline'}elseif($R306PlayerScreenTest){'R306Offline'}elseif($R305SourcePhaseTest){'R305Offline'}elseif($R304EntityRenderTest){'R304Offline'}elseif($R303ChestRenderTest){'R303Offline'}elseif($R302EspWorldTest){'R302Offline'}elseif($R289RosterWorldTest){'R278Offline'}elseif($R224LocalStrafeReadOnlyTest){'R224Offline'}elseif($R217ItemCategoriesTest){'R217Offline'}elseif($R216DisplacementTest){'R216Offline'}elseif($R215VanillaInputTest){'R215Offline'}elseif($R214LocalNoSlowAcceptance){'R214Offline'}elseif($R213LocalActionAcceptance){'R213Offline'}elseif($R209PlayerTickTest){'R209Offline'}elseif($R208LocalWorldTest){'R208Offline'}else{'R207Offline'}
 $expectedVanilla='14f0d96d1a56fb4f5c3b2233d00699525893fe5ce3dcf181e7de59120595d298'
 $forgeId='1.8.9-forge1.8.9-11.15.1.2318-1.8.9'
 $root=(Resolve-Path -LiteralPath $MinecraftRoot).Path
@@ -192,6 +223,16 @@ if ([IO.Path]::GetFullPath($InstanceRoot).TrimEnd('\') -eq $root.TrimEnd('\') -o
     [IO.Path]::GetFullPath($InstanceRoot).StartsWith($root.TrimEnd('\')+'\',
       [StringComparison]::OrdinalIgnoreCase)) {
     throw 'R207 refuses to write to original Minecraft root'
+}
+if($R539TwoNativeModuleTrial) {
+  $instance=[IO.Path]::GetFullPath($InstanceRoot).TrimEnd([char[]]'\/')
+  $temp=[IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([char[]]'\/')
+  $parent=[IO.Path]::GetDirectoryName($instance)
+  $name=[IO.Path]::GetFileName($instance)
+  if(-not $parent.Equals($temp,[StringComparison]::OrdinalIgnoreCase) -or
+     $name -cnotmatch '^slinkywinky-r539-independent-forge-[A-Za-z0-9_-]{8,80}$') {
+    throw 'R541 requires a fresh R539-owned direct TEMP child instance'
+  }
 }
 if($R379NoHurtCamTrial -or $R307SourceScreenTest -or $R306PlayerScreenTest -or $R305SourcePhaseTest -or $R304EntityRenderTest -or $R303ChestRenderTest -or $R302EspWorldTest -or $R289RosterWorldTest -or $R208LocalWorldTest -or $R209PlayerTickTest -or $R213LocalActionAcceptance -or $R214LocalNoSlowAcceptance -or $R215VanillaInputTest -or $R216DisplacementTest -or $R217ItemCategoriesTest -or $R224LocalStrafeReadOnlyTest){
   $target=[IO.Path]::GetFullPath($InstanceRoot).Replace('\','/')
@@ -351,7 +392,17 @@ $argsList=@(
  '--tweakClass','net.minecraftforge.fml.common.launcher.FMLTweaker',
  '--width','960','--height','540'
 )
-if($R379NoHurtCamTrial){
+if($R539TwoNativeModuleTrial){
+  # Both native owners run ONLY in the exact isolated R539 profile.
+  # The only action targets are the existing jumpTicks and
+  # leftClickCounter fields, and both modules start OFF.
+  $argsList=@(
+    '-Dslinkywinky.r539UnifiedNativeProfile=true',
+    '-Dslinkywinky.r533NaturalJumpTrial=true',
+    '-Dslinkywinky.r534NaturalJumpGui=true',
+    '-Dslinkywinky.r537NoHitDelayTrial=true',
+    '-Dslinkywinky.r538NoHitDelayGui=true')+$argsList
+}elseif($R379NoHurtCamTrial){
   # Only the local Forge field trial can write, for six render frames.
   $argsList=@('-Dslinkywinky.r379NoHurtCamForgeTrial=true')+$argsList
 }elseif($R307SourceScreenTest){
@@ -442,6 +493,8 @@ $evidence=Join-Path $isolation 'R207_INDEPENDENT_FORGE_PREFLIGHT.txt'
 @(
  'R207_INDEPENDENT_FORGE_PREFLIGHT_PASS'
  "REOBF_SHA256=$expectedJar"
+ "R539_TWO_NATIVE_MODULE_LOCAL_PROFILE=$([bool]$R539TwoNativeModuleTrial)"
+ "R539_EXPECTED_SOURCE_JAR_SHA256=$([string]$R539ExpectedJarSha256)"
  "ISOLATED_WORLD_TEST=$([bool]($R305SourcePhaseTest -or $R304EntityRenderTest -or $R303ChestRenderTest -or $R302EspWorldTest -or $R289RosterWorldTest -or $R208LocalWorldTest -or $R209PlayerTickTest -or $R224LocalStrafeReadOnlyTest))"
  "R379_NO_HURT_CAM_RENDER_TRIAL=$([bool]$R379NoHurtCamTrial)"
  "R307_SOURCE_SCREEN_TEST=$([bool]$R307SourceScreenTest)"
@@ -477,6 +530,11 @@ $evidence=Join-Path $isolation 'R207_INDEPENDENT_FORGE_PREFLIGHT.txt'
 ) | Set-Content -LiteralPath $evidence -Encoding ASCII
 Write-Output "R207_INDEPENDENT_FORGE_PREFLIGHT_PASS libraries=$($libraryPaths.Count) natives=$nativeCount"
 Write-Output "R207_STAGED_MOD=$staged"
+if($R539TwoNativeModuleTrial) {
+  Write-Output "R541_TWO_NATIVE_MODULE_PREFLIGHT_PASS username=$offlineUsername profile=$isolation"
+  Write-Output 'R541_NATIVE_CONTROLS=F10_NoJumpDelay,F9_NoHitDelay'
+  Write-Output 'R541_INPUT_PROVENANCE=local_inworld_acceptance_required'
+}
 if(-not $Launch){exit 0}
 $quoted=($argsList|ForEach-Object{'"'+[string]$_+'" '}) -join ''
 $log=Join-Path $isolation 'r207-forge-stdout.log'

@@ -28,6 +28,43 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/test_vanilla_observation_evidence.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: R541 statically verify two-module local Forge launcher (never start game)
+        shell: pwsh
+        run: |
+          $path=(Resolve-Path 'tools/run_r207_independent_forge_loader.ps1').Path
+          $tokens=$null; $errors=$null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            $path,[ref]$tokens,[ref]$errors) | Out-Null
+          if ($errors.Count -ne 0) {
+            $errors | ForEach-Object { Write-Error $_.Message }
+            throw 'R541 PowerShell isolated launcher failed AST parsing'
+          }
+          $source=Get-Content -LiteralPath $path -Raw
+          $required=@(
+            '[switch]$R539TwoNativeModuleTrial',
+            'R539ExpectedJarSha256',
+            'SLINKYWINKY_R539_UNIFIED_NATIVE_ACTIONS',
+            'slinkywinky-r539-independent-forge-',
+            'R539Offline',
+            '-Dslinkywinky.r539UnifiedNativeProfile=true',
+            '-Dslinkywinky.r533NaturalJumpTrial=true',
+            '-Dslinkywinky.r534NaturalJumpGui=true',
+            '-Dslinkywinky.r537NoHitDelayTrial=true',
+            '-Dslinkywinky.r538NoHitDelayGui=true',
+            'R541_TWO_NATIVE_MODULE_PREFLIGHT_PASS',
+            "if(-not $Launch){exit 0}"
+          )
+          foreach ($needle in $required) {
+            if (!$source.Contains($needle)) {
+              throw "R541 isolated launcher contract missing: $needle"
+            }
+          }
+          if ($source -notmatch 'R541 dual native module trial must be the ONLY acceptance mode' -or
+              $source -notmatch 'refuses to overwrite a prior isolated instance' -or
+              $source -notmatch 'reobfuscated preview JAR hash mismatch') {
+            throw 'R541 missing isolation, collision or SHA gate'
+          }
+          Write-Host 'R541_TWO_MODULE_FORGE_LAUNCHER_AST_AND_ISOLATION_CONTRACT_PASS'
       - name: Configure injectable architecture
         run: cmake -S . -B build-inject -A x64 -DSLINKYWINKY_BUILD_ATTACH=ON -DSLINKYWINKY_BUILD_JNI=ON
       - name: Build native loader and JVMTI DLL

@@ -20,8 +20,12 @@ Java 8 JVM, loading the same first-party
 
 `r540_java8_two_real_native_owners_same_jvm` checks:
 
-1. Both native owner instances start OFF, and unrequested
-   Sprint, No Slow and Anti Debuff remain OFF.
+1. The source Sprint owner initializes with its own default
+   Sprint selection. The test mirrors the isolated R533 source
+   owner, explicitly selecting OFF for Sprint, No Slow,
+   No Jump Delay and Anti Debuff before admitting any
+   in-game source event; independent No Hit Delay starts OFF.
+   R540.1 refuses any unrelated module left selected.
 2. Both can enable independently in one JVM, evaluating
    source-shaped in-game event17/event14 observations for
    the same generation. JNI outputs are **proposals** only.

@@ -187,6 +187,21 @@ public final class ForgeR533NaturalJumpTrial {
                 SprintObservationProbe.NO_SLOW,false);
             nativeOwner.setModuleEnabled(
                 SprintObservationProbe.MODULE_NAME,false);
+            nativeOwner.setModuleEnabled(
+                SprintObservationProbe.ANTI_DEBUFF,false);
+            // R540.1: the source Sprint owner defaults to selected;
+            // force all unrelated C++ module bits OFF before first tick.
+            for(String other:new String[]{
+                    SprintObservationProbe.MODULE_NAME,
+                    SprintObservationProbe.NO_SLOW,
+                    SprintObservationProbe.ANTI_DEBUFF}) {
+                final SprintObservationProbe.ControlState state=
+                    nativeOwner.moduleState(other);
+                if(state.requestedEnabled || state.activeInWorld)
+                    throw new IllegalStateException(
+                        "R540.1 non-target native module still selected: "+
+                        other);
+            }
             final SprintObservationProbe.ControlState initial=
                 nativeOwner.moduleState(
                     SprintObservationProbe.NO_JUMP_DELAY);
