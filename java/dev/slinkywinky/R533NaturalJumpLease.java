@@ -45,6 +45,11 @@ public final class R533NaturalJumpLease {
     private int admittedWrites,deniedFrames;
 
     /**
+     * R535 fidelity: native No Jump Delay event-17 policy proposes
+     * jumpTicks=0 whenever enabled in-game. It must NOT require
+     * Space to be held; jumpKeyDown remains observation-only for
+     * measuring real repeated jumps and must never be synthesized.
+     *
      * A new world/player requires a strictly increasing generation.
      * Denials cannot create permissions or change the native owner.
      */
@@ -55,7 +60,7 @@ public final class R533NaturalJumpLease {
            frame.input==null || frame.generation<=0 ||
            frame.nativeGeneration!=frame.generation ||
            !frame.clientThread || !frame.singleplayer ||
-           !frame.screenClosed || !frame.jumpKeyDown ||
+           !frame.screenClosed ||
            !frame.requested || !frame.active ||
            !frame.decisionAdmitted || !frame.worldReady ||
            !frame.hasJumpTicks || frame.proposedJumpTicks!=0) {

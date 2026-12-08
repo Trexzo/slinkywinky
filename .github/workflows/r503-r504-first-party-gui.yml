@@ -7,6 +7,10 @@ on:
       - 'CMakeLists.txt'
       - 'loader/java/dev/slinkywinky/instrument/**'
       - 'tests/java/dev/slinkywinky/instrument/**'
+      - 'java/dev/slinkywinky/R533NaturalJumpLease.java'
+      - 'tests/java/dev/slinkywinky/R533NaturalJumpLeaseSmoke.java'
+      - 'java/dev/slinkywinky/R534JumpGuiRequestGate.java'
+      - 'tests/java/dev/slinkywinky/R534JumpGuiRequestGateSmoke.java'
       - 'loader/java/dev/slinkywinky/attach/AttachMain.java'
       - 'tests/java/dev/slinkywinky/attach/R532OriginalMouseAttachPolicySmoke.java'
       - '.github/workflows/r503-r504-first-party-gui.yml'
@@ -15,6 +19,10 @@ on:
       - 'CMakeLists.txt'
       - 'loader/java/dev/slinkywinky/instrument/**'
       - 'tests/java/dev/slinkywinky/instrument/**'
+      - 'java/dev/slinkywinky/R533NaturalJumpLease.java'
+      - 'tests/java/dev/slinkywinky/R533NaturalJumpLeaseSmoke.java'
+      - 'java/dev/slinkywinky/R534JumpGuiRequestGate.java'
+      - 'tests/java/dev/slinkywinky/R534JumpGuiRequestGateSmoke.java'
       - 'loader/java/dev/slinkywinky/attach/AttachMain.java'
       - 'tests/java/dev/slinkywinky/attach/R532OriginalMouseAttachPolicySmoke.java'
       - '.github/workflows/r503-r504-first-party-gui.yml'
@@ -37,7 +45,7 @@ jobs:
         run: cmake -S . -B build-r504 -A x64 -DSLINKYWINKY_BUILD_ATTACH=ON -DSLINKYWINKY_BUILD_JNI=ON
       - name: Build original-first-party GUI agent and Java8 fixtures
         run: cmake --build build-r504 --config Release --target slinkywinky_loader --parallel
-      - name: R502-R532 owner-loaded GuiScreen fixture-only acceptance
+      - name: R502-R535 GUI and gameplay-boundary Java8 acceptance
         run: ctest --test-dir build-r504 -C Release --output-on-failure -R "^r50[23456789]_java8_original_gui|^r510_java8_original_gui|^r511_java8_original_gui|^r512_java8_original_gui|^r513_java8_original_gui|^r514_java8_original_gui|^r515_java8_original_gui|^r516_java8_original_gui|^r517_java8_original_gui|^r518_java8_original_movement_source|^r519_java8_original_sprint_key_source|^r520_java8_original_item_use_source|^r521_java8_original_native_source_triple|^r523_java8_original_sprint_source_join|^r524_java8_original_gui_source_join|^r525_java8_original_gui_callback_witness|^r527_java8_original_mouse_loaded_polling|^r528_java8_original_mouse_passive_capture|^r529_java8_original_mouse_session_fence|^r530_java8_actual_vm_passive_capture|^r531_java8_actual_vm_original_shape_chain|^r532_java8_original_mouse_attach_policy|^r533_java8_natural_jump_action_owner_fence|^r534_java8_natural_jump_gui_native_ack"
       - name: Verify test configuration never supplies original client sources
         shell: pwsh

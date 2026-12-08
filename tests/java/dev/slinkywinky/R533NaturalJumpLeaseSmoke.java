@@ -55,9 +55,12 @@ public final class R533NaturalJumpLeaseSmoke {
         refused(lease,frame(world,player,input,1,1,
             true,true,false,true,true,true,true,true,true,0),
             "GUI owner accepted game action");
-        refused(lease,frame(world,player,input,1,1,
-            true,true,true,false,true,true,true,true,true,0),
-            "unheld jump key accepted");
+        // R535: event-17 No Jump Delay clears the cooldown even
+        // between two Space presses. A held key is observation data,
+        // never the JNI-owner cooldown permission bit.
+        check(lease.admit(frame(world,player,input,1,1,
+            true,true,true,false,true,true,true,true,true,0)),
+            "unheld jump should still receive native No Jump Delay action");
         refused(lease,frame(world,player,input,1,1,
             true,true,true,true,false,true,true,true,true,0),
             "unrequested native module accepted");
@@ -117,7 +120,8 @@ public final class R533NaturalJumpLeaseSmoke {
         System.out.println(
             "R533_NATURAL_JUMP_LEASE_JAVA8_PASS "+
             "nativeAcknowledgement=required sourceOwner=required "+
-            "worldEpoch=required physicalKey=observedOnly "+
+            "worldEpoch=required physicalKey=observationOnly "+
+            "sourceEvent17Parity=noKeyHeldAdmitted "+
             "guiDenied=1 multiplayerDenied=1 staleDenied=1 "+
             "foreignThreadDenied=1 closedDenied=1 "+
             "nativeModuleWrites=0 actualMinecraft=unverified");

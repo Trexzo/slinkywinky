@@ -39,16 +39,19 @@ On each real client-side `PlayerTickEvent.END`, the trial:
    native `requestedEnabled` and `activeInWorld` states.
 4. Uses the independent `R533NaturalJumpLease` to enforce
    unchanged player/world/input identities, current generation,
-   singleplayer, closed GUI, ordinary held jump key,
-   valid native jumpTicks proposal and owning client thread.
+   singleplayer, closed GUI, valid native jumpTicks proposal
+   and owning client thread. The jump key is observed for hop
+   evidence only; R535 restores the recovered native event-17
+   semantics of clearing cooldown even while Space is released.
 5. Applies the existing `OwnedModuleActions` action
    through the existing real 1.8.9
    `ForgeModuleActionPort`. The only possible Minecraft
    field write is `jumpTicks=0`; no movement float, key,
    mouse, packet or Sprint state is changed by the action.
 
-Turning the module off, opening a screen, releasing jump or
-losing the local world revokes action admission. An owner
+Turning the module off, opening a screen or losing the
+local world revokes action admission. Releasing Space resets
+only the held-key hop counter, not native cooldown action admission. An owner
 mismatch or exception retires the trial without restarting.
 World identity changes increment the generation and reset any
 in-progress held-key hop receipt.
@@ -70,8 +73,8 @@ commercial client parity or authenticated physical input.
 - `r533_java8_natural_jump_action_owner_fence` exercises the
   actual pure Java 8 `R533NaturalJumpLease` with valid
   native snapshot shapes and negative cases: missing world,
-  multiplayer, foreign thread, open GUI, unheld key,
-  denied/unrequested/disabled JNI control state, wrong
+  multiplayer, foreign thread, open GUI, released-Space
+  admission parity, denied/unrequested/disabled JNI state, wrong
   generation, altered input/player/world, source replay,
   nonzero jump proposal and closed session.
 - The `forge189.yml` workflow must build the real new
