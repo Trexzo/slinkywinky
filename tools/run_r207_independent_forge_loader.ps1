@@ -38,9 +38,34 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
-# R550: triple-module admission is separately consented and SHA-bound.
+# R550: separate triple-module native action approval.
 if($R546TripleNativeModuleTrial) {
-  if($R546ExpectedJarSha256 -notmatch '^[0-9a-fA-F]{64}
+  if($R546ExpectedJarSha256 -notmatch '^[0-9a-fA-F]{64}$' -or
+     $R539TwoNativeModuleTrial -or $R539ExpectedJarSha256) {
+    throw 'R550 requires independently reviewed three-module JAR digest'
+  }
+  if($env:SLINKYWINKY_R539_UNIFIED_NATIVE_ACTIONS -ne '1' -or
+     $env:SLINKYWINKY_R546_THREE_NATIVE_ACTIONS -ne '1') {
+    throw 'R550 both independent local-action consents are required'
+  }
+  if($R379NoHurtCamTrial -or $R307SourceScreenTest -or
+     $R306PlayerScreenTest -or $R305SourcePhaseTest -or
+     $R304EntityRenderTest -or $R303ChestRenderTest -or
+     $R302EspWorldTest -or $R289RosterWorldTest -or
+     $R224LocalStrafeReadOnlyTest -or $R208LocalWorldTest -or
+     $R209PlayerTickTest -or $R213LocalActionAcceptance -or
+     $R214LocalNoSlowAcceptance -or $R215VanillaInputTest -or
+     $R216DisplacementTest -or $R217ItemCategoriesTest -or
+     $R379ExpectedJarSha256 -or $R307ExpectedJarSha256 -or
+     $R306ExpectedJarSha256 -or $R305ExpectedJarSha256 -or
+     $R304ExpectedJarSha256 -or $R303ExpectedJarSha256 -or
+     $R302ExpectedJarSha256) {
+    throw 'R550 three native module trial must be the ONLY acceptance mode'
+  }
+}elseif($R546ExpectedJarSha256) {
+  throw 'R550 triple digest cannot override unrelated test mode'
+}
+# R541: R539 is a NEW isolated dual-module profile, not a bypass for
 # older pinned single-feature modes. Source JAR SHA is supplied
 # explicitly and verified against the actual staged artifact.
 if($R539TwoNativeModuleTrial) {
