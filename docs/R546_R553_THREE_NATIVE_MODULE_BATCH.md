@@ -130,3 +130,15 @@ The R562 evidence verifier independently hashes the actual staged DLL
 and cross-checks the recorded native digest and staging flag. Missing,
 swapped or forged native bytes are fail-closed in negative tests.
 No native binaries are committed or executed by this source-only gate.
+
+## R569–R573: five native policy rows, only three actionable
+
+The F7 isolated Forge source menu now displays **all five existing
+first-party JNI module policies**. No Jump Delay, No Hit Delay and No
+Slow keep their independently controlled native buttons. **Sprint
+and Anti Debuff are explicitly read-only native OFF rows**, not
+functional gameplay controls. They use the actual native JNI source
+state and refuse a world-epoch mismatch or unexpected activation.
+This does not invent an authenticated original event18 source hook.
+Java8 tests and mutation checks ensure the two dormant rows can
+never silently gain click authority.

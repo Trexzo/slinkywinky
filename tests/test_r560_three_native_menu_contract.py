@@ -57,6 +57,17 @@ class CombinedMenuContract(unittest.TestCase):
         self.altered("launcher","SLINKYWINKY_R546_THREE_NATIVE_ACTIONS",
                      "IGNORED_EXTRA_CONSENT")
 
+    def test_dormant_native_row_readback_required(self):
+        self.altered("gui","r569DormantNativeMenuState(",
+                     "previewDormantModuleState(")
+
+    def test_dormant_native_guard_cannot_be_removed(self):
+        self.altered("jump","state.requestedEnabled || state.activeInWorld",
+                     "false")
+
+    def test_dormant_lease_guard_cannot_be_removed(self):
+        self.altered("lease","antiRequested || antiActive","false")
+
     def test_missing_java8_smoke(self):
         self.altered("cmake","r556_java8_three_module_combined_gui_lease",
                      "removed_test")

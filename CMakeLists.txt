@@ -1989,6 +1989,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R547NoSlowSourceLeaseSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R556ThreeNativeMenuLease.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R556ThreeNativeMenuLeaseSmoke.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R569DormantNativeRowsSmoke.java"
      # R540: compile the full first-party SprintObservationProbe JNI
     # entrypoint and exercise BOTH genuine C++ modules in ONE Java8 JVM.
     COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
@@ -3202,6 +3203,14 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
           dev.slinkywinky.R556ThreeNativeMenuLeaseSmoke)
       set_tests_properties(r556_java8_three_module_combined_gui_lease
+        PROPERTIES TIMEOUT 30)
+      # R569: two additional C++ native states are read-only OFF in
+      # the three-control GUI; no unverified game action is granted.
+      add_test(NAME r569_java8_dormant_native_rows_refuse_activation
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R569DormantNativeRowsSmoke)
+      set_tests_properties(r569_java8_dormant_native_rows_refuse_activation
         PROPERTIES TIMEOUT 30)
       # R540: actual first-party Java8/JNI and C++ native owner
       # selection, proposals, source generations and independent teardown.

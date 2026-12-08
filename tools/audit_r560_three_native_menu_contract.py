@@ -22,6 +22,8 @@ REQUIRE={
         "void drawScreen(int mouseX,int mouseY,float partialTicks)",
         "R556ThreeNativeMenuLease","R534JumpGuiRequestGate",
         "R538NoHitGuiRequestGate","lease.admit(",
+        "lease.admitDormantRows(", "r569DormantNativeMenuState(",
+        "native OFF (not wired)", "event18 unverified",
         "movementOwner.r556NativeMenuState(",
         "hitOwner.r556NativeMenuState(",
         "hitOwner.r556RequestFromMenu(",
@@ -34,6 +36,7 @@ REQUIRE={
         "Keyboard.KEY_F7","ForgeR556CombinedNativeMenu(",
         "ForgeR537NoHitDelayTrial.r556SharedOwner(",
         "nativeOwner.moduleState(module)","nativeOwner.setModuleEnabled(module",
+        "r569DormantNativeMenuState(", "state.requestedEnabled || state.activeInWorld",
         "if(!gate.begin(", "if(!gate.acknowledge(",
         "R557_THREE_NATIVE_ROW_ACK", 
         "R549_REAL_MINECRAFT_GUISCREEN_NO_SLOW_NATIVE_ACK",
@@ -55,6 +58,8 @@ REQUIRE={
         "slowNativeGeneration!=generation",
         "(hitNativeGeneration!=0 && hitNativeGeneration!=generation)",
         "(slowActive && !slowRequested)","closed=true",
+        "admitDormantRows(", "sprintRequested || sprintActive",
+        "antiRequested || antiActive",
     ),
     "preview":(
         "Boolean.getBoolean(\"slinkywinky.r539UnifiedNativeProfile\")",
@@ -73,6 +78,8 @@ REQUIRE={
         "add_test(NAME r556_java8_three_module_combined_gui_lease",
         "set_tests_properties(r556_java8_three_module_combined_gui_lease",
         "R556ThreeNativeMenuLeaseSmoke.java",
+        "R569DormantNativeRowsSmoke.java",
+        "add_test(NAME r569_java8_dormant_native_rows_refuse_activation",
     ),
 }
 

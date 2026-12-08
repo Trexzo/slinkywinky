@@ -55,6 +55,24 @@ public final class R556ThreeNativeMenuLease {
         ++validated;
         return true;
     }
+    /**
+     * R569: two other first-party modules are observable but intentionally
+     * NOT actionable in this isolated source profile. A read-only native
+     * row must never silently become selected or active.
+     */
+    public boolean admitDormantRows(
+            long sprintNativeGeneration,long antiNativeGeneration,
+            boolean sprintRequested,boolean sprintActive,
+            boolean antiRequested,boolean antiActive) {
+        ownerOnly();
+        if(closed || sprintNativeGeneration!=generation ||
+           antiNativeGeneration!=generation ||
+           sprintRequested || sprintActive ||
+           antiRequested || antiActive) {
+            ++refused;return false;
+        }
+        ++validated;return true;
+    }
     public void close() {
         ownerOnly();closed=true;
     }

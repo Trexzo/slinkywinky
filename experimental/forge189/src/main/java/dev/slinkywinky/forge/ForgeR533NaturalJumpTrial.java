@@ -372,6 +372,31 @@ public final class ForgeR533NaturalJumpTrial {
         return nativeOwner.moduleState(module);
     }
 
+    /**
+     * R569: expose only the two OTHER native C++ states to the same
+     * Minecraft GUI as read-only, strict-OFF rows. This never grants
+     * input or enables an unverified original gameplay module.
+     */
+    SprintObservationProbe.ControlState r569DormantNativeMenuState(
+            ForgeR556CombinedNativeMenu sourceScreen,
+            Object sourceWorld,Object sourcePlayer,Object sourceInput,
+            long sourceGeneration,String module) {
+        // Borrow the current world's validated source identity from the
+        // existing writable No Slow reader, NOT its mutable module name.
+        r556NativeMenuState(sourceScreen,sourceWorld,sourcePlayer,
+            sourceInput,sourceGeneration,SprintObservationProbe.NO_SLOW);
+        if(!(SprintObservationProbe.MODULE_NAME.equals(module) ||
+             SprintObservationProbe.ANTI_DEBUFF.equals(module)))
+            throw new IllegalStateException("R569 unsupported read-only row");
+        final SprintObservationProbe.ControlState state=
+            nativeOwner.moduleState(module);
+        if(state.worldGeneration!=generation ||
+           state.requestedEnabled || state.activeInWorld)
+            throw new IllegalStateException(
+                "R569 unverified native source unexpectedly selected");
+        return state;
+    }
+
     /** R557: Minecraft's original GuiScreen click, then independent JNI ACK. */
     void r556RequestFromMenu(ForgeR556CombinedNativeMenu sourceScreen,
             dev.slinkywinky.R534JumpGuiRequestGate gate,
