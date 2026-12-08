@@ -4,6 +4,7 @@
 #include "slinkywinky/original_sprint_disabled_owner_bridge.hpp"
 #include "slinkywinky/original_sprint_painted_input_lease.hpp"
 #include "slinkywinky/original_sprint_owner_request_gate.hpp"
+#include "slinkywinky/original_sprint_read_only_inputs.hpp"
 #include "slinkywinky/hud_snapshot.hpp"
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -40,6 +41,7 @@
 #include <string>
 #include <utility>
 #include <cstdio>
+#include <cstring>
 
 namespace {
 void error(JNIEnv* env,const char* cls,const char* message) {
@@ -220,6 +222,8 @@ struct ObservationRuntime {
     // R517 keeps request-review authority in the SAME original owner
     // context, never in Java GUI state or a synthetic feed.
     slinkywinky::OriginalSprintOwnerRequestGate sprint_request_gate;
+    // R521: same real owner, source-tick checked, read-only input triple.
+    slinkywinky::OriginalSprintReadOnlyInputLedger sprint_input_sources;
     slinkywinky::HudSnapshotMailbox mailbox;
 #ifdef _WIN32
     slinkywinky::HudIpcPublisher hud_ipc;
@@ -437,6 +441,7 @@ Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeCloseObservation(
     found->second->hud_ipc.revoke();
 #endif
     found->second->sprint_request_gate.retire();
+    found->second->sprint_input_sources.revoke();
     found->second->sprint_input_lease.revoke();
     const bool owner_retired=found->second->disabled_sprint_owner.retire();
     const bool sprint_revoked=found->second->original_sprint.revoke();
@@ -1296,6 +1301,97 @@ Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeReviewSprintOwnerReque
     };
     jlongArray out=env->NewLongArray(11);
     if(out)env->SetLongArrayRegion(out,0,11,values);
+    return out;
+}
+
+
+/**
+ * R521: Java's already source-admitted original owner tick submits the
+ * movement/key/item-use primitives. Native independently matches these
+ * coordinates to its current ORIGINAL observation and disabled Sprint
+ * manager. This is data-only; JNI does NOT itself attest Java field
+ * provenance or grant module/gameplay authority.
+ */
+extern "C" JNIEXPORT jint JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeStoreOriginalSprintSourceTriple(
+    JNIEnv*,jclass,jlong handle,jlong tick,jlong generation,
+    jfloat forward,jfloat strafe,jboolean sprintPressed,
+    jboolean usingItem) {
+    if(handle<=0 || tick<=0 || generation<=0 ||
+       (sprintPressed!=JNI_TRUE && sprintPressed!=JNI_FALSE) ||
+       (usingItem!=JNI_TRUE && usingItem!=JNI_FALSE) ||
+       !std::isfinite(forward) || !std::isfinite(strafe))
+        return 0;
+    std::lock_guard<std::mutex> guard(observationMutex);
+    const auto found=observationContexts.find(handle);
+    if(found==observationContexts.end())return 0;
+    auto& session=*found->second;
+    const auto source=session.original_sprint.snapshot();
+    const auto owner=session.disabled_sprint_owner.snapshot();
+    if(!source || !owner ||
+       source->source_tick!=static_cast<std::uint64_t>(tick) ||
+       source->world_generation!=static_cast<std::uint64_t>(generation) ||
+       !source->world_ready || !source->sprint_known ||
+       owner->source_tick!=source->source_tick ||
+       owner->generation!=source->world_generation ||
+       !session.disabled_sprint_owner.deny_unverified_sprint_enable(
+           static_cast<std::uint64_t>(tick),
+           static_cast<std::uint64_t>(generation)))
+        return 0;
+    return session.sprint_input_sources.record(
+        *owner,static_cast<std::uint64_t>(tick),
+        static_cast<std::uint64_t>(generation),
+        forward,strafe,sprintPressed==JNI_TRUE,usingItem==JNI_TRUE)?1:0;
+}
+
+/** R521: INDEPENDENT readback of current native read-only sample.
+ * The 12-long result is a SOURCE receipt, never gameplay/action ACK:
+ * [admitted,tick,worldGen,forwardFloatRawBits,strafeFloatRawBits,
+ *  sprintKeyPressed,usingItem,movementKnown,sprintKeyKnown,itemUseKnown,
+ *  physicalInputOwned,gameplayPermissionOrModuleActivated].
+ * The last TWO permissions are always 0.
+ */
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeReadOriginalSprintSourceTriple(
+    JNIEnv* env,jclass,jlong handle,jlong tick,jlong generation) {
+    if(!env || handle<=0 || tick<=0 || generation<=0)return nullptr;
+    std::optional<slinkywinky::OriginalSprintReadOnlyInputs> sample;
+    {
+        std::lock_guard<std::mutex> guard(observationMutex);
+        const auto found=observationContexts.find(handle);
+        if(found==observationContexts.end())return nullptr;
+        const auto source=found->second->original_sprint.snapshot();
+        const auto owner=found->second->disabled_sprint_owner.snapshot();
+        if(!source || !owner ||
+           source->source_tick!=static_cast<std::uint64_t>(tick) ||
+           source->world_generation!=static_cast<std::uint64_t>(generation) ||
+           !source->world_ready || !source->sprint_known ||
+           owner->source_tick!=source->source_tick ||
+           owner->generation!=source->world_generation)
+            return nullptr;
+        sample=found->second->sprint_input_sources.snapshot(*owner);
+    }
+    if(!sample || sample->source_tick!=static_cast<std::uint64_t>(tick) ||
+       sample->world_generation!=static_cast<std::uint64_t>(generation) ||
+       !sample->movement_known || !sample->sprint_key_known ||
+       !sample->item_use_known || sample->physical_input_owned ||
+       sample->gameplay_permission || sample->module_activated)
+        return nullptr;
+    std::uint32_t forwardBits=0,strafeBits=0;
+    static_assert(sizeof(float)==sizeof(std::uint32_t),"float raw bits");
+    std::memcpy(&forwardBits,&sample->forward,sizeof(float));
+    std::memcpy(&strafeBits,&sample->strafe,sizeof(float));
+    const jlong values[12]={
+        1,static_cast<jlong>(sample->source_tick),
+        static_cast<jlong>(sample->world_generation),
+        static_cast<jlong>(forwardBits),
+        static_cast<jlong>(strafeBits),
+        sample->sprint_key_pressed?1L:0L,
+        sample->using_item?1L:0L,
+        1,1,1,0,0
+    };
+    jlongArray out=env->NewLongArray(12);
+    if(out)env->SetLongArrayRegion(out,0,12,values);
     return out;
 }
 
