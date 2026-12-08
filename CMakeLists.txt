@@ -1994,6 +1994,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       -d "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/SprintObservationProbe.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R540TwoNativeOwnersOneJvmSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R554ThreeNativeOwnersOneJvmSmoke.java"
     # R532: compile pure original-target policy tests against the EXACT
     # production AttachMain, not a copied policy or mocked launcher.
     COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
@@ -3199,6 +3200,15 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
           dev.slinkywinky.R540TwoNativeOwnersOneJvmSmoke)
       set_tests_properties(r540_java8_two_real_native_owners_same_jvm
+        PROPERTIES TIMEOUT 45)
+      # R554: actual 3 native module selections, real C++ JNI,
+      # separate owner epochs/disable and teardown; no Minecraft launch.
+      add_test(NAME r554_java8_three_real_native_modules_same_jvm
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          "-Djava.library.path=$<TARGET_FILE_DIR:slinkywinky_jni>"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R554ThreeNativeOwnersOneJvmSmoke)
+      set_tests_properties(r554_java8_three_real_native_modules_same_jvm
         PROPERTIES TIMEOUT 45)
       # R539: shared 2-module source profile, strict independent
       # opt-in and canonical same-TEMP-parent admission.
