@@ -1944,6 +1944,12 @@ if(SLINKYWINKY_BUILD_ATTACH)
     COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
       -d "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/AttachTarget.java"
+    # R533: source-owner action lease and independent Java8 negative tests.
+    # Forge gameplay port compiles separately in real ForgeGradle 1.8.9.
+    COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
+      -d "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+      "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R533NaturalJumpLease.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R533NaturalJumpLeaseSmoke.java"
     # R532: compile pure original-target policy tests against the EXACT
     # production AttachMain, not a copied policy or mocked launcher.
     COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
@@ -3127,6 +3133,13 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
           dev.slinkywinky.instrument.R503OriginalGuiDefinitionSmoke)
       set_tests_properties(r503_java8_original_gui_loader_definition
+        PROPERTIES TIMEOUT 30)
+      # R533: opt-in real-world No Jump Delay action admission fence.
+      add_test(NAME r533_java8_natural_jump_action_owner_fence
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R533NaturalJumpLeaseSmoke)
+      set_tests_properties(r533_java8_natural_jump_action_owner_fence
         PROPERTIES TIMEOUT 30)
       # R532: validate production Java8 original mouse Attach option
       # without a PID lookup, VM.attach or native/game classes.

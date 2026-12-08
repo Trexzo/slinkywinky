@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR533NaturalJumpTrial.java'
+      - 'java/dev/slinkywinky/R533NaturalJumpLease.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeChestEspDebugRenderer.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeEntityEspDebugRenderer.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePlayerEspScreenRenderer.java'
@@ -62,6 +64,8 @@ on:
   pull_request:
     paths:
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR533NaturalJumpTrial.java'
+      - 'java/dev/slinkywinky/R533NaturalJumpLease.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeChestEspDebugRenderer.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeEntityEspDebugRenderer.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePlayerEspScreenRenderer.java'
@@ -180,6 +184,8 @@ jobs:
           jar tf "$jarpath" > forge-preview-contents.txt
           for class in \
             dev/slinkywinky/forge/ForgePreview.class \
+            dev/slinkywinky/forge/ForgeR533NaturalJumpTrial.class \
+            dev/slinkywinky/R533NaturalJumpLease.class \
             dev/slinkywinky/forge/ForgeChestEspDebugRenderer.class \
             dev/slinkywinky/forge/ForgeEntityEspDebugRenderer.class \
             dev/slinkywinky/forge/ForgePlayerEspScreenRenderer.class \

@@ -262,6 +262,12 @@ public final class ForgePreview {
         ClientRegistry.registerKeyBinding(toggle);
         FMLCommonHandler.instance().bus().register(this);
         MinecraftForge.EVENT_BUS.register(this);
+        // R533: independent operator-authorized local singleplayer path.
+        // Ordinary preview remains read-only. This is NOT a module
+        // toggle inside the original live injected client.
+        if(Boolean.getBoolean("slinkywinky.r533NaturalJumpTrial")) {
+            new ForgeR533NaturalJumpTrial(Minecraft.getMinecraft());
+        }
         // R379: no default No Hurt Cam activation. Only a separate,
         // six-frame local TEMP/dummy-session trial is admitted.
         if (Boolean.getBoolean("slinkywinky.r379NoHurtCamForgeTrial")) {
