@@ -265,6 +265,12 @@ public final class ForgePreview {
         // R533: independent operator-authorized local singleplayer path.
         // Ordinary preview remains read-only. This is NOT a module
         // toggle inside the original live injected client.
+        if(Boolean.getBoolean("slinkywinky.r546ThreeNativeModuleTrial") &&
+           !dev.slinkywinky.R546ThreeNativeProfile.current(
+               Minecraft.getMinecraft().getSession()==null?"":Minecraft.getMinecraft().getSession().getUsername(),
+               Minecraft.getMinecraft().mcDataDir))
+            throw new IllegalStateException(
+                "R546 independent three-module action consent/profile denied");
         if(Boolean.getBoolean("slinkywinky.r533NaturalJumpTrial")) {
             new ForgeR533NaturalJumpTrial(Minecraft.getMinecraft());
         }

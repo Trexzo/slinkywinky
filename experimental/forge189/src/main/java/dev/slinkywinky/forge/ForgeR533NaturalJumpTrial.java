@@ -3,6 +3,8 @@ package dev.slinkywinky.forge;
 import dev.slinkywinky.OwnedModuleActions;
 import dev.slinkywinky.R533NaturalJumpLease;
 import dev.slinkywinky.R539UnifiedLocalProfile;
+import dev.slinkywinky.R546ThreeNativeProfile;
+import dev.slinkywinky.R547NoSlowSourceLease;
 import dev.slinkywinky.SprintObservationProbe;
 import java.io.File;
 import net.minecraft.client.Minecraft;
@@ -32,6 +34,14 @@ public final class ForgeR533NaturalJumpTrial {
         Boolean.getBoolean("slinkywinky.r534NaturalJumpGui");
     private static final String CONSENT="SLINKYWINKY_R533_LOCAL_ACTIONS";
 
+    private static volatile ForgeR533NaturalJumpTrial r546Active;
+    private final boolean r546Three;
+    private final KeyBinding noSlowToggle=new KeyBinding(
+        "R546 LOCAL No Slow native GUI",Keyboard.KEY_F8,
+        "SlinkyWinky local trials");
+    private OwnedModuleActions r546SlowActions;
+    private R547NoSlowSourceLease r546SlowLease;
+    private int r546FieldWrites;
     private final Thread owner=Thread.currentThread();
     private final KeyBinding toggle=new KeyBinding(
         "R533 LOCAL No Jump Delay native toggle",
@@ -77,6 +87,16 @@ public final class ForgeR533NaturalJumpTrial {
             }
         }
         mc=game;
+        r546Three=Boolean.getBoolean(R546ThreeNativeProfile.PROPERTY);
+        if(r546Three && !R546ThreeNativeProfile.current(username,home))
+            throw new IllegalStateException(
+                "R546 third native gameplay module not independently consented");
+        if(r546Three) {
+            if(r546Active!=null)
+                throw new IllegalStateException("R546 another source owner exists");
+            r546Active=this;
+            ClientRegistry.registerKeyBinding(noSlowToggle);
+        }
         ClientRegistry.registerKeyBinding(toggle);
         FMLCommonHandler.instance().bus().register(this);
         System.out.println(
@@ -92,6 +112,16 @@ public final class ForgeR533NaturalJumpTrial {
             throw new IllegalStateException("R533 foreign or closed game owner");
     }
 
+    private void nativeOwnerCloseAndClear() {
+        try {
+            if(nativeOwner!=null)nativeOwner.close();
+        } finally {
+            nativeOwner=null;actions=null;lease=null;
+            r546SlowActions=null;r546SlowLease=null;
+            closed=true;
+        }
+    }
+
     private void closeOwner() {
         if(closed)return;
         if(Thread.currentThread()!=owner)
@@ -103,11 +133,20 @@ public final class ForgeR533NaturalJumpTrial {
             try {
                 if(lease!=null)lease.close();
             } finally {
-                if(nativeOwner!=null)nativeOwner.close();
-                nativeOwner=null;actions=null;lease=null;
-                closed=true;
+                try {
+                    if(r546SlowActions!=null)
+                        r546SlowActions.close(
+                            ForgeModuleActionPort.currentOrNull(mc));
+                } finally {
+                    if(r546SlowLease!=null)r546SlowLease.close();
+                    if(r546Active==this)r546Active=null;
+                    nativeOwnerCloseAndClear();
+                }
             }
         }
+        if(r546Three)
+            System.out.println("R546_THREE_MODULE_NO_SLOW_OWNER_RETIRED "+
+                "preConsumeWrites="+r546FieldWrites);
         System.out.println(
             "R533_NATURAL_JUMP_LOCAL_OWNER_RETIRED "+
             "hops="+heldHops+" ownedCooldownWrites="+successfulWrites);
@@ -168,6 +207,144 @@ public final class ForgeR533NaturalJumpTrial {
             " source=vanilla_gui_actionPerformed");
     }
 
+    /** R549 No Slow uses the existing real C++ Sprint/Jump owner. */
+    SprintObservationProbe.ControlState r546NativeGuiState(
+            Object sourceWorld,Object sourcePlayer,Object sourceInput,
+            long sourceGeneration) {
+        assertOwner();
+        if(!r546Three || nativeOwner==null || world==null ||
+           mc.currentScreen==null || world!=sourceWorld ||
+           player!=sourcePlayer || input!=sourceInput ||
+           mc.theWorld!=world || mc.thePlayer!=player ||
+           mc.thePlayer.movementInput!=input ||
+           generation!=sourceGeneration || !mc.isSingleplayer())
+            throw new IllegalStateException("R549 stale No Slow GUI owner");
+        return nativeOwner.moduleState(SprintObservationProbe.NO_SLOW);
+    }
+
+    void r546RequestFromGui(ForgeR546NoSlowControlScreen gui,
+            dev.slinkywinky.R534JumpGuiRequestGate gate,
+            Object sourceWorld,Object sourcePlayer,Object sourceInput,
+            long sourceGeneration) {
+        assertOwner();
+        if(!r546Three || gui==null || gate==null ||
+           mc.currentScreen!=gui)
+            throw new IllegalStateException("R549 foreign source GUI");
+        SprintObservationProbe.ControlState before=
+            r546NativeGuiState(sourceWorld,sourcePlayer,sourceInput,
+                sourceGeneration);
+        if(!gate.begin(gui,mc.currentScreen,world,player,input,
+                generation,mc.isCallingFromMinecraftThread() &&
+                           mc.isSingleplayer(),
+                before.requestedEnabled,before.activeInWorld,
+                before.worldGeneration))
+            throw new IllegalStateException("R549 GUI callback not owned");
+        nativeOwner.setModuleEnabled(SprintObservationProbe.NO_SLOW,
+            !before.requestedEnabled);
+        SprintObservationProbe.ControlState after=
+            r546NativeGuiState(sourceWorld,sourcePlayer,sourceInput,
+                sourceGeneration);
+        if(!gate.acknowledge(after.requestedEnabled,after.activeInWorld,
+                             after.worldGeneration))
+            throw new IllegalStateException("R549 native No Slow ACK missing");
+        if(!after.requestedEnabled && r546SlowActions!=null)
+            r546SlowActions.release(
+                ForgeModuleActionPort.currentOrNull(mc));
+        System.out.println("R549_REAL_MINECRAFT_GUISCREEN_NO_SLOW_NATIVE_ACK "+
+            "generation="+generation+
+            " requested="+(after.requestedEnabled?1:0)+
+            " active="+(after.activeInWorld?1:0)+
+            " clicks="+gate.acknowledgedClicks()+
+            " source=vanilla_gui_actionPerformed");
+    }
+
+    /**
+     * R548: exact R214 ASM location after vanilla slowdown but before
+     * movement consumption. Does not fabricate held keys/item usage.
+     */
+    static void r546AfterVanillaSlowdown(EntityPlayerSP sourcePlayer) {
+        ForgeR533NaturalJumpTrial active=r546Active;
+        if(active!=null)active.r546NoSlowPreConsume(sourcePlayer);
+    }
+
+    private void r546NoSlowPreConsume(EntityPlayerSP sourcePlayer) {
+        if(closed || !r546Three || nativeOwner==null ||
+           r546SlowActions==null || r546SlowLease==null)
+            return;
+        try {
+            assertOwner();
+            if(sourcePlayer==null || mc.theWorld!=world ||
+               mc.thePlayer!=sourcePlayer || player!=sourcePlayer ||
+               sourcePlayer.movementInput!=input ||
+               mc.currentScreen!=null || !mc.isSingleplayer() ||
+               !mc.theWorld.isRemote || !sourcePlayer.isUsingItem())
+                return;
+            SprintObservationProbe.ControlState state=
+                nativeOwner.moduleState(SprintObservationProbe.NO_SLOW);
+            if(!state.requestedEnabled || !state.activeInWorld)
+                return;
+            final ItemStack held=sourcePlayer.getHeldItem();
+            if(held==null)return;
+            final ForgeModuleActionPort port=
+                new ForgeModuleActionPort(mc);
+            final float forward=sourcePlayer.movementInput.moveForward;
+            final float strafe=sourcePlayer.movementInput.moveStrafe;
+            if(forward==0f && strafe==0f)return;
+            final long now=Math.max(
+                System.nanoTime()/1000000L,lastMs+1L);
+            lastMs=now;
+            final Vec3 eye=sourcePlayer.getPositionEyes(1.0F);
+            final SprintObservationProbe.ModuleDecision decision=
+                nativeOwner.observeModules(
+                    new long[]{now,generation},
+                    new int[]{3,0,sourcePlayer.isSprinting()?1:0,
+                              1,0,0,0,0},
+                    new double[]{eye.xCoord,eye.yCoord,eye.zCoord,0,0,0},
+                    new float[]{sourcePlayer.rotationYaw,
+                                sourcePlayer.rotationPitch},
+                    new float[]{forward,strafe,
+                                sourcePlayer.capabilities.getWalkSpeed()},
+                    new int[]{1,Math.max(0,port.readJumpTicks()),1,1,
+                              Item.getIdFromItem(held.getItem())},
+                    new float[]{1f,1f,1f});
+            state=nativeOwner.moduleState(SprintObservationProbe.NO_SLOW);
+            final R547NoSlowSourceLease.Frame frame=
+                new R547NoSlowSourceLease.Frame(
+                    world,player,input,generation,state.worldGeneration,now,
+                    true,true,true,true,true,
+                    state.requestedEnabled,state.activeInWorld,
+                    decision.sprint.admitted,decision.sprint.worldReady,
+                    decision.noSlowEvaluated,decision.replaceInput,
+                    forward,strafe,
+                    decision.proposedForward,decision.proposedStrafe);
+            if(!r546SlowLease.admit(frame))
+                return;
+            OwnedModuleActions.Result written=r546SlowActions.apply(
+                new OwnedModuleActions.Input(true,true,generation,
+                    true,true,decision.proposedForward,decision.proposedStrafe,
+                    false,false,0,true),port);
+            if(!written.admitted || !written.noSlowWritten ||
+               written.noSlowBlockedByPhase || written.jumpTicksWritten)
+                throw new IllegalStateException(
+                    "R548 native No Slow preconsume action not acknowledged");
+            r546SlowLease.actualWrite(true);
+            ++r546FieldWrites;
+            System.out.println("R548_REAL_MINECRAFT_PRECONSUME_NO_SLOW_NATIVE_WRITE "+
+                "worldEpoch="+generation+" sourceMs="+now+
+                " beforeForward="+forward+
+                " afterForward="+port.readForward()+
+                " source=EntityPlayerSP_onLivingUpdate_postSlow");
+        }catch(RuntimeException | LinkageError failure) {
+            System.err.println("R548_NO_SLOW_SOURCE_ABORT "+failure);
+            try{closeOwner();}
+            catch(Throwable cleanup){
+                System.err.println("R548_NO_SLOW_CLEANUP_UNCERTAIN");
+            }
+            throw new IllegalStateException(
+                "R548 isolated native No Slow source denied",failure);
+        }
+    }
+
     void r534AbortOnClientThread() {
         assertOwner();
         closeOwner();
@@ -180,6 +357,11 @@ public final class ForgeR533NaturalJumpTrial {
         try {
             actions=new OwnedModuleActions();
             lease=new R533NaturalJumpLease();
+            if(r546Three) {
+                r546SlowActions=new OwnedModuleActions();
+                r546SlowLease=new R547NoSlowSourceLease();
+                nativeOwner.setNoSlowSettings(1.0f,1.0f,1.0f);
+            }
             // The one native controlled module starts intentionally OFF.
             nativeOwner.setModuleEnabled(
                 SprintObservationProbe.NO_JUMP_DELAY,false);
@@ -226,6 +408,10 @@ public final class ForgeR533NaturalJumpTrial {
                 if(actions!=null)
                     actions.release(ForgeModuleActionPort.currentOrNull(mc));
                 if(lease!=null)lease.retireWorld();
+                if(r546SlowActions!=null)
+                    r546SlowActions.release(
+                        ForgeModuleActionPort.currentOrNull(mc));
+                if(r546SlowLease!=null)r546SlowLease.retireWorld();
             }
             world=player=input=null;
             lastJumpKey=lastGround=false;
@@ -238,6 +424,10 @@ public final class ForgeR533NaturalJumpTrial {
             if(actions!=null)
                 actions.release(ForgeModuleActionPort.currentOrNull(mc));
             if(lease!=null)lease.retireWorld();
+            if(r546SlowActions!=null)
+                r546SlowActions.release(
+                    ForgeModuleActionPort.currentOrNull(mc));
+            if(r546SlowLease!=null)r546SlowLease.retireWorld();
             world=nextWorld;player=nextPlayer;input=nextInput;
             ++generation;
             heldHops=0;lastJumpKey=lastGround=false;
@@ -255,6 +445,18 @@ public final class ForgeR533NaturalJumpTrial {
             reconcileWorld();
             if(world==null || mc.currentScreen!=null)return;
             beginOwner();
+            if(r546Three && noSlowToggle.isPressed()) {
+                final SprintObservationProbe.ControlState observed=
+                    nativeOwner.moduleState(SprintObservationProbe.NO_SLOW);
+                if(observed.worldGeneration!=generation) {
+                    System.out.println("R546_NO_SLOW_GUI_WAIT_FOR_NATIVE_WORLD");
+                    return;
+                }
+                mc.displayGuiScreen(new ForgeR546NoSlowControlScreen(
+                    this,world,player,input,generation));
+                System.out.println("R549_REAL_NO_SLOW_GUI_OPENED generation="+generation);
+                return;
+            }
             if(toggle.isPressed()) {
                 if(R534_NATIVE_GUI) {
                     final SprintObservationProbe.ControlState observed=
