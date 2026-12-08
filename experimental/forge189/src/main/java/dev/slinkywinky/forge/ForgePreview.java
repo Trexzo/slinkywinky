@@ -302,6 +302,12 @@ public final class ForgePreview {
         if(Boolean.getBoolean("slinkywinky.r537NoHitDelayTrial")) {
             new ForgeR537NoHitDelayTrial(Minecraft.getMinecraft());
         }
+        // R581: the same extra-consented R546 world observes two MORE
+        // actual Forge event sources read-only. No event18 or renderer
+        // field mutation is granted by the three-module action mode.
+        if(Boolean.getBoolean("slinkywinky.r546ThreeNativeModuleTrial")) {
+            new ForgeR581TwoSourceReadOnlyTrial(Minecraft.getMinecraft());
+        }
         // R379: no default No Hurt Cam activation. Only a separate,
         // six-frame local TEMP/dummy-session trial is admitted.
         if (Boolean.getBoolean("slinkywinky.r379NoHurtCamForgeTrial")) {

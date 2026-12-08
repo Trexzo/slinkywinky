@@ -142,3 +142,21 @@ state and refuse a world-epoch mismatch or unexpected activation.
 This does not invent an authenticated original event18 source hook.
 Java8 tests and mutation checks ensure the two dormant rows can
 never silently gain click authority.
+
+## R581–R583: same-world read-only renderer/effect source extension
+
+The extra-consented three-action Forge TEMP session now **observes
+additional original Minecraft 1.8.9 source state** without introducing
+new gameplay actions: paired `FML RenderTick.START/END` reads of
+`maxHurtTime`, and `FML PlayerTick.END` reads of real blindness
+duration and both portal-distortion fields. The new Java 8 source
+lease requires stable client thread, world/player identity, monotonic
+render and player sequences, no nested/missing render phases, and finite
+potion/portal values. It produces bounded eight-frame/eight-tick
+read-only evidence and then retires itself.
+
+**No Hurt Cam is not enabled here**, and the Forge player-tick
+event is *not* falsely claimed to be Slinky's authenticated original
+native event18. The R379 and R391 separate real-field development
+trials remain unchanged. Actual standalone renderer/event dispatch
+and settings parity are still outstanding.

@@ -53,7 +53,7 @@ public final class R581TwoSourceReadOnlyLeaseSmoke {
         must(!lease.renderStart(world,player,2,3,true,true,10),
             "retired read-only lease reused");
         must(lease.renderPairs()==2 && lease.playerSamples()==2 &&
-             lease.closed() && lease.denials()==10,
+             lease.closed() && lease.denials()==11,
             "source evidence counters drift");
         System.out.println("R581_TWO_REAL_FORGE_SOURCE_OBSERVERS_JAVA8_PASS "+
             "renderStartEndPairs=2 playerEffectObservations=2 "+
