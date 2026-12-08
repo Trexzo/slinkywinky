@@ -7,6 +7,8 @@ import dev.slinkywinky.R546ThreeNativeProfile;
 import dev.slinkywinky.R547NoSlowSourceLease;
 import dev.slinkywinky.R641FourthNativeSprintProfile;
 import dev.slinkywinky.R642OwnedSprintActions;
+import dev.slinkywinky.R665FifthNativeAntiDebuffProfile;
+import dev.slinkywinky.R666OwnedAntiDebuffSourceActions;
 import dev.slinkywinky.SprintObservationProbe;
 import java.io.File;
 import net.minecraft.client.Minecraft;
@@ -14,6 +16,7 @@ import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.potion.Potion;
 import net.minecraft.util.Vec3;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
 import net.minecraftforge.fml.common.FMLCommonHandler;
@@ -41,6 +44,9 @@ public final class ForgeR533NaturalJumpTrial {
     private final boolean r641Fourth;
     private R642OwnedSprintActions r641Actions;
     private int r641FieldWrites;
+    private final boolean r665Fifth;
+    private R666OwnedAntiDebuffSourceActions r665Actions;
+    private int r665BlindnessWrites,r665PortalWrites;
     private final KeyBinding noSlowToggle=new KeyBinding(
         "R546 LOCAL No Slow native GUI",Keyboard.KEY_F8,
         "SlinkyWinky local trials");
@@ -104,6 +110,11 @@ public final class ForgeR533NaturalJumpTrial {
            !R641FourthNativeSprintProfile.current(username,home)))
             throw new IllegalStateException(
                 "R641 fourth-native Sprint separate consent/TEMP source denied");
+        r665Fifth=Boolean.getBoolean(R665FifthNativeAntiDebuffProfile.PROPERTY);
+        if(r665Fifth && (!r546Three ||
+           !R665FifthNativeAntiDebuffProfile.current(username,home)))
+            throw new IllegalStateException(
+                "R665 fifth native effects requires distinct TEMP consent");
         if(r546Three) {
             if(r546Active!=null)
                 throw new IllegalStateException("R546 another source owner exists");
@@ -132,7 +143,7 @@ public final class ForgeR533NaturalJumpTrial {
         } finally {
             nativeOwner=null;actions=null;lease=null;
             r546SlowActions=null;r546SlowLease=null;
-            r641Actions=null;
+            r641Actions=null;r665Actions=null;
             closed=true;
         }
     }
@@ -155,9 +166,10 @@ public final class ForgeR533NaturalJumpTrial {
                 } finally {
                     if(r546SlowLease!=null)r546SlowLease.close();
                     if(r546Active==this)r546Active=null;
-                    try{
+                    try {
                         if(r641Actions!=null)r641Actions.close();
-                    }finally{
+                        if(r665Actions!=null)r665Actions.close();
+                    }finally {
                         nativeOwnerCloseAndClear();
                     }
                 }
@@ -170,6 +182,11 @@ public final class ForgeR533NaturalJumpTrial {
             System.out.println("R645_FOURTH_SPRINT_GAME_FIELD_OWNER_RETIRED "+
                 "writtenSprinting="+r641FieldWrites+
                 " distinctConsent=1");
+        if(r665Fifth)
+            System.out.println("R671_FIFTH_ANTIDEBUFF_GAME_FIELD_OWNER_RETIRED "+
+                "blindnessWrites="+r665BlindnessWrites+
+                " portalWrites="+r665PortalWrites+
+                " originalEvent18=UNVERIFIED distinctConsent=1");
         System.out.println(
             "R533_NATURAL_JUMP_LOCAL_OWNER_RETIRED "+
             "hops="+heldHops+" ownedCooldownWrites="+successfulWrites);
@@ -475,6 +492,68 @@ public final class ForgeR533NaturalJumpTrial {
             " source=vanilla_gui_actionPerformed distinctConsent=1");
     }
 
+    /** R668: Anti Debuff F7 policy belongs only to the fifth TEMP trial. */
+    boolean r665FifthEffectsEnabled(){return r665Fifth;}
+
+    SprintObservationProbe.ControlState r665AntiNativeMenuState(
+            ForgeR556CombinedNativeMenu screen,
+            Object sourceWorld,Object sourcePlayer,Object sourceInput,
+            long sourceGeneration) {
+        assertOwner();
+        if(!r665Fifth)
+            throw new IllegalStateException(
+                "R668 fifth original effects source not consented");
+        r556NativeMenuState(screen,sourceWorld,sourcePlayer,
+            sourceInput,sourceGeneration,SprintObservationProbe.NO_SLOW);
+        final SprintObservationProbe.ControlState state=
+            nativeOwner.moduleState(SprintObservationProbe.ANTI_DEBUFF);
+        if(state.worldGeneration!=generation ||
+           (state.activeInWorld && !state.requestedEnabled))
+            throw new IllegalStateException(
+                "R668 native Anti Debuff source epoch split");
+        return state;
+    }
+
+    /** R670: one genuine local GuiScreen click -> native effects ACK. */
+    void r665AntiRequestFromMenu(
+            ForgeR556CombinedNativeMenu screen,
+            dev.slinkywinky.R534JumpGuiRequestGate gate,
+            Object sourceWorld,Object sourcePlayer,Object sourceInput,
+            long sourceGeneration) {
+        assertOwner();
+        if(!r665Fifth || gate==null)
+            throw new IllegalStateException(
+                "R670 unauthorized original effects GUI");
+        final SprintObservationProbe.ControlState before=
+            r665AntiNativeMenuState(screen,sourceWorld,sourcePlayer,
+                sourceInput,sourceGeneration);
+        if(!gate.begin(screen,mc.currentScreen,world,player,input,
+                generation,mc.isCallingFromMinecraftThread() &&
+                           mc.isSingleplayer(),
+                before.requestedEnabled,before.activeInWorld,
+                before.worldGeneration))
+            throw new IllegalStateException("R670 effects GUI source denied");
+        nativeOwner.setModuleEnabled(SprintObservationProbe.ANTI_DEBUFF,
+            !before.requestedEnabled);
+        final SprintObservationProbe.ControlState after=
+            r665AntiNativeMenuState(screen,sourceWorld,sourcePlayer,
+                sourceInput,sourceGeneration);
+        if(!gate.acknowledge(after.requestedEnabled,after.activeInWorld,
+                             after.worldGeneration))
+            throw new IllegalStateException(
+                "R670 first-party effects native ACK not admitted");
+        if(!after.requestedEnabled && r665Actions!=null)
+            r665Actions.release();
+        System.out.println(
+            "R670_REAL_MINECRAFT_GUISCREEN_ANTIDEBUFF_NATIVE_ACK "+
+            "generation="+generation+
+            " requested="+(after.requestedEnabled?1:0)+
+            " active="+(after.activeInWorld?1:0)+
+            " clicks="+gate.acknowledgedClicks()+
+            " source=vanilla_gui_actionPerformed "+
+            "originalEvent18=UNVERIFIED distinctConsent=1");
+    }
+
     /** R557: Minecraft's original GuiScreen click, then independent JNI ACK. */
     void r556RequestFromMenu(ForgeR556CombinedNativeMenu sourceScreen,
             dev.slinkywinky.R534JumpGuiRequestGate gate,
@@ -538,6 +617,10 @@ public final class ForgeR533NaturalJumpTrial {
                 r641Actions=new R642OwnedSprintActions();
                 nativeOwner.setSettings(false,true,true,true);
             }
+            if(r665Fifth) {
+                r665Actions=new R666OwnedAntiDebuffSourceActions();
+                nativeOwner.setAntiDebuffSettings(true,true);
+            }
             // The one native controlled module starts intentionally OFF.
             nativeOwner.setModuleEnabled(
                 SprintObservationProbe.NO_JUMP_DELAY,false);
@@ -588,6 +671,8 @@ public final class ForgeR533NaturalJumpTrial {
                     r546SlowActions.release(
                         ForgeModuleActionPort.currentOrNull(mc));
                 if(r546SlowLease!=null)r546SlowLease.retireWorld();
+                if(r641Actions!=null)r641Actions.release();
+                if(r665Actions!=null)r665Actions.release();
             }
             world=player=input=null;
             lastJumpKey=lastGround=false;
@@ -604,6 +689,8 @@ public final class ForgeR533NaturalJumpTrial {
                 r546SlowActions.release(
                     ForgeModuleActionPort.currentOrNull(mc));
             if(r546SlowLease!=null)r546SlowLease.retireWorld();
+            if(r641Actions!=null)r641Actions.release();
+            if(r665Actions!=null)r665Actions.release();
             world=nextWorld;player=nextPlayer;input=nextInput;
             ++generation;
             heldHops=0;lastJumpKey=lastGround=false;
@@ -752,15 +839,25 @@ public final class ForgeR533NaturalJumpTrial {
             final long current=Math.max(
                 System.nanoTime()/1000000L,lastMs+1L);
             lastMs=current;
-            final SprintObservationProbe.ModuleDecision decision=
-                nativeOwner.observeModules(
-                    new long[]{current,generation},
-                    flags,
-                    new double[]{eye.xCoord,eye.yCoord,eye.zCoord,
-                                 0,0,0},
+            // R669: exact same real Forge game tick for all native modules.
+            // Source event18 in the first-party C++ effects contract is
+            // explicitly a Forge PlayerTick surrogate, not original hook18.
+            final SprintObservationProbe.FourModuleDecision effects=r665Fifth?
+                nativeOwner.observeFourModules(
+                    new long[]{current,generation},flags,
+                    new double[]{eye.xCoord,eye.yCoord,eye.zCoord,0,0,0},
                     new float[]{local.rotationYaw,local.rotationPitch},
-                    movement,moduleContext,
-                    new float[]{1f,1f,1f});
+                    movement,moduleContext,new float[]{1f,1f,1f},
+                    new int[]{18,1,1,1,
+                        local.getActivePotionEffect(Potion.blindness)!=null?1:0})
+                :null;
+            final SprintObservationProbe.ModuleDecision decision=
+                effects==null?nativeOwner.observeModules(
+                    new long[]{current,generation},flags,
+                    new double[]{eye.xCoord,eye.yCoord,eye.zCoord,0,0,0},
+                    new float[]{local.rotationYaw,local.rotationPitch},
+                    movement,moduleContext,new float[]{1f,1f,1f}):
+                    effects.existing;
             final SprintObservationProbe.ControlState nativeJump=
                 nativeOwner.moduleState(
                     SprintObservationProbe.NO_JUMP_DELAY);
@@ -836,6 +933,46 @@ public final class ForgeR533NaturalJumpTrial {
                         " beforeSprinting=0 afterSprinting=1 "+
                         " source=Forge_PlayerTick_END "+
                         "keyInjected=0 distinctConsent=1");
+                }
+            }
+
+            // R671: actual potion/portal fields are writable ONLY when
+            // fifth local consent + a genuine GUI click + acknowledged
+            // first-party C++ effects policy agree. This Forge source
+            // does NOT attest the private original event18 dispatcher.
+            if(r665Fifth && r665Actions!=null) {
+                final SprintObservationProbe.ControlState anti=
+                    nativeOwner.moduleState(SprintObservationProbe.ANTI_DEBUFF);
+                if(anti.requestedEnabled && anti.activeInWorld &&
+                   guiClosed) {
+                    final R666OwnedAntiDebuffSourceActions.Receipt applied=
+                        r665Actions.apply(
+                            new R666OwnedAntiDebuffSourceActions.Input(
+                                generation,current,anti.worldGeneration,
+                                R665FifthNativeAntiDebuffProfile.current(
+                                    mc.getSession().getUsername(),mc.mcDataDir),
+                                anti.requestedEnabled,true,
+                                mc.isCallingFromMinecraftThread(),
+                                mc.isSingleplayer(),
+                                anti.requestedEnabled,anti.activeInWorld,
+                                effects.existing.sprint.admitted,
+                                effects.existing.sprint.worldReady,
+                                effects.clearBlindnessDuration,
+                                effects.clearPortalFields),
+                            new ForgeAntiDebuffFieldPort(mc),
+                            local.movementInput);
+                    if(applied.blindnessWritten || applied.portalWritten) {
+                        if(applied.blindnessWritten)++r665BlindnessWrites;
+                        if(applied.portalWritten)++r665PortalWrites;
+                        System.out.println(
+                            "R671_REAL_FORGE_NATIVE_ANTIDEBUFF_FIELD_WRITE "+
+                            "generation="+generation+" sourceMs="+current+
+                            " nativeActive=1 requested=1 "+
+                            " blindnessWritten="+(applied.blindnessWritten?1:0)+
+                            " portalWritten="+(applied.portalWritten?1:0)+
+                            " source=FML_PlayerTick_END "+
+                            "originalEvent18=UNVERIFIED distinctConsent=1");
+                    }
                 }
             }
 
