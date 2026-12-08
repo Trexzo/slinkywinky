@@ -57,8 +57,8 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         ClassWriter writer=new ClassWriter(0);
         writer.visit(V1_8,ACC_PUBLIC|ACC_SUPER,"avb",null,
             "java/lang/Object",null);
-        writer.visitField(ACC_PUBLIC,"h","Z",null,null).visitEnd();
-        writer.visitField(ACC_PUBLIC,"d","Ljava/lang/String;",null,null).visitEnd();
+        writer.visitField(ACC_PRIVATE,"h","Z",null,null).visitEnd();
+        writer.visitField(ACC_PRIVATE,"d","Ljava/lang/String;",null,null).visitEnd();
         constructor(writer,"java/lang/Object");
         writer.visitEnd();
         return writer.toByteArray();

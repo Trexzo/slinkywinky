@@ -29,8 +29,10 @@ public final class R519OriginalSprintKeySourceSmoke {
             "avb",true,fixture.loader);
         final Field options=fixture.gameClass.getField("t");
         final Field sprint=settingsClass.getField("ae");
-        final Field pressed=bindingClass.getField("h");
-        final Field translation=bindingClass.getField("d");
+        final Field pressed=bindingClass.getDeclaredField("h");
+        final Field translation=bindingClass.getDeclaredField("d");
+        pressed.setAccessible(true);
+        translation.setAccessible(true);
         final Object actualSettings=settingsClass.newInstance();
         final Object actualBinding=bindingClass.newInstance();
         options.set(fixture.game,actualSettings);
