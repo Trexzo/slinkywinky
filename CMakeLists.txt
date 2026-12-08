@@ -1789,6 +1789,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaScreenOwnerPort.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaSprintMovementReader.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaSprintKeyReader.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaItemUseReader.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalGuiLoadedClassPreflight.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaGuiSubclassInstaller.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaGuiMountedTrial.java"
@@ -1941,6 +1942,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaScreenOwnerPort.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaSprintMovementReader.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaSprintKeyReader.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaItemUseReader.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalGuiLoadedClassPreflight.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaGuiSubclassInstaller.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaGuiMountedTrial.java"
@@ -2064,6 +2066,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R517OriginalGuiSprintInputIntentSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R518OriginalVanillaMovementSourceSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R519OriginalSprintKeySourceSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R520OriginalItemUseSourceSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R470OriginalNoHurtCamRenderTransactionSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R474OriginalRendererWeaveSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R476OriginalRenderCanarySmoke.java"
@@ -2281,6 +2284,68 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_render_audit.jar;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
           dev.slinkywinky.attach.R494VanillaGuiInputEdgeAudit)
       set_tests_properties(r494_java8_gui_dispatch_source_negative_controls
+        PROPERTIES TIMEOUT 30)
+      # R520: read genuine original EntityPlayer wn.bS()Z item-use
+      # state; no original game mutation or native Sprint activation.
+      add_test(NAME r520_java8_original_item_use_source_ok
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R520OriginalItemUseSourceSmoke)
+      set_tests_properties(r520_java8_original_item_use_source_ok
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r520_java8_original_item_use_source_released
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R520OriginalItemUseSourceSmoke released)
+      set_tests_properties(r520_java8_original_item_use_source_released
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r520_java8_original_item_use_source_holding
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R520OriginalItemUseSourceSmoke holding)
+      set_tests_properties(r520_java8_original_item_use_source_holding
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r520_java8_original_item_use_source_world
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R520OriginalItemUseSourceSmoke world)
+      set_tests_properties(r520_java8_original_item_use_source_world
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r520_java8_original_item_use_source_player
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R520OriginalItemUseSourceSmoke player)
+      set_tests_properties(r520_java8_original_item_use_source_player
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r520_java8_original_item_use_source_thread
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R520OriginalItemUseSourceSmoke thread)
+      set_tests_properties(r520_java8_original_item_use_source_thread
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r520_java8_original_item_use_source_replay
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R520OriginalItemUseSourceSmoke replay)
+      set_tests_properties(r520_java8_original_item_use_source_replay
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r520_java8_original_item_use_source_epoch
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R520OriginalItemUseSourceSmoke epoch)
+      set_tests_properties(r520_java8_original_item_use_source_epoch
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r520_java8_original_item_use_source_replacement
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R520OriginalItemUseSourceSmoke replacement)
+      set_tests_properties(r520_java8_original_item_use_source_replacement
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r520_java8_original_item_use_source_retire
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R520OriginalItemUseSourceSmoke retire)
+      set_tests_properties(r520_java8_original_item_use_source_retire
         PROPERTIES TIMEOUT 30)
       # R519: exact original vanilla Sprint key binding READ only,
       # physical key and item-use provenance remain UNKNOWN.
