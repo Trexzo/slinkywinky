@@ -273,3 +273,25 @@ module defaults are unchanged; Anti Debuff and Sprint both start OFF.
 Tests cover the original Java8 fields (R666), the combined conditional
 F7 GUI (R674), and the real C++ JNI native Anti Debuff decision driving
 a disposable Java8 field port (R677). No CI test modifies Minecraft.
+
+## R678–R688: strict fifth-gameplay field acceptance
+
+The fifth source has its own one-command `R679` read-only acceptance
+tool. It composes the prior R606/optional R656 reviewed JAR and
+staged DLL evidence, actual three/four native GUI-action receipts,
+the 128-tick world/Sprint/renderer/effects source timeline, and exact
+fifth `GuiScreen.actionPerformed` JNI ON/OFF ACK. Both the actual
+blindness-duration and portal-field write receipts and retirement
+counters are checked against the same source generation and
+strictly ordered GUI ownership. The original source event18 MUST
+remain `UNVERIFIED`; the Forge-native experiment cannot promote
+it to standalone client parity.
+
+`R685` CI independently checks the actual JNI
+`observeFourModules` and Forge field adapter wiring, the distinct
+source consent, three-mode OFF state, no synthetic potion seeding,
+one source action ingress, Java8 JNI dependency order, and
+executable mutation tests for missing consent, missing native
+readback, lost world/thread checks and false original-event proof.
+All source and executable tests remain attached to draft PR #5,
+with no release or interim user-side installation.

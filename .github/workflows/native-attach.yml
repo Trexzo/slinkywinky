@@ -172,6 +172,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/audit_r658_java8_jni_dependency_order.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: R665-R688 native fifth Anti Debuff real Forge source gates
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests -p test_r679_fifth_native_effects_acceptance.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_r685_fifth_native_effects_source.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/audit_r685_fifth_native_effects_source.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Configure injectable architecture
         run: cmake -S . -B build-inject -A x64 -DSLINKYWINKY_BUILD_ATTACH=ON -DSLINKYWINKY_BUILD_JNI=ON
       - name: Build native loader and JVMTI DLL

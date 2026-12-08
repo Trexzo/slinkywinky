@@ -202,3 +202,15 @@ bit against the independent Forge world sampler at the **same tick**.
 Retirement must contain identical bounded native evidence. Deliberate
 native-source forgeries, repaired hashes with shifted input, and
 inflated proposal counts are negative tests.
+
+## R665–R688: fifth experimental local effects action, NOT original hook parity
+
+Actual native Anti Debuff policy proposals now drive source-owned
+`PotionEffect.duration` and `timeInPortal/prevTimeInPortal` field
+writes in an **isolated, separately consented Forge local world**,
+through the existing Java 8 source field port. This is a genuine
+gameplay effect in the opt-in *Forge experiment*, not evidence that
+the original standalone event-18 callback or entire fifth native
+module has been reconstructed. Original event18 remains
+`UNVERIFIED`. The 66-module full gameplay completion tally is
+unchanged.

@@ -34,6 +34,9 @@ SOURCE_CANDIDATES={
     "anti_debuff":(
         "experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR391NativeAntiDebuffWorldTrial.java",
         "java/dev/slinkywinky/NativeAntiDebuffFieldBridge.java",
+        "java/dev/slinkywinky/R665FifthNativeAntiDebuffProfile.java",
+        "java/dev/slinkywinky/R666OwnedAntiDebuffSourceActions.java",
+        "experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeAntiDebuffFieldPort.java",
         "experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR581TwoSourceReadOnlyTrial.java",
     ),
     "no_hurt_cam":(
