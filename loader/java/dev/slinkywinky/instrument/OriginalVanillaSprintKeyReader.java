@@ -62,8 +62,12 @@ final class OriginalVanillaSprintKeyReader {
            pressed.getType()!=Boolean.TYPE ||
            label.getType()!=String.class ||
            !publicInstance(options) || !publicInstance(sprint) ||
-           !publicInstance(pressed) || !publicInstance(label))
+           !publicInstance(pressed) || Modifier.isStatic(label.getModifiers()))
             throw new IllegalStateException("R519 original key ABI mismatch");
+        // Vanilla's translation key is declared privately on some
+        // original 1.8.9 builds. Access only this exact SHA-audited
+        // avb.d:String; no arbitrary field-name search or fallback.
+        label.setAccessible(true);
         return new OriginalVanillaSprintKeyReader(
             game,settingsClass,bindingClass,options,sprint,pressed,label);
     }
