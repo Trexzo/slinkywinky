@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""R543: conservative audit of a user-supplied R539 isolated Forge 1.8.9 log.
+"""R545: conservative audit of a user-supplied R539 isolated Forge 1.8.9 log.
 
 A PASS certifies only log consistency, never hardware provenance or
 reconstruction parity. This tool cannot launch Minecraft or attach.
@@ -29,8 +29,16 @@ KNOWN=(JUMP_READY,HIT_READY,JUMP_ACK,HIT_ACK,JUMP_HOPS,
        HIT_CLEAR,JUMP_CLOSE,HIT_CLOSE)
 
 def fields(line):
-    return {m.group(1):m.group(2) for m in
-            re.finditer(r"\b([A-Za-z][A-Za-z0-9]*)=([^\s]+)",line)}
+    """Parse only the receipt suffix; duplicate keys are never authoritative."""
+    parsed={}
+    duplicated=[]
+    for match in re.finditer(r"\b([A-Za-z][A-Za-z0-9]*)=([^\s]+)",line):
+        key=match.group(1)
+        if key in parsed:
+            duplicated.append(key)
+        else:
+            parsed[key]=match.group(2)
+    return parsed,duplicated
 
 def audit(text):
     # Bound input; direct stdout lines and no opaque network dependence.
@@ -38,14 +46,29 @@ def audit(text):
         raise ValueError("unbounded or binary trace")
     events=[]
     aborts=[]
-    for number,line in enumerate(text.splitlines(),1):
-        for label in ABORTS:
-            if label in line:aborts.append({"line":number,"label":label})
-        for label in KNOWN:
-            if label in line:
-                events.append((number,label,fields(line)))
-                break
     errors=[]
+    for number,line in enumerate(text.splitlines(),1):
+        # Forge stdout may prepend timestamps, but a label must be a whole
+        # token. Never parse field-like metadata before the actual receipt.
+        matching=[]
+        for label in ABORTS:
+            if re.search(r"(?<![A-Za-z0-9_])"+re.escape(label)+r"(?=\\s|$)",line):
+                aborts.append({"line":number,"label":label})
+        for label in KNOWN:
+            marker=re.search(
+                r"(?<![A-Za-z0-9_])"+re.escape(label)+r"(?=\\s|$)",line)
+            if marker is not None:
+                matching.append((label,marker))
+        if len(matching)>1:
+            errors.append("line "+str(number)+" contains multiple receipt labels")
+            continue
+        if matching:
+            label,marker=matching[0]
+            values,duplicates=fields(line[marker.end():])
+            if duplicates:
+                errors.append("line "+str(number)+" duplicate receipt keys: "+
+                              ",".join(duplicates))
+            events.append((number,label,values))
     if aborts:errors.append("source abort/uncertain cleanup recorded")
     for label in (JUMP_READY,HIT_READY,JUMP_HOPS,JUMP_CLOSE,HIT_CLOSE):
         matches=[e for e in events if e[1]==label]
@@ -78,10 +101,27 @@ def audit(text):
         return accepted
     jump=ack_cycle(JUMP_ACK)
     hit=ack_cycle(HIT_ACK)
-    if by_label(JUMP_READY) and by_label(JUMP_READY)[0][2].get("unifiedR539")!="1":
-        errors.append("jump not in unified R539 profile")
-    if by_label(HIT_READY) and by_label(HIT_READY)[0][2].get("unifiedR539")!="1":
-        errors.append("hit not in unified R539 profile")
+    for label,requirements in (
+        (JUMP_READY,{"unifiedR539":"1","nativeControls":"1",
+                     "injectedKeys":"0","userMustToggleF10":"1"}),
+        (HIT_READY,{"unifiedR539":"1","nativeOwner":"R536",
+                    "mode":"0","defaultEnabled":"0",
+                    "syntheticMouse":"0","physicalInput":"notProven"})):
+        ready=by_label(label)
+        if len(ready)==1:
+            for field,value in requirements.items():
+                if ready[0][2].get(field)!=value:
+                    errors.append(label+" invalid source admission "+field)
+    # Both GUI owners must be admitted by the same live isolated world.
+    if len(jump)==2 and len(hit)==2:
+        epochs=[entry[2].get("generation") for entry in jump+hit]
+        if (any(not value or not value.isdigit() or int(value)<=0
+                for value in epochs) or len(set(epochs))!=1):
+            errors.append("two native GUI owners have inconsistent world epochs")
+    for ready_label,ack in ((JUMP_READY,jump),(HIT_READY,hit)):
+        ready=by_label(ready_label)
+        if len(ready)==1 and len(ack)==2 and ready[0][0]>=ack[0][0]:
+            errors.append(ready_label+" emitted after native GUI activation")
 
     def order(label,ack,close):
         sample=by_label(label)
@@ -125,12 +165,13 @@ def audit(text):
         done=by_label(HIT_CLOSE)[0][2]
         if not(done.get("mousePresses","").isdigit() and
                done.get("exactClears","").isdigit() and
+               done.get("denied","").isdigit() and
                int(done["exactClears"])==len(clicks) and
-               int(done["mousePresses"])>=int(done["exactClears"]) and
+               int(done["mousePresses"])==int(done["exactClears"])+int(done["denied"]) and
                (not clicks or int(done["mousePresses"])>=last_event)):
             errors.append("hit owner retirement counters invalid")
     return {"schema":1,"status":"PASS" if not errors else "FAIL",
-            "checks":"R544_R539_MULTI_CLICK_NATIVE_LOG_CONSISTENCY",
+            "checks":"R545_R539_TWO_NATIVE_SOURCE_SESSION_INTEGRITY",
             "log_line_count":len(text.splitlines()),
             "events_seen":len(events),"distinct_click_clears":len(clicks),
             "abort_count":len(aborts),"errors":errors,

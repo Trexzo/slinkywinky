@@ -7,8 +7,8 @@ import audit_r543_two_native_trial as mod
 
 def good():
     return "\n".join((
-        "R533_NATURAL_JUMP_LOCAL_ISOLATION_GATE_PASS unifiedR539=1",
-        "R537_NO_HIT_DELAY_REAL_FORGE_MOUSE_SOURCE_READY unifiedR539=1",
+        "R533_NATURAL_JUMP_LOCAL_ISOLATION_GATE_PASS nativeControls=1 injectedKeys=0 userMustToggleF10=1 unifiedR539=1",
+        "R537_NO_HIT_DELAY_REAL_FORGE_MOUSE_SOURCE_READY nativeOwner=R536 mode=0 defaultEnabled=0 syntheticMouse=0 physicalInput=notProven unifiedR539=1",
         "R534_REAL_MINECRAFT_GUISCREEN_JUMP_NATIVE_ACK generation=8 requested=1 active=1 clicks=1 source=vanilla_gui_actionPerformed",
         "R538_REAL_MINECRAFT_GUISCREEN_NO_HIT_NATIVE_ACK generation=8 requested=1 active=1 clicks=1 source=vanilla_gui_actionPerformed",
         "R533_NATURAL_JUMP_LOCAL_REPEATED_HOPS_OBSERVED sameHeldKey=1 hops=2 nativeOwnerActive=1 writes=3 source=Forge_PlayerTick_END",
@@ -67,6 +67,54 @@ class AuditTests(unittest.TestCase):
             and "requested=0" in row)
         rows.insert(off+1,click)
         self.assertRejected("\n".join(rows)+"\n")
+
+    def test_readable_forge_stdout_prefix(self):
+        wrapped="".join("[Client thread/INFO] [STDOUT]: "+line+"\n"
+                        for line in good().splitlines())
+        self.assertEqual(mod.audit(wrapped)["status"],"PASS")
+
+    def test_prefixed_fake_label_rejected(self):
+        self.assertRejected(good().replace(
+            "R537_REAL_MINECRAFT_CLICK_COOLDOWN_NATIVE_CLEAR",
+            "UNTRUSTED_R537_REAL_MINECRAFT_CLICK_COOLDOWN_NATIVE_CLEAR"))
+
+    def test_duplicate_receipt_fields_rejected(self):
+        self.assertRejected(good().replace(
+            "event=1 before=9", "event=1 event=2 before=9"))
+
+    def test_combined_receipts_on_one_line_refused(self):
+        self.assertRejected(good().replace(
+            "source=FML_MouseInputEvent",
+            "source=FML_MouseInputEvent R533_NATURAL_JUMP_LOCAL_OWNER_RETIRED"))
+
+    def test_missing_source_ready_flags_refused(self):
+        self.assertRejected(good().replace("injectedKeys=0","injectedKeys=1"))
+        self.assertRejected(good().replace("syntheticMouse=0","syntheticMouse=1"))
+
+    def test_enable_before_source_ready_refused(self):
+        rows=good().splitlines()
+        rows[0],rows[2]=rows[2],rows[0]
+        self.assertRejected("\n".join(rows)+"\n")
+
+    def test_cross_owner_world_epoch_refused(self):
+        self.assertRejected(good().replace(
+            "NO_HIT_NATIVE_ACK generation=8",
+            "NO_HIT_NATIVE_ACK generation=9"))
+
+    def test_invalid_world_epoch_refused(self):
+        self.assertRejected(good().replace(
+            "JUMP_NATIVE_ACK generation=8",
+            "JUMP_NATIVE_ACK generation=0"))
+
+    def test_denied_source_press_accounting(self):
+        good_denied=good().replace(
+            "mousePresses=1 exactClears=1 denied=0",
+            "mousePresses=3 exactClears=1 denied=2")
+        self.assertEqual(mod.audit(good_denied)["status"],"PASS")
+        self.assertRejected(good_denied.replace(
+            "mousePresses=3 exactClears=1 denied=2",
+            "mousePresses=3 exactClears=1 denied=1"))
+        self.assertRejected(good_denied.replace("denied=2","denied=-2"))
 
     def test_empty(self):self.assertRejected("")
     def test_no_jump_owner(self):

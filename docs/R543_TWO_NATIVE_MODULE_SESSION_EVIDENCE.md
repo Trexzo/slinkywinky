@@ -86,3 +86,21 @@ foreign world epochs, and a mismatch between the actual clear count
 and the final native owner retirement counter. The separate jump
 repeated-hop milestone remains one bounded proof marker. A successful
 trace still does **not** attest real physical mouse provenance.
+
+## R545 cross-owner session integrity
+
+The offline auditor now treats receipt names as whole tokens rather than
+accepting substrings embedded in unrelated lines. It parses only fields
+following a receipt label, rejects duplicate field names and lines containing
+multiple known receipt labels, while still accepting the ordinary Forge
+stdout timestamp prefix. Both original-source readiness receipts must contain
+their documented opt-in and disabled/default source flags, precede native GUI
+activation, and agree on a positive shared Minecraft world epoch across both
+owners. The No Hit Delay retirement must account for **every** admitted
+left-click source press as either a cooldown clear or an explicit denial.
+
+These checks reduce accidental false acceptance of malformed or mixed logs.
+They are **not** anti-forgery security: an arbitrary text file cannot establish
+the real executable, keyboard or mouse provenance. Neither this patch nor its
+CI tests launches a game, adds another reconstructed module, or proves
+full original-client parity.
