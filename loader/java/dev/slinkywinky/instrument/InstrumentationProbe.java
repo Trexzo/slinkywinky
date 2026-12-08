@@ -663,6 +663,26 @@ public final class InstrumentationProbe {
     }
 
     public static void agentmain(String options, Instrumentation instrumentation) {
+        // R521: native owner receives an immutable, separately read-back
+        // source TRIPLE. Never interpret this as an activation or ACK.
+        final String originalNativeTriplePrefix=
+            "minecraft-original-guiscreen-native-source-triple-r521|";
+        if(options!=null && options.startsWith(originalNativeTriplePrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalNativeTriplePrefix.length()),
+                    true,true,true,true,true,true,true,true,true,true,true,true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R521 original source-triple transformer cleanup uncertain",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R521 source triple native receipt refused",failure);
+            }
+            return;
+        }
         // R520: actual vanilla EntityPlayer.isUsingItem() source joins
         // R519 key memory and R518 movement on the SAME owner tick.
         // Never enable Sprint or claim physical input ownership.
