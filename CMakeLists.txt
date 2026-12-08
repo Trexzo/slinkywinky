@@ -516,6 +516,18 @@ if(BUILD_TESTING)
   target_compile_features(slinkywinky_r521_sprint_input_tests PRIVATE cxx_std_17)
   add_test(NAME r521_original_sprint_source_triple_no_actions
     COMMAND slinkywinky_r521_sprint_input_tests)
+  # R522: current read-only Sprint inputs JOIN to actual pending
+  # native owner request and prove continued denial, not activation.
+  add_executable(slinkywinky_r522_source_control_join_tests
+    tests/test_r522_original_sprint_source_control_join.cpp)
+  target_link_libraries(slinkywinky_r522_source_control_join_tests
+    PRIVATE slinkywinky_core Threads::Threads)
+  target_include_directories(slinkywinky_r522_source_control_join_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_compile_features(slinkywinky_r522_source_control_join_tests PRIVATE cxx_std_17)
+  add_test(NAME r522_original_sprint_source_control_join_denied
+    COMMAND slinkywinky_r522_source_control_join_tests)
   add_executable(slinkywinky_menu_mouse_gesture_tests tests/test_menu_mouse_gesture.cpp)
   target_link_libraries(slinkywinky_menu_mouse_gesture_tests PRIVATE slinkywinky_core)
   add_test(NAME native_menu_mouse_gesture_safety COMMAND slinkywinky_menu_mouse_gesture_tests)
