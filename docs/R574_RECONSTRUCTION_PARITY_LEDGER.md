@@ -73,3 +73,22 @@ finite/bounded. The local read-only sampler retires after 128 admitted
 ticks and emits a compact count/digest receipt, with no usernames or
 world/save contents. The same Java8 class runs negative integration
 tests for stale/forged world owners and malformed source values.
+
+## R586–R599: separate source signals from actual gameplay parity
+
+The new **128-frame bounded** Forge 1.8.9 client-world sampler uses
+read-only source fields from the actual current player and cached
+mouseover target. It samples forward/strafe, grounded state, held item,
+use state, health, blindness, jump cooldown and block/entity distance.
+The same native source observations can inform the future study of
+**eight** additional module families: Aim Assist, Reach, Weapons,
+Clutch, Strafe, Auto Tool, Ghost Hand and Fast Place.
+
+The R574 ledger records these eight as
+`world_source_observation_only` with their exact signal names and
+source paths, **not** as reconstructed or gameplay-enabled modules.
+The previous six source-integration candidates retain their
+separate status. No candidate is promoted to original gameplay parity.
+R596 CI rejects bypassed source ownership, fabricated input, target
+and item-use values, outgoing writes, missing module test registration,
+and a falsely verified original-client report.

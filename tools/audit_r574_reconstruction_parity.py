@@ -46,6 +46,23 @@ SOURCE_CANDIDATES={
         "java/dev/slinkywinky/SprintObservationProbe.java",
     ),
 }
+# These modules have only original client WORLD SIGNALS now. Such data
+# is useful for source discovery but it is NOT a module action, JNI
+# implementation, live reconstruction, or original-behavior parity.
+READ_ONLY_WORLD_SIGNALS={
+    "aim_assist":("entity_target_ray","position","health"),
+    "reach":("entity_target_ray","target_distance","position"),
+    "weapons":("held_item_id","item_use","entity_target_ray"),
+    "clutch":("block_target_ray","position","on_ground"),
+    "strafe":("movement_forward","movement_strafe","on_ground"),
+    "auto_tool":("held_item_id","block_target_ray","item_use"),
+    "ghost_hand":("block_target_ray","target_distance"),
+    "fast_place":("block_target_ray","held_item_id","item_use"),
+}
+READ_ONLY_WORLD_SOURCE=(
+    "experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR586WorldSourceObserver.java",
+    "java/dev/slinkywinky/R586WorldSourceTimeline.java",
+)
 ROW=re.compile(
     r"^\|\s*([a-z]+)\s*\|\s*`([a-z][a-z0-9_]*)`\s*\|\s*([^|]*)\|\s*([^|]*)\|\s*$"
 )
@@ -89,20 +106,39 @@ def audit(root, text):
     native=[r for r in rows if r[1] not in EXCLUDED]
     if len(native)!=TARGET_COUNT:
         errors.append("native target count %d (expected 66)"%len(native))
+    if set(READ_ONLY_WORLD_SIGNALS)&set(SOURCE_CANDIDATES):
+        errors.append("read-only world source cannot also count as gameplay integration")
+    if len(READ_ONLY_WORLD_SIGNALS)!=8:
+        errors.append("unexpected read-only source classification drift")
     for module,proof in SOURCE_CANDIDATES.items():
         if module not in names:
             errors.append("known source candidate missing: "+module)
         for path in proof:
             if not (root/path).is_file():
                 errors.append("missing candidate implementation: "+path)
+    for module,signals in READ_ONLY_WORLD_SIGNALS.items():
+        if module not in names:
+            errors.append("read-only source candidate not in target inventory: "+module)
+        if not signals:
+            errors.append("read-only candidate lacks source signal: "+module)
+        for path in READ_ONLY_WORLD_SOURCE:
+            if not (root/path).is_file():
+                errors.append("missing read-only source code: "+path)
     output=[]
     for category,name,description,next_check in native:
         output.append({
             "category":category,"module":name,
             "stage":("source_integration_candidate"
                      if name in SOURCE_CANDIDATES else
+                     "world_source_observation_only"
+                     if name in READ_ONLY_WORLD_SIGNALS else
                      "offline_or_experimental_unverified"),
-            "source_paths":list(SOURCE_CANDIDATES.get(name,())),
+            "source_paths":list(
+                SOURCE_CANDIDATES.get(name,
+                    READ_ONLY_WORLD_SOURCE if name in READ_ONLY_WORLD_SIGNALS
+                    else ())),
+            "read_only_world_signals":list(
+                READ_ONLY_WORLD_SIGNALS.get(name,())),
             "next_fidelity_gate":next_check,
             "original_gameplay_parity_verified":False,
             "original_runtime_hook_attested":False,
@@ -120,6 +156,8 @@ def audit(root, text):
         "native_targets":len(native),
         "by_category":dict(sorted(by_category.items())),
         "source_integration_candidates":len(SOURCE_CANDIDATES),
+        "world_source_observation_only_candidates":len(READ_ONLY_WORLD_SIGNALS),
+        "world_source_observation_only_modules":sorted(READ_ONLY_WORLD_SIGNALS),
         "source_linked_not_original_verified":sorted(SOURCE_CANDIDATES),
         "original_gameplay_parity_verified_count":0,
         "all_66_modules_reconstructed":False,
