@@ -49,7 +49,7 @@ Reference: user-supplied native C++ archive (not an authenticated commercial rel
 | utility | `friends` | Offline C++ controller (UUID table and relationship-bit snapshot) | Verify remaining original settings, host callbacks and runtime integration |
 | utility | `inv_manager` | Offline C++ controller (supplied score ranking and paired-kind subset) | Recover remaining original policy and lifecycle; no host actions |
 | utility | `item_use_fix` | Offline C++ controller (no verified live integration) | Validate host event timing, settings and world-owner lifecycle |
-| utility | `no_hit_delay` | Offline C++ controller; R536 independent Java8-to-C++ JNI native selection, readback and event-14 proposal owner (no Minecraft field writes yet) | Connect the native proposal to exact Minecraft 1.8.9 leftClickCounter source/action and verify real mouse input and disable |
+| utility | `no_hit_delay` | Offline C++ controller; R536 genuine JNI policy + R537 isolated Forge 1.8.9 MouseInputEvent-to-exact leftClickCounter zero-write candidate (real in-world R537 acceptance not yet executed) | Verify attack-event ordering, native toggle/disable, cooldown readback and original standalone-client parity |
 | utility | `no_item_release` | Offline C++ controller (no verified live integration) | Validate host event timing, settings and world-owner lifecycle |
 | utility | `no_use_delay` | Offline C++ controller (no verified live integration) | Validate host event timing, settings and world-owner lifecycle |
 | utility | `ping_fix` | Offline C++ controller (no verified live integration) | Validate host event timing, settings and world-owner lifecycle |

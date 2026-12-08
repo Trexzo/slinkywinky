@@ -268,6 +268,11 @@ public final class ForgePreview {
         if(Boolean.getBoolean("slinkywinky.r533NaturalJumpTrial")) {
             new ForgeR533NaturalJumpTrial(Minecraft.getMinecraft());
         }
+        // R537: second isolated native module -> real game-field action,
+        // never active in the standard read-only preview.
+        if(Boolean.getBoolean("slinkywinky.r537NoHitDelayTrial")) {
+            new ForgeR537NoHitDelayTrial(Minecraft.getMinecraft());
+        }
         // R379: no default No Hurt Cam activation. Only a separate,
         // six-frame local TEMP/dummy-session trial is admitted.
         if (Boolean.getBoolean("slinkywinky.r379NoHurtCamForgeTrial")) {

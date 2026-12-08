@@ -9,6 +9,9 @@ on:
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR534JumpControlScreen.java'
       - 'java/dev/slinkywinky/R534JumpGuiRequestGate.java'
       - 'java/dev/slinkywinky/R536NoHitDelayNative.java'
+      - 'java/dev/slinkywinky/R537ClickCooldownLease.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR537ClickCooldownPort.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR537NoHitDelayTrial.java'
       - 'java/dev/slinkywinky/R533NaturalJumpLease.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeChestEspDebugRenderer.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeEntityEspDebugRenderer.java'
@@ -71,6 +74,9 @@ on:
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR534JumpControlScreen.java'
       - 'java/dev/slinkywinky/R534JumpGuiRequestGate.java'
       - 'java/dev/slinkywinky/R536NoHitDelayNative.java'
+      - 'java/dev/slinkywinky/R537ClickCooldownLease.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR537ClickCooldownPort.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR537NoHitDelayTrial.java'
       - 'java/dev/slinkywinky/R533NaturalJumpLease.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeChestEspDebugRenderer.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeEntityEspDebugRenderer.java'
@@ -194,6 +200,9 @@ jobs:
             dev/slinkywinky/forge/ForgeR534JumpControlScreen.class \
             dev/slinkywinky/R534JumpGuiRequestGate.class \
             dev/slinkywinky/R536NoHitDelayNative.class \
+            dev/slinkywinky/R537ClickCooldownLease.class \
+            dev/slinkywinky/forge/ForgeR537ClickCooldownPort.class \
+            dev/slinkywinky/forge/ForgeR537NoHitDelayTrial.class \
             dev/slinkywinky/R533NaturalJumpLease.class \
             dev/slinkywinky/forge/ForgeChestEspDebugRenderer.class \
             dev/slinkywinky/forge/ForgeEntityEspDebugRenderer.class \

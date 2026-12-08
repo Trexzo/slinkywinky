@@ -1,0 +1,228 @@
+package dev.slinkywinky.forge;
+
+import dev.slinkywinky.R536NoHitDelayNative;
+import dev.slinkywinky.R537ClickCooldownLease;
+import java.io.File;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.util.MovingObjectPosition;
+import net.minecraftforge.fml.client.registry.ClientRegistry;
+import net.minecraftforge.fml.common.FMLCommonHandler;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.InputEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
+
+/**
+ * R537: optional in-world Java8 native C++ No Hit Delay mode 0
+ * proposal -> exact Minecraft.leftClickCounter field action.
+ *
+ * Only actual Forge MouseInputEvent (real left-click down) can
+ * trigger evaluation; no input is injected, consumed or replayed.
+ * This is an isolated source experiment, NOT original-game parity.
+ */
+public final class ForgeR537NoHitDelayTrial {
+    private static final String PROPERTY="slinkywinky.r537NoHitDelayTrial";
+    private static final String CONSENT="SLINKYWINKY_R537_LOCAL_ACTIONS";
+
+    private final Minecraft mc;
+    private final Thread owner=Thread.currentThread();
+    private final KeyBinding toggle=new KeyBinding(
+        "R537 LOCAL No Hit Delay native toggle",
+        Keyboard.KEY_F11,"SlinkyWinky local trials");
+
+    private R536NoHitDelayNative nativeOwner;
+    private R537ClickCooldownLease lease;
+    private Object world,player;
+    private long generation,sourceSequence;
+    private int sourcePresses,exactClears,deniedClicks;
+    private boolean closed;
+
+    ForgeR537NoHitDelayTrial(Minecraft game) {
+        if(!Boolean.getBoolean(PROPERTY) ||
+           !"1".equals(System.getenv(CONSENT)) || game==null ||
+           game.mcDataDir==null || game.getSession()==null ||
+           !"R537Offline".equals(game.getSession().getUsername()))
+            throw new IllegalStateException(
+                "R537 exact isolated source trial consent absent");
+        try {
+            File home=game.mcDataDir.getCanonicalFile();
+            File temp=new File(System.getProperty("java.io.tmpdir"))
+                .getCanonicalFile();
+            String approved=temp.getPath()+File.separator+
+                "slinkywinky-r537-independent-forge-";
+            if(!home.getPath().startsWith(approved))
+                throw new IllegalStateException(
+                    "R537 user game profile may not receive click writes");
+        }catch(java.io.IOException wrong) {
+            throw new IllegalStateException(
+                "R537 isolated gameDir identity unavailable",wrong);
+        }
+        mc=game;
+        ClientRegistry.registerKeyBinding(toggle);
+        FMLCommonHandler.instance().bus().register(this);
+        System.out.println(
+            "R537_NO_HIT_DELAY_REAL_FORGE_MOUSE_SOURCE_READY "+
+            "nativeOwner=R536 mode=0 defaultEnabled=0 "+
+            "syntheticMouse=0 physicalInput=notProven");
+    }
+
+    private void checkOwner() {
+        if(closed || Thread.currentThread()!=owner ||
+           !mc.isCallingFromMinecraftThread())
+            throw new IllegalStateException(
+                "R537 closed or foreign source Minecraft owner");
+    }
+    private void retire() {
+        if(closed)return;
+        if(Thread.currentThread()!=owner)
+            throw new IllegalStateException("R537 foreign owner cleanup");
+        if(lease!=null)lease.close();
+        if(nativeOwner!=null)nativeOwner.close();
+        lease=null;nativeOwner=null;world=player=null;
+        closed=true;
+        System.out.println(
+            "R537_NO_HIT_DELAY_NATIVE_SOURCE_RETIRED "+
+            "mousePresses="+sourcePresses+
+            " exactClears="+exactClears+
+            " denied="+deniedClicks);
+    }
+    private void openOwner() {
+        checkOwner();
+        if(nativeOwner!=null)return;
+        nativeOwner=new R536NoHitDelayNative();
+        try {
+            lease=new R537ClickCooldownLease();
+            R536NoHitDelayNative.State initial=nativeOwner.state();
+            if(initial.requested || initial.active ||
+               initial.generation!=0)
+                throw new IllegalStateException(
+                    "R537 initial native game module not disabled");
+            System.out.println(
+                "R537_REAL_NATIVE_NO_HIT_DELAY_OWNER_INITIAL_OFF_PASS");
+        }catch(Throwable failed) {
+            retire();
+            throw new IllegalStateException(
+                "R537 first-party native No Hit Delay init refused",failed);
+        }
+    }
+
+    @SubscribeEvent public void onClientTick(
+            TickEvent.ClientTickEvent event) {
+        if(event.phase!=TickEvent.Phase.END || closed)return;
+        try {
+            checkOwner();
+            if(mc.theWorld==null || mc.thePlayer==null ||
+               !mc.theWorld.isRemote || !mc.isSingleplayer()) {
+                if(world!=null)retire();
+                return;
+            }
+            if(world!=mc.theWorld || player!=mc.thePlayer) {
+                if(world!=null) {
+                    retire();return; // Old world never authorizes new clicks.
+                }
+                world=mc.theWorld;player=mc.thePlayer;
+                ++generation;
+                sourceSequence=0;
+            }
+            if(mc.currentScreen!=null)return;
+            openOwner();
+            if(toggle.isPressed()) {
+                R536NoHitDelayNative.State before=nativeOwner.state();
+                R536NoHitDelayNative.State after=nativeOwner.request(
+                    !before.requested);
+                if(after.requested==before.requested)
+                    throw new IllegalStateException(
+                        "R537 genuine native selection ACK missing");
+                System.out.println(
+                    "R537_REAL_NO_HIT_DELAY_NATIVE_TOGGLE_ACK "+
+                    "requested="+(after.requested?1:0)+
+                    " active="+(after.active?1:0)+
+                    " generation="+after.generation);
+            }
+        }catch(Throwable failed) {
+            System.err.println(
+                "R537_NO_HIT_DELAY_CLIENT_SOURCE_ABORT "+
+                failed.getClass().getSimpleName()+": "+
+                failed.getMessage());
+            try{retire();}
+            catch(Throwable cleanup) {
+                System.err.println("R537_NATIVE_CLEANUP_UNCERTAIN");
+            }
+        }
+    }
+
+    /** Source callback is posted from Minecraft's actual mouse pump. */
+    @SubscribeEvent public void onMouseInput(
+            InputEvent.MouseInputEvent event) {
+        if(closed || world==null || nativeOwner==null || lease==null)
+            return;
+        try {
+            checkOwner();
+            if(mc.theWorld!=world || mc.thePlayer!=player ||
+               !mc.theWorld.isRemote || !mc.isSingleplayer() ||
+               mc.currentScreen!=null)return;
+            // Do not call Mouse.next(), synthesize a click, change a
+            // key binding or consume keyBindAttack.isPressed().
+            if(Mouse.getEventButton()!=0 ||
+               !Mouse.getEventButtonState() ||
+               mc.gameSettings.keyBindAttack.getKeyCode()!=-100)
+                return;
+            final R536NoHitDelayNative.State current=
+                nativeOwner.state();
+            if(!current.requested)return;
+            ++sourcePresses;
+
+            final ForgeR537ClickCooldownPort port=
+                new ForgeR537ClickCooldownPort(mc);
+            final int observed=port.read();
+            if(observed<0 || observed>10000) {
+                ++deniedClicks;return;
+            }
+            final MovingObjectPosition hit=mc.objectMouseOver;
+            final boolean target=hit!=null &&
+                hit.typeOfHit!=MovingObjectPosition.MovingObjectType.MISS;
+            final int type=target?hit.typeOfHit.ordinal()+1:0;
+            final int[] context={
+                1,1,observed,0,target?1:0,type,
+                mc.thePlayer.isUsingItem()?1:0
+            };
+            final R536NoHitDelayNative.Decision decision=
+                nativeOwner.evaluate(
+                    generation,++sourceSequence,context);
+            if(!decision.admitted || !decision.requested ||
+               !decision.active || decision.swingArmProposal ||
+               !decision.clearClickCounter) {
+                ++deniedClicks;return;
+            }
+            final R537ClickCooldownLease.Frame receipt=
+                new R537ClickCooldownLease.Frame(
+                    world,player,mc,generation,decision.generation,
+                    sourceSequence,true,true,true,true,
+                    decision.requested,decision.active,
+                    decision.admitted,decision.clearClickCounter,observed);
+            if(!lease.admit(receipt)) {
+                ++deniedClicks;return;
+            }
+            port.clearExact(observed);
+            lease.actualWrite(observed,port.read());
+            ++exactClears;
+            System.out.println(
+                "R537_REAL_MINECRAFT_CLICK_COOLDOWN_NATIVE_CLEAR "+
+                "worldEpoch="+generation+" event="+sourceSequence+
+                " before="+observed+" after=0"+
+                " JNIrequested=1 JNIactive=1"+
+                " source=FML_MouseInputEvent");
+        }catch(Throwable failed) {
+            System.err.println(
+                "R537_NO_HIT_DELAY_MOUSE_SOURCE_ABORT "+
+                failed.getClass().getSimpleName()+": "+
+                failed.getMessage());
+            try{retire();}
+            catch(Throwable cleanup) {
+                System.err.println("R537_MOUSE_OWNER_CLEANUP_UNCERTAIN");
+            }
+        }
+    }
+}

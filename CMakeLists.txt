@@ -1962,6 +1962,12 @@ if(SLINKYWINKY_BUILD_ATTACH)
       -d "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R536NoHitDelayNative.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R536NoHitDelayNativeSmoke.java"
+    # R537: compile a pure real-mouse source and native ACK game-field
+    # transaction fence (Minecraft runtime remains outside CTest).
+    COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
+      -d "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+      "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R537ClickCooldownLease.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R537ClickCooldownLeaseSmoke.java"
     # R532: compile pure original-target policy tests against the EXACT
     # production AttachMain, not a copied policy or mocked launcher.
     COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
@@ -3145,6 +3151,14 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
           dev.slinkywinky.instrument.R503OriginalGuiDefinitionSmoke)
       set_tests_properties(r503_java8_original_gui_loader_definition
+        PROPERTIES TIMEOUT 30)
+      # R537: a real Forge mouse callback may authorize exactly one
+      # JVM cooldown zero write after native source policy ACK.
+      add_test(NAME r537_java8_real_click_native_action_owner_fence
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R537ClickCooldownLeaseSmoke)
+      set_tests_properties(r537_java8_real_click_native_action_owner_fence
         PROPERTIES TIMEOUT 30)
       # R536: genuine Java8 -> independently owned native C++
       # No Hit Delay source-policy JNI; no game field or input writes.
