@@ -1979,7 +1979,15 @@ if(SLINKYWINKY_BUILD_ATTACH)
       -d "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R539UnifiedLocalProfile.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R539UnifiedLocalProfileSmoke.java"
-    # R540: compile the full first-party SprintObservationProbe JNI
+    # R546-R547: third-module TEMP profile and pre-consumption lease.
+     COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
+       -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+       -d "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R546ThreeNativeProfile.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R547NoSlowSourceLease.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R546ThreeNativeProfileSmoke.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R547NoSlowSourceLeaseSmoke.java"
+     # R540: compile the full first-party SprintObservationProbe JNI
     # entrypoint and exercise BOTH genuine C++ modules in ONE Java8 JVM.
     COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
       -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
@@ -3170,7 +3178,20 @@ if(SLINKYWINKY_BUILD_ATTACH)
           dev.slinkywinky.instrument.R503OriginalGuiDefinitionSmoke)
       set_tests_properties(r503_java8_original_gui_loader_definition
         PROPERTIES TIMEOUT 30)
-      # R540: actual first-party Java8/JNI and C++ native owner
+      # R546/547 Java8 original source profile/lease negative controls.
+       add_test(NAME r546_java8_three_module_temp_profile
+         COMMAND "${Java_JAVA_EXECUTABLE}"
+           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+           dev.slinkywinky.R546ThreeNativeProfileSmoke)
+       add_test(NAME r547_java8_no_slow_source_lease
+         COMMAND "${Java_JAVA_EXECUTABLE}"
+           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+           dev.slinkywinky.R547NoSlowSourceLeaseSmoke)
+       set_tests_properties(
+         r546_java8_three_module_temp_profile
+         r547_java8_no_slow_source_lease
+         PROPERTIES TIMEOUT 30)
+       # R540: actual first-party Java8/JNI and C++ native owner
       # selection, proposals, source generations and independent teardown.
       add_test(NAME r540_java8_two_real_native_owners_same_jvm
         COMMAND "${Java_JAVA_EXECUTABLE}"

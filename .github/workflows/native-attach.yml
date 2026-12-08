@@ -30,6 +30,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s tests -p test_r543_two_native_trial_audit.py -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_r553_three_native_trial_audit.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: R541 statically verify two-module local Forge launcher (never start game)
         shell: pwsh
         run: |
@@ -67,6 +69,32 @@ jobs:
             throw 'R541 missing isolation, collision or SHA gate'
           }
           Write-Host 'R541_TWO_MODULE_FORGE_LAUNCHER_AST_AND_ISOLATION_CONTRACT_PASS'
+      - name: R550 static-check triple-module launcher
+        shell: pwsh
+        run: |
+          $path='tools/run_r207_independent_forge_loader.ps1'
+          $tokens=$null; $errors=$null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            $path,[ref]$tokens,[ref]$errors) | Out-Null
+          if($errors.Count -ne 0) { throw 'R550 PS launcher syntax rejected' }
+          $source=Get-Content -LiteralPath $path -Raw
+          foreach($required in @(
+            '[switch]$R546TripleNativeModuleTrial',
+            'R546ExpectedJarSha256',
+            'SLINKYWINKY_R539_UNIFIED_NATIVE_ACTIONS',
+            'SLINKYWINKY_R546_THREE_NATIVE_ACTIONS',
+            'R550_THREE_NATIVE_MODULE_PREFLIGHT_PASS',
+            '-Dslinkywinky.r214NoSlowAgent=true',
+            '-Dslinkywinky.r546ThreeNativeModuleTrial=true',
+            '"-javaagent:$staged"',
+            'R550 three native module trial must be the ONLY acceptance mode',
+            'if(-not $Launch){exit 0}'
+          )) {
+            if(!$source.Contains($required)) {
+              throw "R550 missing triple-module launcher contract: $required"
+            }
+          }
+          Write-Host 'R550_TRIPLE_MODULE_LAUNCHER_STATIC_GATES_PASS'
       - name: Configure injectable architecture
         run: cmake -S . -B build-inject -A x64 -DSLINKYWINKY_BUILD_ATTACH=ON -DSLINKYWINKY_BUILD_JNI=ON
       - name: Build native loader and JVMTI DLL

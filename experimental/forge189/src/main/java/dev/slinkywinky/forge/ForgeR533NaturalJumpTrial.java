@@ -442,6 +442,15 @@ public final class ForgeR533NaturalJumpTrial {
         if(event.phase!=TickEvent.Phase.END || closed)return;
         try {
             assertOwner();
+            // The R546 three-module trial is one bounded original-world
+            // session. Retire all native/field owners at logout or world swap.
+            // Legacy R539 lifecycle remains unchanged.
+            if(r546Three && world!=null &&
+               (mc.theWorld!=world || mc.thePlayer!=player ||
+                !mc.isSingleplayer())) {
+                closeOwner();
+                return;
+            }
             reconcileWorld();
             if(world==null || mc.currentScreen!=null)return;
             beginOwner();
