@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""R600: one pass over actual isolated Forge session source receipts.
+
+This is consistency validation of text plus the R553 three-native
+baseline, not original-client binary attestation or physical-key proof.
+"""
+import argparse
+import json
+import re
+from pathlib import Path
+import audit_r553_three_native_trial as three
+import audit_r543_two_native_trial as legacy
+
+LABELS={
+    "armed":"R586_WORLD_INPUT_READONLY_ARMED",
+    "frame":"R589_WORLD_INPUT_NATIVE_FAMILY_READONLY_RECEIPT",
+    "retire":"R590_SOURCE_WORLD_FAMILY_READONLY_RETIRED",
+    "render":"R581_NO_HURT_CAM_FORGE_RENDER_READ_ONLY_PASS",
+    "effects":"R581_ANTI_DEBUFF_PLAYER_FIELDS_READ_ONLY_PASS",
+}
+ABORTS=(
+    "R586_WORLD_INPUT_READONLY_ABORT",
+    "R586_WORLD_INPUT_READONLY_CLEANUP_UNCERTAIN",
+    "R581_TWO_SOURCE_OBSERVATION_ABORT",
+    "R581_TWO_SOURCE_CLEANUP_UNCERTAIN",
+    "R557_THREE_NATIVE_MENU_SOURCE_ABORT",
+)
+COUNTERS=(
+    "motion","itemUse","entityTarget","blockTarget",
+    "blindness","jumpCooldown","grounded","denied",
+)
+def int_field(data,key):
+    value=data.get(key,"")
+    if not re.fullmatch(r"[0-9]+",value):
+        raise ValueError("missing/invalid unsigned source field "+key)
+    return int(value)
+def parse(text):
+    if len(text)>2_000_000 or "\x00" in text:
+        raise ValueError("binary/oversized source log refused")
+    events={kind:[] for kind in LABELS}
+    errors=[]
+    for number,line in enumerate(text.splitlines(),1):
+        for abort in ABORTS:
+            if re.search(r"(?<![A-Za-z0-9_])"+re.escape(abort)+r"(?=\s|$)",line):
+                errors.append("line %d source failure: %s"%(number,abort))
+        found=[]
+        for kind,marker in LABELS.items():
+            pos=re.search(
+                r"(?<![A-Za-z0-9_])"+re.escape(marker)+r"(?=\s|$)",
+                line)
+            if pos:found.append((kind,pos))
+        if len(found)>1:
+            errors.append("line %d merges independent source markers"%number)
+        elif found:
+            kind,pos=found[0]
+            values,duplicates=legacy.fields(line[pos.end():])
+            if duplicates:
+                errors.append("line %d duplicate fields"%number)
+            events[kind].append((number,values))
+    return events,errors
+
+def audit(text):
+    baseline=three.audit(text)
+    events,errors=parse(text)
+    if baseline["status"]!="PASS":
+        errors.append("R553 three-native original GUI/source log incomplete")
+    for kind in ("armed","retire","render","effects"):
+        if len(events[kind])!=1:
+            errors.append(kind+" must have exactly one source receipt")
+    frames=events["frame"]
+    if len(frames)!=4:
+        errors.append("bounded world timeline must have four receipts")
+    counts=[]
+    epoch=None
+    previous=-1
+    for line,fields in frames:
+        try:
+            n=int_field(fields,"frames")
+            generation=int_field(fields,"generation")
+            if epoch is None:epoch=generation
+            if generation<=0 or epoch!=generation:
+                errors.append("world source generation diverged")
+            if n not in (32,64,96,128) or n<=previous:
+                errors.append("bounded source window out of order")
+            if fields.get("source")!="Forge_PlayerTick_END" or (
+                fields.get("gameplayWrites")!="0" or
+                fields.get("physicalKeysAttested")!="0"):
+                errors.append("source callback or read-only flags incorrect")
+            if not re.fullmatch(r"[0-9a-f]{8,16}",fields.get("digest","")):
+                errors.append("missing deterministic bounded source digest")
+            counter={key:int_field(fields,key) for key in COUNTERS}
+            if counter["denied"]!=0:
+                errors.append("source sampler accepted prior refused events")
+            if any(value>n for value in counter.values()):
+                errors.append("source witness counters exceed admitted frames")
+            if counts and any(counter[key]<counts[-1][key] for key in COUNTERS):
+                errors.append("source counter regressed across snapshots")
+            counts.append(counter)
+            previous=n
+        except ValueError as bad:errors.append(str(bad))
+    if [int(v[1].get("frames","-1")) for v in frames]!=[32,64,96,128]:
+        errors.append("source observation windows must be 32,64,96,128")
+    if events["armed"] and frames:
+        line,fields=events["armed"][0]
+        if (line>=frames[0][0] or
+            fields.get("nativeModuleWrites")!="0" or
+            fields.get("source")!="Forge_PlayerTick_END"):
+            errors.append("untrusted world observation bootstrap")
+    if events["retire"]:
+        line,fields=events["retire"][0]
+        try:
+            end=int_field(fields,"frames")
+            final_generation=int_field(fields,"generation")
+            if (end!=128 or final_generation!=epoch or
+                fields.get("reason")!="bounded_128_source_ticks" or
+                fields.get("gameFieldWrites")!="0" or
+                fields.get("originalNativeModuleParity")!="UNVERIFIED"):
+                errors.append("source retirement incorrectly attested")
+            if frames and line<=frames[-1][0]:
+                errors.append("world observer retired before final receipt")
+            if counts and any(int_field(fields,key)!=counts[-1][key]
+                              for key in COUNTERS):
+                errors.append("world observer retirement counters drift")
+        except ValueError as bad:errors.append(str(bad))
+    for name,key,value,minimum in (
+        ("render","source","FML_RenderTick_START_END",8),
+        ("effects","source","FML_PlayerTick_END",8),
+    ):
+        for line,fields in events[name]:
+            number="renderPairs" if name=="render" else "playerTicks"
+            try:
+                if int_field(fields,number)<minimum:
+                    errors.append(name+" original source under-sampled")
+            except ValueError as bad:errors.append(str(bad))
+            if fields.get(key)!=value or fields.get("gameplayWrites")!="0":
+                errors.append(name+" original source/write flags invalid")
+            original="originalHook" if name=="render" else "originalEvent18"
+            if fields.get(original)!="UNVERIFIED":
+                errors.append(name+" falsely attests original module hook")
+    return {
+        "schema":1,"status":"PASS" if not errors else "FAIL",
+        "checks":"R600_CONSOLIDATED_THREE_NATIVE_PLUS_WORLD_SOURCES",
+        "three_native_baseline":baseline["status"],
+        "world_input_frames_verified":len(frames),
+        "world_input_generation":epoch,
+        "read_only_observers":["renderer","potion_fields","world_input"],
+        "errors":errors,
+        "physical_input_proven":False,
+        "commercial_original_client_attested":False,
+        "additional_gameplay_modules_reconstructed":0,
+        "all_66_modules_reconstructed":False,
+    }
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--log",required=True,type=Path)
+    parser.add_argument("--json-out",type=Path)
+    args=parser.parse_args()
+    result=audit(args.log.read_text(encoding="utf-8",errors="replace"))
+    payload=json.dumps(result,sort_keys=True,indent=2)
+    if args.json_out:args.json_out.write_text(payload+"\n",encoding="utf-8")
+    print(payload)
+    if result["status"]!="PASS":raise SystemExit(2)
+
+if __name__=="__main__":main()
