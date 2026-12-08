@@ -10,6 +10,7 @@ from original_189_source_fields_audit import (
     audit_original_gui_subclass_abi,
     audit_original_sprint_movement,
     audit_original_sprint_key,
+    audit_original_item_use,
     class_fields
 )
 
@@ -68,6 +69,50 @@ class SourceFieldAuditTest(unittest.TestCase):
             "is.class": sample_class("is", [("b", "Lis$a;")]),
             "is$a.class": sample_class("is$a", []),
         }
+
+    def _r520_item_use_fixture(self):
+        self.items["wn.class"]=sample_class(
+            "wn",[("g","Lzx;")],[("bS","()Z")])
+        self.items["zx.class"]=sample_class("zx",[])
+
+    def test_r520_actual_original_item_method_passes(self):
+        self._r520_item_use_fixture()
+        audit_original_item_use(self.items.__getitem__)
+
+    def test_r520_fake_entity_player_owner_denied(self):
+        self._r520_item_use_fixture()
+        self.items["wn.class"]=sample_class(
+            "not-wn",[("g","Lzx;")],[("bS","()Z")])
+        with self.assertRaises(ValueError):
+            audit_original_item_use(self.items.__getitem__)
+
+    def test_r520_wrong_item_field_descriptor_denied(self):
+        self._r520_item_use_fixture()
+        self.items["wn.class"]=sample_class(
+            "wn",[("g","Ljava/lang/Object;")],[("bS","()Z")])
+        with self.assertRaises(ValueError):
+            audit_original_item_use(self.items.__getitem__)
+
+    def test_r520_wrong_item_method_descriptor_denied(self):
+        self._r520_item_use_fixture()
+        self.items["wn.class"]=sample_class(
+            "wn",[("g","Lzx;")],[("bS","()V")])
+        with self.assertRaises(ValueError):
+            audit_original_item_use(self.items.__getitem__)
+
+    def test_r520_static_item_method_denied(self):
+        self._r520_item_use_fixture()
+        self.items["wn.class"]=sample_class(
+            "wn",[("g","Lzx;")],[("bS","()Z")],
+            method_flags={("bS","()Z"):9})
+        with self.assertRaises(ValueError):
+            audit_original_item_use(self.items.__getitem__)
+
+    def test_r520_fake_item_stack_class_denied(self):
+        self._r520_item_use_fixture()
+        self.items["zx.class"]=sample_class("not-zx",[])
+        with self.assertRaises(ValueError):
+            audit_original_item_use(self.items.__getitem__)
 
     def _r519_sprint_binding_fixture(self):
         self.items["ave.class"]=sample_class(

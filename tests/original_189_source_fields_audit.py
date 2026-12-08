@@ -139,6 +139,26 @@ def class_fields(raw):
     return name, fields
 
 
+def audit_original_item_use(read_class):
+    """R520: SHA-pinned Mojang 1.8.9 original item-use method/field.
+
+    The official MCP 1.8.9 joined.srg maps wn.bS()Z to
+    EntityPlayer.func_71039_bw / isUsingItem, and wn.g:Lzx; to
+    EntityPlayer.field_71074_e / itemInUse. Source metadata only.
+    """
+    player, fields, methods = class_members(read_class("wn.class"))
+    if player != "wn" or fields.get("g") != "Lzx;":
+        raise ValueError("R520 original EntityPlayer item-use field denied")
+    key = methods.get(("bS", "()Z"))
+    if key is None or not key[1] or not (key[0] & 0x0001) or (
+        key[0] & (0x0008 | 0x0100 | 0x0400)
+    ):
+        raise ValueError("R520 original EntityPlayer isUsingItem method denied")
+    item, _, _ = class_members(read_class("zx.class"))
+    if item != "zx":
+        raise ValueError("R520 original ItemStack class denied")
+
+
 def audit_original_sprint_key(read_class):
     """R519: exact authentic Mojang vanilla Sprint binding fields.
 
@@ -379,6 +399,11 @@ def audit_official_source_fields(client_jar):
         audit_original_combat_packets(game.read)
         audit_original_sprint_movement(game.read)
         audit_original_sprint_key(game.read)
+        audit_original_item_use(game.read)
+    print("R520_ORIGINAL_189_ITEM_USE_STATIC_PASS "
+          "owner=wn method=bS()Z mcp=isUsingItem "
+          "field=wn.g:Lzx; item=zx originalJarSha1=verified "
+          "liveOwner=unverified physicalInputOwned=unknown gameWrites=0")
     print("R519_ORIGINAL_189_SPRINT_KEY_FIELDS_STATIC_PASS "
           "owner=ave.t:Lavh; options=avh.ae:Lavb; "
           "pressed=avb.h:Z label=avb.d:Ljava/lang/String; "
