@@ -258,7 +258,13 @@ public final class ForgePreview {
     };
 
     @Mod.EventHandler public void initialize(FMLInitializationEvent event) {
-        toggle=new KeyBinding("SlinkyWinky read-only preview", Keyboard.KEY_F9, "SlinkyWinky");
+        // R553.1: F9 is the genuine No Hit Delay control in shared
+        // native profiles. Keep its original input owner uncontested.
+        // Ordinary preview stays F9; isolated R539/R546 moves PREVIEW
+        // (only) to F12, leaving F8/F9/F10 reserved for native GUIs.
+        toggle=new KeyBinding("SlinkyWinky read-only preview",
+            Boolean.getBoolean("slinkywinky.r539UnifiedNativeProfile") ?
+                Keyboard.KEY_F12 : Keyboard.KEY_F9,"SlinkyWinky");
         ClientRegistry.registerKeyBinding(toggle);
         FMLCommonHandler.instance().bus().register(this);
         MinecraftForge.EVENT_BUS.register(this);
