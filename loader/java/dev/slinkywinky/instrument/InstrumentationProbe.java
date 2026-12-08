@@ -663,6 +663,27 @@ public final class InstrumentationProbe {
     }
 
     public static void agentmain(String options, Instrumentation instrumentation) {
+        // R520: actual vanilla EntityPlayer.isUsingItem() source joins
+        // R519 key memory and R518 movement on the SAME owner tick.
+        // Never enable Sprint or claim physical input ownership.
+        final String originalItemUsePrefix=
+            "minecraft-original-guiscreen-item-use-source-r520|";
+        if(options!=null && options.startsWith(originalItemUsePrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalItemUsePrefix.length()),
+                    true,true,true,true,true,true,true,true,true,true,true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R520 original source item-use transformer cleanup uncertain",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R520 original item-use source rejected",failure);
+            }
+            return;
+        }
         // R519: exact original in-game sprint binding memory state,
         // with R518 movement from the SAME original source tick.
         // Hardware key and item-use provenance remain UNKNOWN.
