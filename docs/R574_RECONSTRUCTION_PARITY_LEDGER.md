@@ -37,3 +37,20 @@ field action; original GUI/setting provenance; actual in-game and
 world-transition behavior; compare against original client traces; then
 independent per-module signoff. Until all 66 stages are genuinely proven,
 the PR stays a reconstruction candidate.
+
+## R581–R584: parallel renderer/potion source evidence
+
+The R546 source session now reads actual `FML RenderTick.START/END`
+maxHurtTime and `FML PlayerTick.END` potion/portal observations.
+Both are read-only and use an explicit Java8 same-world, client-thread,
+monotonic source lease. No Hurt Cam field writes and native Anti Debuff
+event18 remain separately gated, not silently switched ON. These are
+additional genuine Forge source paths, NOT original standalone runtime
+parity.
+
+The pinned source inventory links both candidate module rows to this
+new observer, while CI checks its source contract, negative mutation
+cases and Java 8 source-fence smoke. A single optional GitHub Actions
+artifact includes the **66-module parity ledger**, its SHA256 and the
+integrated source notes. That artifact is documentation, not a game
+installer or verified full reconstruction.

@@ -108,6 +108,30 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/audit_r574_reconstruction_parity.py --json-out r574-parity-ledger.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: R583 source observation: renderer + player effects read-only
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests -p test_r583_readonly_sources.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/audit_r583_readonly_sources.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: R584 export reviewed source/parity evidence only
+        shell: pwsh
+        run: |
+          $sha=(Get-FileHash r574-parity-ledger.json -Algorithm SHA256).Hash.ToLowerInvariant()
+          "R574_PARITY_LEDGER_SHA256=$sha" | Set-Content r584-evidence-sha256.txt
+          Write-Host "R584_REVIEWED_SOURCE_REPORT_SHA256=$sha"
+      - name: R584 preserve one combined source-only QA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: r584-source-parity-review
+          path: |
+            r574-parity-ledger.json
+            r584-evidence-sha256.txt
+            docs/R574_RECONSTRUCTION_PARITY_LEDGER.md
+            docs/R546_R553_THREE_NATIVE_MODULE_BATCH.md
+          if-no-files-found: error
+          retention-days: 14
       - name: Configure injectable architecture
         run: cmake -S . -B build-inject -A x64 -DSLINKYWINKY_BUILD_ATTACH=ON -DSLINKYWINKY_BUILD_JNI=ON
       - name: Build native loader and JVMTI DLL

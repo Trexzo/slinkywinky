@@ -34,10 +34,12 @@ SOURCE_CANDIDATES={
     "anti_debuff":(
         "experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR391NativeAntiDebuffWorldTrial.java",
         "java/dev/slinkywinky/NativeAntiDebuffFieldBridge.java",
+        "experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR581TwoSourceReadOnlyTrial.java",
     ),
     "no_hurt_cam":(
         "experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeNoHurtCamRenderTrial.java",
         "loader/java/dev/slinkywinky/instrument/OriginalNoHurtCam189RenderTrial.java",
+        "experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR581TwoSourceReadOnlyTrial.java",
     ),
     "sprint":(
         "loader/java/dev/slinkywinky/instrument/OriginalVanillaSprintMovementReader.java",
