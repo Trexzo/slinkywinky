@@ -68,7 +68,10 @@ REQUIRE={
         "if(-not $Launch){exit 0}",
     ),
     "cmake":(
-        "r556_java8_three_module_combined_gui_lease",
+        # Require the actual test registration, not a second occurrence
+        # of its name inside set_tests_properties.
+        "add_test(NAME r556_java8_three_module_combined_gui_lease",
+        "set_tests_properties(r556_java8_three_module_combined_gui_lease",
         "R556ThreeNativeMenuLeaseSmoke.java",
     ),
 }
@@ -93,6 +96,14 @@ def audit(contents):
         problems.append("exactly three separate native click callbacks required")
     if gui.count("void onGuiClosed()")!=1:
         problems.append("GUI retirement callback missing")
+    # CMake must register one executable test, not just mention its name.
+    cmake=contents.get("cmake","")
+    for marker in (
+        "add_test(NAME r556_java8_three_module_combined_gui_lease",
+        "set_tests_properties(r556_java8_three_module_combined_gui_lease",
+    ):
+        if cmake.count(marker)!=1:
+            problems.append("missing or duplicate CMake test declaration: "+marker)
     for forbidden in (
         "Mouse.next(", "KeyBinding.setKeyBindState(",
         "leftClickCounter=", "jumpTicks=",
