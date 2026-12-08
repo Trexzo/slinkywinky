@@ -52,6 +52,26 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         writer.visitEnd();
         return writer.toByteArray();
     }
+    // R519: fake settings/key binding only; no physical key presses.
+    private static byte[] keyBinding(){
+        ClassWriter writer=new ClassWriter(0);
+        writer.visit(V1_8,ACC_PUBLIC|ACC_SUPER,"avb",null,
+            "java/lang/Object",null);
+        writer.visitField(ACC_PUBLIC,"h","Z",null,null).visitEnd();
+        writer.visitField(ACC_PUBLIC,"d","Ljava/lang/String;",null,null).visitEnd();
+        constructor(writer,"java/lang/Object");
+        writer.visitEnd();
+        return writer.toByteArray();
+    }
+    private static byte[] gameSettings(){
+        ClassWriter writer=new ClassWriter(0);
+        writer.visit(V1_8,ACC_PUBLIC|ACC_SUPER,"avh",null,
+            "java/lang/Object",null);
+        writer.visitField(ACC_PUBLIC,"ae","Lavb;",null,null).visitEnd();
+        constructor(writer,"java/lang/Object");
+        writer.visitEnd();
+        return writer.toByteArray();
+    }
     // R518: disposable original-name input fields. This is NOT a
     // Mojang class file; actual source ABI is checked independently.
     private static byte[] movementInput(){
@@ -210,6 +230,7 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         writer.visitField(ACC_PUBLIC|ACC_STATIC,"INSTANCE","Lave;",null,null).visitEnd();
         writer.visitField(ACC_PUBLIC,"f","Ljava/lang/Object;",null,null).visitEnd();
         writer.visitField(ACC_PUBLIC,"h","Lbew;",null,null).visitEnd();
+        writer.visitField(ACC_PUBLIC,"t","Lavh;",null,null).visitEnd();
         // Exact vanilla 1.8.9 GuiScreen presence source, used only
         // in an isolated generated JVM fixture during R481 tests.
         writer.visitField(ACC_PUBLIC,"m","Laxu;",null,null).visitEnd();
@@ -284,6 +305,8 @@ public final class R469OriginalNoHurtCamPortSmoke implements Opcodes {
         Map<String,byte[]> bytes=new HashMap<String,byte[]>();
         bytes.put("pk",simple("pk","java/lang/Object"));
         bytes.put("pr",living(wrongType,omit));
+        bytes.put("avb",keyBinding());
+        bytes.put("avh",gameSettings());
         bytes.put("beu",movementInput());
         bytes.put("bew",playerWithMovement());
         bytes.put("axu",guiScreen(originalAbstractBase));
