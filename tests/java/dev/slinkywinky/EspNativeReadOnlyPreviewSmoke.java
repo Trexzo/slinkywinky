@@ -63,6 +63,52 @@ public final class EspNativeReadOnlyPreviewSmoke {
               Math.abs(draw.draws.get(0).centerY+0.5)<0.00001 &&
               Math.abs(draw.draws.get(0).centerZ+1.5)<0.00001,
               "R303 JNI camera relative centers");
+        // R762: combine the SAME native R297 ChestPlan actually returned
+        // by first-party C++ JNI with the new independent Minecraft GUI
+        // lease. The objects stand in for source witnesses; no original
+        // commercial Minecraft client or GL pixels run in this CTest.
+        final Object realGui=new Object();
+        final R751ChestEspGuiLease guiLease=new R751ChestEspGuiLease();
+        check(!guiLease.arm(realGui,new Object(),f.world,f.player,
+                result.worldToken,result.playerToken,
+                result.generation,result.tick,
+                true,true,true,true,true),
+              "R762 fake GUI cannot arm native Chest renderer");
+        check(guiLease.arm(realGui,realGui,f.world,f.player,
+                result.worldToken,result.playerToken,
+                result.generation,result.tick,
+                true,true,true,true,true),
+              "R762 source-backed GUI admission denied");
+        for(int frame=0;frame<64;frame++){
+            check(guiLease.begin(f.world,f.player,
+                    result.worldToken,result.playerToken,
+                    result.generation,result.tick,true,true,true),
+                  "R762 source RenderWorldLast lease missing "+frame);
+            EspNativeReadOnlyPreview.ChestPlan nativePlan=
+                nativePreview.chestPlan(result,0.25,1.0,2.0);
+            check(nativePlan.draws.size()==2 &&
+                  nativePlan.worldToken==result.worldToken &&
+                  nativePlan.playerToken==result.playerToken &&
+                  nativePlan.generation==result.generation &&
+                  nativePlan.tick==result.tick,
+                  "R762 C++ Chest draw-plan lost exact native source");
+            check(guiLease.finish(f.world,f.player,
+                    nativePlan.worldToken,nativePlan.playerToken,
+                    nativePlan.generation,nativePlan.tick,
+                    true,true,true,
+                    nativePlan.draws.size()==2,true),
+                  "R762 real JNI plan not acknowledged as bounded draw");
+        }
+        check(guiLease.completed() && guiLease.closed() &&
+              guiLease.frames()==64 &&
+              !guiLease.begin(f.world,f.player,
+                  result.worldToken,result.playerToken,
+                  result.generation,result.tick,true,true,true),
+              "R762 JNI GUI could rearm after sixty-four frames");
+        System.out.println(
+            "R762_REAL_CPP_JNI_CHEST_GUI_64_PLAN_GATE_PASS "+
+            "nativeController=R297 rows=2 originalGui=UNVERIFIED "+
+            "glSubmission=NOT_EXECUTED");
         EspNativeReadOnlyPreview.EntityPlan entities=
             nativePreview.entityPlan(result,0.25,0.5,1.0,0.5);
         check(entities.items.size()==1&&entities.players.size()==1&&

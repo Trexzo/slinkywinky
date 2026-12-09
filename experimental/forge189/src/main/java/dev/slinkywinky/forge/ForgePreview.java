@@ -14,6 +14,7 @@ import dev.slinkywinky.ClutchCadenceObserver;
 import dev.slinkywinky.RelationshipRosterSampler;
 import dev.slinkywinky.EspWorldSnapshotSampler;
 import dev.slinkywinky.EspNativeReadOnlyPreview;
+import dev.slinkywinky.R751ChestEspGuiLease;
 import dev.slinkywinky.SourceWorldReadOnlyHost;
 import dev.slinkywinky.SourceRuntimePreview;
 import dev.slinkywinky.SourcePacketReadOnlyQueue;
@@ -129,6 +130,11 @@ public final class ForgePreview {
     private Object r302World,r302Player;
     private long r302Generation;
     private EspNativeReadOnlyPreview.Result r303LastReceipt;
+    // R751: independent, finite GUI action for the already-native
+    // Chest ESP R297 world-render diagnostic; never a default module.
+    private KeyBinding r751ChestKey;
+    private R751ChestEspGuiLease r751ChestGate;
+    private boolean r751ChestMenuOpened;
     private Object r303World,r303Player;
     private int r303RenderFrames;
     private boolean r303Started,r303SawDraw;
@@ -206,6 +212,8 @@ public final class ForgePreview {
         Boolean.getBoolean("slinkywinky.r303ChestRenderProbe");
     private static final boolean R303_CHEST_LOCAL_WORLD_TEST =
         Boolean.getBoolean("slinkywinky.r303ChestLocalWorldTest");
+    private static final boolean R751_CHEST_GUI =
+        Boolean.getBoolean("slinkywinky.r751ChestEspGuiTrial");
     private static final boolean R304_ENTITY_RENDER =
         Boolean.getBoolean("slinkywinky.r304EntityRenderProbe");
     private static final boolean R304_LOCAL_WORLD_TEST =
@@ -488,6 +496,25 @@ public final class ForgePreview {
             throw new IllegalStateException("R303 requires isolated R300/R301 only");
         if(R303_CHEST_LOCAL_WORLD_TEST && !R303_CHEST_RENDER)
             throw new IllegalStateException("R303 local world requires chest render");
+        // R751 only adds a *finite* GUI switch to the exact existing
+        // R303 native source. The existing all-module preview remains
+        // read-only and the normal/earlier R303 test stays unchanged.
+        if(R751_CHEST_GUI) {
+            if(!R303_CHEST_LOCAL_WORLD_TEST || !R303_CHEST_RENDER ||
+               !R300_ESP_READONLY || !R301_NATIVE_ESP_READONLY ||
+               R304_ENTITY_RENDER || R305_SOURCE_PHASES ||
+               !"1".equals(System.getenv("SLINKYWINKY_R751_CHEST_GUI")))
+                throw new IllegalStateException(
+                    "R751 independently consented R303-only Chest GUI denied");
+            r751ChestGate=new R751ChestEspGuiLease();
+            r751ChestKey=new KeyBinding(
+                "R751 LOCAL Chest ESP diagnostic GUI",
+                Keyboard.KEY_F4,"SlinkyWinky local trials");
+            ClientRegistry.registerKeyBinding(r751ChestKey);
+            System.out.println("[SlinkyWinkyPreview] "+
+                "R751_CHEST_GUI_TEMP_GATE_PASS manualF4=1 "+
+                "nativeChestPlan=readOnly originalGui=UNVERIFIED");
+        }
         if(R304_ENTITY_RENDER && (!R303_CHEST_RENDER||!R301_NATIVE_ESP_READONLY||
            !R300_ESP_READONLY||R302_LOCAL_WORLD_TEST||
            R303_CHEST_LOCAL_WORLD_TEST||R212_ACTION_TEST||
@@ -614,6 +641,8 @@ public final class ForgePreview {
 
     private void stop() {
         enabled=false;
+        if(r751ChestGate!=null && !r751ChestGate.closed())
+            r751ChestGate.abort();
         if(r239Native!=null) {r239Native.close();r239Native=null;}
         if(r237Sampler!=null) {r237Sampler.close();r237Sampler=null;}
         if(r251Sampler!=null) {r251Sampler.close();r251Sampler=null;}
@@ -837,6 +866,38 @@ public final class ForgePreview {
         }
 
         final Minecraft mc=Minecraft.getMinecraft();
+        // R751 F4 is independent from F9 and cannot enable the JNI
+        // observer: it only opens a real vanilla GUI to request a
+        // finite 64-frame chest draw when native R303 is already alive.
+        if(R751_CHEST_GUI && r751ChestGate!=null) {
+            if(r751ChestGate.armed() &&
+               (mc.theWorld!=r303World || mc.thePlayer!=r303Player ||
+                !mc.isSingleplayer())) {
+                r751ChestGate.abort();
+                System.out.println("[SlinkyWinkyPreview] "+
+                    "R751_CHEST_GUI_WORLD_OWNER_RETIRED "+
+                    "drawRevoked=1 gameWrites=0");
+            }
+            if(!r751ChestMenuOpened && !r751ChestGate.closed() &&
+               r751ChestKey!=null && r751ChestKey.isPressed() &&
+               enabled && r301EspNative!=null &&
+               r303LastReceipt!=null &&
+               mc.isCallingFromMinecraftThread() &&
+               mc.isSingleplayer() && mc.theWorld!=null &&
+               mc.thePlayer!=null && mc.theWorld.isRemote &&
+               mc.theWorld==r303World && mc.thePlayer==r303Player &&
+               mc.currentScreen==null) {
+                r751ChestMenuOpened=true;
+                mc.displayGuiScreen(new ForgeR752ChestEspGuiScreen(
+                    this,mc,mc.theWorld,mc.thePlayer,
+                    r303LastReceipt.worldToken,
+                    r303LastReceipt.playerToken,
+                    r303LastReceipt.generation));
+                System.out.println("[SlinkyWinkyPreview] "+
+                    "R752_REAL_MINECRAFT_CHEST_GUI_OPENED "+
+                    "nativeDraws=0 gameWrites=0");
+            }
+        }
         // R337 is independent of the local-world test autostart logic.
         // It never creates a world or modifies the input, timer or packets.
         if(enabled && R337_SOURCE_READONLY && r337SourceHost!=null){
@@ -2328,15 +2389,63 @@ public final class ForgePreview {
         }
     }
 
+    /**
+     * R752 finite Chest GUI permission is checked on the actual native
+     * R303 RenderWorldLastEvent, independently of the JNI source sampler.
+     * Earlier R303 read-only drawing is unchanged when R751 is OFF.
+     */
+    void r751ChestGuiClick(ForgeR752ChestEspGuiScreen screen,
+            Object sourceWorld,Object sourcePlayer,
+            long sourceWorldToken,long sourcePlayerToken,long sourceGeneration) {
+        final Minecraft mc=Minecraft.getMinecraft();
+        if(!R751_CHEST_GUI || r751ChestGate==null || !enabled ||
+           !r751ChestMenuOpened || r301EspNative==null ||
+           r303LastReceipt==null || mc==null || mc.theWorld==null ||
+           mc.thePlayer==null || !mc.isCallingFromMinecraftThread() ||
+           !mc.isSingleplayer() || !mc.theWorld.isRemote ||
+           mc.currentScreen!=screen ||
+           mc.theWorld!=sourceWorld || mc.thePlayer!=sourcePlayer ||
+           mc.theWorld!=r303World || mc.thePlayer!=r303Player ||
+           sourceWorldToken!=r303LastReceipt.worldToken ||
+           sourcePlayerToken!=r303LastReceipt.playerToken ||
+           sourceGeneration!=r303LastReceipt.generation ||
+           !r751ChestGate.arm(screen,mc.currentScreen,
+                sourceWorld,sourcePlayer,
+                r303LastReceipt.worldToken,
+                r303LastReceipt.playerToken,
+                r303LastReceipt.generation,
+                r303LastReceipt.tick,
+                true,true,true,
+                "1".equals(System.getenv("SLINKYWINKY_R751_CHEST_GUI")),
+                true))
+            throw new IllegalStateException(
+                "R752 exact JNI/world/GuiButton source admission denied");
+        System.out.println("[SlinkyWinkyPreview] "+
+            "R752_REAL_MINECRAFT_CHEST_GUI_CLICK_ACK "+
+            "generation="+r303LastReceipt.generation+
+            " nativeChestPlan=R297 maxFrames=64 gameWrites=0");
+    }
+
     @SubscribeEvent public void onR303ChestWorldRender(RenderWorldLastEvent event) {
         if(!R303_CHEST_RENDER||!enabled||r301EspNative==null||
            r303LastReceipt==null)return;
+        if(R751_CHEST_GUI &&
+           (r751ChestGate==null || !r751ChestGate.armed()))return;
         final Minecraft mc=Minecraft.getMinecraft();
         if(!mc.isCallingFromMinecraftThread()||mc.theWorld==null||
            mc.thePlayer==null||mc.theWorld!=r303World||
            mc.thePlayer!=r303Player||!mc.theWorld.isRemote||
            !mc.isSingleplayer())return;
         try {
+            if(R751_CHEST_GUI &&
+               !r751ChestGate.begin(mc.theWorld,mc.thePlayer,
+                   r303LastReceipt.worldToken,
+                   r303LastReceipt.playerToken,
+                   r303LastReceipt.generation,
+                   r303LastReceipt.tick,
+                   true,true,mc.currentScreen==null))
+                throw new IllegalStateException(
+                    "R753 native Chest GUI owner no longer admitted");
             final net.minecraft.client.renderer.entity.RenderManager rm=mc.getRenderManager();
             if(rm==null)throw new IllegalStateException("R303 camera unavailable");
             if(R305_SOURCE_PHASES) {
@@ -2357,6 +2466,26 @@ public final class ForgePreview {
             if(mc.theWorld!=r303World||mc.thePlayer!=r303Player)
                 throw new IllegalStateException("R303 switched game world during render");
             ForgeChestEspDebugRenderer.draw(plan);
+            if(R751_CHEST_GUI) {
+                if(!r751ChestGate.finish(mc.theWorld,mc.thePlayer,
+                        plan.worldToken,plan.playerToken,plan.generation,plan.tick,
+                        true,mc.isSingleplayer(),
+                        mc.currentScreen==null,
+                        plan.draws!=null && plan.draws.size()<=100,
+                        true))
+                    throw new IllegalStateException(
+                        "R754 Chest GUI native GL submission unpaired");
+                if(r751ChestGate.completed()) {
+                    System.out.println("[SlinkyWinkyPreview] "+
+                        "R754_REAL_FORGE_NATIVE_CHEST_GUI_64_FRAMES_PASS "+
+                        "frames="+r751ChestGate.frames()+
+                        " latestRows="+plan.draws.size()+
+                        " source=real_JNI_R297_Forge_RenderWorldLast "+
+                        " gameWrites=0 originalGui=UNVERIFIED");
+                    stop(); // native world observer retired at frame cap
+                    return;
+                }
+            }
             if(R304_ENTITY_RENDER) {
                 final EspNativeReadOnlyPreview.EntityPlan entities=
                     r301EspNative.entityPlan(r303LastReceipt,

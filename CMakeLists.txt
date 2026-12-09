@@ -2020,6 +2020,9 @@ if(SLINKYWINKY_BUILD_ATTACH)
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R720NoHurtCamGuiAdmissionSmoke.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R721NoHurtCamGuiFieldTransactionSmoke.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R744NoHurtCamGuiReentryStressSmoke.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R751ChestEspGuiLease.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R758ChestEspGuiLeaseSmoke.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R760ChestEspGuiLifetimeStressSmoke.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R674FifthNativeEffectsMenuLeaseSmoke.java"
      # R657: R622/R653 depend on SprintObservationProbe and MUST be
      # compiled with that JNI wrapper, not the earlier pure-Java8 batch.
@@ -3435,6 +3438,20 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
           dev.slinkywinky.R744NoHurtCamGuiReentryStressSmoke)
       set_tests_properties(r744_java8_gui_no_hurt_cam_reentry_stress
+        PROPERTIES TIMEOUT 45)
+      # R751-R765: independent read-only JNI Chest ESP diagnostic GUI.
+      # No original ClickGUI or original event-0/render parity claim.
+      add_test(NAME r758_java8_chest_esp_gui_native_gl_lease
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R758ChestEspGuiLeaseSmoke)
+      set_tests_properties(r758_java8_chest_esp_gui_native_gl_lease
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r760_java8_chest_esp_gui_lifetime_stress
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R760ChestEspGuiLifetimeStressSmoke)
+      set_tests_properties(r760_java8_chest_esp_gui_lifetime_stress
         PROPERTIES TIMEOUT 45)
       # R540: actual first-party Java8/JNI and C++ native owner
       # selection, proposals, source generations and independent teardown.
