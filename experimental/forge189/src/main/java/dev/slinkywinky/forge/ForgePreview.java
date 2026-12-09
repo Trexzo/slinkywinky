@@ -147,6 +147,8 @@ public final class ForgePreview {
     private boolean r1022NativePlayerSeen;
     private int r1022NonemptyGlFrames,r1022WatchdogFrames;
     private boolean r1027NativeScreenSeen;
+    private boolean r1034NativeStyleStaged;
+    private int r1034RenderedStyledFrames;
     private int r1027Positive2DFrames,r1027ScreenWatchdog;
     // R895 CI-only: raw LWJGL F4 versus vanilla KeyBinding receipt.
     private int r895ChestInputTicks;
@@ -242,6 +244,8 @@ public final class ForgePreview {
         Boolean.getBoolean("slinkywinky.r1022RealPlayerEspCi");
     private static final boolean R1027_REAL_SCREEN_CI =
         Boolean.getBoolean("slinkywinky.r1027RealPlayerScreenCi");
+    private static final boolean R1034_STYLED_SCREEN_CI =
+        Boolean.getBoolean("slinkywinky.r1034StyledPlayerScreenCi");
     private static final boolean R305_SOURCE_PHASES =
         Boolean.getBoolean("slinkywinky.r305SourcePhaseTest");
     private static final boolean R305_LOCAL_WORLD_TEST =
@@ -401,7 +405,7 @@ public final class ForgePreview {
                !R304_LOCAL_WORLD_TEST || R303_CHEST_LOCAL_WORLD_TEST ||
                R751_CHEST_GUI || R766_CHEST_GUI_X11_CI ||
                R1022_REAL_PLAYER_CI || R1027_REAL_SCREEN_CI ||
-               R305_SOURCE_PHASES || R212_ACTION_TEST ||
+               R1034_STYLED_SCREEN_CI || R305_SOURCE_PHASES || R212_ACTION_TEST ||
                R208_LOCAL_WORLD_TEST)
                 throw new IllegalStateException(
                     "R861 exclusive first-party native Item ESP source denied");
@@ -457,6 +461,20 @@ public final class ForgePreview {
                 "R1027_REAL_PLAYER_SCREEN_CI_SOURCE_GATE_PASS "+
                 "nativeR299=1 sourceEvent7=1 clientFixtureOnly=1 "+
                 "playerEspWorldWrites=0 originalCommercialRenderer=UNVERIFIED");
+        }
+        // R1034: standalone CI-only explicit source-style diagnostics.
+        // This is NOT a normal user option or recovered original GUI color.
+        if(R1034_STYLED_SCREEN_CI) {
+            if(!R1027_REAL_SCREEN_CI||
+               !"true".equals(System.getenv("GITHUB_ACTIONS"))||
+               !"1".equals(System.getenv("SLINKYWINKY_R1027_PLAYER_SCREEN_CI"))||
+               !"1".equals(System.getenv("SLINKYWINKY_R1034_STYLED_SCREEN_CI")))
+                throw new IllegalStateException(
+                    "R1034 separate native Player ESP styled CI consent denied");
+            System.out.println("[SlinkyWinkyPreview] "+
+                "R1034_REAL_STYLED_PLAYER_CI_SOURCE_GATE_PASS "+
+                "source=explicit_fixture_R308_RGB inputOriginalStyle=UNVERIFIED "+
+                "sourceEvent7=1 realCPP=1 normalPlayerGameplay=0");
         }
         // R386: bounded actual-world Anti Debuff field acceptance.
         // This is a simulated source event 18 in isolated ForgeGradle,
@@ -926,6 +944,7 @@ public final class ForgePreview {
             r861NativeItemSeen=false;r861NonemptyGlFrames=0;
             r1022NativePlayerSeen=false;r1022NonemptyGlFrames=r1022WatchdogFrames=0;
             r1027NativeScreenSeen=false;r1027Positive2DFrames=r1027ScreenWatchdog=0;
+            r1034NativeStyleStaged=false;r1034RenderedStyledFrames=0;
         r305WorldFrames=r305ScreenFrames=r305Collections=0;
         r305WorldPhaseGeneration=r305WorldPhaseTick=-1;
         r306Camera=null;r306ScreenFrames=0;r306SawVisible=false;
@@ -1052,6 +1071,7 @@ public final class ForgePreview {
             r861NativeItemSeen=false;r861NonemptyGlFrames=0;
             r1022NativePlayerSeen=false;r1022NonemptyGlFrames=r1022WatchdogFrames=0;
             r1027NativeScreenSeen=false;r1027Positive2DFrames=r1027ScreenWatchdog=0;
+            r1034NativeStyleStaged=false;r1034RenderedStyledFrames=0;
             r305WorldFrames=r305ScreenFrames=r305Collections=0;
             r305WorldPhaseGeneration=r305WorldPhaseTick=-1;
             r306Camera=null;r306ScreenFrames=0;r306SawVisible=false;
@@ -2050,6 +2070,19 @@ public final class ForgePreview {
             if(R306_PLAYER_2D)r306Camera=null; // No cross-tick matrix reuse.
             EspNativeReadOnlyPreview.Result nativeReceipt=
                 r301EspNative.observe(receipt,32.0f,32.0f,32.0f);
+            if(R1034_STYLED_SCREEN_CI) {
+                final boolean dummyKnown=
+                    ForgeR1034StyledPlayerScreenAdapter.stage(
+                        r301EspNative,nativeReceipt,receipt);
+                if(dummyKnown && !r1034NativeStyleStaged) {
+                    r1034NativeStyleStaged=true;
+                    System.out.println("[SlinkyWinkyPreview] "+
+                        "R1034_REAL_CPP_PLAYER_SOURCE_STYLE_STAGED "+
+                        "source=real_R300_CPP_R308 stageBeforeEvent0=1 "+
+                        "rawPlayers="+receipt.players.size()+
+                        " fixturePaletteOnly=1 originalStyle=UNVERIFIED");
+                }
+            }
             if(R305_SOURCE_PHASES) {
                 final EspNativeReadOnlyPreview.Result source0=
                     r301EspNative.sourceEvent(nativeReceipt,0);
@@ -3034,11 +3067,22 @@ public final class ForgePreview {
                     // source-derived R307 projection and actual GL state.
                     final int r1027BeforeGl=R1027_REAL_SCREEN_CI ?
                         org.lwjgl.opengl.GL11.glGetError() : -1;
-                    if(R307_SOURCE_SCREEN)
-                        ForgePlayerEspScreenRenderer.drawSource(
-                            rects,(float)r306Camera.partialTicks);
-                    else
-                        ForgePlayerEspScreenRenderer.draw(rects);
+                    final int r1034ActualStyledRows;
+                    if(R1034_STYLED_SCREEN_CI && r1034NativeStyleStaged) {
+                        final EspNativeReadOnlyPreview.SourceStylePlan style=
+                            r301EspNative.screenStylePlan(r303LastReceipt,source);
+                        r1034ActualStyledRows=
+                            ForgeR1034StyledPlayerScreenAdapter.drawVerified(
+                                r306Camera.camera,source,style,
+                                (float)r306Camera.partialTicks);
+                    } else {
+                        r1034ActualStyledRows=-1;
+                        if(R307_SOURCE_SCREEN)
+                            ForgePlayerEspScreenRenderer.drawSource(
+                                rects,(float)r306Camera.partialTicks);
+                        else
+                            ForgePlayerEspScreenRenderer.draw(rects);
+                    }
                     ++r306ScreenFrames;
                     if(R1027_REAL_SCREEN_CI) {
                         final int after=org.lwjgl.opengl.GL11.glGetError();
@@ -3050,7 +3094,8 @@ public final class ForgePreview {
                             throw new IllegalStateException(
                                 "R1028 no positive source Player ESP 2D screen rectangle");
                         if(r1027NativeScreenSeen && source.players.size()==1 &&
-                           rects.size()==1) {
+                           rects.size()==1 &&
+                           (!R1034_STYLED_SCREEN_CI || r1034ActualStyledRows==1)) {
                             final EspNativeReadOnlyPreview.ScreenPlayer player=
                                 source.players.get(0);
                             final float expected=14.0f/22.0f;
@@ -3058,6 +3103,15 @@ public final class ForgePreview {
                                Math.abs(player.absorption-(2.0f/12.0f))>.01f)
                                 throw new IllegalStateException(
                                     "R1028 source event7 native Player ESP health mismatch");
+                            if(R1034_STYLED_SCREEN_CI &&
+                               r1034RenderedStyledFrames++==0)
+                                System.out.println("[SlinkyWinkyPreview] "+
+                                    "R1034_REAL_CPP_R308_NATIVE_STYLE_EVENT7_PASS "+
+                                    "source=real_CPP_JNI_R299_R308 "+
+                                    "styledRows="+r1034ActualStyledRows+
+                                    " rgb=0.2,0.65,0.9 lineWidth=1.5 "+
+                                    " health=1 filled=1 hurtEffect=1 "+
+                                    " originalGuiSettings=UNVERIFIED");
                             if(r1027Positive2DFrames==0) {
                                 System.out.println("[SlinkyWinkyPreview] "+
                                     "R1028_REAL_PLAYER_EVENT7_NATIVE_SCREEN_PASS "+
@@ -3070,6 +3124,19 @@ public final class ForgePreview {
                                     " originalCommercialPixels=UNVERIFIED");
                             }
                             if(++r1027Positive2DFrames==64) {
+                                if(R1034_STYLED_SCREEN_CI) {
+                                    if(r1034RenderedStyledFrames!=64)
+                                        throw new IllegalStateException(
+                                            "R1035 styled GL frame count diverged");
+                                    System.out.println("[SlinkyWinkyPreview] "+
+                                        "R1035_REAL_MINECRAFT_189_PLAYER_R308_STYLED_JNI_GL_CI_PASS "+
+                                        "frames=64 latestStyledRows="+r1034ActualStyledRows+
+                                        " nativeController=R299 nativeStyle=R308 "+
+                                        " sourceEvent7=1 glError=0 "+
+                                        " sourceFixturePalette=1 playerEspWorldWrites=0 "+
+                                        " originalCommercialPixels=UNVERIFIED "+
+                                        " originalClientSettings=UNVERIFIED");
+                                }
                                 System.out.println("[SlinkyWinkyPreview] "+
                                     "R1029_REAL_MINECRAFT_189_PLAYER_2D_JNI_GL_CI_PASS "+
                                     "frames=64 latestRectangles="+rects.size()+

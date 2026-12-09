@@ -369,5 +369,24 @@ if (project.hasProperty('r1027RealPlayerScreenCi')) {
             '-Dslinkywinky.r1027RealPlayerScreenCi=true',
             '-Xmx1536m')
         client.args('--username','R307Offline','--accessToken','0')
+        if(project.hasProperty('r1034StyledPlayerScreenCi'))
+            client.jvmArgs('-Dslinkywinky.r1034StyledPlayerScreenCi=true')
     }
+}
+
+
+// R1034-R1035: additional first-party R308 JNI style and real GL trial,
+// using R1027's distinct ephemeral GitHub Actions Minecraft CI world.
+// Source relationship, name RGB, target and GUI settings are explicit
+// synthetic-fixture inputs, NOT derived commercial/client facts.
+if(project.hasProperty('r1034StyledPlayerScreenCi')) {
+    if(!project.hasProperty('r1027RealPlayerScreenCi') ||
+       System.getenv('GITHUB_ACTIONS') != 'true' ||
+       System.getenv('SLINKYWINKY_R1027_PLAYER_SCREEN_CI') != '1' ||
+       System.getenv('SLINKYWINKY_R1034_STYLED_SCREEN_CI') != '1' ||
+       project.hasProperty('r861RealItemEspCi') ||
+       project.hasProperty('r1022RealPlayerEspCi') ||
+       project.hasProperty('r766ChestEspGuiX11Ci') ||
+       project.hasProperty('r738NoHurtCamOsInputCi'))
+        throw new GradleException('R1034 independent styled Player ESP CI refused')
 }
