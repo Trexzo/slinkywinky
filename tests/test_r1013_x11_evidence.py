@@ -4,7 +4,18 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from verify_r1013_x11_evidence import verify, SENTINEL
+from verify_r1013_x11_evidence import verify, SENTINEL, SOURCE_METHODS
+
+
+def forge_line(receipt):
+    """Match the real Forge 1.8.9 source prefix seen in CI job 148040087875."""
+    key = next((token for token in SOURCE_METHODS if receipt.startswith(token)), None)
+    if key is None:
+        raise AssertionError("unknown fixture receipt: " + receipt)
+    clazz, method = SOURCE_METHODS[key]
+    return ("[04:15:50] [Client thread/INFO]: "
+            "[dev.slinkywinky.forge.%s:%s:42]: %s" %
+            (clazz, method, receipt))
 
 
 def game_fixture(original=7):
@@ -27,7 +38,7 @@ def game_fixture(original=7):
         "R724_REAL_FORGE_GUI_NO_HURT_CAM_EIGHT_FRAME_PASS frames=8 nativeRegistered=0 source=FML_RenderTick restoredValue=%d originalRenderer=UNVERIFIED" % original,
         "R738_REAL_FORGE_X11_GUI_RENDER_EIGHT_FRAMES_CI_PASS frames=8 originalMax=%d restoredMax=%d x11Keyboard=1 x11Mouse=1 physicalClickVerified=0 originalRenderer=UNVERIFIED" % (original, original),
     ])
-    return "\n".join(lines) + "\n"
+    return "\n".join(forge_line(line) for line in lines) + "\n"
 
 
 class StrictRealGameEvidence(unittest.TestCase):
@@ -62,7 +73,7 @@ class StrictRealGameEvidence(unittest.TestCase):
         self.reject("RENDER_START_SENTINEL frame=5", "RENDER_START_SENTINEL frame=4")
     def test_reject_replayed_frame(self):
         with self.assertRaises(ValueError):
-            verify(game_fixture() + "R799_REAL_FORGE_RENDER_END_CONFIRMED frame=8 originalRenderer=UNVERIFIED\n")
+            verify(game_fixture() + forge_line("R799_REAL_FORGE_RENDER_END_CONFIRMED frame=8 originalRenderer=UNVERIFIED") + "\n")
     def test_reject_missing_start_sentinel(self):
         self.reject("after=2147483647", "after=0")
     def test_reject_mid_session_external_field_writer(self):
@@ -73,7 +84,7 @@ class StrictRealGameEvidence(unittest.TestCase):
         self.reject("restoredMax=7", "restoredMax=0")
     def test_reject_premature_restore(self):
         good = game_fixture().splitlines()
-        restore = next(i for i, line in enumerate(good) if line.startswith("R990_REAL_FORGE_VANILLA_STREAM_F6_RESTORED"))
+        restore = next(i for i, line in enumerate(good) if "R990_REAL_FORGE_VANILLA_STREAM_F6_RESTORED" in line)
         element = good.pop(restore)
         good.insert(9, element)
         with self.assertRaises(ValueError):
@@ -95,6 +106,40 @@ class StrictRealGameEvidence(unittest.TestCase):
         self.reject("originalRenderer=UNVERIFIED", "originalRenderer=VERIFIED")
     def test_reject_final_missing_native_unregistered_witness(self):
         self.reject("frames=8 nativeRegistered=0", "frames=8 nativeRegistered=1")
+
+
+    # A previous source-only suite accepted bare marker lines, even though
+    # actual ForgeGradle output has a [Client thread/INFO]: class/method prefix.
+    def test_reject_bare_non_minecraft_receipts(self):
+        bare = "\n".join(line.split(": ", 2)[-1] for line in game_fixture().splitlines())
+        with self.assertRaises(ValueError):
+            verify(bare)
+    def test_reject_source_thread_spoof(self):
+        self.reject("[Client thread/INFO]", "[Server thread/INFO]")
+    def test_reject_fake_game_class(self):
+        self.reject("ForgeR717NoHurtCamGuiTrial", "FakeNoHurtCamCiTrial")
+    def test_reject_wrong_game_source_method(self):
+        self.reject("ForgeR717NoHurtCamGuiScreen:actionPerformed",
+                    "ForgeR717NoHurtCamGuiScreen:drawScreen")
+    def test_reject_wrong_game_source_class_with_valid_marker(self):
+        self.reject("ForgeR717NoHurtCamGuiScreen:actionPerformed",
+                    "ForgeR717NoHurtCamGuiTrial:onClientTick")
+    def test_reject_fake_client_log_level(self):
+        self.reject("[Client thread/INFO]", "[Client thread/DEBUG]")
+    def test_reject_forged_marker_printed_by_gradle(self):
+        with self.assertRaises(ValueError):
+            verify(game_fixture() + "Gradle: R990_REAL_FORGE_VANILLA_STREAM_F6_RELEASED\n")
+    def test_reject_malformed_game_timestamp(self):
+        self.reject("[04:15:50]", "[not-a-time]")
+    def test_reject_no_line_number_in_game_origin(self):
+        self.reject(":onRenderTick:42]", ":onRenderTick:0]")
+    def test_accept_irrelevant_gradle_noise(self):
+        self.assertEqual(verify("BUILD SUCCESSFUL\n" + game_fixture())["frames"], 8)
+    def test_accept_real_lwjgl_restore_zero_value(self):
+        self.assertEqual(verify(game_fixture(original=0))["original_max_hurt_time"], 0)
+    def test_reject_missing_render_callback_provenance(self):
+        self.reject("ForgeR717NoHurtCamGuiTrial:onRenderTick",
+                    "ForgeR717NoHurtCamGuiTrial:onClientTick")
 
 
 if __name__ == "__main__":

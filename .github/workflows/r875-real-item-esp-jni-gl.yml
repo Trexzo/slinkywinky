@@ -13,6 +13,9 @@ on:
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR861RealItemEspFixture.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeEntityEspDebugRenderer.java'
       - 'tools/run_r861_real_item_esp.sh'
+      - 'tools/verify_r1016_esp_receipts.py'
+      - 'tests/test_r1016_esp_receipts.py'
+      - 'tests/test_r1017_esp_wiring.py'
       - 'tools/prefetch_r925_minecraft189_assets.py'
       - 'tests/test_r927_minecraft_asset_https.py'
       - 'tools/audit_r940_ci_assets_source.py'
@@ -31,6 +34,9 @@ on:
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR861RealItemEspFixture.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeEntityEspDebugRenderer.java'
       - 'tools/run_r861_real_item_esp.sh'
+      - 'tools/verify_r1016_esp_receipts.py'
+      - 'tests/test_r1016_esp_receipts.py'
+      - 'tests/test_r1017_esp_wiring.py'
       - 'tools/prefetch_r925_minecraft189_assets.py'
       - 'tests/test_r927_minecraft_asset_https.py'
       - 'tools/audit_r940_ci_assets_source.py'
@@ -71,6 +77,8 @@ jobs:
           bash -n tools/run_r861_real_item_esp.sh
           python3 tools/audit_r875_real_item_esp_source.py
           python3 -m unittest discover -s tests -p test_r875_real_item_esp_source.py -v
+          python3 -m unittest discover -s tests -p test_r1016_esp_receipts.py -v
+          python3 -m unittest discover -s tests -p test_r1017_esp_wiring.py -v
           python3 -m unittest discover -s tests -p test_r872_item_ci_receipts_exec.py -v
           python3 -m unittest discover -s tests -p test_r927_minecraft_asset_https.py -v
           python3 -m unittest discover -s tests -p test_r940_ci_assets_source.py -v
@@ -98,6 +106,8 @@ jobs:
           bash -n tools/run_r861_real_item_esp.sh
           python3 tools/audit_r875_real_item_esp_source.py
           python3 -m unittest discover -s tests -p test_r875_real_item_esp_source.py -v
+          python3 -m unittest discover -s tests -p test_r1016_esp_receipts.py -v
+          python3 -m unittest discover -s tests -p test_r1017_esp_wiring.py -v
           python3 -m unittest discover -s tests -p test_r872_item_ci_receipts_exec.py -v
           python3 -m unittest discover -s tests -p test_r927_minecraft_asset_https.py -v
           python3 -m unittest discover -s tests -p test_r940_ci_assets_source.py -v

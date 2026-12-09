@@ -80,6 +80,8 @@ await_marker "R752_REAL_MINECRAFT_CHEST_GUI_CLICK_ACK" 35
 await_marker "R754_REAL_FORGE_NATIVE_CHEST_GUI_64_FRAMES_PASS" 120
 await_marker "R768_REAL_MINECRAFT_189_CHEST_GUI_JNI_GL_CI_PASS" 30
 wait "$game_pid"
+# R1016: independent exact Forge source/JNI/GL provenance verification.
+python3 tools/verify_r1016_esp_receipts.py --profile chest "$log"
 export R766_LOG="$log"
 python3 - <<'PY'
 import os,pathlib,re

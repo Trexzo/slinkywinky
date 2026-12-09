@@ -35,12 +35,60 @@ START = re.compile(r"^R799_REAL_FORGE_RENDER_START_SENTINEL frame=(\d+) observed
 END = re.compile(r"^R799_REAL_FORGE_RENDER_END_CONFIRMED frame=(\d+) originalRenderer=UNVERIFIED$")
 
 
+# R1015: Minecraft 1.8.9 logs System.out under a strict client-thread
+# class/method prefix. Bare markers are not trusted game evidence.
+FORGE_SOURCE = re.compile(
+    r"^\[\d{2}:\d{2}:\d{2}\] \[Client thread/INFO\]: "
+    r"\[dev\.slinkywinky\.forge\."
+    r"(ForgeR717NoHurtCamGuiTrial|ForgeR717NoHurtCamGuiScreen)"
+    r":([A-Za-z0-9<>]+):([1-9]\d*)\]: "
+    r"(R\d{3}_[A-Z0-9_]+(?: .*)?)$"
+)
+SOURCE_METHODS = {
+    REQUIRED[0]: ("ForgeR717NoHurtCamGuiTrial", "<init>"),
+    REQUIRED[1]: ("ForgeR717NoHurtCamGuiTrial", "<init>"),
+    REQUIRED[2]: ("ForgeR717NoHurtCamGuiTrial", "onClientTick"),
+    REQUIRED[3]: ("ForgeR717NoHurtCamGuiTrial", "onClientTick"),
+    REQUIRED[4]: ("ForgeR717NoHurtCamGuiTrial", "onClientTick"),
+    REQUIRED[5]: ("ForgeR717NoHurtCamGuiTrial", "onClientTick"),
+    REQUIRED[6]: ("ForgeR717NoHurtCamGuiTrial", "armFromRealGui"),
+    REQUIRED[7]: ("ForgeR717NoHurtCamGuiScreen", "actionPerformed"),
+    REQUIRED[8]: ("ForgeR717NoHurtCamGuiTrial", "restoreR990VanillaStreamF6"),
+    REQUIRED[9]: ("ForgeR717NoHurtCamGuiTrial", "onRenderTick"),
+    REQUIRED[10]: ("ForgeR717NoHurtCamGuiTrial", "onRenderTick"),
+    "R799_REAL_FORGE_RENDER_START_SENTINEL": ("ForgeR717NoHurtCamGuiTrial", "onRenderTick"),
+    "R799_REAL_FORGE_RENDER_END_CONFIRMED": ("ForgeR717NoHurtCamGuiTrial", "onRenderTick"),
+}
+MONITORED = tuple(SOURCE_METHODS)
+
+
+def _parse_game_lines(log):
+    """Extract only trusted Forge client-thread receipts; preserve source order."""
+    rows = []
+    for line in log.splitlines():
+        # Gradle diagnostics and ordinary game logs are not proof.
+        relevant = next((token for token in MONITORED if token in line), None)
+        if relevant is None:
+            rows.append("")
+            continue
+        match = FORGE_SOURCE.fullmatch(line)
+        if match is None:
+            raise ValueError("untrusted or malformed Minecraft receipt prefix: " + relevant)
+        clazz, method, _, receipt = match.groups()
+        if not receipt.startswith(relevant):
+            raise ValueError("receipt source token disagrees with game output: " + relevant)
+        if (clazz, method) != SOURCE_METHODS[relevant]:
+            raise ValueError("receipt emitted by wrong Minecraft source callback: " + relevant)
+        rows.append(receipt)
+    return rows
+
+
 def verify(log):
     """Return verified source receipt summary or raise ValueError on ANY drift."""
-    lines = log.splitlines()
     for forbidden in FORBIDDEN:
-        if any(forbidden in line for line in lines):
+        if forbidden in log:
             raise ValueError("forbidden game evidence: " + forbidden)
+    lines = _parse_game_lines(log)
     locations = {}
     for marker in REQUIRED:
         found = [(i, s) for i, s in enumerate(lines) if s.startswith(marker)]

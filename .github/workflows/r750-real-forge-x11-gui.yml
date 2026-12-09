@@ -22,6 +22,7 @@ on:
       - 'tools/verify_r1013_x11_evidence.py'
       - 'tests/test_r1013_x11_evidence.py'
       - 'tests/test_r1013_f6_epoch_source.py'
+      - 'tests/test_r1017_esp_wiring.py'
       - 'CMakeLists.txt'
       - 'tools/collect_r785_minecraft_forensics.py'
       - 'tests/test_r785_minecraft_forensics.py'
@@ -45,6 +46,7 @@ on:
       - 'tools/verify_r1013_x11_evidence.py'
       - 'tests/test_r1013_x11_evidence.py'
       - 'tests/test_r1013_f6_epoch_source.py'
+      - 'tests/test_r1017_esp_wiring.py'
       - 'CMakeLists.txt'
       - 'tools/collect_r785_minecraft_forensics.py'
       - 'tests/test_r785_minecraft_forensics.py'
@@ -68,6 +70,7 @@ jobs:
           python3 -m unittest discover -s tests -p test_r750_real_forge_os_input.py -v
           python3 -m unittest discover -s tests -p test_r1012_vanilla_f6_stream_binding.py -v
           python3 -m unittest discover -s tests -p 'test_r1013_*.py' -v
+          python3 -m unittest discover -s tests -p test_r1017_esp_wiring.py -v
 
   java8-field-session-stress:
     runs-on: ubuntu-latest

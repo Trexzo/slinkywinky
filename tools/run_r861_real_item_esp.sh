@@ -43,6 +43,8 @@ await_marker "R861_REAL_CPP_JNI_ITEM_SOURCE_ROWS_READY" 150
 await_marker "R965_REAL_JNI_ITEM_ESP_COUNT_THREE_PASS" 120
 await_marker "R862_REAL_MINECRAFT_189_ITEM_ESP_JNI_GL_CI_PASS" 120
 wait "$game_pid"
+# R1016: independent exact Forge source/JNI/GL provenance verification.
+python3 tools/verify_r1016_esp_receipts.py --profile item "$log"
 export R861_LOG="$log"
 python3 - <<'PY'
 import os,pathlib,re
