@@ -67,6 +67,14 @@ class RealChestGuiRuntimeSource(unittest.TestCase):
  def test_original_gui_parity_must_remain_unverified(self):
   self.deny("preview","originalCommercialGui=UNVERIFIED",
             "originalCommercialGui=VERIFIED")
+ def test_nonempty_gl_requires_error_free_result(self):
+  self.deny("preview",
+            "ForgeChestEspDebugRenderer.drawVerified(plan)",
+            "ForgeChestEspDebugRenderer.drawUnchecked(plan)")
+ def test_gl_rows_must_match_native_plan(self):
+  self.deny("driver",
+            "int(verified.group(1))!=int(positive.group(1))",
+            "int(verified.group(1))<0")
  def test_real_compile_cannot_be_mocked(self):
   self.deny("workflow",
             "cmake --build build-r766 --target slinkywinky_jni --parallel 2",

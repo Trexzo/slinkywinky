@@ -7,23 +7,29 @@ on:
     paths:
       - 'experimental/forge189/build.gradle'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeChestEspDebugRenderer.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR752ChestEspGuiScreen.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR766ChestGuiCiFixture.java'
       - 'java/dev/slinkywinky/R751ChestEspGuiLease.java'
       - 'tools/run_r766_chest_x11_input.sh'
       - 'tools/audit_r780_chest_gui_real_source.py'
       - 'tests/test_r780_chest_gui_real_source.py'
+      - 'tools/collect_r785_minecraft_forensics.py'
+      - 'tests/test_r785_minecraft_forensics.py'
       - '.github/workflows/r780-real-forge-chest-x11.yml'
   pull_request:
     paths:
       - 'experimental/forge189/build.gradle'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeChestEspDebugRenderer.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR752ChestEspGuiScreen.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR766ChestGuiCiFixture.java'
       - 'java/dev/slinkywinky/R751ChestEspGuiLease.java'
       - 'tools/run_r766_chest_x11_input.sh'
       - 'tools/audit_r780_chest_gui_real_source.py'
       - 'tests/test_r780_chest_gui_real_source.py'
+      - 'tools/collect_r785_minecraft_forensics.py'
+      - 'tests/test_r785_minecraft_forensics.py'
       - '.github/workflows/r780-real-forge-chest-x11.yml'
   workflow_dispatch:
 
@@ -89,3 +95,22 @@ jobs:
           set -euo pipefail
           xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' \
             bash tools/run_r766_chest_x11_input.sh
+
+      - name: R785 collect exact Minecraft crash report and gameplay logs
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/collect_r785_minecraft_forensics.py \
+            --profile r780 \
+            --game-dir "$(python3 -c 'import tempfile; print(tempfile.gettempdir())')/slinkywinky-r303-independent-forge-R766CI" \
+            --stdout-log "${RUNNER_TEMP}/r766-real-minecraft-chest-gui.log" \
+            --out "${RUNNER_TEMP}/r785-r780"
+      - name: Upload R785 bounded crash evidence for exact commit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r785-r780-${{ github.run_id }}
+          path: ${{ runner.temp }}/r785-r780
+          if-no-files-found: warn
+          retention-days: 7

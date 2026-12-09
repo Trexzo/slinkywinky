@@ -1,0 +1,68 @@
+"""R785 deterministic crash-artifact handling; no external client."""
+import hashlib
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
+from collect_r785_minecraft_forensics import summarize,PROFILE_DIRS
+
+class Forensics(unittest.TestCase):
+ def test_game_crash_preserved_with_exact_cause(self):
+  with tempfile.TemporaryDirectory() as root:
+   base=Path(root)
+   game=base/PROFILE_DIRS["r780"]
+   (game/"crash-reports").mkdir(parents=True)
+   (game/"logs").mkdir()
+   crash=game/"crash-reports"/"crash-2026-01-01.txt"
+   crash.write_text("---- Minecraft Crash Report ----\n"+
+     "Description: Initializing game\n"+
+     "java.lang.IllegalStateException: unknown original owner\n"+
+     "Caused by: java.lang.NullPointerException\n",encoding="utf-8")
+   stdout=base/"gradle.out"
+   stdout.write_text("R751_CHEST_GUI_TEMP_GATE_PASS\n"+
+      "BUILD FAILED\n",encoding="utf-8")
+   manifest=summarize("r780",game,stdout,base/"collected")
+   self.assertEqual(len(manifest["files"]),2)
+   self.assertTrue(any("NullPointerException" in
+      x["excerpt"] for x in manifest["exception_excerpts"]))
+   self.assertFalse(manifest["acceptance_verified"])
+   self.assertFalse(manifest["original_commercial_parity_verified"])
+   self.assertIn("R751_CHEST_GUI_TEMP_GATE_PASS",manifest["runtime_markers"])
+   for entry in manifest["files"]:
+    data=(base/"collected"/entry["name"]).read_bytes()
+    self.assertEqual(hashlib.sha256(data).hexdigest(),entry["sha256"])
+ def test_disallows_wrong_profile_and_regular_game_dir(self):
+  with tempfile.TemporaryDirectory() as root:
+   base=Path(root)
+   (base/"My Minecraft Saves").mkdir()
+   with self.assertRaises(ValueError):
+    summarize("r780",base/"My Minecraft Saves",
+              base/"log",base/"out")
+   with self.assertRaises(ValueError):
+    summarize("r733",base/PROFILE_DIRS["r780"],
+              base/"log",base/"out")
+ def test_missing_game_files_does_not_invent_success(self):
+  with tempfile.TemporaryDirectory() as root:
+   base=Path(root)
+   game=base/PROFILE_DIRS["r738"]
+   game.mkdir()
+   m=summarize("r738",game,base/"absent.log",base/"results")
+   self.assertEqual(m["files"],[])
+   self.assertFalse(m["acceptance_verified"])
+ def test_traversal_symlink_not_read(self):
+  with tempfile.TemporaryDirectory() as root:
+   base=Path(root)
+   game=base/PROFILE_DIRS["r733"]
+   (game/"crash-reports").mkdir(parents=True)
+   secret=base/"secret.txt"
+   secret.write_text("NEVER_COPY_SECRET",encoding="utf-8")
+   try:(game/"crash-reports"/"external.txt").symlink_to(secret)
+   except OSError:return
+   out=base/"results"
+   m=summarize("r733",game,base/"absent.log",out)
+   self.assertEqual(m["files"],[])
+   self.assertNotIn("NEVER_COPY_SECRET",
+     (out/"manifest.json").read_text(encoding="utf-8"))
+if __name__=="__main__":
+ unittest.main()

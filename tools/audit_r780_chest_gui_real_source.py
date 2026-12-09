@@ -41,6 +41,9 @@ REQUIRED={
   "plan.draws==null || plan.draws.isEmpty()",
   "r751ChestGate.begin(mc.theWorld,mc.thePlayer,",
   "r301EspNative.chestPlan(",
+  "ForgeChestEspDebugRenderer.drawVerified(plan)",
+  "r784VerifiedRows!=plan.draws.size()",
+  "glError=0 verifiedGlRows=",
   "ForgeChestEspDebugRenderer.draw(plan);",
   "r751ChestGate.finish(mc.theWorld,mc.thePlayer,",
   "R768_REAL_MINECRAFT_189_CHEST_GUI_JNI_GL_CI_PASS",
@@ -72,6 +75,7 @@ REQUIRED={
   "'R303Offline'",
  ),
  "driver":(
+  '-Pr766ChestEspGuiX11Ci runClient --stacktrace',
   'await_marker "R766_REAL_INTEGRATED_SERVER_CHEST_FIXTURE_STAGED"',
   'await_marker "R766_REAL_NATIVE_CHEST_SOURCE_ROWS_READY"',
   "xdotool search --onlyvisible --name '[Mm]inecraft'",
@@ -88,6 +92,8 @@ REQUIRED={
   "latestRows=(\\d+)",
   "int(positive.group(1))<1",
   "openGlSubmitted=1",
+  "glError=0 verifiedGlRows=",
+  "int(verified.group(1))!=int(positive.group(1))",
   "physicalClickVerified=0",
   "originalCommercialGui=UNVERIFIED",
  ),
@@ -134,7 +140,7 @@ def audit(contents):
  if len(profile)!=2:
   errors.append("R766 CI Gradle source profile is not unique")
  else:
-  section=profile[1]
+  section=profile[1].split("\n}\n",1)[0]
   for gate in (
    "System.getenv('GITHUB_ACTIONS') != 'true'",
    "System.getenv('SLINKYWINKY_R751_CHEST_GUI') != '1'",

@@ -43,12 +43,12 @@ class RealForgeGuiCiSource(unittest.TestCase):
             "if (project.hasProperty('untrustedCi')) {")
  def test_explicit_environment_consent_mandatory(self):
   self.deny("gradle",
-            "System.getenv('SLINKYWINKY_R717_NO_HURT_GUI') != '1'",
-            "System.getenv('SLINKYWINKY_R717_NO_HURT_GUI') != '0'")
+            "if (project.hasProperty('r733NoHurtCamGuiCi')) {\n    if (System.getenv('GITHUB_ACTIONS') != 'true' ||\n        System.getenv('SLINKYWINKY_R717_NO_HURT_GUI') != '1' ||",
+            "if (project.hasProperty('r733NoHurtCamGuiCi')) {\n    if (System.getenv('GITHUB_ACTIONS') != 'true' ||\n        System.getenv('SLINKYWINKY_R717_NO_HURT_GUI') != '0' ||")
  def test_exclusive_r381_profile_is_mandatory(self):
   self.deny("gradle",
-            "        project.hasProperty('r381NoHurtCamCi') ||",
-            "        project.hasProperty('fakeSafeProfile') ||")
+            "System.getenv('SLINKYWINKY_R717_NO_HURT_GUI') != '1' ||\n        project.hasProperty('r381NoHurtCamCi') ||",
+            "System.getenv('SLINKYWINKY_R717_NO_HURT_GUI') != '1' ||\n        project.hasProperty('fakeSafeProfile') ||")
  def test_fresh_temp_world_required(self):
   self.deny("gradle",
             "'slinkywinky-r717-independent-forge-R733CI'",

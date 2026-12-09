@@ -13,6 +13,8 @@ on:
       - 'java/dev/slinkywinky/NoHurtCamRenderLease.java'
       - 'tools/audit_r737_real_forge_gui_ci.py'
       - 'tests/test_r737_real_forge_gui_ci.py'
+      - 'tools/collect_r785_minecraft_forensics.py'
+      - 'tests/test_r785_minecraft_forensics.py'
       - '.github/workflows/r733-real-forge-no-hurt-cam-gui.yml'
   pull_request:
     paths:
@@ -24,6 +26,8 @@ on:
       - 'java/dev/slinkywinky/NoHurtCamRenderLease.java'
       - 'tools/audit_r737_real_forge_gui_ci.py'
       - 'tests/test_r737_real_forge_gui_ci.py'
+      - 'tools/collect_r785_minecraft_forensics.py'
+      - 'tests/test_r785_minecraft_forensics.py'
       - '.github/workflows/r733-real-forge-no-hurt-cam-gui.yml'
   workflow_dispatch:
 
@@ -119,3 +123,22 @@ jobs:
                 "actualIntegratedWorld=1 syntheticClick=1 "+
                 "physicalClickVerified=0 originalRenderer=UNVERIFIED")
           PY
+
+      - name: R785 collect exact Minecraft crash report and gameplay logs
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/collect_r785_minecraft_forensics.py \
+            --profile r733 \
+            --game-dir "$(python3 -c 'import tempfile; print(tempfile.gettempdir())')/slinkywinky-r717-independent-forge-R733CI" \
+            --stdout-log "${RUNNER_TEMP}/r733-real-forge-gui.log" \
+            --out "${RUNNER_TEMP}/r785-r733"
+      - name: Upload R785 bounded crash evidence for exact commit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r785-r733-${{ github.run_id }}
+          path: ${{ runner.temp }}/r785-r733
+          if-no-files-found: warn
+          retention-days: 7

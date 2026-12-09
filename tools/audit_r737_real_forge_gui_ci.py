@@ -124,7 +124,7 @@ def audit(files):
  if len(active)!=2:
   errors.append("CI Gradle profile not unique")
  else:
-  section=active[1]
+  section=active[1].split("\n}\n",1)[0]
   for denial in ("System.getenv('GITHUB_ACTIONS') != 'true'",
                  "System.getenv('SLINKYWINKY_R717_NO_HURT_GUI') != '1'",
                  "project.hasProperty('r381NoHurtCamCi')",

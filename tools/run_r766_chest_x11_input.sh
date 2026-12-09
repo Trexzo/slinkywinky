@@ -99,7 +99,11 @@ positive=re.search(r"R768_REAL_MINECRAFT_189_CHEST_GUI_JNI_GL_CI_PASS "+
     r"frames=64 latestRows=(\d+)",data)
 if not positive or int(positive.group(1))<1:
     raise SystemExit("R780_REAL_FORGE_CHEST_GUI_FAIL no native Chest rows")
+verified=re.search(r"glError=0 verifiedGlRows=(\\d+)",data)
+if not verified or int(verified.group(1))!=int(positive.group(1)):
+    raise SystemExit("R784_REAL_FORGE_CHEST_GL_ERROR_OR_ROWS_MISMATCH")
 if ("nativeController=R297 openGlSubmitted=1" not in data or
+    "glError=0 verifiedGlRows=" not in data or
     "automatedX11Input=1 physicalClickVerified=0" not in data or
     "fixtureWorldWrite=1 chestModuleWorldWrites=0" not in data or
     "originalCommercialGui=UNVERIFIED" not in data):

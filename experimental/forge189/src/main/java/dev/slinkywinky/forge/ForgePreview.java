@@ -348,6 +348,11 @@ public final class ForgePreview {
             FMLCommonHandler.instance().bus().register(
                 new ForgeR717NoHurtCamGuiTrial(Minecraft.getMinecraft()));
         }
+        // R781: these CI-only checkpoints distinguish premature Forge
+        // initialization failure from integrated-world/JNI/GL failures.
+        if(R766_CHEST_GUI_X11_CI)
+            System.out.println("[SlinkyWinkyPreview] "+
+                "R781_CHEST_CI_FORGE_INIT_PRE_FIXTURE");
         // R766 is a DISTINCT CI-only integrated-world chest fixture.
         // Never allow an automated source fixture into ordinary preview.
         if(R766_CHEST_GUI_X11_CI) {
@@ -515,6 +520,9 @@ public final class ForgePreview {
         // R751 only adds a *finite* GUI switch to the exact existing
         // R303 native source. The existing all-module preview remains
         // read-only and the normal/earlier R303 test stays unchanged.
+        if(R766_CHEST_GUI_X11_CI)
+            System.out.println("[SlinkyWinkyPreview] "+
+                "R781_CHEST_CI_FORGE_INIT_PRE_R751_GUI");
         if(R751_CHEST_GUI) {
             if(!R303_CHEST_LOCAL_WORLD_TEST || !R303_CHEST_RENDER ||
                !R300_ESP_READONLY || !R301_NATIVE_ESP_READONLY ||
@@ -564,6 +572,9 @@ public final class ForgePreview {
         // Never expose raw world/player observations outside a TEMP profile.
         if(R301_NATIVE_ESP_READONLY && !R300_ESP_READONLY)
             throw new IllegalStateException("R301 requires R300 TEMP world admission");
+        if(R766_CHEST_GUI_X11_CI)
+            System.out.println("[SlinkyWinkyPreview] "+
+                "R781_CHEST_CI_FORGE_INIT_PRE_R300_SOURCE");
         if(R300_ESP_READONLY) {
             final Minecraft mc=Minecraft.getMinecraft();
             if(mc==null||mc.mcDataDir==null||mc.getSession()==null)
@@ -634,6 +645,9 @@ public final class ForgePreview {
                     "R237 requires isolated TEMP offline read-only Forge");
             System.out.println("[SlinkyWinkyPreview] R237_CLUTCH_ISOLATION_GATE_PASS");
         }
+        if(R766_CHEST_GUI_X11_CI)
+            System.out.println("[SlinkyWinkyPreview] "+
+                "R781_CHEST_CI_FORGE_R300_SOURCE_GATE_PASS");
         // Diagnostic only: enable with -Dslinkywinky.startupProbe=true in an isolated
         // Forge 1.8.9 development JVM. It never issues game actions or packets.
         if (Boolean.getBoolean("slinkywinky.startupProbe")) {
@@ -653,6 +667,9 @@ public final class ForgePreview {
                 throw new IllegalStateException("Opt-in native probe failed", problem);
             }
         }
+        if(R766_CHEST_GUI_X11_CI)
+            System.out.println("[SlinkyWinkyPreview] "+
+                "R781_CHEST_CI_FORGE_INITIALIZATION_FINISHED");
     }
 
     private void stop() {
@@ -2495,8 +2512,21 @@ public final class ForgePreview {
                 !r766PositiveNativeRows))
                 throw new IllegalStateException(
                     "R767 real Chest CI cannot count empty JNI/GL draw plans");
-            ForgeChestEspDebugRenderer.draw(plan);
+            // The R766 game acceptance must actually observe zero
+            // GL errors after the full JNI-backed GL11 draw and state
+            // restore. Ordinary R303 and R751 sessions are unchanged.
+            final int r784VerifiedRows;
+            if(R766_CHEST_GUI_X11_CI)
+                r784VerifiedRows=ForgeChestEspDebugRenderer.drawVerified(plan);
+            else {
+                ForgeChestEspDebugRenderer.draw(plan);
+                r784VerifiedRows=-1;
+            }
             if(R751_CHEST_GUI) {
+                if(R766_CHEST_GUI_X11_CI &&
+                   r784VerifiedRows!=plan.draws.size())
+                    throw new IllegalStateException(
+                        "R784 GL verified rows mismatch real JNI ChestPlan");
                 if(!r751ChestGate.finish(mc.theWorld,mc.thePlayer,
                         plan.worldToken,plan.playerToken,plan.generation,plan.tick,
                         true,mc.isSingleplayer(),
@@ -2518,6 +2548,7 @@ public final class ForgePreview {
                             "R768_REAL_MINECRAFT_189_CHEST_GUI_JNI_GL_CI_PASS "+
                             "frames=64 latestRows="+plan.draws.size()+
                             " nativeController=R297 openGlSubmitted=1 "+
+                            " glError=0 verifiedGlRows="+r784VerifiedRows+
                             " automatedX11Input=1 physicalClickVerified=0 "+
                             " fixtureWorldWrite=1 chestModuleWorldWrites=0 "+
                             " originalCommercialGui=UNVERIFIED");

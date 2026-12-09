@@ -136,7 +136,7 @@ def audit(files):
  if len(profile)!=2:
   errors.append("R738 unique Gradle CI input profile missing")
  else:
-  active=profile[1]
+  active=profile[1].split("\n}\n",1)[0]
   for gate in (
     "project.hasProperty('r733NoHurtCamGuiCi')",
     "project.hasProperty('r381NoHurtCamCi')",
