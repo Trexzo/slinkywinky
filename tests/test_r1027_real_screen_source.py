@@ -144,7 +144,7 @@ def audit(src):
         failures.append("both original-game pre/post GL error guards are mandatory")
     gradle=src.get("gradle","")
     gate="if (project.hasProperty('r1027RealPlayerScreenCi')) {"
-    section=gradle.split(gate,1)[1] if gate in gradle else ""
+    section=gradle.split(gate,1)[1].split("\n}\n",1)[0] if gate in gradle else ""
     for term in (
         "project.hasProperty('r861RealItemEspCi')",
         "project.hasProperty('r1022RealPlayerEspCi')",
@@ -242,6 +242,9 @@ class R1029RealPlayerEvent7Screen(unittest.TestCase):
     def test_native_sourced_screen_rows_required(self):
         self.deny("native","nativePlayerScreenRows(",
                   "fakeNativeRows(")
+    def test_gradle_profile_cannot_borrow_new_r1034_overlap_gate(self):
+        self.deny("gradle","project.hasProperty('r1022RealPlayerEspCi')",
+                  "project.hasProperty('neverHappens')",scoped=True)
     def test_gradle_profile_cannot_use_item_ci(self):
         self.deny("gradle","project.hasProperty('r861RealItemEspCi')",
                   "project.hasProperty('neverHappens')",scoped=True)
