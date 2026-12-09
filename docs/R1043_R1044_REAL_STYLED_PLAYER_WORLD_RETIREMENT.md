@@ -77,12 +77,70 @@ geometry, Java/C++ stale-style denial, staged style flags, per-profile
 consent and retention of 64 real GL frames. R1040's runner pin audit now
 also covers this new workflow.
 
-**Acceptance status:** this document records the intended exact
-acceptance, not proof it has passed. Only the matching live CI workflow
-logs and success status can establish R1043 runtime acceptance.
+**Exact-head runtime acceptance PASS:** R1046 source commit
+`c8bf59a0ab8d1aec6fb851cdc85c2808e21d8e3f`,
+first-party R1043 workflow run `48418432672`, integrated
+Minecraft job `148713217922`, both source-contract and game jobs
+**successful**. The real game log confirms the ordered markers:
+
+- `R1043_STYLED_WORLD_UNLOAD_CI_SOURCE_GATE_PASS`;
+- `R1035_REAL_MINECRAFT_189_PLAYER_R308_STYLED_JNI_GL_CI_PASS`;
+- `R1043_REAL_STYLED_RENDER_EPOCH_READY`;
+- `R1043_REAL_MINECRAFT_189_WORLDCLIENT_UNLOAD_REQUESTED`;
+- `R305_SOURCE_EVENT26_UNLOAD_PASS`;
+- `R1043_REAL_MINECRAFT_189_NATIVE_PLAYER_STYLE_EVENT26_RETIRE_PASS`.
+
+The exact game acceptance line:
+`R1043_REAL_MINECRAFT_189_NATIVE_STYLE_WORLD_UNLOAD_PASS
+firstPartyR308=1 realGLFrames=64 event26=1
+nativeStaleStyleDenied=1 javaStaleStyleDenied=1
+originalCommercialLifecycle=UNVERIFIED`.
+
+The result establishes a **real isolated Minecraft 1.8.9 Forge
+WorldClient unload and R299/R308 first-party JNI stale-style
+retirement**, not original commercial runtime parity or live network
+player provenance.
 
 This is still a fixture-world lifecycle demonstration, not proof that
 all 66 commercially original SlinkyWinky modules are reconstructed.
 Authoritative original GUI settings, authentic multiplayer player
 relationships, rendered pixel parity and standalone client activation
 have not been recovered in this trial.
+
+## R1047 — first-party JNI world-rejoin and fresh-owner regression
+
+Following accepted *real-game* R1046 event26 teardown, the Java 8
+native integration test `EspNativeReadOnlyPreviewSmoke` now requires
+a separate off-game first-party C++ JNI rejoin contract, through the
+existing executable `r301_java8_real_native_three_esp_controllers`
+CTest. It tests, in strict source-identity order:
+
+1. Same still-open R308 native handle: event26 must clear all three
+   controller row families; `assertRetiredScreenStyleBlocked` must
+   reject stale Java *and native C++* style on that handle.
+2. New world and player objects, a greater generation and tick reset:
+   reobserve the same native handle, then restage explicit synthetic
+   source styles and run the actual first-party C++ event
+   0/18/6/7/controller sorting and style reads. Stale event7 receipts
+   from the previous world must remain invalid.
+3. Event26 again and native style rejection, then close the first
+   handle and create a genuinely separate C++ JNI session.
+4. Fresh source observation and native event 0/18/6/7, positive
+   R308 RGB row, plus **raw native C++ negative source-style reads**
+   for both an earlier tick (same world) and earlier world while
+   the new handle remains in a valid event7 style phase. The test
+   does not rely on Java pointer inequality alone.
+5. Native event26 on the fresh handle must again clear all rows and
+   reject stale style access, and all sessions must close cleanly.
+
+The CMake test checks exact runtime marker
+`R1047_REAL_NATIVE_R308_STYLE_WORLD_REJOIN_AND_FRESH_SESSION_PASS`,
+not just javac compilation. A separate 21-case source-mutation suite
+rejects removal of C++ JNI stale-identity checks, source event26,
+fresh-handle reconstruction and native source event18/style continuity.
+
+**Acceptance status:** R1047 first-party JNI rejoin CTest is
+implemented but **not yet accepted by exact-head CI**. Unlike R1046,
+it uses deterministic off-game source receipts, not an actual second
+Minecraft `WorldClient`. Commercial/original SlinkyWinky world rejoin,
+configuration and 66-module parity remain unverified.

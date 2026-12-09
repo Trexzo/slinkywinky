@@ -555,6 +555,36 @@ public final class EspNativeReadOnlyPreview implements AutoCloseable {
             throw new IllegalStateException("R1043 stale native R308 style accepted");
     }
 
+    /**
+     * R1047: test-only *native* proof that a fresh in-phase, styled JNI
+     * session rejects a former world/tick/session's identity while its
+     * own style rows are actually readable. Java pointer identity alone
+     * is insufficient here, so call C++ directly on the live handle.
+     * This is not a game action, original source dispatch or feature toggle.
+     */
+    public void assertForeignStyleRejected(Result foreign,Result current){
+        owner();
+        if(!phased||foreign==null||current==null||
+           current!=lastSource||lastStyleSettings==null||
+           (foreign.worldToken==current.worldToken&&
+            foreign.playerToken==current.playerToken&&
+            foreign.generation==current.generation&&
+            foreign.tick==current.tick))
+            throw new IllegalStateException(
+                "R1047 old style identity not distinct from current owner");
+        boolean rejected=false;
+        try{
+            nativeScreenStyleRows(handle,new long[]{foreign.worldToken,
+                foreign.playerToken,foreign.generation,foreign.tick});
+        }catch(IllegalStateException expected){
+            if(!"R308 stale/non-screen style source".equals(expected.getMessage()))
+                throw expected;
+            rejected=true;
+        }
+        if(!rejected)
+            throw new IllegalStateException("R1047 old style authorized new native handle");
+    }
+
     @Override public void close(){
         owner();nativeClose(handle);handle=0;lastSource=null;lastStyleSettings=null;
     }

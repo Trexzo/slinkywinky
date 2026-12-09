@@ -9,6 +9,7 @@ on:
       - 'java/dev/slinkywinky/PlayerEspScreenProjection.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePlayerEspScreenRenderer.java'
       - 'tests/java/dev/slinkywinky/EspNativeReadOnlyPreviewSmoke.java'
+      - 'tests/test_r1047_native_rejoin_source.py'
       - 'tests/run_r301_esp_native_jni.cmake'
       - '.github/workflows/r308-native-player-style.yml'
   pull_request:
@@ -19,6 +20,7 @@ on:
       - 'java/dev/slinkywinky/PlayerEspScreenProjection.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePlayerEspScreenRenderer.java'
       - 'tests/java/dev/slinkywinky/EspNativeReadOnlyPreviewSmoke.java'
+      - 'tests/test_r1047_native_rejoin_source.py'
       - 'tests/run_r301_esp_native_jni.cmake'
       - '.github/workflows/r308-native-player-style.yml'
 
@@ -57,6 +59,9 @@ jobs:
           grep -Fq 'sourceDrawColor(' java/dev/slinkywinky/PlayerEspScreenProjection.java
           grep -Fq 'drawStyled(' experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePlayerEspScreenRenderer.java
           grep -Fq 'R308_REAL_NATIVE_PLAYER_SOURCE_STYLE_FILTER_SORT_COLOR_PASS' tests/java/dev/slinkywinky/EspNativeReadOnlyPreviewSmoke.java
+          grep -Fq 'R1047_REAL_NATIVE_R308_STYLE_WORLD_REJOIN_AND_FRESH_SESSION_PASS' tests/java/dev/slinkywinky/EspNativeReadOnlyPreviewSmoke.java
+          grep -Fq 'NOT OUT MATCHES "R1047_REAL_NATIVE_R308_STYLE_WORLD_REJOIN_AND_FRESH_SESSION_PASS"' tests/run_r301_esp_native_jni.cmake
+          python3 -m unittest discover -s tests -p test_r1047_native_rejoin_source.py -v
           # The existing R307 Forge integration must remain diagnostic until
           # relationship/target color provenance can be resolved in the game.
           if grep -Eq 'ForgePlayerEspScreenRenderer\.drawStyled\(' experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java; then
