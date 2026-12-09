@@ -41,6 +41,7 @@ REQUIRED={
     "Math.abs(first.health-expected)>.01f",
     "Math.abs(first.absorption-(2.0f/12.0f))>.01f",
     "nativeReceipt.playerRows>0", "R1022_REAL_PLAYER_CI",
+    "if(r1022NonemptyGlFrames==64)",
  ),
  "renderer":(
     "drawVerifiedPlayers(", "plan.players.isEmpty()",
@@ -75,7 +76,7 @@ REQUIRED={
  "driver":(
     "-Pr1022RealPlayerEspCi runClient --stacktrace",
     "R1022_REAL_CLIENT_PLAYER_FIXTURE_INSERTED",
-    "R1022_REAL_CPP_JNI_PLAYER_SOURCE_ROWS_READY",
+    'await_marker "R1022_REAL_CPP_JNI_PLAYER_SOURCE_ROWS_READY"',
     "R1023_REAL_JNI_PLAYER_HEALTH_PASS",
     "R1024_REAL_MINECRAFT_189_PLAYER_ESP_JNI_GL_CI_PASS",
     "originalCommercialRenderer=UNVERIFIED",
@@ -110,6 +111,28 @@ def audit(source):
         errors.append("one real native Player GL integration")
     if preview.count("R1024_REAL_MINECRAFT_189_PLAYER_ESP_JNI_GL_CI_PASS")!=1:
         errors.append("one final real-player GL witness")
+    # A legacy R861 profile in this same Gradle file has similar tokens.
+    # Check the *new* profile's exact source block, not an earlier match.
+    gradle=source.get("gradle","")
+    start=gradle.find("if (project.hasProperty('r1022RealPlayerEspCi')) {")
+    section=gradle[start:] if start>=0 else ""
+    for needle in (
+        "project.hasProperty('r861RealItemEspCi')",
+        "client.args('--username','R304Offline'",
+        "'slinkywinky-r304-independent-forge-R1022CI'",
+        "if(trialRoot.exists())",
+        "new File(nativeDir,'libslinkywinky_jni.so').isFile()",
+        "'-Dslinkywinky.r1022RealPlayerEspCi=true'",
+    ):
+        if needle not in section:
+            errors.append("R1022 scoped Gradle profile lost "+needle)
+    if preview.count("if(r1022NonemptyGlFrames==64)")!=1:
+        errors.append("R1024 finite live-render retirement no longer exact")
+    driver=source.get("driver","")
+    if driver.count('await_marker "R1022_REAL_CPP_JNI_PLAYER_SOURCE_ROWS_READY"')!=1:
+        errors.append("R1022 exact live JNI player row await missing")
+    if driver.count("R1022_REAL_CPP_JNI_PLAYER_SOURCE_ROWS_READY")!=3:
+        errors.append("R1022 real JNI player provenance receipt count drift")
     for key in ("fixture","preview","renderer","gradle"):
         for bad in ("originalCommercialRenderer=VERIFIED",
                     "originalNetworkPlayer=VERIFIED",
@@ -148,9 +171,17 @@ class RealPlayerEspSource(unittest.TestCase):
                   "Math.abs(first.health-expected)>20.0f")
     def test_real_gl_error_required(self):
         self.deny("renderer","R1023 first-party player JNI GL error","fakePlayerGL")
+    def deny_scoped_gradle(self,old,new):
+        f=dict(self.good)
+        key="if (project.hasProperty('r1022RealPlayerEspCi')) {"
+        self.assertIn(key,f["gradle"])
+        before,scoped=f["gradle"].split(key,1)
+        self.assertIn(old,scoped)
+        f["gradle"]=before+key+scoped.replace(old,new,1)
+        self.assertTrue(audit(f),(old,new))
     def test_no_other_session_allowed(self):
-        self.deny("gradle","client.args('--username','R304Offline'",
-                  "client.args('--username','normal-user'")
+        self.deny_scoped_gradle("client.args('--username','R304Offline'",
+                               "client.args('--username','normal-user'")
     def test_no_real_world_profile(self):
         self.deny("gradle","'slinkywinky-r304-independent-forge-R1022CI'",
                   "'normal-minecraft-game'")
@@ -158,8 +189,8 @@ class RealPlayerEspSource(unittest.TestCase):
         self.deny("fixture","SLINKYWINKY_R1022_PLAYER_CI",
                   "SLINKYWINKY_FAKE_PLAYER_CI")
     def test_no_old_entity_world_write_overlap(self):
-        self.deny("gradle","project.hasProperty('r861RealItemEspCi')",
-                  "project.hasProperty('neverHappens')")
+        self.deny_scoped_gradle("project.hasProperty('r861RealItemEspCi')",
+                               "project.hasProperty('neverHappens')")
     def test_real_game_must_run(self):
         self.deny("driver","-Pr1022RealPlayerEspCi runClient --stacktrace",
                   "-Pr1022RealPlayerEspCi fakeRunClient")
@@ -167,8 +198,8 @@ class RealPlayerEspSource(unittest.TestCase):
         self.deny("sampler","for(EntityPlayer e:world.playerEntities)",
                   "for(EntityPlayer e:javaFakePlayers)")
     def test_exact_r299_source_required(self):
-        self.deny("driver","R1022_REAL_CPP_JNI_PLAYER_SOURCE_ROWS_READY",
-                  "R1022_FAKE_JNI_PLAYER_ROWS")
+        self.deny("driver",'await_marker "R1022_REAL_CPP_JNI_PLAYER_SOURCE_ROWS_READY"',
+                  'await_marker "R1022_FAKE_JNI_PLAYER_ROWS"')
     def test_64frames_exact_retirement(self):
         self.deny("preview","if(r1022NonemptyGlFrames==64)",
                   "if(r1022NonemptyGlFrames==640000)")
