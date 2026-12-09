@@ -106,9 +106,9 @@ public final class R693AntiDebuffFailureQuarantineSmoke {
         R666OwnedAntiDebuffSourceActions gate=
             new R666OwnedAntiDebuffSourceActions();
         expectFault(gate,port,1,"NaN portal state");
-        require(port.blindWrites==1 && port.portalWrites==0 &&
-            Float.isNaN(port.portal),
-            "invalid portal value was silently written or restored");
+        require(port.blindWrites==0 && port.portalWrites==0 &&
+            port.blind==45 && Float.isNaN(port.portal),
+            "invalid portal value caused a partial field write");
     }
     static void rejectedAdmissionCanRecover() {
         Port port=new Port();

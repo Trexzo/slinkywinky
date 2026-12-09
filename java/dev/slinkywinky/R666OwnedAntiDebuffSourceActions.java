@@ -45,9 +45,11 @@ public final class R666OwnedAntiDebuffSourceActions {
     private final Thread owner=Thread.currentThread();
     private final AntiDebuffFieldActions fields=new AntiDebuffFieldActions();
     private Object world,player,input;
+    // R708 persistent accepted-world lineage survives F7 disable/re-enable.
+    private Object lineageWorld,lineagePlayer,lineageInput;
     private long epoch,lastTick,leasedGeneration,highWaterTick;
     private boolean closed;
-    private int refused,blindnessWrites,portalWrites,writeFailures;
+    private int refused,blindnessWrites,portalWrites,writeFailures,lineageRefusals;
 
     public Receipt apply(Input next,AntiDebuffFieldActions.Port port,
             Object realMovementInput) {
@@ -82,9 +84,17 @@ public final class R666OwnedAntiDebuffSourceActions {
             if(nextWorld==null || nextPlayer==null || nextWorld==nextPlayer ||
                nextWorld==realMovementInput || nextPlayer==realMovementInput ||
                (world!=null && (world!=nextWorld || player!=nextPlayer ||
-                    input!=realMovementInput || epoch!=next.generation))) {
-                // A new world requires an entirely new R666 owner instance.
-                if(world!=null)close();
+                    input!=realMovementInput || epoch!=next.generation)) ||
+               (lineageWorld!=null &&
+                    (lineageWorld!=nextWorld || lineagePlayer!=nextPlayer ||
+                     lineageInput!=realMovementInput))) {
+                // R708: even after release, an existing owner cannot
+                // migrate between real player/world/input identities.
+                // Reconstructed source requires a fresh world owner.
+                if(lineageWorld!=null || world!=null) {
+                    ++lineageRefusals;
+                    close();
+                }
                 ++refused;return new Receipt(false,false,false,epoch,lastTick);
             }
             if(next.tick<=lastTick) {
@@ -93,14 +103,46 @@ public final class R666OwnedAntiDebuffSourceActions {
             if(world==null) {
                 world=nextWorld;player=nextPlayer;input=realMovementInput;
                 epoch=next.generation;
+                if(lineageWorld==null) {
+                    lineageWorld=nextWorld;
+                    lineagePlayer=nextPlayer;
+                    lineageInput=realMovementInput;
+                }
             }
             lastTick=next.tick;
             leasedGeneration=next.generation;
             highWaterTick=next.tick;
-            final boolean blind=next.blindnessProposal &&
-                port.blindnessEffectPresent() && port.blindnessDuration()>0;
-            final boolean portal=next.nauseaProposal &&
-                (port.timeInPortal()!=0f || port.prevTimeInPortal()!=0f);
+            // R710 preflight ALL requested fields before allowing the
+            // original R382 writer to change EITHER value. A malformed
+            // portal field cannot partially clear a valid blindness effect.
+            final boolean blind;
+            if(next.blindnessProposal && port.blindnessEffectPresent()) {
+                final int duration=port.blindnessDuration();
+                if(duration<0)
+                    throw new IllegalStateException(
+                        "R710 invalid negative blindness duration");
+                blind=duration>0;
+            } else {
+                blind=false;
+            }
+            final boolean portal;
+            if(next.nauseaProposal) {
+                final float current=port.timeInPortal();
+                final float previous=port.prevTimeInPortal();
+                if(Float.isNaN(current) || Float.isInfinite(current) ||
+                   Float.isNaN(previous) || Float.isInfinite(previous))
+                    throw new IllegalStateException(
+                        "R710 nonfinite portal distortion preflight");
+                portal=current!=0f || previous!=0f;
+            } else {
+                portal=false;
+            }
+            // R710 also rejects identity drift DURING field reads, before
+            // any live client write or no-op receipt can be acknowledged.
+            if(port.worldIdentity()!=nextWorld ||
+               port.playerIdentity()!=nextPlayer)
+                throw new IllegalStateException(
+                    "R710 effects Port identity moved during preflight");
             if(!blind && !portal)
                 return new Receipt(true,false,false,epoch,lastTick);
             final AntiDebuffFieldActions.Result result=fields.apply(
@@ -135,7 +177,11 @@ public final class R666OwnedAntiDebuffSourceActions {
     public void close() {
         ownerOnly();
         if(closed)return;
-        fields.retire();release();closed=true;
+        fields.retire();release();
+        // Closed owners release references to old game objects. The
+        // terminal generation/tick watermark remains diagnostic only.
+        lineageWorld=lineagePlayer=lineageInput=null;
+        closed=true;
     }
     private void ownerOnly() {
         if(Thread.currentThread()!=owner)
@@ -145,6 +191,7 @@ public final class R666OwnedAntiDebuffSourceActions {
     public int portalWrites(){ownerOnly();return portalWrites;}
     public int refused(){ownerOnly();return refused;}
     public int writeFailures(){ownerOnly();return writeFailures;}
+    public int lineageRefusals(){ownerOnly();return lineageRefusals;}
     public long lastAcceptedSourceTick(){ownerOnly();return highWaterTick;}
     public long leasedWorldGeneration(){ownerOnly();return leasedGeneration;}
     public boolean closed(){ownerOnly();return closed;}

@@ -48,11 +48,26 @@ class EffectsQuarantineSourceContract(unittest.TestCase):
         self.deny("owner","port.playerIdentity()!=nextPlayer",
                   "port.playerIdentity()==nextPlayer")
     def test_real_native_jni_policy_is_required(self):
-        self.deny("r701","nativeOwner.observeFourModules(",
-                  "nativeOwner.fakeEffects(")
+        self.deny("r701","owner.observeFourModules(",
+                  "owner.fakeEffects(")
     def test_cross_module_fault_owner_is_required(self):
         self.deny("r704","failedEffectsMustNotStrandRenderer()",
                   "removedFieldFaultScenario()")
+    def test_sticky_lineage_guard_is_required(self):
+        self.deny("owner","lineageWorld!=nextWorld",
+                  "lineageWorld==nextWorld")
+    def test_negative_duration_preflight_is_required(self):
+        self.deny("owner","R710 invalid negative blindness duration",
+                  "R710 unchecked negative duration")
+    def test_real_native_lineage_test_is_required(self):
+        self.deny("r711","oldOwner.lineageRefusals()==1",
+                  "oldOwner.lineageRefusals()<0")
+    def test_long_session_stress_is_required(self):
+        self.deny("r712","final int samples=8192",
+                  "final int samples=0")
+    def test_workflow_requires_actual_ctest_expression(self):
+        self.deny("workflow","^(r69[345]|r70[0149]|r71[0-4])_java8_",
+                  "echo pass")
     def test_missing_workflow_java_gate_refused(self):
         self.deny("workflow","cmake --build build-r697 --parallel 4",
                   "echo no game tests")

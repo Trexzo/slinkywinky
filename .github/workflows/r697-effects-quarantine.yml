@@ -1,4 +1,4 @@
-name: R697-R707 fifth native effects field-failure and re-enable quarantine
+name: R697-R716 fifth native effects lineage, preflight and JNI quarantine
 on:
   push:
     branches:
@@ -10,6 +10,15 @@ on:
       - 'tests/java/dev/slinkywinky/R700EffectsReenableFenceSmoke.java'
       - 'tests/java/dev/slinkywinky/R701NativeEffectsReenableJniSmoke.java'
       - 'tests/java/dev/slinkywinky/R704CrossModuleFieldOwnerSmoke.java'
+      - 'tests/java/dev/slinkywinky/R709EffectsStickyWorldLineageSmoke.java'
+      - 'tests/java/dev/slinkywinky/R710EffectsPrewriteValidationSmoke.java'
+      - 'tests/java/dev/slinkywinky/R711NativeEffectsWorldLineageJniSmoke.java'
+      - 'tests/java/dev/slinkywinky/R712EffectsLongSessionStressSmoke.java'
+      - 'tests/java/dev/slinkywinky/R713CrossModuleOldWorldCleanupSmoke.java'
+      - 'tests/java/dev/slinkywinky/R714NativeEffectsAdmissionMatrixSmoke.java'
+      - 'tools/audit_r716_native_effects_source.py'
+      - 'tests/test_r716_native_effects_source.py'
+      - 'docs/R708_R716_SOURCE_LINEAGE_AND_VALIDATION.md'
       - 'docs/R698_R707_EFFECTS_REENABLE_AND_CROSS_MODULE.md'
       - 'tools/audit_r697_effects_quarantine_source.py'
       - 'tests/test_r697_effects_quarantine_source.py'
@@ -23,6 +32,15 @@ on:
       - 'tests/java/dev/slinkywinky/R700EffectsReenableFenceSmoke.java'
       - 'tests/java/dev/slinkywinky/R701NativeEffectsReenableJniSmoke.java'
       - 'tests/java/dev/slinkywinky/R704CrossModuleFieldOwnerSmoke.java'
+      - 'tests/java/dev/slinkywinky/R709EffectsStickyWorldLineageSmoke.java'
+      - 'tests/java/dev/slinkywinky/R710EffectsPrewriteValidationSmoke.java'
+      - 'tests/java/dev/slinkywinky/R711NativeEffectsWorldLineageJniSmoke.java'
+      - 'tests/java/dev/slinkywinky/R712EffectsLongSessionStressSmoke.java'
+      - 'tests/java/dev/slinkywinky/R713CrossModuleOldWorldCleanupSmoke.java'
+      - 'tests/java/dev/slinkywinky/R714NativeEffectsAdmissionMatrixSmoke.java'
+      - 'tools/audit_r716_native_effects_source.py'
+      - 'tests/test_r716_native_effects_source.py'
+      - 'docs/R708_R716_SOURCE_LINEAGE_AND_VALIDATION.md'
       - 'docs/R698_R707_EFFECTS_REENABLE_AND_CROSS_MODULE.md'
       - 'tools/audit_r697_effects_quarantine_source.py'
       - 'tests/test_r697_effects_quarantine_source.py'
@@ -42,6 +60,8 @@ jobs:
       - run: |
           python3 tools/audit_r697_effects_quarantine_source.py
           python3 -m unittest discover -s tests -p test_r697_effects_quarantine_source.py -v
+          python3 tools/audit_r716_native_effects_source.py
+          python3 -m unittest discover -s tests -p test_r716_native_effects_source.py -v
   java8-native-jni:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -58,4 +78,4 @@ jobs:
       - name: Execute effects quarantine and 4096-frame temporal regression
         run: |
           # original event18 remains unverified; this runs disposable Port/JNI cases.
-          ctest --test-dir build-r697 --output-on-failure -R '^(r69[345]|r70[014])_java8_'
+          ctest --test-dir build-r697 --output-on-failure -R '^(r69[345]|r70[0149]|r71[0-4])_java8_'

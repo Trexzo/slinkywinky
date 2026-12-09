@@ -2010,6 +2010,11 @@ if(SLINKYWINKY_BUILD_ATTACH)
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R700EffectsReenableFenceSmoke.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/NoHurtCamFieldActions.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R704CrossModuleFieldOwnerSmoke.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R709EffectsStickyWorldLineageSmoke.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R710EffectsPrewriteValidationSmoke.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R712EffectsLongSessionStressSmoke.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R713CrossModuleOldWorldCleanupSmoke.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R714NativeEffectsAdmissionMatrixSmoke.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R674FifthNativeEffectsMenuLeaseSmoke.java"
      # R657: R622/R653 depend on SprintObservationProbe and MUST be
      # compiled with that JNI wrapper, not the earlier pure-Java8 batch.
@@ -2024,6 +2029,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R677RealNativeAntiDebuffPortSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R694NativeAntiDebuffFaultQuarantineSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R701NativeEffectsReenableJniSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R711NativeEffectsWorldLineageJniSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R540TwoNativeOwnersOneJvmSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R554ThreeNativeOwnersOneJvmSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R561FiveNativeModulesOneJvmSmoke.java"
@@ -3363,6 +3369,46 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
           dev.slinkywinky.R704CrossModuleFieldOwnerSmoke)
       set_tests_properties(r704_java8_cross_module_field_owner
+        PROPERTIES TIMEOUT 30)
+      # R708-R716: five Java8 identity and preflight suites, plus an
+      # actual first-party C++ JNI two-world owner refusal.
+      # Original event18 remains unverified.
+      add_test(NAME r709_java8_effects_sticky_world_lineage
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R709EffectsStickyWorldLineageSmoke)
+      set_tests_properties(r709_java8_effects_sticky_world_lineage
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r710_java8_effects_atomic_preflight
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R710EffectsPrewriteValidationSmoke)
+      set_tests_properties(r710_java8_effects_atomic_preflight
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r711_java8_real_cpp_effects_world_lineage
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          "-Djava.library.path=$<TARGET_FILE_DIR:slinkywinky_jni>"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R711NativeEffectsWorldLineageJniSmoke)
+      set_tests_properties(r711_java8_real_cpp_effects_world_lineage
+        PROPERTIES TIMEOUT 45)
+      add_test(NAME r712_java8_effects_long_session_stress
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R712EffectsLongSessionStressSmoke)
+      set_tests_properties(r712_java8_effects_long_session_stress
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r713_java8_cross_module_old_world_cleanup
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R713CrossModuleOldWorldCleanupSmoke)
+      set_tests_properties(r713_java8_cross_module_old_world_cleanup
+        PROPERTIES TIMEOUT 30)
+      add_test(NAME r714_java8_effects_nine_flag_admission
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R714NativeEffectsAdmissionMatrixSmoke)
+      set_tests_properties(r714_java8_effects_nine_flag_admission
         PROPERTIES TIMEOUT 30)
       # R540: actual first-party Java8/JNI and C++ native owner
       # selection, proposals, source generations and independent teardown.
