@@ -173,9 +173,18 @@ def audit(source):
     # R1056's *later* second-world style-stage source has another
     # legitimate generation check. Never let it mask loss of R1050's
     # own first-party native row-admission epoch ordering.
-    if not second_source or (
-            "nativeReceipt.generation<=r1050FirstGeneration" not in second_source):
-        errors.append("R1050 original native event18 admission must reject old generation")
+    for gate,explanation in (
+        ("nativeReceipt.generation<=r1050FirstGeneration",
+         "native event18 epoch must advance"),
+        ("nativeReceipt.worldToken==r1050FirstWorldToken",
+         "native event18 world token must change"),
+        ("nativeReceipt.playerToken==r1050FirstPlayerToken",
+         "native event18 player token must change"),
+        ("mc.theWorld==r1050FirstWorld",
+         "native event18 original WorldClient must not be reused"),
+    ):
+        if not second_source or gate not in second_source:
+            errors.append("R1050 original admission guard missing: "+explanation)
     if preview.count("r1050FirstNativeSession=r301EspNative;")!=1:
         errors.append("R1050 must pin same JNI session before first retirement")
     # A positive second-world native style is insufficient: C++ must
@@ -243,13 +252,20 @@ class RealSecondWorldSource(unittest.TestCase):
                   "r1050FirstNativeSession=null;")
     def test_no_epoch_rollback_admission(self):
         self.deny("preview","nativeReceipt.generation<=r1050FirstGeneration",
-                  "nativeReceipt.generation<0")
+                  "nativeReceipt.generation<0",
+                  scope="r1050CompletedWorlds==1 && nativeReceipt.rawPlayers==2")
     def test_new_world_token_required(self):
         self.deny("preview","nativeReceipt.worldToken==r1050FirstWorldToken",
-                  "nativeReceipt.worldToken<0")
+                  "nativeReceipt.worldToken<0",
+                  scope="r1050CompletedWorlds==1 && nativeReceipt.rawPlayers==2")
     def test_new_player_token_required(self):
         self.deny("preview","nativeReceipt.playerToken==r1050FirstPlayerToken",
-                  "nativeReceipt.playerToken<0")
+                  "nativeReceipt.playerToken<0",
+                  scope="r1050CompletedWorlds==1 && nativeReceipt.rawPlayers==2")
+    def test_cannot_reenter_same_first_world(self):
+        self.deny("preview","mc.theWorld==r1050FirstWorld",
+                  "mc.theWorld==null",
+                  scope="r1050CompletedWorlds==1 && nativeReceipt.rawPlayers==2")
     def test_native_handle_cannot_change(self):
         self.deny("preview","r301EspNative!=r1050FirstNativeSession",
                   "false",scope="r1050CompletedWorlds==1 && nativeReceipt.rawPlayers==2")
