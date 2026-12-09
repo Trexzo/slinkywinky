@@ -114,6 +114,15 @@ def audit(source):
         for needle in terms:
             if needle not in data:errors.append(key+" missing "+needle)
     adapter=source.get("adapter","")
+    # R1056 has a deliberately separate second-world style source with
+    # another valid dummy UUID row. Require R1034's FIRST original style
+    # method to remain fail-closed, rather than borrowing that newer row.
+    original_stage=(
+        adapter.split("public static boolean stage(",1)[-1].split(
+            "public static boolean stageSecondWorld(",1)[0]
+        if "public static boolean stage(" in adapter else "")
+    if "row.uuid,0,false,.25f,.75f,.95f" not in original_stage:
+        errors.append("R1034 original style roster must keep neutral dummy flags")
     for needle in ("nativeSession.stageScreenStyle(observed,source,diagnostic,styles);",
                    "ForgePlayerEspScreenRenderer.drawStyled(frame,geometry,style,partialTicks)"):
         if adapter.count(needle)!=1:errors.append("adapter exact source stage/draw "+needle)
