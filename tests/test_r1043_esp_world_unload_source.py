@@ -148,6 +148,16 @@ def audit(source):
         errors.append("read-only Java+first-party JNI stale style must both be denied")
     if "nativeScreenStyleRows(handle," not in scoped or "if(!nativeDenied)" not in scoped:
         errors.append("negative JNI style source check missing")
+    # R1050's earlier *two-world* fixture also has a legitimate
+    # null/null-world precondition. Do not let that copy satisfy the
+    # existing R1043 single-world fixture's independent retirement gate.
+    fixture=source.get("fixture","")
+    r1043_fixture_marker="// R1043 only: the ForgePreview owner deliberately unloads this"
+    r1043_fixture=(fixture.split(r1043_fixture_marker,1)[-1].split(
+        'fail("worldOrOwnerChanged")',1)[0]
+        if r1043_fixture_marker in fixture else "")
+    if "mc.theWorld==null && mc.thePlayer==null && fixture!=null" not in r1043_fixture:
+        errors.append("R1043 original single-world CI fixture lost null/null owner admission")
     jni_event="Java_dev_slinkywinky_EspNativeReadOnlyPreview_nativeScreenStyleRows("
     cpp=jni.split(jni_event,1)[-1] if jni_event in jni else ""
     if "s.source_phase!=7" not in cpp or "!s.staged_style" not in cpp:
@@ -255,7 +265,8 @@ class RealWorldNativeStyleRetirement(unittest.TestCase):
                   scope="Java_dev_slinkywinky_EspNativeReadOnlyPreview_nativeScreenStyleRows(")
     def test_only_exact_ci_world_can_unload(self):
         self.deny("fixture","mc.theWorld==null && mc.thePlayer==null && fixture!=null",
-                  "true")
+                  "true",
+                  scope="// R1043 only: the ForgePreview owner deliberately unloads this")
     def test_ci_world_unload_separate_consent_required(self):
         self.deny("gradle",
                   "System.getenv('SLINKYWINKY_R1043_STYLED_UNLOAD_CI') != '1'",
