@@ -67,6 +67,10 @@ class RealForgeX11InputContract(unittest.TestCase):
  def test_ci_requires_real_gradle_runclient(self):
   self.deny("driver","-Pr738NoHurtCamOsInputCi runClient --stacktrace",
     "-Pr738NoHurtCamOsInputCi fakeClient --stacktrace")
+ def test_original_commercial_renderer_nonclaim_is_checked(self):
+  self.deny("driver",
+    'if "originalRenderer=UNVERIFIED" not in data:',
+    'if "originalRenderer=VERIFIED" not in data:')
  def test_ci_ready_before_x11_key(self):
   self.deny("driver",
     'await_marker "R738_REAL_FORGE_OS_INPUT_READY"',

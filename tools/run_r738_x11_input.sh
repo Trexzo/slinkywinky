@@ -104,7 +104,9 @@ if "frames=8 nativeRegistered=0" not in data:
     raise SystemExit("R738_REAL_CLIENT_ACCEPTANCE_FAIL eight-frame receipt")
 if "x11Keyboard=1 x11Mouse=1 physicalClickVerified=0" not in data:
     raise SystemExit("R738_REAL_CLIENT_ACCEPTANCE_FAIL source provenance")
+if "originalRenderer=UNVERIFIED" not in data:
+    raise SystemExit("R738_REAL_CLIENT_ACCEPTANCE_FAIL original renderer provenance")
 print("R738_REAL_MINECRAFT_189_X11_GUI_RENDER_PASS "+
       "automatedOSInput=1 physicalClickVerified=0 "+
-      "standaloneOriginalClient=UNVERIFIED")
+      "originalRenderer=UNVERIFIED standaloneOriginalClient=UNVERIFIED")
 PY

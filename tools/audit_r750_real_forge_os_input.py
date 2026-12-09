@@ -68,6 +68,7 @@ REQUIRED={
   'await_marker "R738_REAL_FORGE_X11_GUI_RENDER_EIGHT_FRAMES_CI_PASS"',
   "R738_REAL_CLIENT_ACCEPTANCE_FAIL",
   "physicalClickVerified=0",
+  'if "originalRenderer=UNVERIFIED" not in data:',
   "originalRenderer=UNVERIFIED",
  ),
  "workflow":(
