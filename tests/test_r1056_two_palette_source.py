@@ -206,9 +206,11 @@ class DifferentNativeStyleAcrossRealWorlds(unittest.TestCase):
         self.deny("adapter","Math.abs(row.blue-R1056_BLUE)>.00001f","Math.abs(row.blue-R1056_BLUE)>99f")
     def test_self_only_source_during_real_world_rejoin_must_not_abort(self):
         self.deny("adapter","source.players.isEmpty()||source.players.size()>2",
-                  "source.players.size()!=2")
+                  "source.players.size()!=2",
+                  scope="public static boolean stageSecondWorld(")
     def test_positive_world_two_stage_requires_real_dummy(self):
-        self.deny("adapter","return dummy==1;","return true;")
+        self.deny("adapter","return dummy==1;","return true;",
+                  scope="public static boolean stageSecondWorld(")
     def test_only_one_known_dummy_admitted(self):
         self.deny("adapter",
                   "self!=1||dummy>1||source.players.size()!=self+dummy",
