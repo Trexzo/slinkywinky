@@ -242,3 +242,43 @@ if (project.hasProperty('r766ChestEspGuiX11Ci')) {
                     '--accessToken','0')
     }
 }
+
+
+// R861-R875: exact same-commit native R298 Item ESP -> real local EntityItem
+// -> actual Forge RenderWorldLast OpenGL. Ordinary profiles untouched.
+if (project.hasProperty('r861RealItemEspCi')) {
+    if (System.getenv('GITHUB_ACTIONS') != 'true' ||
+        System.getenv('SLINKYWINKY_R861_ITEM_CI') != '1' ||
+        project.hasProperty('r766ChestEspGuiX11Ci') ||
+        project.hasProperty('r738NoHurtCamOsInputCi') ||
+        project.hasProperty('r733NoHurtCamGuiCi') ||
+        project.hasProperty('r381NoHurtCamCi') ||
+        project.hasProperty('r386AntiDebuffCi') ||
+        project.hasProperty('r391NativeAntiDebuffCi'))
+        throw new GradleException(
+            'R861 exclusive item ESP integrated-world profile denied')
+    def tempRoot=new File(System.getProperty('java.io.tmpdir')).canonicalFile
+    def trialRoot=new File(tempRoot,
+        'slinkywinky-r304-independent-forge-R861CI')
+    if (trialRoot.exists())
+        throw new GradleException('R861 refuses reused Minecraft gameDir')
+    def root=project.projectDir.parentFile.parentFile.canonicalFile
+    def nativeDir=new File(root,'build-r861')
+    if(!new File(nativeDir,'libslinkywinky_jni.so').isFile())
+        throw new GradleException('R861 first-party C++ JNI library absent')
+    minecraft.runDir=trialRoot.absolutePath
+    project.afterEvaluate {
+        def client=tasks.getByName('runClient')
+        client.jvmArgs(
+            '-Djava.library.path='+nativeDir.absolutePath,
+            '-Dslinkywinky.sprintObservation=true',
+            '-Dslinkywinky.r300EspReadOnlyProbe=true',
+            '-Dslinkywinky.r301NativeEspReadOnlyProbe=true',
+            '-Dslinkywinky.r303ChestRenderProbe=true',
+            '-Dslinkywinky.r304EntityRenderProbe=true',
+            '-Dslinkywinky.r304EntityLocalWorldTest=true',
+            '-Dslinkywinky.r861RealItemEspCi=true',
+            '-Xmx1536m')
+        client.args('--username','R304Offline','--accessToken','0')
+    }
+}

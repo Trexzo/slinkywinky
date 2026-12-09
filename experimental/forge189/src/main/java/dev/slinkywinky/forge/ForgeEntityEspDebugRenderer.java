@@ -53,6 +53,35 @@ public final class ForgeEntityEspDebugRenderer {
         try {edge(-.43,.04,0,-.43,.04+1.8*h,0);}
         finally {GL11.glEnd();}
     }
+    /**
+     * R862 CI-only: prove that the *actual* JNI R298 Item ESP produced
+     * at least one renderable positive-count ItemDraw and that OpenGL
+     * accepted the complete world-space geometry without a GL error.
+     * Rendering the item does NOT authenticate original colors/labels.
+     */
+    public static int drawVerifiedItems(
+            EspNativeReadOnlyPreview.EntityPlan plan) {
+        if(plan==null || plan.items==null || plan.players==null)
+            throw new IllegalStateException("R862 absent native Item ESP plan");
+        int positive=0;
+        for(EspNativeReadOnlyPreview.ItemDraw row:plan.items) {
+            if(row==null || row.quantity<0 || row.quantity>99)
+                throw new IllegalStateException("R862 invalid native item row");
+            if(row.quantity>0)++positive;
+        }
+        if(positive<1 || positive>100)
+            throw new IllegalStateException("R862 native Item ESP returned zero rows");
+        int before=GL11.glGetError();
+        if(before!=GL11.GL_NO_ERROR)
+            throw new IllegalStateException(
+                "R862 preexisting OpenGL error "+before);
+        draw(plan,false); // actual existing R304 GL11 item geometry
+        int after=GL11.glGetError();
+        if(after!=GL11.GL_NO_ERROR)
+            throw new IllegalStateException("R862 native Item ESP GL error "+after);
+        return positive;
+    }
+
     public static void draw(EspNativeReadOnlyPreview.EntityPlan plan) {
         draw(plan,true); // R304 legacy behavior unchanged.
     }

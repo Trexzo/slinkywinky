@@ -20,6 +20,20 @@ class RealChestEspGuiContract(unittest.TestCase):
   sources[key]=sources[key].replace(old,new,1)
   report=mod.audit(sources)
   self.assertEqual(report["status"],"FAIL",(key,old,new,report))
+ def test_all_four_distinct_consent_boundaries_required(self):
+  needle='"1".equals(System.getenv("SLINKYWINKY_R751_CHEST_GUI"))'
+  self.assertEqual(self.good["preview"].count(needle),4)
+  for occurrence in range(4):
+   source=self.good["preview"]
+   at=-1
+   for _ in range(occurrence+1):
+    at=source.find(needle,at+1)
+   self.assertGreaterEqual(at,0)
+   modified=source[:at]+'"0".equals(System.getenv("SLINKYWINKY_R751_CHEST_GUI"))'+source[at+len(needle):]
+   payload=self.good.copy()
+   payload["preview"]=modified
+   report=mod.audit(payload)
+   self.assertEqual(report["status"],"FAIL",report)
  def test_actual_minecraft_gui_action_is_mandatory(self):
   self.deny("screen","void actionPerformed(GuiButton button)",
             "void untrustedFakeClick(GuiButton button)")

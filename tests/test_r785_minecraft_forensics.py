@@ -42,6 +42,21 @@ class Forensics(unittest.TestCase):
    with self.assertRaises(ValueError):
     summarize("r733",base/PROFILE_DIRS["r780"],
               base/"log",base/"out")
+ def test_r861_item_ci_source_is_strictly_isolated(self):
+  with tempfile.TemporaryDirectory() as root:
+   base=Path(root)
+   game=base/PROFILE_DIRS["r861"]
+   (game/"logs").mkdir(parents=True)
+   (game/"logs"/"latest.log").write_text(
+     "R861_REAL_INTEGRATED_SERVER_ITEM_FIXTURE_SPAWNED\n"+
+     "R862_REAL_MINECRAFT_189_ITEM_ESP_JNI_GL_CI_PASS\n",
+     encoding="utf-8")
+   manifest=summarize("r861",game,base/"absent.log",base/"results")
+   self.assertEqual(len(manifest["files"]),1)
+   self.assertFalse(manifest["acceptance_verified"])
+   self.assertFalse(manifest["original_commercial_parity_verified"])
+   self.assertIn("R862_REAL_MINECRAFT_189_ITEM_ESP_JNI_GL_CI_PASS",
+                 manifest["runtime_markers"])
  def test_missing_game_files_does_not_invent_success(self):
   with tempfile.TemporaryDirectory() as root:
    base=Path(root)

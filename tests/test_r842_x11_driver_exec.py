@@ -221,10 +221,11 @@ class RealMinecraftDriverReceiptTests(unittest.TestCase):
     "r738":"R801_REAL_MINECRAFT_X11_FOCUSED_BEFORE_READY",
     "r780":"R801_REAL_CHEST_X11_FOCUSED_BEFORE_NATIVE_ROWS",
    }[profile]
-   start="printf '"+marker+
-     " window=%s automatedOsInput=1 physicalInputVerified=0\\n' \"$window\""
+   start=("printf '"+marker+
+     " window=%s automatedOsInput=1 physicalInputVerified=0\\n' \"$window\"")
    self.assertIn(start,source)
-   broken='echo "'+marker+'" +\n     "window=$window automatedOsInput=1 physicalInputVerified=0"'
+   broken=('echo "'+marker+'" +'+chr(10)+
+     '     "window=$window automatedOsInput=1 physicalInputVerified=0"')
    with self.assertRaises(AssertionError):
     verify_focus_source(profile,source.replace(start,broken))
 

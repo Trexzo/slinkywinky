@@ -1,0 +1,113 @@
+name: R875 real Minecraft Item ESP dropped entity via first-party C++ JNI GL
+
+on:
+  push:
+    branches:
+      - reconstruction/r423-candidate-dispatch-static
+    paths:
+      - 'experimental/forge189/build.gradle'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR861RealItemEspFixture.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeEntityEspDebugRenderer.java'
+      - 'tools/run_r861_real_item_esp.sh'
+      - 'tools/audit_r875_real_item_esp_source.py'
+      - 'tests/test_r875_real_item_esp_source.py'
+      - 'tests/test_r872_item_ci_receipts_exec.py'
+      - '.github/workflows/r875-real-item-esp-jni-gl.yml'
+  pull_request:
+    paths:
+      - 'experimental/forge189/build.gradle'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR861RealItemEspFixture.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeEntityEspDebugRenderer.java'
+      - 'tools/run_r861_real_item_esp.sh'
+      - 'tools/audit_r875_real_item_esp_source.py'
+      - 'tests/test_r875_real_item_esp_source.py'
+      - 'tests/test_r872_item_ci_receipts_exec.py'
+      - '.github/workflows/r875-real-item-esp-jni-gl.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  source-integrity-and-mutations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail
+          bash -n tools/run_r861_real_item_esp.sh
+          python3 tools/audit_r875_real_item_esp_source.py
+          python3 -m unittest discover -s tests -p test_r875_real_item_esp_source.py -v
+          python3 -m unittest discover -s tests -p test_r872_item_ci_receipts_exec.py -v
+
+  integrated-game-world-first-party-item-jni-gl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '2.14.1'
+          cache-disabled: true
+      - name: Preflight source contract before native and ForgeGradle
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n tools/run_r861_real_item_esp.sh
+          python3 tools/audit_r875_real_item_esp_source.py
+          python3 -m unittest discover -s tests -p test_r875_real_item_esp_source.py -v
+          python3 -m unittest discover -s tests -p test_r872_item_ci_receipts_exec.py -v
+      - name: Compile first-party native C++ JNI library for exact revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S . -B build-r861 -DSLINKYWINKY_BUILD_JNI=ON -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-r861 --target slinkywinky_jni --parallel 2
+          test -f build-r861/libslinkywinky_jni.so
+      - name: Prepare headless real Minecraft 1.8.9 OpenGL display
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb x11-xserver-utils libgl1-mesa-dri libgl1 libxrandr2 libxcursor1 libxi6 libxtst6 libopenal1
+      - name: Verify native R298 Item ESP inside integrated local Minecraft
+        shell: bash
+        env:
+          SLINKYWINKY_R861_ITEM_CI: "1"
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          MESA_GL_VERSION_OVERRIDE: "2.1"
+          JAVA_TOOL_OPTIONS: "-Djava.awt.headless=false"
+        run: |
+          set -euo pipefail
+          xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' \
+            bash tools/run_r861_real_item_esp.sh
+      - name: Collect exact R861 sandbox Minecraft crashes and logs
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/collect_r785_minecraft_forensics.py \
+            --profile r861 \
+            --game-dir "$(python3 -c 'import tempfile; print(tempfile.gettempdir())')/slinkywinky-r304-independent-forge-R861CI" \
+            --stdout-log "${RUNNER_TEMP}/r861-real-item-esp.log" \
+            --out "${RUNNER_TEMP}/r875-item-evidence"
+      - name: Upload bounded R861 game evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r875-real-item-evidence-${{ github.run_id }}
+          path: ${{ runner.temp }}/r875-item-evidence
+          if-no-files-found: warn
+          retention-days: 7
