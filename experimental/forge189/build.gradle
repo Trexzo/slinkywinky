@@ -197,3 +197,48 @@ if (project.hasProperty('r738NoHurtCamOsInputCi')) {
                     '--accessToken', '0')
     }
 }
+
+
+// R766-R780: CI-only *real* integrated Minecraft 1.8.9 Chest GUI test.
+// The native DLL is built from the same commit, a server-local CHEST
+// fixture is placed once, the client JNI observer must see >0 rows,
+// and the GUI is activated exclusively by X11 F4 + mouse events.
+// No physical input, commercial Slinky GUI, or pixel parity is asserted.
+if (project.hasProperty('r766ChestEspGuiX11Ci')) {
+    if (System.getenv('GITHUB_ACTIONS') != 'true' ||
+        System.getenv('SLINKYWINKY_R751_CHEST_GUI') != '1' ||
+        project.hasProperty('r733NoHurtCamGuiCi') ||
+        project.hasProperty('r738NoHurtCamOsInputCi') ||
+        project.hasProperty('r381NoHurtCamCi') ||
+        project.hasProperty('r386AntiDebuffCi') ||
+        project.hasProperty('r391NativeAntiDebuffCi'))
+        throw new GradleException(
+            'R766 requires an exclusive real Forge Chest CI profile')
+    def tempRoot = new File(System.getProperty('java.io.tmpdir'))
+        .canonicalFile
+    def trialRoot = new File(tempRoot,
+        'slinkywinky-r303-independent-forge-R766CI')
+    if (trialRoot.exists())
+        throw new GradleException('R766 refuses reused Minecraft gameDir')
+    def repositoryRoot=project.projectDir.parentFile.parentFile.canonicalFile
+    def nativeDir=new File(repositoryRoot,'build-r766')
+    if (!new File(nativeDir,'libslinkywinky_jni.so').isFile())
+        throw new GradleException('R766 matching real C++ JNI library absent')
+    minecraft.runDir=trialRoot.absolutePath
+    project.afterEvaluate {
+        def client=tasks.getByName('runClient')
+        client.jvmArgs(
+            '-Djava.library.path='+nativeDir.absolutePath,
+            '-Dslinkywinky.sprintObservation=true',
+            '-Dslinkywinky.r300EspReadOnlyProbe=true',
+            '-Dslinkywinky.r301NativeEspReadOnlyProbe=true',
+            '-Dslinkywinky.r303ChestRenderProbe=true',
+            '-Dslinkywinky.r303ChestLocalWorldTest=true',
+            '-Dslinkywinky.r751ChestEspGuiTrial=true',
+            '-Dslinkywinky.r766ChestEspGuiX11Ci=true',
+            '-Xmx1536m'
+        )
+        client.args('--username','R303Offline',
+                    '--accessToken','0')
+    }
+}

@@ -135,6 +135,12 @@ def audit(contents):
   indices=[section.find(x) for x in calls]
   if any(k<0 for k in indices) or indices!=sorted(indices):
    errors.append("real native R297 field/GL draw not source-ordered")
+ # R765.1: consent must remain at all three independent source
+ # boundaries (initial admission, R766 CI admission, and the actual
+ # GUI callback). A mutation deleting only the first must fail.
+ if contents.get("preview","").count(
+     '"1".equals(System.getenv("SLINKYWINKY_R751_CHEST_GUI"))')!=3:
+  errors.append("R751 all three independent native Chest GUI consent checks required")
  if contents.get("preview","").count(
      "void r751ChestGuiClick(ForgeR752ChestEspGuiScreen screen,")!=1:
   errors.append("Chest GUI action must have unique Forge source callback")

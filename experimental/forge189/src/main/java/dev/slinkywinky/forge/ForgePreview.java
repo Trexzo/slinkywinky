@@ -135,6 +135,9 @@ public final class ForgePreview {
     private KeyBinding r751ChestKey;
     private R751ChestEspGuiLease r751ChestGate;
     private boolean r751ChestMenuOpened;
+    // R766 CI-only: one real integrated-server chest fixture. Unlike a
+    // dummy JNI row this must actually reach the native R297 observer.
+    private boolean r766PositiveNativeRows;
     private Object r303World,r303Player;
     private int r303RenderFrames;
     private boolean r303Started,r303SawDraw;
@@ -214,6 +217,8 @@ public final class ForgePreview {
         Boolean.getBoolean("slinkywinky.r303ChestLocalWorldTest");
     private static final boolean R751_CHEST_GUI =
         Boolean.getBoolean("slinkywinky.r751ChestEspGuiTrial");
+    private static final boolean R766_CHEST_GUI_X11_CI =
+        Boolean.getBoolean("slinkywinky.r766ChestEspGuiX11Ci");
     private static final boolean R304_ENTITY_RENDER =
         Boolean.getBoolean("slinkywinky.r304EntityRenderProbe");
     private static final boolean R304_LOCAL_WORLD_TEST =
@@ -342,6 +347,17 @@ public final class ForgePreview {
                     "R717 and R379 No Hurt Cam source owners are exclusive");
             FMLCommonHandler.instance().bus().register(
                 new ForgeR717NoHurtCamGuiTrial(Minecraft.getMinecraft()));
+        }
+        // R766 is a DISTINCT CI-only integrated-world chest fixture.
+        // Never allow an automated source fixture into ordinary preview.
+        if(R766_CHEST_GUI_X11_CI) {
+            if(!R751_CHEST_GUI ||
+               !"true".equals(System.getenv("GITHUB_ACTIONS")) ||
+               !"1".equals(System.getenv("SLINKYWINKY_R751_CHEST_GUI")))
+                throw new IllegalStateException(
+                    "R766 exclusive real-game native Chest CI consent denied");
+            FMLCommonHandler.instance().bus().register(
+                new ForgeR766ChestGuiCiFixture(Minecraft.getMinecraft()));
         }
         // R386: bounded actual-world Anti Debuff field acceptance.
         // This is a simulated source event 18 in isolated ForgeGradle,
@@ -1801,6 +1817,15 @@ public final class ForgePreview {
             if(R303_CHEST_RENDER){
                 r303LastReceipt=nativeReceipt;
                 r303World=mc.theWorld;r303Player=mc.thePlayer;
+                if(R766_CHEST_GUI_X11_CI &&
+                   nativeReceipt.chestRows>0 && !r766PositiveNativeRows) {
+                    r766PositiveNativeRows=true;
+                    System.out.println("[SlinkyWinkyPreview] "+
+                        "R766_REAL_NATIVE_CHEST_SOURCE_ROWS_READY "+
+                        "chestRows="+nativeReceipt.chestRows+
+                        " source=real_R300_R301_CPP_JNI "+
+                        " fixtureWorldWrite=1 moduleWorldWrites=0");
+                }
             }
             ++r301EspSamples;
             if(R302_LOCAL_WORLD_TEST && r301EspSamples==32) {
@@ -2465,6 +2490,11 @@ public final class ForgePreview {
                 r303LastReceipt,rm.viewerPosX,rm.viewerPosY,rm.viewerPosZ);
             if(mc.theWorld!=r303World||mc.thePlayer!=r303Player)
                 throw new IllegalStateException("R303 switched game world during render");
+            if(R766_CHEST_GUI_X11_CI &&
+               (plan.draws==null || plan.draws.isEmpty() ||
+                !r766PositiveNativeRows))
+                throw new IllegalStateException(
+                    "R767 real Chest CI cannot count empty JNI/GL draw plans");
             ForgeChestEspDebugRenderer.draw(plan);
             if(R751_CHEST_GUI) {
                 if(!r751ChestGate.finish(mc.theWorld,mc.thePlayer,
@@ -2483,6 +2513,16 @@ public final class ForgePreview {
                         " source=real_JNI_R297_Forge_RenderWorldLast "+
                         " gameWrites=0 originalGui=UNVERIFIED");
                     stop(); // native world observer retired at frame cap
+                    if(R766_CHEST_GUI_X11_CI) {
+                        System.out.println("[SlinkyWinkyPreview] "+
+                            "R768_REAL_MINECRAFT_189_CHEST_GUI_JNI_GL_CI_PASS "+
+                            "frames=64 latestRows="+plan.draws.size()+
+                            " nativeController=R297 openGlSubmitted=1 "+
+                            " automatedX11Input=1 physicalClickVerified=0 "+
+                            " fixtureWorldWrite=1 chestModuleWorldWrites=0 "+
+                            " originalCommercialGui=UNVERIFIED");
+                        mc.shutdown();
+                    }
                     return;
                 }
             }
@@ -2535,6 +2575,12 @@ public final class ForgePreview {
                     " gameWrites=0");
         }catch(RuntimeException | LinkageError problem) {
             try {stop();}catch(RuntimeException ignored) { }
+            if(R766_CHEST_GUI_X11_CI) {
+                System.err.println("[SlinkyWinkyPreview] "+
+                    "R768_REAL_CHEST_GUI_JNI_GL_CI_ABORT "+
+                    "source=ForgeRenderWorldLast noSuccessReceipt=1");
+                mc.shutdown();
+            }
             status="Native ESP renderer refused stale or invalid frame";
             if(R305_SOURCE_PHASES) {
                 r305Failed=true;
