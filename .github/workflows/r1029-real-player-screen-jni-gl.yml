@@ -16,6 +16,9 @@ on:
       - 'tools/collect_r785_minecraft_forensics.py'
       - 'tests/test_r927_minecraft_asset_https.py'
       - 'tests/test_r1027_real_screen_source.py'
+      - 'java/dev/slinkywinky/R1032PlayerScreenCiAdmission.java'
+      - 'tests/java/dev/slinkywinky/R1032PlayerScreenCiAdmissionSmoke.java'
+      - 'tests/test_r1032_player_screen_ci_source.py'
       - '.github/workflows/r1029-real-player-screen-jni-gl.yml'
   pull_request:
     paths:
@@ -30,6 +33,9 @@ on:
       - 'tools/collect_r785_minecraft_forensics.py'
       - 'tests/test_r927_minecraft_asset_https.py'
       - 'tests/test_r1027_real_screen_source.py'
+      - 'java/dev/slinkywinky/R1032PlayerScreenCiAdmission.java'
+      - 'tests/java/dev/slinkywinky/R1032PlayerScreenCiAdmissionSmoke.java'
+      - 'tests/test_r1032_player_screen_ci_source.py'
       - '.github/workflows/r1029-real-player-screen-jni-gl.yml'
   workflow_dispatch:
 
@@ -56,7 +62,13 @@ jobs:
           set -euo pipefail
           bash -n tools/run_r1027_real_player_screen.sh
           python3 -m unittest discover -s tests -p test_r1027_real_screen_source.py -v
+          python3 -m unittest discover -s tests -p test_r1032_player_screen_ci_source.py -v
           python3 -m unittest discover -s tests -p test_r927_minecraft_asset_https.py -v
+          mkdir -p build-r1032-java/classes
+          javac -source 8 -target 8 -d build-r1032-java/classes \
+            java/dev/slinkywinky/R1032PlayerScreenCiAdmission.java \
+            tests/java/dev/slinkywinky/R1032PlayerScreenCiAdmissionSmoke.java
+          java -cp build-r1032-java/classes dev.slinkywinky.R1032PlayerScreenCiAdmissionSmoke
 
   integrated-game-world-first-party-player-event7-gl:
     needs: source-contract
@@ -80,7 +92,13 @@ jobs:
           set -euo pipefail
           bash -n tools/run_r1027_real_player_screen.sh
           python3 -m unittest discover -s tests -p test_r1027_real_screen_source.py -v
+          python3 -m unittest discover -s tests -p test_r1032_player_screen_ci_source.py -v
           python3 -m unittest discover -s tests -p test_r927_minecraft_asset_https.py -v
+          mkdir -p build-r1032-java/classes
+          javac -source 8 -target 8 -d build-r1032-java/classes \
+            java/dev/slinkywinky/R1032PlayerScreenCiAdmission.java \
+            tests/java/dev/slinkywinky/R1032PlayerScreenCiAdmissionSmoke.java
+          java -cp build-r1032-java/classes dev.slinkywinky.R1032PlayerScreenCiAdmissionSmoke
       - name: R1027 fetch official SHA1 verified Minecraft 1.8 assets only in ForgeGradle CI cache
         shell: bash
         env:

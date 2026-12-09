@@ -82,6 +82,8 @@ REQUIRED={
     "originalCommercialRenderer=UNVERIFIED",
     "abs(float(health.group(2))-(14/22))>.01",
     "abs(float(health.group(3))-(2/12))>.01",
+    "int(health.group(4))>10",
+    "R1032_REAL_PLAYER_HURT_DECAY_ACCEPTED",
  ),
  "assets":(
     'choices=("r861","r738","r1022","r1027")',
@@ -221,6 +223,12 @@ class RealPlayerEspSource(unittest.TestCase):
             "Math.abs(first.health-expected)>.01f",
             "Math.abs(first.health-expected)>.01f || first.hurtTime<1",1)
         self.assertTrue(audit(f))
+    def test_real_game_accepts_zero_hurt_tick_decay(self):
+        self.deny("driver","int(health.group(4))>10",
+                  "int(health.group(4))<1")
+    def test_real_game_reports_dynamic_hurt_observation(self):
+        self.deny("driver","R1032_REAL_PLAYER_HURT_DECAY_ACCEPTED",
+                  "R1032_FAKE_ANIMATION_PROVENANCE")
     def test_asset_consent_is_separate(self):
         self.deny("assets",'os.getenv("SLINKYWINKY_R1022_PLAYER_CI")!="1"',
                   'os.getenv("SLINKYWINKY_R861_ITEM_CI")!="1"')

@@ -18,6 +18,7 @@ import dev.slinkywinky.R751ChestEspGuiLease;
 import dev.slinkywinky.R790R300CiWorldAdmission;
 import dev.slinkywinky.R880R300ItemCiAdmission;
 import dev.slinkywinky.R1022PlayerCiAdmission;
+import dev.slinkywinky.R1032PlayerScreenCiAdmission;
 import dev.slinkywinky.SourceWorldReadOnlyHost;
 import dev.slinkywinky.SourceRuntimePreview;
 import dev.slinkywinky.SourcePacketReadOnlyQueue;
@@ -764,6 +765,39 @@ public final class ForgePreview {
                 if(!isolated.admitted)
                     throw new IllegalStateException(
                         "R790 exact R300 Chest CI source refused: "+isolated.reason);
+            } else if(R1027_REAL_SCREEN_CI) {
+                // R1032: fail closed on an exact canonical JVM TEMP child.
+                // The old R307 prefix matcher is deliberately NOT a
+                // substitute for a new CI-only Player ESP screen profile.
+                final R1032PlayerScreenCiAdmission.Result accepted=
+                    R1032PlayerScreenCiAdmission.check(
+                        mc.mcDataDir,
+                        new java.io.File(System.getProperty("java.io.tmpdir")),
+                        mc.getSession().getUsername(),
+                        "true".equals(System.getenv("GITHUB_ACTIONS")),
+                        "1".equals(System.getenv("SLINKYWINKY_R1027_PLAYER_SCREEN_CI")),
+                        R1027_REAL_SCREEN_CI,
+                        SPRINT_OBSERVATION,R300_ESP_READONLY,
+                        R301_NATIVE_ESP_READONLY,R303_CHEST_RENDER,
+                        R304_ENTITY_RENDER,R305_SOURCE_PHASES,
+                        R305_LOCAL_WORLD_TEST,R306_PLAYER_2D,
+                        R306_LOCAL_WORLD_TEST,R307_SOURCE_SCREEN,
+                        R307_LOCAL_WORLD_TEST,
+                        R1022_REAL_PLAYER_CI||R861_REAL_ITEM_CI||
+                        R766_CHEST_GUI_X11_CI||R751_CHEST_GUI||
+                        R303_CHEST_LOCAL_WORLD_TEST||R304_LOCAL_WORLD_TEST||
+                        R302_LOCAL_WORLD_TEST||R212_ACTION_TEST||
+                        R208_LOCAL_WORLD_TEST||R237_CLUTCH_READONLY||
+                        R278_ROSTER_READONLY||R283_NATIVE_ROSTER_READONLY||
+                        R289_ROSTER_LOCAL_WORLD_TEST);
+                System.out.println("[SlinkyWinkyPreview] "+
+                    "R1032_EXACT_R300_SCREEN_CI_ADMISSION "+
+                    "status="+(accepted.admitted?"PASS":"REFUSED")+
+                    " reason="+accepted.reason+
+                    " sourceEvent7=1 originalCommercialRenderer=UNVERIFIED");
+                if(!accepted.admitted)
+                    throw new IllegalStateException(
+                        "R1032 Player ESP screen admission refused: "+accepted.reason);
             } else if(!SPRINT_OBSERVATION||R212_ACTION_TEST||R208_LOCAL_WORLD_TEST||
                R237_CLUTCH_READONLY||R278_ROSTER_READONLY||
                R283_NATIVE_ROSTER_READONLY||R289_ROSTER_LOCAL_WORLD_TEST||

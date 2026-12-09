@@ -1,5 +1,45 @@
 # R1027–R1029: real native Player ESP event-7 2D screen acceptance
 
+## R1032 — exact live CI failures and integrated correction (December 9, 2026)
+
+Both new Player ESP workflows had independent real-Minecraft outcomes at
+R1031 commit `0870d2de7937345fcc51c58bdd7bb18c92241430`:
+
+- **3D R1024:** real Forge 1.8.9, one synthetic
+  `EntityOtherPlayerMP`, two real roster entries, one genuine
+  first-party R299 C++ JNI player row, normalized health/absorption
+  runtime receipt, and **64 actual OpenGL frames** all completed.
+  Its shell acceptance failed *after* all the in-game success markers:
+  the script still demanded `hurtTime >=1` while Java had correctly
+  allowed the real entity animation to reach zero. The R1032 script
+  now accepts the observable bounded `0..10` hurt animation interval
+  while retaining exact `14/22` health, `2/12` absorption, positive
+  native rows, 64 GL frames, original nonclaims, and abort rejection.
+  The new 3D runtime test must pass before counting overall acceptance.
+- **2D R1029:** the separate new real client reached
+  `R1027_REAL_PLAYER_SCREEN_CI_SOURCE_GATE_PASS`, but crashed on
+  `R300 TEMP-only read-only admission denied` before it could launch
+  the test world. Existing R307's generic path-prefix gate could not
+  independently authorize a new exact `R1027CI` world. The new
+  `R1032PlayerScreenCiAdmission` is an explicit **canonical exact
+  TEMP-child** gate, with independent CI consent, dummy identity,
+  11 required source features, profile collision refusals, and
+  checked world-directory existence. It is evaluated before legacy
+  generic R300 admission, and does not change ordinary profiles.
+
+A new Java 8 executable checks **16,383 denied combinations** of the
+14 relevant admission flags, correct exact-child acceptance, and
+rejections for overlapping profiles, normal usernames, wrong game
+directories and null paths. Separate source mutation tests detect
+removing canonical checks, original native phases, exclusive profile
+separation, actual acceptance markers or genuine GL-run requirements.
+
+No original commercial client source event, real multiplayer player,
+pixel parity or all-66-module reconstruction is being claimed.
+The next exact-head R1024/R1029 CI outcomes are mandatory.
+
+
+
 ## Integration target
 
 Existing R299 native first-party C++ `PlayerEspController` had

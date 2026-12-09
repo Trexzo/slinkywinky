@@ -81,7 +81,7 @@ render=re.search(
     r"R1024_REAL_MINECRAFT_189_PLAYER_ESP_JNI_GL_CI_PASS frames=64 latestPlayerRows=(\d+)",data)
 if (not source or not health or not render or
     int(source.group(1))!=1 or int(source.group(2))<2 or
-    int(health.group(1))!=1 or int(health.group(4))<1 or
+    int(health.group(1))!=1 or int(health.group(4))>10 or
     abs(float(health.group(2))-(14/22))>.01 or
     abs(float(health.group(3))-(2/12))>.01 or
     int(render.group(1))!=1):
@@ -91,6 +91,8 @@ if ("nativeController=R299 glError=0" not in data or
     "syntheticClientPlayer=1 originalEvent18=UNVERIFIED" not in data or
     "originalCommercialRenderer=UNVERIFIED" not in data):
     raise SystemExit("R1024_REAL_PLAYER_ESP_FAIL provenance mismatch")
+print("R1032_REAL_PLAYER_HURT_DECAY_ACCEPTED observedHurtTime="+
+      health.group(4)+" animationCanDecayToZero=1 nativeR299=1")
 print("R1024_REAL_MINECRAFT_189_PLAYER_NATIVE_JNI_GL_PASS "+
       "nativeR299=1 frames=64 nonemptyRows=1 health=14/22 "+
       "clientOnlyFixture=1 networkPlayerVerified=0 "+
