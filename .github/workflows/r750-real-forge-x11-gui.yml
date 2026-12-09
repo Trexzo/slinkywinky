@@ -11,6 +11,8 @@ on:
       - 'java/dev/slinkywinky/R717NoHurtCamGuiAdmission.java'
       - 'tests/java/dev/slinkywinky/R744NoHurtCamGuiReentryStressSmoke.java'
       - 'tools/run_r738_x11_input.sh'
+      - 'tools/run_r1055_gradle_network_retry.sh'
+      - 'tests/test_r1055_gradle_network_retry.py'
       - 'tools/prefetch_r925_minecraft189_assets.py'
       - 'tests/test_r927_minecraft_asset_https.py'
       - 'tools/audit_r980_x11_source.py'
@@ -35,6 +37,8 @@ on:
       - 'java/dev/slinkywinky/R717NoHurtCamGuiAdmission.java'
       - 'tests/java/dev/slinkywinky/R744NoHurtCamGuiReentryStressSmoke.java'
       - 'tools/run_r738_x11_input.sh'
+      - 'tools/run_r1055_gradle_network_retry.sh'
+      - 'tests/test_r1055_gradle_network_retry.py'
       - 'tools/prefetch_r925_minecraft189_assets.py'
       - 'tests/test_r927_minecraft_asset_https.py'
       - 'tools/audit_r980_x11_source.py'
@@ -110,6 +114,8 @@ jobs:
         run: |
           set -euo pipefail
           bash -n tools/run_r738_x11_input.sh
+          bash -n tools/run_r1055_gradle_network_retry.sh
+          python3 -m unittest discover -s tests -p test_r1055_gradle_network_retry.py -v
           bash -n tools/run_r766_chest_x11_input.sh
           python3 -m unittest discover -s tests -p test_r842_x11_driver_exec.py -v
       - name: Java 8 and actual Minecraft 1.8.9

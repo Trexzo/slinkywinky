@@ -161,6 +161,11 @@ public final class ForgePreview {
     private long r1050FirstWorldToken,r1050FirstPlayerToken,r1050FirstGeneration;
     private Object r1050FirstWorld;
     private EspNativeReadOnlyPreview r1050FirstNativeSession;
+    // R1054: exact event7 receipt from world one. While world two is
+    // actively in styled event7, native C++ must deny the old identity,
+    // not merely after first-world event26 at teardown.
+    private EspNativeReadOnlyPreview.Result r1054RetiredWorldOneReceipt;
+    private boolean r1054CrossWorldStyleDenied;
     private int r1027Positive2DFrames,r1027ScreenWatchdog;
     // R895 CI-only: raw LWJGL F4 versus vanilla KeyBinding receipt.
     private int r895ChestInputTicks;
@@ -994,6 +999,8 @@ public final class ForgePreview {
             r1050SecondWorldLaunched=r1050SecondWorldProven=false;
             r1050FirstWorldToken=r1050FirstPlayerToken=r1050FirstGeneration=0;
             r1050FirstWorld=null;r1050FirstNativeSession=null;
+            r1054RetiredWorldOneReceipt=null;
+            r1054CrossWorldStyleDenied=false;
         r305WorldFrames=r305ScreenFrames=r305Collections=0;
         r305WorldPhaseGeneration=r305WorldPhaseTick=-1;
         r306Camera=null;r306ScreenFrames=0;r306SawVisible=false;
@@ -1127,6 +1134,8 @@ public final class ForgePreview {
             r1050SecondWorldLaunched=r1050SecondWorldProven=false;
             r1050FirstWorldToken=r1050FirstPlayerToken=r1050FirstGeneration=0;
             r1050FirstWorld=null;r1050FirstNativeSession=null;
+            r1054RetiredWorldOneReceipt=null;
+            r1054CrossWorldStyleDenied=false;
             r305WorldFrames=r305ScreenFrames=r305Collections=0;
             r305WorldPhaseGeneration=r305WorldPhaseTick=-1;
             r306Camera=null;r306ScreenFrames=0;r306SawVisible=false;
@@ -1374,6 +1383,7 @@ public final class ForgePreview {
                                 "R1050 duplicate first-world owner capture");
                         r1050FirstWorld=r303World;
                         r1050FirstNativeSession=r301EspNative;
+                        r1054RetiredWorldOneReceipt=oldReceipt;
                         r1050FirstGeneration=oldReceipt.generation;
                         r1050FirstWorldToken=oldReceipt.worldToken;
                         r1050FirstPlayerToken=oldReceipt.playerToken;
@@ -1401,6 +1411,7 @@ public final class ForgePreview {
                         } else if(r1050CompletedWorlds==1) {
                             if(!r1050SecondWorldLaunched||
                                !r1050SecondWorldProven||
+                               !r1054CrossWorldStyleDenied||
                                r301EspNative!=r1050FirstNativeSession||
                                oldReceipt.generation<=r1050FirstGeneration||
                                oldReceipt.worldToken==r1050FirstWorldToken||
@@ -3287,6 +3298,31 @@ public final class ForgePreview {
                     if(R1034_STYLED_SCREEN_CI && r1034NativeStyleStaged) {
                         final EspNativeReadOnlyPreview.SourceStylePlan style=
                             r301EspNative.screenStylePlan(r303LastReceipt,source);
+                        if(R1050_TWO_WORLD_STYLED_CI &&
+                           r1050CompletedWorlds==1 &&
+                           !r1054CrossWorldStyleDenied) {
+                            if(!r1050SecondWorldProven||
+                               r1054RetiredWorldOneReceipt==null||
+                               r301EspNative!=r1050FirstNativeSession||
+                               style.generation<=r1050FirstGeneration||
+                               style.worldToken==r1050FirstWorldToken||
+                               style.playerToken==r1050FirstPlayerToken)
+                                throw new IllegalStateException(
+                                    "R1054 second-world source style not a new JNI owner epoch");
+                            // Actual first-party C++ JNI call while the second
+                            // WorldClient's own native R308 style is live and
+                            // source event7/geometry has already succeeded.
+                            // The old first-world identity MUST fail in C++.
+                            r301EspNative.assertForeignStyleRejected(
+                                r1054RetiredWorldOneReceipt,r303LastReceipt);
+                            r1054CrossWorldStyleDenied=true;
+                            System.out.println("[SlinkyWinkyPreview] "+
+                                "R1054_REAL_SECOND_WORLD_CPP_JNI_REJECTED_FIRST_WORLD_STYLE "+
+                                "nativeRead=1 staleWorldDenied=1 "+
+                                "currentWorldStyleReady=1 sameJNISession=1 "+
+                                "generationAdvanced=1 "+
+                                "originalCommercialLifecycle=UNVERIFIED");
+                        }
                         r1034ActualStyledRows=
                             ForgeR1034StyledPlayerScreenAdapter.drawVerified(
                                 r306Camera.camera,source,style,
@@ -3364,6 +3400,7 @@ public final class ForgePreview {
                                 if(R1050_TWO_WORLD_STYLED_CI &&
                                    r1050CompletedWorlds==1) {
                                     if(!r1050SecondWorldProven||
+                                       !r1054CrossWorldStyleDenied||
                                        r301EspNative!=r1050FirstNativeSession||
                                        source.generation<=r1050FirstGeneration||
                                        source.worldToken==r1050FirstWorldToken||

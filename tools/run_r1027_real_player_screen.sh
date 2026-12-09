@@ -6,7 +6,7 @@ set -euo pipefail
 export SLINKYWINKY_R1027_PLAYER_SCREEN_CI=1
 log="${RUNNER_TEMP:-/tmp}/r1027-real-minecraft-player-screen.log"
 echo "R1027_REAL_SCREEN_GAME_LOG=$log"
-timeout --signal=TERM 600s gradle --no-daemon -p experimental/forge189 \
+timeout --signal=TERM 600s bash tools/run_r1055_gradle_network_retry.sh -- gradle --no-daemon -p experimental/forge189 \
     -Pr1027RealPlayerScreenCi runClient --stacktrace > "$log" 2>&1 &
 game_pid=$!
 cleanup(){

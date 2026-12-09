@@ -12,6 +12,8 @@ on:
       - 'java/dev/slinkywinky/PlayerEspScreenProjection.java'
       - 'java/dev/slinkywinky/EspNativeReadOnlyPreview.java'
       - 'tools/run_r1027_real_player_screen.sh'
+      - 'tools/run_r1055_gradle_network_retry.sh'
+      - 'tests/test_r1055_gradle_network_retry.py'
       - 'tools/prefetch_r925_minecraft189_assets.py'
       - 'tools/collect_r785_minecraft_forensics.py'
       - 'tests/test_r927_minecraft_asset_https.py'
@@ -29,6 +31,8 @@ on:
       - 'java/dev/slinkywinky/PlayerEspScreenProjection.java'
       - 'java/dev/slinkywinky/EspNativeReadOnlyPreview.java'
       - 'tools/run_r1027_real_player_screen.sh'
+      - 'tools/run_r1055_gradle_network_retry.sh'
+      - 'tests/test_r1055_gradle_network_retry.py'
       - 'tools/prefetch_r925_minecraft189_assets.py'
       - 'tools/collect_r785_minecraft_forensics.py'
       - 'tests/test_r927_minecraft_asset_https.py'
@@ -61,6 +65,8 @@ jobs:
         run: |
           set -euo pipefail
           bash -n tools/run_r1027_real_player_screen.sh
+          bash -n tools/run_r1055_gradle_network_retry.sh
+          python3 -m unittest discover -s tests -p test_r1055_gradle_network_retry.py -v
           python3 -m unittest discover -s tests -p test_r1027_real_screen_source.py -v
           python3 -m unittest discover -s tests -p test_r1032_player_screen_ci_source.py -v
           python3 -m unittest discover -s tests -p test_r927_minecraft_asset_https.py -v
@@ -94,6 +100,8 @@ jobs:
         run: |
           set -euo pipefail
           bash -n tools/run_r1027_real_player_screen.sh
+          bash -n tools/run_r1055_gradle_network_retry.sh
+          python3 -m unittest discover -s tests -p test_r1055_gradle_network_retry.py -v
           python3 -m unittest discover -s tests -p test_r1027_real_screen_source.py -v
           python3 -m unittest discover -s tests -p test_r1032_player_screen_ci_source.py -v
           python3 -m unittest discover -s tests -p test_r927_minecraft_asset_https.py -v

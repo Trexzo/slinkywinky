@@ -65,7 +65,7 @@ REQUIRED={
   "client.args('--username', 'R717Offline'",
  ),
  "driver":(
-  'timeout --signal=TERM 600s gradle --no-daemon',
+  'timeout --signal=TERM 600s bash tools/run_r1055_gradle_network_retry.sh -- gradle --no-daemon',
   "-Pr738NoHurtCamOsInputCi runClient --stacktrace",
   'await_marker "R738_REAL_FORGE_OS_INPUT_READY"',
   "R801_REAL_MINECRAFT_X11_FOCUSED_BEFORE_READY",

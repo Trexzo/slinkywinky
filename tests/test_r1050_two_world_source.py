@@ -25,6 +25,7 @@ REQUIRED={
     "R1050_SECOND_WORLD_CI_SOURCE_GATE_PASS",
     '"SLINKYWINKY_R1050_TWO_WORLD_CI"',
     "r1050FirstNativeSession=r301EspNative;",
+    "r1054RetiredWorldOneReceipt=oldReceipt;",
     "r1050FirstWorld=r303World;",
     "r1050FirstGeneration=oldReceipt.generation;",
     "r1050CompletedWorlds=1;",
@@ -43,6 +44,11 @@ REQUIRED={
     "mc.theWorld==r1050FirstWorld",
     "r1050SecondWorldProven=true;",
     "R1050_REAL_SECOND_WORLD_R308_STYLED_JNI_GL_PASS",
+    "R1054_REAL_SECOND_WORLD_CPP_JNI_REJECTED_FIRST_WORLD_STYLE",
+    "r301EspNative.assertForeignStyleRejected(",
+    "!r1054CrossWorldStyleDenied",
+    "r1054RetiredWorldOneReceipt=null;",
+    "r1054CrossWorldStyleDenied=false;",
     "r1027Positive2DFrames=r1027ScreenWatchdog=0;",
     "r1034NativeStyleStaged=false;r1034RenderedStyledFrames=0;",
     "r305WorldPhaseGeneration=r305WorldPhaseTick=-1;",
@@ -83,11 +89,14 @@ REQUIRED={
     'await_marker "R1050_REAL_SECOND_INTEGRATED_WORLD_LAUNCH_REQUESTED"',
     'await_marker "R1050_REAL_CLIENT_PLAYER_FIXTURE_INSERTED world=2"',
     'await_marker "R1050_REAL_SECOND_WORLD_CPP_R299_R308_OWNER_READY"',
+    'await_marker "R1054_REAL_SECOND_WORLD_CPP_JNI_REJECTED_FIRST_WORLD_STYLE"',
     'await_marker "R1050_REAL_SECOND_WORLD_R308_STYLED_JNI_GL_PASS"',
     'await_marker "R1050_REAL_SECOND_WORLD_NATIVE_EVENT26_RETIRE_PASS"',
     'data.count("R1035_REAL_MINECRAFT_189_PLAYER_R308_STYLED_JNI_GL_CI_PASS frames=64")!=2',
     'data.count("R1043_REAL_MINECRAFT_189_NATIVE_PLAYER_STYLE_EVENT26_RETIRE_PASS nativeRows=0")!=2',
     "R1050_REAL_MINECRAFT_189_TWO_WORLD_R308_JNI_GL_EVENT26_PASS",
+    'data.count("R1054_REAL_SECOND_WORLD_CPP_JNI_REJECTED_FIRST_WORLD_STYLE")!=1',
+    "activeSecondWorldRejectsFirstWorldStyle=1",
     "originalCommercialRuntime=UNVERIFIED",
  ),
  "workflow":(
@@ -160,6 +169,18 @@ def audit(source):
         errors.append("R1050 same live first-party JNI owner not checked on second world admission")
     if preview.count("r1050FirstNativeSession=r301EspNative;")!=1:
         errors.append("R1050 must pin same JNI session before first retirement")
+    # A positive second-world native style is insufficient: C++ must
+    # actually reject the *first* WorldClient's old receipt while
+    # native R308 has a currently valid second-world event7 style row.
+    second_style_scope=preview.split(
+        "final EspNativeReadOnlyPreview.SourceStylePlan style=",1)[-1].split(
+        "ForgeR1034StyledPlayerScreenAdapter.drawVerified(",1)[0]
+    if ("r301EspNative.assertForeignStyleRejected(" not in second_style_scope or
+        "r1054RetiredWorldOneReceipt,r303LastReceipt" not in second_style_scope or
+        "r1054CrossWorldStyleDenied=true;" not in second_style_scope):
+        errors.append("R1054 active current-world JNI R308 must reject former world receipt")
+    if preview.count("R1054_REAL_SECOND_WORLD_CPP_JNI_REJECTED_FIRST_WORLD_STYLE")!=1:
+        errors.append("R1054 genuine second-world negative native result must occur once")
     if fixture.count("r1050UnloadedWorlds>2")!=1 or (
             fixture.count("fixture=null;inserted=false;ticks=0;")!=1):
         errors.append("CI fixture cannot migrate old EntityOtherPlayerMP")
@@ -172,6 +193,7 @@ def audit(source):
         'await_marker "R1050_REAL_SECOND_INTEGRATED_WORLD_LAUNCH_REQUESTED"',
         'await_marker "R1050_REAL_CLIENT_PLAYER_FIXTURE_INSERTED world=2"',
         'await_marker "R1050_REAL_SECOND_WORLD_CPP_R299_R308_OWNER_READY"',
+        'await_marker "R1054_REAL_SECOND_WORLD_CPP_JNI_REJECTED_FIRST_WORLD_STYLE"',
         'await_marker "R1050_REAL_SECOND_WORLD_R308_STYLED_JNI_GL_PASS"',
         'await_marker "R1050_REAL_SECOND_WORLD_NATIVE_EVENT26_RETIRE_PASS"',
     ]
@@ -222,6 +244,19 @@ class RealSecondWorldSource(unittest.TestCase):
     def test_native_handle_cannot_change(self):
         self.deny("preview","r301EspNative!=r1050FirstNativeSession",
                   "false",scope="r1050CompletedWorlds==1 && nativeReceipt.rawPlayers==2")
+    def test_active_second_world_rejects_first_source_in_real_cpp(self):
+        self.deny("preview","r301EspNative.assertForeignStyleRejected(",
+                  "fakeJavaPointerOnlyTest(")
+    def test_old_world_receipt_saved_before_native_teardown(self):
+        self.deny("preview","r1054RetiredWorldOneReceipt=oldReceipt;",
+                  "r1054RetiredWorldOneReceipt=null;")
+    def test_live_cxx_negative_receipt_not_only_reported(self):
+        self.deny("preview","r1054CrossWorldStyleDenied=true;",
+                  "r1054CrossWorldStyleDenied=false;")
+    def test_live_cxx_negative_receipt_must_be_awaited(self):
+        self.deny("driver",
+                  'await_marker "R1054_REAL_SECOND_WORLD_CPP_JNI_REJECTED_FIRST_WORLD_STYLE"',
+                  'await_marker "FAKE_R1054_READ"')
     def test_second_world_must_emit_real_64_gl(self):
         self.deny("preview","R1050_REAL_SECOND_WORLD_R308_STYLED_JNI_GL_PASS",
                   "R1050_SECOND_WORLD_FAKE_GL")

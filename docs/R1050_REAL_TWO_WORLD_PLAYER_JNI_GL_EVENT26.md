@@ -86,6 +86,63 @@ event7 between frame 64 and actual event26 is preserved for both
 worlds. Existing R1035 and R1043 workflows remain separately executable,
 without the new profile.
 
+## Accepted R1050 two-world runtime evidence
+
+**R1053 exact commit `397923d402767ab23848a6a36be78d875ac75c39`:**
+R1050 GitHub Actions workflow run `48423097456` succeeded in both
+the source-contract and **actual integrated Minecraft 1.8.9** game job
+`148732304012`. The real game log verified:
+
+- Two distinct real integrated-server `WorldClient` instances, each
+  with its own source-world entity fixture, and one shared C++ JNI
+  session across both worlds.
+- **64 first-party JNI styled OpenGL frames in each world**, one native
+  R299 player row, correctly source-aligned projection, `glError=0`.
+- Two actual `loadWorld(null)` transitions and two native source
+  event26 zero-row and Java/C++ stale-style rejection cycles.
+- Different world/player source tokens and a strictly increased native
+  generation across world replacement.
+
+Exact accepted terminal marker:
+`R1050_REAL_MINECRAFT_189_TWO_WORLD_R308_JNI_GL_EVENT26_PASS
+realWorlds=2 firstPartyCppJNI=1 independentWorldFixtures=2
+styledGlFramesEach=64 realNativeEvent26Each=1
+sameJNISession=1 generationsDistinct=1 staleStylesDenied=1
+originalCommercialRuntime=UNVERIFIED`.
+
+The overall R1053 suite was **37/40 PASS**; three unrelated workflows
+failed, including two Forge Maven HTTP 524 dependency resolution errors
+and one F6/X11 GUI run without its required startup marker. Those
+failures do not invalidate the independently successful R1050 job, but
+do prevent claiming an all-green exact R1053 commit.
+
+## R1054 — active second-world C++ JNI isolation (pending CI)
+
+The accepted two-world trial proves rejection after native event26.
+R1054 adds a different negative witness **during the second world's
+actual R308 event7 style phase**, after a positive current-world
+`screenStylePlan` and before the genuine world-two styled GL draw.
+
+The live Forge callback preserves the exact first-world event7
+`Result` before first-world event26. In world two it proves a
+different world/player token, greater generation and SAME still-open
+native session. It then invokes `assertForeignStyleRejected(old,new)`,
+which deliberately calls first-party native
+`nativeScreenStyleRows` with the old-world identity while the
+new-world style data is live. C++ must independently reject the old
+identity. A Java-only receipt mismatch cannot satisfy this witness.
+
+The source shell requires ordered
+`R1054_REAL_SECOND_WORLD_CPP_JNI_REJECTED_FIRST_WORLD_STYLE`
+before the second 64-frame GL acceptance and its second event26.
+Four additional adversarial source tests guard the real native call,
+retention of the old source receipt, result flag and required
+game marker. The second-world final retirement now also requires
+the live C++ old-world denial witness.
+
+**R1054 remains pending exact-head runtime verification**, and is not
+a claim of original commercial SlinkyWinky rendering or source parity.
+
 ## Acceptance and non-claims
 
 The independent workflow
@@ -94,8 +151,9 @@ uses JDK8, exact C++ JNI rebuild, official SHA1 Minecraft assets,
 Ubuntu 24.04 with Mesa/OpenAL and real Xvfb, and an isolated TEMP
 Minecraft gameDir. It runs its own adversarial source suite,
 the previous R1034/R1043 checks, CMake native CTest and real-game
-integration with bounded log evidence. No prior successful log
-can substitute for **exact-head** live CI acceptance.
+integration with bounded log evidence. Every new change requires
+**new exact-head** verification; the accepted R1053 record cannot
+prove R1054 active cross-world JNI negative reads have passed.
 
 R1050 does NOT claim original commercial SlinkyWinky settings,
 real multiplayer relationships or player roster, original

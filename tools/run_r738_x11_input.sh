@@ -5,7 +5,7 @@ set -euo pipefail
 export SLINKYWINKY_R717_NO_HURT_GUI=1
 log="${RUNNER_TEMP:-/tmp}/r738-real-minecraft-x11.log"
 echo "R738_OS_TEST_LOG=$log"
-timeout --signal=TERM 600s gradle --no-daemon -p experimental/forge189 \
+timeout --signal=TERM 600s bash tools/run_r1055_gradle_network_retry.sh -- gradle --no-daemon -p experimental/forge189 \
     -Pr738NoHurtCamOsInputCi runClient --stacktrace > "$log" 2>&1 &
 client_pid=$!
 cleanup(){

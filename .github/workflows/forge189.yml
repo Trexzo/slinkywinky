@@ -57,6 +57,8 @@ on:
       - 'experimental/forge189/src/test/java/dev/slinkywinky/forge/ForgeOutboundPacketHoldOwner.java'
       - 'experimental/forge189/src/test/java/dev/slinkywinky/forge/ForgeOutboundPacketHoldOwnerTest.java'
       - 'experimental/forge189/build.gradle'
+      - 'tools/run_r1055_gradle_network_retry.sh'
+      - 'tests/test_r1055_gradle_network_retry.py'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeSourceWorldPort.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeEspWorldSnapshotPort.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeClutchWorldPort.java'
@@ -125,6 +127,8 @@ on:
       - 'experimental/forge189/src/test/java/dev/slinkywinky/forge/ForgeOutboundPacketHoldOwner.java'
       - 'experimental/forge189/src/test/java/dev/slinkywinky/forge/ForgeOutboundPacketHoldOwnerTest.java'
       - 'experimental/forge189/build.gradle'
+      - 'tools/run_r1055_gradle_network_retry.sh'
+      - 'tests/test_r1055_gradle_network_retry.py'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeSourceWorldPort.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeEspWorldSnapshotPort.java'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeClutchWorldPort.java'
@@ -156,8 +160,14 @@ jobs:
         with:
           gradle-version: '2.14.1'
           cache-disabled: true
+      - name: R1055 verify Maven-only bounded retry and no gameplay replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n tools/run_r1055_gradle_network_retry.sh
+          python3 -m unittest discover -s tests -p test_r1055_gradle_network_retry.py -v
       - name: Build experimental Forge 1.8.9 JAR
-        run: gradle --no-daemon -p experimental/forge189 build --stacktrace
+        run: bash tools/run_r1055_gradle_network_retry.sh -- gradle --no-daemon -p experimental/forge189 build --stacktrace
       - name: Verify seven real Netty EmbeddedChannel pass-through tests
         shell: bash
         run: |

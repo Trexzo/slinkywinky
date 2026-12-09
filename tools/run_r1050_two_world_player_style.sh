@@ -70,6 +70,7 @@ await_marker "R1050_REAL_MINECRAFT_SECOND_WORLD_REJOIN_ADMITTED" 60
 await_marker "R1050_REAL_SECOND_INTEGRATED_WORLD_LAUNCH_REQUESTED" 120
 await_marker "R1050_REAL_CLIENT_PLAYER_FIXTURE_INSERTED world=2" 180
 await_marker "R1050_REAL_SECOND_WORLD_CPP_R299_R308_OWNER_READY" 180
+await_marker "R1054_REAL_SECOND_WORLD_CPP_JNI_REJECTED_FIRST_WORLD_STYLE" 180
 await_marker "R1050_REAL_SECOND_WORLD_R308_STYLED_JNI_GL_PASS" 180
 await_marker "R1050_REAL_SECOND_WORLD_NATIVE_EVENT26_RETIRE_PASS" 120
 wait "$game_pid"
@@ -102,6 +103,7 @@ markers=[
  "R1050_REAL_SECOND_INTEGRATED_WORLD_LAUNCH_REQUESTED",
  "R1050_REAL_CLIENT_PLAYER_FIXTURE_INSERTED world=2",
  "R1050_REAL_SECOND_WORLD_CPP_R299_R308_OWNER_READY",
+ "R1054_REAL_SECOND_WORLD_CPP_JNI_REJECTED_FIRST_WORLD_STYLE",
  "R1050_REAL_SECOND_WORLD_R308_STYLED_JNI_GL_PASS",
  "R1050_REAL_SECOND_WORLD_NATIVE_EVENT26_RETIRE_PASS",
 ]
@@ -171,15 +173,19 @@ fixture=re.search(
     r"R1050_REAL_CLIENT_PLAYER_FIXTURE_INSERTED world=2 clientWorldFixtureWritesThisWorld=1 originalNetworkPlayer=UNVERIFIED",data)
 ready=re.search(
     r"R1050_REAL_SECOND_WORLD_CPP_R299_R308_OWNER_READY world=2 sourceEvent18=1 newWorldToken=1 newPlayerToken=1 generationAdvanced=1 sameJNISession=1 nativePlayerRows=1 originalMultiplayerPlayer=UNVERIFIED",data)
+active_denial=re.search(
+    r"R1054_REAL_SECOND_WORLD_CPP_JNI_REJECTED_FIRST_WORLD_STYLE nativeRead=1 staleWorldDenied=1 currentWorldStyleReady=1 sameJNISession=1 generationAdvanced=1 originalCommercialLifecycle=UNVERIFIED",data)
 second=re.search(
     r"R1050_REAL_SECOND_WORLD_R308_STYLED_JNI_GL_PASS world=2 frames=64 nativeStyledRows=1 sourceEvent7=1 glError=0 newWorldEpoch=1 sameJNISession=1 originalCommercialPixels=UNVERIFIED",data)
 closed=re.search(
     r"R1050_REAL_SECOND_WORLD_NATIVE_EVENT26_RETIRE_PASS world=2 afterStyledFrames=64 nativeRows=0 oldWorldStylesDenied=1 sameJNISession=1 originalStandaloneLifecycle=UNVERIFIED",data)
-if (not first or not fixture or not ready or not second or not closed or
+if (not first or not fixture or not ready or not active_denial or
+    not second or not closed or
     data.count("R1027_REAL_CLIENT_PLAYER_FIXTURE_INSERTED source=EntityOtherPlayerMP")!=2 or
     data.count("R1035_REAL_MINECRAFT_189_PLAYER_R308_STYLED_JNI_GL_CI_PASS frames=64")!=2 or
     data.count("R1043_REAL_MINECRAFT_189_NATIVE_PLAYER_STYLE_EVENT26_RETIRE_PASS nativeRows=0")!=2 or
     data.count("R305_SOURCE_EVENT26_UNLOAD_PASS rows=0 gameWrites=0")!=2 or
+    data.count("R1054_REAL_SECOND_WORLD_CPP_JNI_REJECTED_FIRST_WORLD_STYLE")!=1 or
     data.count("R1050_REAL_SECOND_INTEGRATED_WORLD_LAUNCH_REQUESTED")!=1 or
     data.count("R1050_REAL_CLIENT_PLAYER_FIXTURE_INSERTED world=2")!=1 or
     "originalClientLifecycle=VERIFIED" in data or
@@ -189,6 +195,7 @@ print("R1050_REAL_MINECRAFT_189_TWO_WORLD_R308_JNI_GL_EVENT26_PASS "+
       "realWorlds=2 firstPartyCppJNI=1 independentWorldFixtures=2 "+
       "styledGlFramesEach=64 realNativeEvent26Each=1 "+
       "sameJNISession=1 generationsDistinct=1 staleStylesDenied=1 "+
+      "activeSecondWorldRejectsFirstWorldStyle=1 "+
       "originalCommercialRuntime=UNVERIFIED")
 print("R1043_REAL_MINECRAFT_189_NATIVE_STYLE_WORLD_UNLOAD_PASS "+
       "firstPartyR308=1 realGLFrames=64 event26=1 "+
