@@ -33,7 +33,7 @@ REQUIRED={
   "gate.arm(menu,mc.currentScreen,world,player,input,generation,",
   "public void onRenderTick(TickEvent.RenderTickEvent event)",
   "event.phase==TickEvent.Phase.START",
-  "event.phase!=TickEvent.Phase.END",
+  "if(event.phase!=TickEvent.Phase.END || !frameOpen)return;",
   "new ForgeNoHurtCamFieldPort(mc)",
   "live.restorationOnly()",
   "lease.start(live,old,epoch,true,true)",
@@ -51,7 +51,7 @@ REQUIRED={
  ),
  "preview":(
   'Boolean.getBoolean("slinkywinky.r717NoHurtCamGuiTrial")',
-  'Boolean.getBoolean("slinkywinky.r379NoHurtCamForgeTrial")',
+  'if(Boolean.getBoolean("slinkywinky.r379NoHurtCamForgeTrial"))\n                throw new IllegalStateException(',
   "new ForgeR717NoHurtCamGuiTrial(Minecraft.getMinecraft())",
  ),
  "gate":(

@@ -101,15 +101,21 @@ def audit(files):
   body=main.group(1)
   for call in calls:
    if call not in body:errors.append(key+" main missing execution "+call)
- if "new SprintObservationProbe()" not in files.get("r711","") or (
-      "R701NativeEffectsReenableJniSmoke.observe(" not in files.get("r711","")):
-  errors.append("R711 missing actual first-party C++ JNI decision")
+ # A native decision is required for BOTH the first and second observed
+ # world generations. Merely leaving the second call in place must not
+ # satisfy a mutation that removes the first one.
+ r711=files.get("r711","")
+ if ("new SprintObservationProbe()" not in r711 or
+     r711.count("R701NativeEffectsReenableJniSmoke.observe(")!=2):
+  errors.append("R711 requires exactly two first-party C++ JNI decisions")
  if "hurt.release(oldHurtPort,19,true)" not in files.get("r713",""):
   errors.append("R713 missing old-player No Hurt Cam restoration")
  if "oldOwner.lineageRefusals()==1" not in files.get("r711",""):
   errors.append("R711 cross-world JNI refusal not asserted")
- if "gate.refused()==511" not in files.get("r714",""):
-  errors.append("R714 unauthorized admission matrix missing assertion")
+ # Assert both BEFORE and AFTER the positive mask; the first assertion
+ # cannot be removed while the second one masks an audit failure.
+ if files.get("r714","").count("gate.refused()==511")!=2:
+  errors.append("R714 unauthorized matrix needs both count assertions")
  cmake=files.get("cmake","")
  for name in NAMES:
   if cmake.count("add_test(NAME "+name)!=1:

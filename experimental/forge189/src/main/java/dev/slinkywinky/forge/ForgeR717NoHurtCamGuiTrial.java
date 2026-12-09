@@ -6,6 +6,9 @@ import dev.slinkywinky.R717NoHurtCamGuiAdmission;
 import java.io.File;
 import java.io.IOException;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraft.world.WorldSettings;
+import net.minecraft.world.WorldType;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
@@ -29,6 +32,10 @@ import org.lwjgl.input.Keyboard;
 public final class ForgeR717NoHurtCamGuiTrial {
     public static final String PROPERTY="slinkywinky.r717NoHurtCamGuiTrial";
     private static final String ENV="SLINKYWINKY_R717_NO_HURT_GUI";
+    // R733: CI-only integrated-world acceptance. Never enabled by normal
+    // Forge launch or a regular manual F6 trial.
+    private static final boolean R733_CI=
+        Boolean.getBoolean("slinkywinky.r733NoHurtCamCi");
     private final Minecraft mc;
     private final Thread owner=Thread.currentThread();
     private final KeyBinding key=new KeyBinding(
@@ -41,7 +48,8 @@ public final class ForgeR717NoHurtCamGuiTrial {
     private Object lastWorld,lastPlayer,lastInput;
     private long epoch;
     private boolean frameOpen,finished,registeredFirst,restoreVerified;
-    private int originalMax,restored,verifiedEnds;
+    private int originalMax,restored,verifiedEnds,ciMenuTicks;
+    private boolean ciWorldRequested,ciGuiSubmitted;
     private ForgeNoHurtCamFieldPort framePort;
     private NoHurtCamFieldActions.Port cleanupPort;
 
@@ -49,7 +57,8 @@ public final class ForgeR717NoHurtCamGuiTrial {
         if(!Boolean.getBoolean(PROPERTY) || client==null ||
            client.mcDataDir==null || client.getSession()==null ||
            !"R717Offline".equals(client.getSession().getUsername()) ||
-           !"1".equals(System.getenv(ENV)))
+           !"1".equals(System.getenv(ENV)) ||
+           (R733_CI && !"true".equals(System.getenv("GITHUB_ACTIONS"))))
             throw new IllegalStateException("R717 distinct TEMP/gui consent absent");
         try{
             final File home=client.mcDataDir.getCanonicalFile();
@@ -94,6 +103,21 @@ public final class ForgeR717NoHurtCamGuiTrial {
     public void onClientTick(TickEvent.ClientTickEvent event){
         if(finished || event.phase!=TickEvent.Phase.END)return;
         ownerOnly();
+        // R733 only: CI creates a genuine integrated Minecraft 1.8.9
+        // world using the same game path as the established R381 test.
+        // No world automation is compiled into the user-facing manual
+        // F6 path because this property is false by default.
+        if(R733_CI && !ciWorldRequested && mc.theWorld==null &&
+           mc.currentScreen instanceof GuiMainMenu &&
+           ++ciMenuTicks>=30) {
+            ciWorldRequested=true;
+            System.out.println("R733_REAL_FORGE_GUI_CI_LOCAL_WORLD_REQUESTED");
+            mc.launchIntegratedServer("R733-local-only",
+                "R733 No Hurt Cam GUI eight-frame local source trial",
+                new WorldSettings(733L,WorldSettings.GameType.CREATIVE,
+                    false,false,WorldType.FLAT));
+            return;
+        }
         if(gate.armed() && (!worldReady() ||
            mc.theWorld!=lastWorld || mc.thePlayer!=lastPlayer ||
            mc.thePlayer.movementInput!=lastInput ||
@@ -105,6 +129,21 @@ public final class ForgeR717NoHurtCamGuiTrial {
         if(!gate.armed()) {
             updateSource();
             if(!worldReady() || mc.currentScreen!=null)return;
+            if(R733_CI && ciWorldRequested && !ciGuiSubmitted) {
+                ciGuiSubmitted=true;
+                final ForgeR717NoHurtCamGuiScreen screen=
+                    new ForgeR717NoHurtCamGuiScreen(
+                        this,mc,lastWorld,lastPlayer,lastInput,epoch);
+                mc.displayGuiScreen(screen);
+                // This is a SIMULATED button activation on the actual
+                // Minecraft GUI, not an operator's physical mouse click.
+                // CI must never claim manual UI parity from this receipt.
+                screen.r733CiSimulatedClick();
+                System.out.println(
+                    "R733_REAL_FORGE_GUI_CI_SIMULATED_CLICK_SUBMITTED "+
+                    "manualClickVerified=0 realGuiScreen=1");
+                return;
+            }
             if(key.isPressed()) {
                 mc.displayGuiScreen(new ForgeR717NoHurtCamGuiScreen(
                     this,mc,lastWorld,lastPlayer,lastInput,epoch));
@@ -206,6 +245,15 @@ public final class ForgeR717NoHurtCamGuiTrial {
                     "frames=8 nativeRegistered=0 source=FML_RenderTick "+
                     "restoredValue="+restored+
                     " originalRenderer=UNVERIFIED");
+                if(R733_CI) {
+                    System.out.println(
+                        "R733_REAL_FORGE_GUI_EIGHT_RENDER_FRAMES_CI_PASS "+
+                        "frames="+verifiedEnds+" originalMax="+originalMax+
+                        " restoredMax="+restored+
+                        " simulatedGuiClick=1 physicalClickVerified=0 "+
+                        "originalRenderer=UNVERIFIED");
+                    mc.shutdown();
+                }
             }
         }catch(RuntimeException | LinkageError failure){
             fail(failure);
@@ -227,6 +275,11 @@ public final class ForgeR717NoHurtCamGuiTrial {
             "oldFieldRestoreConfirmed="+(clean?1:0)+
             " frameStarts="+gate.starts()+" frameEnds="+gate.ends()+
             " cause="+error.getClass().getSimpleName());
+        if(R733_CI) {
+            System.err.println(
+                "R733_REAL_FORGE_GUI_CI_ABORT noAcceptanceReceipt=1");
+            mc.shutdown();
+        }
         if(!clean)
             throw new IllegalStateException(
                 "R723 old No Hurt Cam field restoration uncertain",error);

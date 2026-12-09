@@ -1,0 +1,121 @@
+name: R733 real Minecraft 1.8.9 GUI/render eight-frame CI acceptance
+
+on:
+  push:
+    branches:
+      - reconstruction/r423-candidate-dispatch-static
+    paths:
+      - 'experimental/forge189/build.gradle'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR717NoHurtCamGuiTrial.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR717NoHurtCamGuiScreen.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
+      - 'java/dev/slinkywinky/R717NoHurtCamGuiAdmission.java'
+      - 'java/dev/slinkywinky/NoHurtCamRenderLease.java'
+      - 'tools/audit_r737_real_forge_gui_ci.py'
+      - 'tests/test_r737_real_forge_gui_ci.py'
+      - '.github/workflows/r733-real-forge-no-hurt-cam-gui.yml'
+  pull_request:
+    paths:
+      - 'experimental/forge189/build.gradle'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR717NoHurtCamGuiTrial.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR717NoHurtCamGuiScreen.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
+      - 'java/dev/slinkywinky/R717NoHurtCamGuiAdmission.java'
+      - 'java/dev/slinkywinky/NoHurtCamRenderLease.java'
+      - 'tools/audit_r737_real_forge_gui_ci.py'
+      - 'tests/test_r737_real_forge_gui_ci.py'
+      - '.github/workflows/r733-real-forge-no-hurt-cam-gui.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  source-and-ci-admission:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 tools/audit_r737_real_forge_gui_ci.py
+          python3 -m unittest discover -s tests -p test_r737_real_forge_gui_ci.py -v
+
+  isolated-integrated-minecraft189:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - name: Checkout exact tested head
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Java 8 / real Minecraft 1.8.9
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+
+      - name: Legacy ForgeGradle 2.1 / Gradle 2.14.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '2.14.1'
+          cache-disabled: true
+
+      - name: Prepare real software-rendered X11 environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb x11-xserver-utils libgl1-mesa-dri libgl1 libxrandr2 libxcursor1 libxi6 libxtst6 libopenal1
+          test -x /usr/bin/xvfb-run
+          command -v xrandr
+          xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' \
+            bash -c 'xrandr --query; xrandr --query | grep -q " connected "'
+
+      - name: Run actual Forge GUI, integrated world and eight render field pairs
+        shell: bash
+        env:
+          SLINKYWINKY_R717_NO_HURT_GUI: "1"
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          MESA_GL_VERSION_OVERRIDE: "2.1"
+          JAVA_TOOL_OPTIONS: "-Djava.awt.headless=false"
+        run: |
+          set -euo pipefail
+          log="${RUNNER_TEMP}/r733-real-forge-gui.log"
+          timeout --signal=TERM 600s xvfb-run -a \
+            -s '-screen 0 1280x720x24 +extension GLX +render -noreset' \
+            gradle --no-daemon -p experimental/forge189 \
+            -Pr733NoHurtCamGuiCi runClient --stacktrace \
+            2>&1 | tee "$log"
+          export R733_LOG="$log"
+          python3 - <<'PY'
+          import os, pathlib, sys
+          log=pathlib.Path(os.environ["R733_LOG"]).read_text(
+              encoding="utf-8",errors="replace")
+          receipts=[
+              "R717_NO_HURT_CAM_REAL_FORGE_GUI_TEMP_GATE_PASS",
+              "R733_REAL_FORGE_GUI_CI_LOCAL_WORLD_REQUESTED",
+              "R718_REAL_FORGE_NO_HURT_CAM_GUI_CLICK_ACK",
+              "R733_REAL_FORGE_GUI_CI_SIMULATED_CLICK_SUBMITTED",
+              "R724_REAL_FORGE_GUI_NO_HURT_CAM_EIGHT_FRAME_PASS",
+              "R733_REAL_FORGE_GUI_EIGHT_RENDER_FRAMES_CI_PASS",
+          ]
+          offset=0
+          for marker in receipts:
+              at=log.find(marker,offset)
+              if at<0:
+                  raise SystemExit("R733_REAL_FORGE_GAME_ACCEPTANCE_FAIL missing "+marker)
+              offset=at+len(marker)
+          if "R723_REAL_FORGE_GUI_NO_HURT_CAM_FAIL" in log or \
+             "R733_REAL_FORGE_GUI_CI_ABORT" in log:
+              raise SystemExit("R733_REAL_FORGE_GAME_ACCEPTANCE_FAIL abort")
+          if "frames=8 nativeRegistered=0" not in log or \
+             "simulatedGuiClick=1 physicalClickVerified=0" not in log:
+              raise SystemExit("R733_REAL_FORGE_GAME_ACCEPTANCE_FAIL receipt")
+          print("R733_REAL_MINECRAFT_189_GUI_RENDER_EIGHT_FRAME_CI_PASS "+
+                "actualIntegratedWorld=1 syntheticClick=1 "+
+                "physicalClickVerified=0 originalRenderer=UNVERIFIED")
+          PY

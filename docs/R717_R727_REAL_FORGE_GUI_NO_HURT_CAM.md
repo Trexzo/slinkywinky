@@ -62,9 +62,12 @@ tests cannot emit this game-runtime receipt.
   callbacks, `RenderTickEvent.START/END`, the reversible old-player
   field Port, independent TEMP+environment opt in, and refusal to
   promote commercial-renderer parity.
-- No live game-session acceptance receipt has been obtained by this
-  GitHub-only change. It remains a manual local trial, and independent
-  verification against a real Forge client is still required.
+- R733 adds a separate GitHub Actions-only integrated Minecraft 1.8.9
+  runClient acceptance trial. It invokes the actual GuiScreen callback
+  with a CI-simulated click, **not** a physical human click, and cannot
+  certify the commercial Slinky renderer. A dedicated real-client
+  workflow must pass before Forge runtime restoration is accepted.
+  The original manual F6 path also remains independently unverified.
 
 ### Current reconstruction gaps
 

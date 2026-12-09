@@ -29,8 +29,9 @@ class RealForgeNoHurtCamGuiSource(unittest.TestCase):
   self.deny("trial","event.phase==TickEvent.Phase.START",
             "event.phase==TickEvent.Phase.END")
  def test_genuine_forge_render_end(self):
-  self.deny("trial","event.phase!=TickEvent.Phase.END",
-            "event.phase!=TickEvent.Phase.START")
+  self.deny("trial",
+            "if(event.phase!=TickEvent.Phase.END || !frameOpen)return;",
+            "if(event.phase!=TickEvent.Phase.START || !frameOpen)return;")
  def test_real_field_port_mandatory(self):
   self.deny("trial","new ForgeNoHurtCamFieldPort(mc)",
             "new DummyFieldPort(mc)")
@@ -45,8 +46,8 @@ class RealForgeNoHurtCamGuiSource(unittest.TestCase):
             '"0".equals(System.getenv(ENV))')
  def test_six_frame_owner_cannot_coexist(self):
   self.deny("preview",
-            'Boolean.getBoolean("slinkywinky.r379NoHurtCamForgeTrial")',
-            'Boolean.getBoolean("slinkywinky.r379OtherTrial")')
+            'if(Boolean.getBoolean("slinkywinky.r379NoHurtCamForgeTrial"))\n                throw new IllegalStateException(',
+            'if(Boolean.getBoolean("slinkywinky.r379OtherTrial"))\n                throw new IllegalStateException(')
  def test_missing_gui_admission_test(self):
   self.deny("r720","happyEightFrames();",
             "removedEightFrames();")

@@ -52,6 +52,26 @@ public final class ForgeR717NoHurtCamGuiScreen extends GuiScreen {
         clicked=true;
         game.displayGuiScreen(null);
     }
+    /**
+     * R733 CI-ONLY: submits a programmatic button to the *actual* vanilla
+     * GuiScreen callback. This is not a physical user click or original
+     * Slinky GUI attestation, and fails closed outside GitHub TEMP tests.
+     */
+    void r733CiSimulatedClick() {
+        if(!Boolean.getBoolean("slinkywinky.r733NoHurtCamCi") ||
+           !"true".equals(System.getenv("GITHUB_ACTIONS")) ||
+           game.getSession()==null ||
+           !"R717Offline".equals(game.getSession().getUsername()) ||
+           mc!=game || game.currentScreen!=this || confirm==null)
+            throw new IllegalStateException(
+                "R733 simulated GUI call unavailable outside CI");
+        try {actionPerformed(confirm);}
+        catch(IOException failure) {
+            throw new IllegalStateException(
+                "R733 actual Minecraft GuiScreen action failed",failure);
+        }
+    }
+
     @Override public void drawScreen(int mouseX,int mouseY,float partialTicks){
         drawDefaultBackground();
         drawCenteredString(fontRendererObj,

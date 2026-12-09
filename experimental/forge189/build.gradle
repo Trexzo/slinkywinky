@@ -134,3 +134,34 @@ jar {
         attributes 'Premain-Class': 'dev.slinkywinky.forge.R214NoSlowAgent'
     }
 }
+
+
+// R733: real Minecraft 1.8.9 integrated-world, GUI callback and
+// eight native-render-boundary field writes/restore in isolated CI only.
+// The GUI click is programmatic CI simulation, NEVER a physical-click
+// acceptance or a standalone original-client fidelity claim.
+if (project.hasProperty('r733NoHurtCamGuiCi')) {
+    if (System.getenv('GITHUB_ACTIONS') != 'true' ||
+        System.getenv('SLINKYWINKY_R717_NO_HURT_GUI') != '1' ||
+        project.hasProperty('r381NoHurtCamCi') ||
+        project.hasProperty('r386AntiDebuffCi') ||
+        project.hasProperty('r391NativeAntiDebuffCi'))
+        throw new GradleException('R733 requires exclusive, separately consented CI-only admission')
+    def tempRoot = new File(System.getProperty('java.io.tmpdir'))
+        .canonicalFile
+    def trialRoot = new File(tempRoot,
+        'slinkywinky-r717-independent-forge-R733CI')
+    if (trialRoot.exists())
+        throw new GradleException('R733 refuses reused game directory')
+    minecraft.runDir = trialRoot.absolutePath
+    project.afterEvaluate {
+        def client = tasks.getByName('runClient')
+        client.jvmArgs(
+            '-Dslinkywinky.r717NoHurtCamGuiTrial=true',
+            '-Dslinkywinky.r733NoHurtCamCi=true',
+            '-Xmx1536m'
+        )
+        client.args('--username', 'R717Offline',
+                    '--accessToken', '0')
+    }
+}
