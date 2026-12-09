@@ -76,10 +76,10 @@ def verify_focus_source(profile,source):
   if source.count(focus_grab)!=1:
    raise AssertionError("R895 CI-only in-game focus grab missing")
   begin=source.find(ready)
-  press=source.find("xdotool keydown --clearmodifiers F6")
+  press=source.find("xdotool keydown --clearmodifiers "+key)
   grab=source.find(focus_grab)
   if not begin<grab<press:
-   raise AssertionError("R895 in-game focus must precede genuine X11 F6")
+   raise AssertionError("R895 in-game focus must precede genuine X11 "+key)
  if "physicalInputVerified=1" in source or "originalRenderer=VERIFIED" in source:
   raise AssertionError("physical/original commercial parity incorrectly claimed")
 

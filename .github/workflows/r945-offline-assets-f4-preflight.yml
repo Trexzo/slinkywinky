@@ -1,0 +1,59 @@
+name: R945 offline verified HTTPS assets and F4/F6 acceptance preflight
+
+on:
+  push:
+    branches:
+      - reconstruction/r423-candidate-dispatch-static
+    paths:
+      - 'tools/prefetch_r925_minecraft189_assets.py'
+      - 'tests/test_r927_minecraft_asset_https.py'
+      - 'tools/audit_r940_ci_assets_source.py'
+      - 'tests/test_r940_ci_assets_source.py'
+      - 'tests/test_r842_x11_driver_exec.py'
+      - 'tools/run_r738_x11_input.sh'
+      - 'tools/run_r766_chest_x11_input.sh'
+      - '.github/workflows/r875-real-item-esp-jni-gl.yml'
+      - '.github/workflows/r945-offline-assets-f4-preflight.yml'
+  pull_request:
+    paths:
+      - 'tools/prefetch_r925_minecraft189_assets.py'
+      - 'tests/test_r927_minecraft_asset_https.py'
+      - 'tools/audit_r940_ci_assets_source.py'
+      - 'tests/test_r940_ci_assets_source.py'
+      - 'tests/test_r842_x11_driver_exec.py'
+      - 'tools/run_r738_x11_input.sh'
+      - 'tools/run_r766_chest_x11_input.sh'
+      - '.github/workflows/r875-real-item-esp-jni-gl.yml'
+      - '.github/workflows/r945-offline-assets-f4-preflight.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  offline-source-and-receipt-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax check and execute both real X11 receipt programs offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n tools/run_r738_x11_input.sh
+          bash -n tools/run_r766_chest_x11_input.sh
+          bash -n tools/run_r861_real_item_esp.sh
+          python3 -m py_compile tools/prefetch_r925_minecraft189_assets.py
+          python3 -m py_compile tests/test_r927_minecraft_asset_https.py
+          python3 -m py_compile tests/test_r842_x11_driver_exec.py
+          python3 -m unittest discover -s tests -p test_r842_x11_driver_exec.py -v
+          python3 -m unittest discover -s tests -p test_r927_minecraft_asset_https.py -v
+          python3 tools/audit_r940_ci_assets_source.py
+          python3 -m unittest discover -s tests -p test_r940_ci_assets_source.py -v
+          python3 tools/audit_r750_real_forge_os_input.py
+          python3 -m unittest discover -s tests -p test_r750_real_forge_os_input.py -v
+          python3 tools/audit_r780_chest_gui_real_source.py
+          python3 -m unittest discover -s tests -p test_r780_chest_gui_real_source.py -v
