@@ -50,12 +50,23 @@ def audit(source):
   errors.append("F6 retries must stop on actual real game key binding")
  if "R951_REAL_X11_F6_OS_ATTEMPT" not in f6:
   errors.append("missing genuine OS keyboard attempt receipts")
+ release=f6.find('await_marker "R990_REAL_FORGE_VANILLA_STREAM_F6_RELEASED"')
+ key=f6.find("xdotool keydown --clearmodifiers F6")
+ restore=f6.find('await_marker "R990_REAL_FORGE_VANILLA_STREAM_F6_RESTORED"')
+ success=f6.find('await_marker "R738_REAL_FORGE_X11_GUI_RENDER_EIGHT_FRAMES_CI_PASS"')
+ if min(release,key,restore,success)<0 or not release<key<restore<success:
+  errors.append("vanilla streaming binding not restored around real F6 GUI test")
  trial=source.get("trial","")
  for witness in (
   "R958_REAL_FORGE_RENDER_INPUT_DIAGNOSTIC",
   "Keyboard.isKeyDown(Keyboard.KEY_F6)",
   "r958RenderInputFrames%40==0",
   "R738_REAL_FORGE_X11_F6_HOTKEY_OBSERVED",
+  "R990_REAL_FORGE_VANILLA_STREAM_F6_RELEASED",
+  "R990_REAL_FORGE_VANILLA_STREAM_F6_RESTORED",
+  "mc.gameSettings.keyBindStreamStartStop",
+  "vanilla.setKeyCode(Keyboard.KEY_NONE)",
+  "if(R738_OS_INPUT_CI)restoreR990VanillaStreamF6()",
   "key.isPressed()",
  ):
   if witness not in trial:
@@ -129,6 +140,13 @@ class OriginalSourceInputAndItemCount(unittest.TestCase):
   self.assertIn(old,values[k])
   values[k]=values[k].replace(old,new,1)
   self.assertNotEqual(audit(values),[],(k,old,new))
+ def test_stock_twitch_f6_binding_must_be_disabled_in_ci(self):
+  self.deny("trial","vanilla.setKeyCode(Keyboard.KEY_NONE)",
+            "vanilla.setKeyCode(Keyboard.KEY_F6)")
+ def test_stock_streaming_binding_restored_before_success(self):
+  self.deny("f6",
+    'await_marker "R990_REAL_FORGE_VANILLA_STREAM_F6_RESTORED"',
+    'await_marker "R990_FAKE_STREAM_RESTORE"')
  def test_world_focus_is_distinct_from_gui_click(self):
   self.deny("f6","R950_REAL_MINECRAFT_X11_INGAME_LEFT_FOCUS_REQUESTED",
             "R950_FAKE_WORLD_FOCUS")

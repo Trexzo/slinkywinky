@@ -1,4 +1,4 @@
-name: R985 actual X11 F6 focus and native Item ESP quantity regression contracts
+name: R1010 real Minecraft F6 stream-key lease, native ESP and controller evidence
 
 on:
   push:
@@ -20,6 +20,10 @@ on:
       - 'tools/audit_r875_real_item_esp_source.py'
       - 'tests/test_r875_real_item_esp_source.py'
       - 'tests/test_r985_r950_source.py'
+      - 'docs/MODULE_MATRIX.md'
+      - 'tools/audit_module_coverage.py'
+      - 'tests/test_r1010_module_matrix_and_game_evidence.py'
+      - 'tests/test_r1012_vanilla_f6_stream_binding.py'
       - '.github/workflows/r750-real-forge-x11-gui.yml'
       - '.github/workflows/r985-actual-x11-and-native-item-count.yml'
   pull_request:
@@ -39,6 +43,10 @@ on:
       - 'tools/audit_r875_real_item_esp_source.py'
       - 'tests/test_r875_real_item_esp_source.py'
       - 'tests/test_r985_r950_source.py'
+      - 'docs/MODULE_MATRIX.md'
+      - 'tools/audit_module_coverage.py'
+      - 'tests/test_r1010_module_matrix_and_game_evidence.py'
+      - 'tests/test_r1012_vanilla_f6_stream_binding.py'
       - '.github/workflows/r750-real-forge-x11-gui.yml'
       - '.github/workflows/r985-actual-x11-and-native-item-count.yml'
   workflow_dispatch:
@@ -63,6 +71,9 @@ jobs:
           bash -n tools/run_r766_chest_x11_input.sh
           bash -n tools/run_r861_real_item_esp.sh
           python3 -m py_compile tests/test_r985_r950_source.py
+          python3 tools/audit_module_coverage.py
+          python3 -m unittest discover -s tests -p test_r1010_module_matrix_and_game_evidence.py -v
+          python3 -m unittest discover -s tests -p test_r1012_vanilla_f6_stream_binding.py -v
           python3 -m unittest discover -s tests -p test_r985_r950_source.py -v
           python3 -m unittest discover -s tests -p test_r842_x11_driver_exec.py -v
           python3 -m unittest discover -s tests -p test_r850_workflow_preflight_source.py -v

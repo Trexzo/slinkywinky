@@ -123,6 +123,9 @@ def check_receipt(profile,fixture):
 
 def r738_good():
  rows=[
+  "R990_REAL_FORGE_VANILLA_STREAM_F6_RELEASED "+
+  "originalF6=64 temporarilyDisabled=1 "+
+  "nativeModuleKeyUnchanged=1 settingsSaved=0",
   "R717_NO_HURT_CAM_REAL_FORGE_GUI_TEMP_GATE_PASS",
   "R738_REAL_FORGE_GUI_CI_LOCAL_WORLD_REQUESTED",
   "R738_REAL_FORGE_OS_INPUT_READY",
@@ -137,6 +140,8 @@ def r738_good():
   rows.append("R799_REAL_FORGE_RENDER_END_CONFIRMED frame="+str(frame)+
    " originalRenderer=UNVERIFIED")
  rows.extend([
+  "R990_REAL_FORGE_VANILLA_STREAM_F6_RESTORED "+
+  "restoredF6=64 nativeModuleKeyUnchanged=1 settingsSaved=0",
   "R724_REAL_FORGE_GUI_NO_HURT_CAM_EIGHT_FRAME_PASS "+
   "frames=8 nativeRegistered=0 restoredValue=0 originalRenderer=UNVERIFIED",
   "R738_REAL_FORGE_X11_GUI_RENDER_EIGHT_FRAMES_CI_PASS "+
@@ -204,6 +209,22 @@ class RealMinecraftDriverReceiptTests(unittest.TestCase):
   r=check_receipt("r780",r780_good()+
    "R768_REAL_CHEST_GUI_JNI_GL_CI_ABORT\n")
   self.assertNotEqual(r.returncode,0)
+ def test_r990_vanilla_f6_conflict_must_be_released(self):
+  log=r738_good().replace(
+   "R990_REAL_FORGE_VANILLA_STREAM_F6_RELEASED",
+   "R990_FAKE_TWITCH_STREAM_OVERRIDE")
+  self.assertNotEqual(check_receipt("r738",log).returncode,0)
+ def test_r990_vanilla_stream_key_must_be_restored(self):
+  log=r738_good().replace(
+   "R990_REAL_FORGE_VANILLA_STREAM_F6_RESTORED",
+   "R990_FAKE_STREAM_RESTORE")
+  self.assertNotEqual(check_receipt("r738",log).returncode,0)
+ def test_r990_streaming_ui_cannot_be_accepted(self):
+  self.assertNotEqual(check_receipt("r738",
+      r738_good()+"GuiStreamUnavailable\n").returncode,0)
+ def test_r990_wrong_original_f6_key_is_refused(self):
+  self.assertNotEqual(check_receipt("r738",
+      r738_good().replace("originalF6=64","originalF6=65")).returncode,0)
  def test_r738_missing_interior_render_end_refused(self):
   r=check_receipt("r738",r738_good().replace(
    "R799_REAL_FORGE_RENDER_END_CONFIRMED frame=5",

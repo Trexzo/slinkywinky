@@ -18,6 +18,7 @@ on:
       - 'tests/test_r842_x11_driver_exec.py'
       - 'tools/audit_r750_real_forge_os_input.py'
       - 'tests/test_r750_real_forge_os_input.py'
+      - 'tests/test_r1012_vanilla_f6_stream_binding.py'
       - 'CMakeLists.txt'
       - 'tools/collect_r785_minecraft_forensics.py'
       - 'tests/test_r785_minecraft_forensics.py'
@@ -37,6 +38,7 @@ on:
       - 'tests/test_r842_x11_driver_exec.py'
       - 'tools/audit_r750_real_forge_os_input.py'
       - 'tests/test_r750_real_forge_os_input.py'
+      - 'tests/test_r1012_vanilla_f6_stream_binding.py'
       - 'CMakeLists.txt'
       - 'tools/collect_r785_minecraft_forensics.py'
       - 'tests/test_r785_minecraft_forensics.py'
@@ -58,6 +60,7 @@ jobs:
       - run: |
           python3 tools/audit_r750_real_forge_os_input.py
           python3 -m unittest discover -s tests -p test_r750_real_forge_os_input.py -v
+          python3 -m unittest discover -s tests -p test_r1012_vanilla_f6_stream_binding.py -v
 
   java8-field-session-stress:
     runs-on: ubuntu-latest

@@ -28,6 +28,13 @@ REQUIRED={
   "R895_REAL_MINECRAFT_LWJGL_F6_RAW_OBSERVED",
   "R895_REAL_MINECRAFT_X11_INPUT_DIAGNOSTIC",
   "R958_REAL_FORGE_RENDER_INPUT_DIAGNOSTIC",
+  "R990_REAL_FORGE_VANILLA_STREAM_F6_RELEASED",
+  "R990_REAL_FORGE_VANILLA_STREAM_F6_RESTORED",
+  "mc.gameSettings.keyBindStreamStartStop",
+  "vanilla.setKeyCode(Keyboard.KEY_NONE)",
+  "KeyBinding.resetKeyBindingArrayAndHash()",
+  "if(R738_OS_INPUT_CI)restoreR990VanillaStreamF6()",
+  '"GuiStreamUnavailable".equals(',
   "R738_REAL_FORGE_X11_F6_HOTKEY_OBSERVED",
   "key.isPressed()",
   "new ForgeR717NoHurtCamGuiScreen(",
@@ -65,6 +72,10 @@ REQUIRED={
   "R950_REAL_MINECRAFT_X11_INGAME_LEFT_FOCUS_REQUESTED",
   "R951_REAL_MINECRAFT_GUI_LEFT_CLICK_SENT",
   "R951_REAL_X11_F6_OS_ATTEMPT",
+  "R990_REAL_FORGE_VANILLA_STREAM_F6_RELEASED",
+  "R990_REAL_FORGE_VANILLA_STREAM_F6_RESTORED",
+  "originalF6=64 temporarilyDisabled=1",
+  "restoredF6=64 nativeModuleKeyUnchanged=1 settingsSaved=0",
   "for attempt in 1 2 3; do",
   "xdotool click --clearmodifiers 1",
   "xdotool search --onlyvisible --name '[Mm]inecraft'",
@@ -191,6 +202,18 @@ def audit(files):
     driver.find("for attempt in 1 2 3; do")>
     driver.find("xdotool keydown --clearmodifiers F6")):
   errors.append("bounded actual OS keyboard retries not enforced")
+ release=driver.find('await_marker "R990_REAL_FORGE_VANILLA_STREAM_F6_RELEASED"')
+ key=driver.find("xdotool keydown --clearmodifiers F6")
+ gui=driver.find('await_marker "R738_REAL_FORGE_X11_GUI_BUTTON_CALLBACK_ACK"')
+ restore=driver.find('await_marker "R990_REAL_FORGE_VANILLA_STREAM_F6_RESTORED"')
+ success=driver.find('await_marker "R738_REAL_FORGE_X11_GUI_RENDER_EIGHT_FRAMES_CI_PASS"')
+ if min(release,key,gui,restore,success)<0 or not(
+    release<key<gui<restore<success):
+  errors.append("vanilla streaming F6 must be released before OS key and restored after GUI")
+ if "GuiStreamUnavailable" not in driver or "GuiStreamUnavailable" not in trial:
+  errors.append("R990 old vanilla Twitch streaming UI must fail closed")
+ if trial.count("KeyBinding.resetKeyBindingArrayAndHash()")!=2:
+  errors.append("R990 legacy streaming key hash must rebuild at release and restore")
  wf=files.get("workflow","")
  if not wf.find("R950 hash-verify official Minecraft assets") < wf.find(
     "Send real X11 F6 and button events"):

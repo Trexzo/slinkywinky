@@ -21,6 +21,26 @@ class RealForgeX11InputContract(unittest.TestCase):
   files[key]=files[key].replace(old,new,1)
   r=mod.audit(files)
   self.assertEqual(r["status"],"FAIL",(key,old,new,r))
+ def test_r990_stock_minecraft_189_twitch_f6_conflict_release_required(self):
+  self.deny("trial","vanilla.setKeyCode(Keyboard.KEY_NONE)",
+            "vanilla.setKeyCode(Keyboard.KEY_F6)")
+ def test_r990_stream_key_restored_on_success(self):
+  self.deny("trial","if(R738_OS_INPUT_CI)restoreR990VanillaStreamF6();",
+            "if(R738_OS_INPUT_CI)fakeRestoration();")
+ def test_r990_legacy_stream_screen_cannot_pass(self):
+  self.deny("trial",'"GuiStreamUnavailable".equals(',
+            '"GuiFakeStreamScreen".equals(')
+ def test_r990_restore_witness_mandatory_in_actual_x11_driver(self):
+  self.deny("driver",
+            'await_marker "R990_REAL_FORGE_VANILLA_STREAM_F6_RESTORED"',
+            'await_marker "R990_FAKE_STREAM_RESTORE"')
+ def test_r990_stock_keymap_hash_rebuilt_before_input(self):
+  self.deny("trial","KeyBinding.resetKeyBindingArrayAndHash()",
+            "fakeRebuildVanillaKeyHash()")
+ def test_r990_stream_release_receipt_before_real_f6(self):
+  self.deny("driver",
+            'await_marker "R990_REAL_FORGE_VANILLA_STREAM_F6_RELEASED"',
+            'await_marker "R990_FAKE_STREAM_RELEASE"')
  def test_actual_lwjgl_focus_mandatory(self):
   self.deny("driver",
     'xdotool windowfocus --sync "$window"',

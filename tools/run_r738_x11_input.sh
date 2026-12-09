@@ -50,6 +50,12 @@ echo "R738_ACTUAL_LWJGL_X11_WINDOW_FOUND id=$window"
 xdotool windowfocus --sync "$window"
 printf 'R801_REAL_MINECRAFT_X11_FOCUSED_BEFORE_READY window=%s automatedOsInput=1 physicalInputVerified=0\n' "$window"
 await_marker "R738_REAL_FORGE_OS_INPUT_READY" 120
+await_marker "R990_REAL_FORGE_VANILLA_STREAM_F6_RELEASED" 20
+# R990: the true vanilla Minecraft 1.8.9 F6 action starts a Twitch
+# stream and opens GuiStreamUnavailable, capturing gameplay focus.
+# The separate R738 CI profile temporarily unbinds that stock F6
+# action in memory, leaving only the registered real R717 F6 hotkey.
+# This external XTEST keyboard event remains genuine OS input.
 # R950: F4's right-click focus handshake passes in real Minecraft,
 # but the independently consented F6 path never received its KeyBinding
 # event. Minecraft 1.8.9's in-game mouse-focus acquisition can need a
@@ -97,6 +103,7 @@ sleep 0.4
 xdotool click --clearmodifiers 1
 printf 'R951_REAL_MINECRAFT_GUI_LEFT_CLICK_SENT window=%s automatedOsInput=1 physicalInputVerified=0\n' "$window"
 await_marker "R738_REAL_FORGE_X11_GUI_BUTTON_CALLBACK_ACK" 30
+await_marker "R990_REAL_FORGE_VANILLA_STREAM_F6_RESTORED" 100
 await_marker "R738_REAL_FORGE_X11_GUI_RENDER_EIGHT_FRAMES_CI_PASS" 100
 
 # Real Minecraft closes only after the actual renderer restores the field.
@@ -107,6 +114,7 @@ import os,pathlib
 data=pathlib.Path(os.environ["R738_LOG"]).read_text(
     encoding="utf-8",errors="replace")
 markers=[
+ "R990_REAL_FORGE_VANILLA_STREAM_F6_RELEASED",
  "R717_NO_HURT_CAM_REAL_FORGE_GUI_TEMP_GATE_PASS",
  "R738_REAL_FORGE_GUI_CI_LOCAL_WORLD_REQUESTED",
  "R738_REAL_FORGE_OS_INPUT_READY",
@@ -114,12 +122,13 @@ markers=[
  "R718_REAL_FORGE_GUI_OPENED noFieldWrites=1",
  "R738_REAL_FORGE_X11_GUI_BUTTON_CALLBACK_ACK",
  "R718_REAL_FORGE_NO_HURT_CAM_GUI_CLICK_ACK",
+ "R990_REAL_FORGE_VANILLA_STREAM_F6_RESTORED",
  "R724_REAL_FORGE_GUI_NO_HURT_CAM_EIGHT_FRAME_PASS",
  "R738_REAL_FORGE_X11_GUI_RENDER_EIGHT_FRAMES_CI_PASS",
 ]
 # callback logs before click ACK? Check exact Minecraft GuiScreen:
 # trial.armFromRealGui() emits ACK, then screen prints CALLBACK_ACK.
-markers[5],markers[6]=markers[6],markers[5]
+markers[6],markers[7]=markers[7],markers[6]
 at=0
 for marker in markers:
     where=data.find(marker,at)
@@ -132,6 +141,11 @@ if any(x in data for x in (
   "R733_REAL_FORGE_GUI_CI_SIMULATED_CLICK_SUBMITTED",
 )):
     raise SystemExit("R738_REAL_CLIENT_ACCEPTANCE_FAIL refused/fake action")
+if ("originalF6=64 temporarilyDisabled=1" not in data or
+    "restoredF6=64 nativeModuleKeyUnchanged=1 settingsSaved=0" not in data):
+    raise SystemExit("R990_REAL_CLIENT_FAIL vanilla streaming F6 not restored")
+if "GuiStreamUnavailable" in data:
+    raise SystemExit("R990_REAL_CLIENT_FAIL vanilla stream stole F6 input")
 if "frames=8 nativeRegistered=0" not in data:
     raise SystemExit("R738_REAL_CLIENT_ACCEPTANCE_FAIL eight-frame receipt")
 # The test is not accepted merely because a synthetic print statement

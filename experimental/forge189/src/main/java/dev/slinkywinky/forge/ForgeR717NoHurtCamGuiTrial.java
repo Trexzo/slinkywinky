@@ -58,6 +58,10 @@ public final class ForgeR717NoHurtCamGuiTrial {
     private int r895PollingTicks;
     private boolean r895SawRawF6;
     private int r958RenderInputFrames;
+    // R990: only CI may temporarily release Minecraft 1.8.9's own
+    // F6 Twitch streaming key; its GuiStreamUnavailable steals focus.
+    private int r990VanillaStreamOriginal=Keyboard.KEY_NONE;
+    private boolean r990VanillaStreamLeased;
     // R799: exact stage of the first real client field failure. Never
     // manufacture a successful render receipt from an unverified phase.
     private String r799Stage="NOT_ARMED";
@@ -99,12 +103,52 @@ public final class ForgeR717NoHurtCamGuiTrial {
                 "R801_NO_HURT_GUI_CI_LOST_FOCUS_PAUSE_DISABLED "+
                 "ciOnly=1 gameFieldWrites=0");
         }
+        if(R738_OS_INPUT_CI) {
+            // R990: Minecraft 1.8.9 binds F6 to legacy Twitch start/stop.
+            // That vanilla route opened GuiStreamUnavailable in R985 CI.
+            // This precise dummy-world CI owns a *temporary in-memory*
+            // lease; we do not call GameSettings.saveOptions.
+            final KeyBinding vanilla=mc.gameSettings.keyBindStreamStartStop;
+            if(vanilla==null || vanilla.getKeyCode()!=Keyboard.KEY_F6)
+                throw new IllegalStateException(
+                    "R990 expected stock Minecraft 1.8.9 Twitch F6");
+            r990VanillaStreamOriginal=vanilla.getKeyCode();
+            vanilla.setKeyCode(Keyboard.KEY_NONE);
+            KeyBinding.resetKeyBindingArrayAndHash();
+            if(vanilla.getKeyCode()!=Keyboard.KEY_NONE)
+                throw new IllegalStateException(
+                    "R990 vanilla Twitch F6 lease not established");
+            r990VanillaStreamLeased=true;
+            System.out.println(
+                "R990_REAL_FORGE_VANILLA_STREAM_F6_RELEASED "+
+                "originalF6="+r990VanillaStreamOriginal+
+                " temporarilyDisabled=1 "+
+                " nativeModuleKeyUnchanged=1 settingsSaved=0");
+        }
         ClientRegistry.registerKeyBinding(key);
         System.out.println(
             "R717_NO_HURT_CAM_REAL_FORGE_GUI_TEMP_GATE_PASS "+
             "manualF6=1 nativeRegistered=0 originalRenderer=UNVERIFIED");
     }
 
+    private void restoreR990VanillaStreamF6(){
+        if(!r990VanillaStreamLeased)return;
+        ownerOnly();
+        final KeyBinding vanilla=mc.gameSettings.keyBindStreamStartStop;
+        if(vanilla==null || vanilla.getKeyCode()!=Keyboard.KEY_NONE)
+            throw new IllegalStateException(
+                "R990 foreign vanilla streaming-key writer detected");
+        vanilla.setKeyCode(r990VanillaStreamOriginal);
+        KeyBinding.resetKeyBindingArrayAndHash();
+        if(vanilla.getKeyCode()!=r990VanillaStreamOriginal)
+            throw new IllegalStateException(
+                "R990 original streaming key not restored");
+        r990VanillaStreamLeased=false;
+        System.out.println(
+            "R990_REAL_FORGE_VANILLA_STREAM_F6_RESTORED "+
+            "restoredF6="+vanilla.getKeyCode()+
+            " nativeModuleKeyUnchanged=1 settingsSaved=0");
+    }
     private void ownerOnly(){
         if(Thread.currentThread()!=owner ||
            !mc.isCallingFromMinecraftThread())
@@ -176,6 +220,13 @@ public final class ForgeR717NoHurtCamGuiTrial {
                    ++r738GuiPendingTicks<=400)return;
                 fail(new IllegalStateException(
                     "R741 X11 GUI click timed out or screen was dismissed"));
+                return;
+            }
+            if(R738_OS_INPUT_CI && mc.currentScreen!=null &&
+               "GuiStreamUnavailable".equals(
+                   mc.currentScreen.getClass().getSimpleName())) {
+                fail(new IllegalStateException(
+                    "R990 unexpected vanilla Twitch F6 consumed OS input"));
                 return;
             }
             if(!worldReady() || mc.currentScreen!=null)return;
@@ -376,6 +427,7 @@ public final class ForgeR717NoHurtCamGuiTrial {
                     throw new IllegalStateException(
                         "R724 forged original renderer restoration receipt");
                 finished=true;
+                if(R738_OS_INPUT_CI)restoreR990VanillaStreamF6();
                 System.out.println(
                     "R724_REAL_FORGE_GUI_NO_HURT_CAM_EIGHT_FRAME_PASS "+
                     "frames=8 nativeRegistered=0 source=FML_RenderTick "+
@@ -413,6 +465,14 @@ public final class ForgeR717NoHurtCamGuiTrial {
             clean=!lease.hasPendingRestore();
         }catch(RuntimeException | Error cleanup){
             error.addSuppressed(cleanup);
+        }
+        if(R738_OS_INPUT_CI) {
+            try {
+                restoreR990VanillaStreamF6();
+            } catch(RuntimeException | Error restorationFailure) {
+                error.addSuppressed(restorationFailure);
+                clean=false;
+            }
         }
         if(R733_CI || R738_OS_INPUT_CI) {
             System.err.println("R799_REAL_FORGE_RENDER_FAILURE_DETAIL "+ 
