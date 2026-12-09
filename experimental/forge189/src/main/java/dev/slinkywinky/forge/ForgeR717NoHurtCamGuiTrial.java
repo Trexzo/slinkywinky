@@ -58,6 +58,7 @@ public final class ForgeR717NoHurtCamGuiTrial {
     private int r895PollingTicks;
     private boolean r895SawRawF6;
     private int r958RenderInputFrames;
+    private int r1013OsHotkeyTicks;
     // R990: only CI may temporarily release Minecraft 1.8.9's own
     // F6 Twitch streaming key; its GuiStreamUnavailable steals focus.
     private int r990VanillaStreamOriginal=Keyboard.KEY_NONE;
@@ -126,6 +127,9 @@ public final class ForgeR717NoHurtCamGuiTrial {
                 " nativeModuleKeyUnchanged=1 settingsSaved=0");
         }
         ClientRegistry.registerKeyBinding(key);
+        if(R738_OS_INPUT_CI && key.getKeyCode()!=Keyboard.KEY_F6)
+            throw new IllegalStateException(
+                "R1013 native trial F6 binding changed during registration");
         System.out.println(
             "R717_NO_HURT_CAM_REAL_FORGE_GUI_TEMP_GATE_PASS "+
             "manualF6=1 nativeRegistered=0 originalRenderer=UNVERIFIED");
@@ -135,6 +139,9 @@ public final class ForgeR717NoHurtCamGuiTrial {
         if(!r990VanillaStreamLeased)return;
         ownerOnly();
         final KeyBinding vanilla=mc.gameSettings.keyBindStreamStartStop;
+        if(key.getKeyCode()!=Keyboard.KEY_F6)
+            throw new IllegalStateException(
+                "R1013 foreign No Hurt Cam F6 writer detected");
         if(vanilla==null || vanilla.getKeyCode()!=Keyboard.KEY_NONE)
             throw new IllegalStateException(
                 "R990 foreign vanilla streaming-key writer detected");
@@ -258,6 +265,11 @@ public final class ForgeR717NoHurtCamGuiTrial {
             // These are observations only; never synthesize onTick,
             // call actionPerformed, or claim physical keyboard parity.
             if(R738_OS_INPUT_CI && ciOsReadyLogged && !ciGuiSubmitted) {
+                if(++r1013OsHotkeyTicks>1600) {
+                    fail(new IllegalStateException(
+                        "R1013 real OS F6 never reached custom Forge keybinding"));
+                    return;
+                }
                 ++r895PollingTicks;
                 final boolean rawF6=Keyboard.isCreated() &&
                     Keyboard.isKeyDown(Keyboard.KEY_F6);
@@ -303,6 +315,7 @@ public final class ForgeR717NoHurtCamGuiTrial {
             Object world,Object player,Object input,long generation){
         ownerOnly();
         if(finished || menu==null || button==null ||
+           generation!=epoch ||
            button.id!=717 || !button.visible || !button.enabled ||
            !worldReady() || mc.theWorld!=world ||
            mc.thePlayer!=player || mc.thePlayer.movementInput!=input ||

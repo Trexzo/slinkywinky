@@ -109,6 +109,8 @@ await_marker "R738_REAL_FORGE_X11_GUI_RENDER_EIGHT_FRAMES_CI_PASS" 100
 # Real Minecraft closes only after the actual renderer restores the field.
 wait "$client_pid"
 export R738_LOG="$log"
+# R1013 independent structured evidence check; fail before old PASS output.
+python3 tools/verify_r1013_x11_evidence.py "$log"
 python3 - <<'PY'
 import os,pathlib
 data=pathlib.Path(os.environ["R738_LOG"]).read_text(
