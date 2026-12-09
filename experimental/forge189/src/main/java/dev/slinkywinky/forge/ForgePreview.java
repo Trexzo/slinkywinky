@@ -325,6 +325,16 @@ public final class ForgePreview {
             FMLCommonHandler.instance().bus().register(
                 new ForgeNoHurtCamRenderTrial(Minecraft.getMinecraft()));
         }
+        // R717: one genuinely clicked, independent F6 GuiScreen controls
+        // eight real Forge RenderTick No Hurt Cam field writes/restoration.
+        // Never allow R379 to own the same maxHurtTime field simultaneously.
+        if(Boolean.getBoolean("slinkywinky.r717NoHurtCamGuiTrial")) {
+            if(Boolean.getBoolean("slinkywinky.r379NoHurtCamForgeTrial"))
+                throw new IllegalStateException(
+                    "R717 and R379 No Hurt Cam source owners are exclusive");
+            FMLCommonHandler.instance().bus().register(
+                new ForgeR717NoHurtCamGuiTrial(Minecraft.getMinecraft()));
+        }
         // R386: bounded actual-world Anti Debuff field acceptance.
         // This is a simulated source event 18 in isolated ForgeGradle,
         // NOT the standalone native event dispatcher.

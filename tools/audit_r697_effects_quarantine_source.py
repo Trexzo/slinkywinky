@@ -31,6 +31,9 @@ REQUIRED = {
         "public int writeFailures()", "next.tick<=lastTick",
         "next.nativeGeneration!=next.generation",
         "new Receipt(true,result.blindnessDurationCleared",
+        "next.tick<=highWaterTick",
+        "next.generation!=leasedGeneration",
+        "port.playerIdentity()!=nextPlayer",
         "lineageWorld!=nextWorld", "lineagePlayer!=nextPlayer",
         "lineageInput!=realMovementInput",
         "R710 nonfinite portal distortion preflight",
@@ -77,7 +80,7 @@ REQUIRED = {
     "r704": (
         "new NoHurtCamFieldActions()",
         "new R666OwnedAntiDebuffSourceActions()",
-        "failedEffectsMustNotStrandRenderer()",
+        "\n        failedEffectsMustNotStrandRenderer();",
         "R704_CROSS_MODULE_FIELD_OWNER_JAVA8_PASS",
         "originalRenderer=NOT_EXECUTED",
     ),
@@ -168,6 +171,12 @@ def audit(contents):
         for bad in FORBIDDEN:
             if bad in data:
                 errors.append(key+" incorrectly promotes original parity: "+bad)
+    # R716 uses both a PRE-WRITE and a POST-WRITE owner identity check.
+    # A mutation of the first matching expression cannot pass merely
+    # because a second identical expression remains elsewhere.
+    owner=contents.get("owner","")
+    if owner.count("port.playerIdentity()!=nextPlayer")!=2:
+        errors.append("owner needs both prewrite and postwrite player identity checks")
     for name in (
         "r693_java8_effects_failure_quarantine",
         "r694_java8_real_cpp_effects_failure_quarantine",

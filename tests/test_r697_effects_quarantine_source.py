@@ -51,8 +51,8 @@ class EffectsQuarantineSourceContract(unittest.TestCase):
         self.deny("r701","owner.observeFourModules(",
                   "owner.fakeEffects(")
     def test_cross_module_fault_owner_is_required(self):
-        self.deny("r704","failedEffectsMustNotStrandRenderer()",
-                  "removedFieldFaultScenario()")
+        self.deny("r704","\n        failedEffectsMustNotStrandRenderer();",
+                  "\n        removedFieldFaultScenario();")
     def test_sticky_lineage_guard_is_required(self):
         self.deny("owner","lineageWorld!=nextWorld",
                   "lineageWorld==nextWorld")

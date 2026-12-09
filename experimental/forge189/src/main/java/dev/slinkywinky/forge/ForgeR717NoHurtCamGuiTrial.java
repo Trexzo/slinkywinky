@@ -1,0 +1,234 @@
+package dev.slinkywinky.forge;
+
+import dev.slinkywinky.NoHurtCamFieldActions;
+import dev.slinkywinky.NoHurtCamRenderLease;
+import dev.slinkywinky.R717NoHurtCamGuiAdmission;
+import java.io.File;
+import java.io.IOException;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.settings.KeyBinding;
+import net.minecraftforge.fml.client.registry.ClientRegistry;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
+import org.lwjgl.input.Keyboard;
+
+/**
+ * R717-R725: deliberately finite, operator-initiated No Hurt Cam field
+ * action at the REAL Forge RenderTick.START/END callback boundary.
+ *
+ * F6 opens a real Minecraft GuiScreen, then a genuine in-world click
+ * may admit one eight-frame original Forge player field transaction.
+ * Restores maxHurtTime after the eighth vanilla camera render, on
+ * invalid source transition, on lost frame, or on renderer exception.
+ *
+ * Exclusive: fresh named child JVM TEMP, R717Offline dummy identity,
+ * environment consent, system-property opt in, actual local world and
+ * GUI action. No automatic world launch. No native manager registration,
+ * no default toggle, packet writes or original-client parity claim.
+ */
+public final class ForgeR717NoHurtCamGuiTrial {
+    public static final String PROPERTY="slinkywinky.r717NoHurtCamGuiTrial";
+    private static final String ENV="SLINKYWINKY_R717_NO_HURT_GUI";
+    private final Minecraft mc;
+    private final Thread owner=Thread.currentThread();
+    private final KeyBinding key=new KeyBinding(
+        "R717 LOCAL No Hurt Cam | bounded GUI",Keyboard.KEY_F6,
+        "SlinkyWinky local trials");
+    private final R717NoHurtCamGuiAdmission gate=
+        new R717NoHurtCamGuiAdmission();
+    private final NoHurtCamRenderLease lease=
+        new NoHurtCamRenderLease(R717NoHurtCamGuiAdmission.FRAME_LIMIT);
+    private Object lastWorld,lastPlayer,lastInput;
+    private long epoch;
+    private boolean frameOpen,finished,registeredFirst,restoreVerified;
+    private int originalMax,restored,verifiedEnds;
+    private ForgeNoHurtCamFieldPort framePort;
+    private NoHurtCamFieldActions.Port cleanupPort;
+
+    public ForgeR717NoHurtCamGuiTrial(Minecraft client) {
+        if(!Boolean.getBoolean(PROPERTY) || client==null ||
+           client.mcDataDir==null || client.getSession()==null ||
+           !"R717Offline".equals(client.getSession().getUsername()) ||
+           !"1".equals(System.getenv(ENV)))
+            throw new IllegalStateException("R717 distinct TEMP/gui consent absent");
+        try{
+            final File home=client.mcDataDir.getCanonicalFile();
+            final File temp=new File(System.getProperty("java.io.tmpdir"))
+                .getCanonicalFile();
+            if(!temp.equals(home.getParentFile()) ||
+               !home.getName().matches(
+                 "slinkywinky-r717-independent-forge-[A-Za-z0-9._-]+"))
+                throw new IllegalStateException(
+                    "R717 requires named fresh TEMP child gameDir");
+        }catch(IOException invalid){
+            throw new IllegalStateException(
+                "R717 invalid TEMP gameDir",invalid);
+        }
+        mc=client;
+        ClientRegistry.registerKeyBinding(key);
+        System.out.println(
+            "R717_NO_HURT_CAM_REAL_FORGE_GUI_TEMP_GATE_PASS "+
+            "manualF6=1 nativeRegistered=0 originalRenderer=UNVERIFIED");
+    }
+
+    private void ownerOnly(){
+        if(Thread.currentThread()!=owner ||
+           !mc.isCallingFromMinecraftThread())
+            throw new IllegalStateException("R717 wrong Minecraft owner thread");
+    }
+    private boolean worldReady(){
+        return mc.isSingleplayer() && mc.theWorld!=null &&
+            mc.theWorld.isRemote && mc.thePlayer!=null &&
+            mc.thePlayer.movementInput!=null;
+    }
+    private void updateSource(){
+        Object world=mc.theWorld,player=mc.thePlayer;
+        Object movement=player==null?null:mc.thePlayer.movementInput;
+        if(world!=lastWorld || player!=lastPlayer || movement!=lastInput){
+            lastWorld=world;lastPlayer=player;lastInput=movement;
+            ++epoch;
+        }
+    }
+
+    @SubscribeEvent
+    public void onClientTick(TickEvent.ClientTickEvent event){
+        if(finished || event.phase!=TickEvent.Phase.END)return;
+        ownerOnly();
+        if(gate.armed() && (!worldReady() ||
+           mc.theWorld!=lastWorld || mc.thePlayer!=lastPlayer ||
+           mc.thePlayer.movementInput!=lastInput ||
+           mc.currentScreen!=null)) {
+            fail(new IllegalStateException(
+                "R723 No Hurt Cam game source changed or GUI opened"));
+            return;
+        }
+        if(!gate.armed()) {
+            updateSource();
+            if(!worldReady() || mc.currentScreen!=null)return;
+            if(key.isPressed()) {
+                mc.displayGuiScreen(new ForgeR717NoHurtCamGuiScreen(
+                    this,mc,lastWorld,lastPlayer,lastInput,epoch));
+                System.out.println(
+                    "R718_REAL_FORGE_GUI_OPENED noFieldWrites=1");
+            }
+        }
+    }
+
+    /** Called ONLY by the real GuiScreen.actionPerformed identity. */
+    void armFromRealGui(ForgeR717NoHurtCamGuiScreen menu,
+            net.minecraft.client.gui.GuiButton button,
+            Object world,Object player,Object input,long generation){
+        ownerOnly();
+        if(finished || menu==null || button==null ||
+           button.id!=717 || !button.visible || !button.enabled ||
+           !worldReady() || mc.theWorld!=world ||
+           mc.thePlayer!=player || mc.thePlayer.movementInput!=input ||
+           !gate.arm(menu,mc.currentScreen,world,player,input,generation,
+                     true,mc.isSingleplayer(),true)) {
+            throw new IllegalStateException(
+                "R718 exact GUI source action admission refused");
+        }
+        System.out.println(
+            "R718_REAL_FORGE_NO_HURT_CAM_GUI_CLICK_ACK "+
+            "epoch="+epoch+" maxFrames=8 fieldWrites=0");
+    }
+
+    @SubscribeEvent
+    public void onRenderTick(TickEvent.RenderTickEvent event){
+        if(finished || !gate.armed())return;
+        ownerOnly();
+        try{
+            if(event.phase==TickEvent.Phase.START){
+                if(frameOpen)
+                    throw new IllegalStateException("R722 missing render END");
+                if(!worldReady() || mc.currentScreen!=null ||
+                   !gate.start(mc.theWorld,mc.thePlayer,
+                       mc.thePlayer.movementInput,epoch,true,true,true))
+                    throw new IllegalStateException(
+                        "R722 wrong pre-camera owner or source");
+                final ForgeNoHurtCamFieldPort live=
+                    new ForgeNoHurtCamFieldPort(mc);
+                final int current=live.readMaxHurtTime();
+                if(!registeredFirst) {
+                    if(current==NoHurtCamFieldActions.SENTINEL)
+                        throw new IllegalStateException(
+                            "R721 another render field already owns MAX");
+                    originalMax=current;
+                    registeredFirst=true;
+                }else if(current!=NoHurtCamFieldActions.SENTINEL) {
+                    throw new IllegalStateException(
+                        "R722 unexpected external render-field writer");
+                }
+                // Cache old-player cleanup BEFORE attempting the MAX write.
+                final NoHurtCamFieldActions.Port old=live.restorationOnly();
+                if(!lease.start(live,old,epoch,true,true) ||
+                   live.readMaxHurtTime()!=NoHurtCamFieldActions.SENTINEL)
+                    throw new IllegalStateException(
+                        "R721 MAX sentinel was not applied at render START");
+                framePort=live;
+                cleanupPort=old;
+                frameOpen=true;
+                return;
+            }
+            if(event.phase!=TickEvent.Phase.END || !frameOpen)return;
+            if(framePort==null ||
+               framePort.readMaxHurtTime()!=NoHurtCamFieldActions.SENTINEL)
+                throw new IllegalStateException(
+                    "R722 render END did not observe original MAX field");
+            if(!lease.end(true))
+                throw new IllegalStateException(
+                    "R722 old-player restoration lease rejected END");
+            ++verifiedEnds;
+            boolean finalFrame=lease.closed();
+            if(finalFrame){
+                if(cleanupPort==null || lease.hasPendingRestore() ||
+                   cleanupPort.readMaxHurtTime()!=originalMax)
+                    throw new IllegalStateException(
+                        "R724 old player original maxHurtTime not restored");
+                restored=cleanupPort.readMaxHurtTime();
+                restoreVerified=true;
+            }
+            if(!gate.end(mc.theWorld,mc.thePlayer,
+                    mc.thePlayer.movementInput,epoch,true,true,
+                    mc.currentScreen==null,true))
+                throw new IllegalStateException(
+                    "R722 Forge START/END gate denied a render pair");
+            frameOpen=false;framePort=null;
+            if(finalFrame){
+                if(!gate.completed() ||
+                   verifiedEnds!=R717NoHurtCamGuiAdmission.FRAME_LIMIT ||
+                   gate.starts()!=gate.ends() || !restoreVerified)
+                    throw new IllegalStateException(
+                        "R724 forged original renderer restoration receipt");
+                finished=true;
+                System.out.println(
+                    "R724_REAL_FORGE_GUI_NO_HURT_CAM_EIGHT_FRAME_PASS "+
+                    "frames=8 nativeRegistered=0 source=FML_RenderTick "+
+                    "restoredValue="+restored+
+                    " originalRenderer=UNVERIFIED");
+            }
+        }catch(RuntimeException | LinkageError failure){
+            fail(failure);
+        }
+    }
+
+    private void fail(Throwable error){
+        finished=true;
+        if(!gate.closed())gate.abort();
+        boolean clean=false;
+        try{
+            lease.close();
+            clean=!lease.hasPendingRestore();
+        }catch(RuntimeException | Error cleanup){
+            error.addSuppressed(cleanup);
+        }
+        System.err.println(
+            "R723_REAL_FORGE_GUI_NO_HURT_CAM_FAIL "+
+            "oldFieldRestoreConfirmed="+(clean?1:0)+
+            " frameStarts="+gate.starts()+" frameEnds="+gate.ends()+
+            " cause="+error.getClass().getSimpleName());
+        if(!clean)
+            throw new IllegalStateException(
+                "R723 old No Hurt Cam field restoration uncertain",error);
+    }
+}
