@@ -69,6 +69,17 @@ def verify_focus_source(profile,source):
   raise AssertionError("actual LWJGL focus/ready/OS input order regressed")
  if source.count("xdotool click --clearmodifiers 1")!=1:
   raise AssertionError("unverified or repeated input click")
+ if profile in ("r738","r780"):
+  # R895 requires a distinct automated in-game focus-grab before F6;
+  # no explicit GUI callback or synthetic key is allowed.
+  focus_grab="xdotool click --clearmodifiers 3"
+  if source.count(focus_grab)!=1:
+   raise AssertionError("R895 CI-only in-game focus grab missing")
+  begin=source.find(ready)
+  press=source.find("xdotool keydown --clearmodifiers F6")
+  grab=source.find(focus_grab)
+  if not begin<grab<press:
+   raise AssertionError("R895 in-game focus must precede genuine X11 F6")
  if "physicalInputVerified=1" in source or "originalRenderer=VERIFIED" in source:
   raise AssertionError("physical/original commercial parity incorrectly claimed")
 
@@ -214,6 +225,18 @@ class RealMinecraftDriverReceiptTests(unittest.TestCase):
   self.assertIn(original,source)
   r=check_receipt("r738",source.replace(original,modified))
   self.assertNotEqual(r.returncode,0)
+ def test_ci_only_ingame_focus_grab_precedes_f6(self):
+  source=bash_source_valid("r738")
+  self.assertIn("R895_REAL_MINECRAFT_OS_FOCUS_GRAB_REQUESTED",source)
+  with self.assertRaises(AssertionError):
+   verify_focus_source("r738",source.replace(
+    "xdotool click --clearmodifiers 3","echo skipFocusGrab"))
+ def test_ci_only_chest_focus_grab_precedes_f4(self):
+  source=bash_source_valid("r780")
+  self.assertIn("R895_REAL_CHEST_X11_FOCUS_GRAB_REQUESTED",source)
+  with self.assertRaises(AssertionError):
+   verify_focus_source("r780",source.replace(
+    "xdotool click --clearmodifiers 3","echo skipFocusGrab"))
  def test_split_echo_regression_refused_by_source(self):
   for profile in SCRIPTS:
    source=bash_source_valid(profile)

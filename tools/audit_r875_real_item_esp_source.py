@@ -9,6 +9,9 @@ import json
 
 FILES={
  "fixture":"experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR861RealItemEspFixture.java",
+ "itemgate":"java/dev/slinkywinky/R880R300ItemCiAdmission.java",
+ "itemsmoke":"tests/java/dev/slinkywinky/R884R300ItemCiAdmissionSmoke.java",
+ "cmake":"CMakeLists.txt",
  "renderer":"experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeEntityEspDebugRenderer.java",
  "preview":"experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java",
  "gradle":"experimental/forge189/build.gradle",
@@ -17,6 +20,25 @@ FILES={
  "collector":"tools/collect_r785_minecraft_forensics.py",
 }
 REQUIRED={
+ "itemgate":(
+  'public static final String NAME="slinkywinky-r304-independent-forge-R861CI"',
+  'public static final String USER="R304Offline"',
+  'if(!githubActions || !separatelyConsented || !r861Selected)',
+  'if(!sprintObservation || !r300Sampler || !r301Native ||',
+  'if(overlappingProfile)',
+  'getCanonicalFile()',
+  'tmp.equals(game.getParentFile())',
+  '!game.isDirectory()',
+ ),
+ "itemsmoke":(
+  'R884_EXACT_R861_ITEM_WORLD_CI_ADMISSION_PASS',
+  'must(refused==16,',
+ ),
+ "cmake":(
+  'R880R300ItemCiAdmission.java',
+  'R884R300ItemCiAdmissionSmoke.java',
+  'add_test(NAME r884_java8_exact_item_ci_world_admission',
+ ),
  "fixture":(
   '"slinkywinky.r861RealItemEspCi"',
   '"true".equals(System.getenv("GITHUB_ACTIONS"))',
@@ -45,6 +67,8 @@ REQUIRED={
   '"1".equals(System.getenv("SLINKYWINKY_R861_ITEM_CI"))',
   "new ForgeR861RealItemEspFixture(Minecraft.getMinecraft())",
   "R861_REAL_ITEM_CI_SOURCE_GATE_PASS",
+  "R880R300ItemCiAdmission.check(",
+  "R880_EXACT_R300_ITEM_CI_ADMISSION",
   "nativeReceipt.itemRows>0 &&",
   "R861_REAL_CPP_JNI_ITEM_SOURCE_ROWS_READY",
   "r301EspNative.entityPlan(",
@@ -73,6 +97,7 @@ REQUIRED={
  ),
  "driver":(
   "-Pr861RealItemEspCi runClient --stacktrace",
+  'await_marker "R880_EXACT_R300_ITEM_CI_ADMISSION status=PASS"',
   'await_marker "R304_LOCAL_WORLD_REQUESTED"',
   'await_marker "R861_REAL_INTEGRATED_SERVER_ITEM_FIXTURE_SPAWNED"',
   'await_marker "R861_REAL_CPP_JNI_ITEM_SOURCE_ROWS_READY"',
@@ -90,6 +115,7 @@ REQUIRED={
   "python3 tools/audit_r875_real_item_esp_source.py",
   "python3 -m unittest discover -s tests -p test_r875_real_item_esp_source.py -v",
   "python3 -m unittest discover -s tests -p test_r872_item_ci_receipts_exec.py -v",
+  "dev.slinkywinky.R884R300ItemCiAdmissionSmoke",
   "--profile r861",
   "uses: actions/upload-artifact@v4",
  ),
@@ -109,7 +135,7 @@ def audit(contents):
   s=contents.get(key,"")
   for needle in reqs:
    if needle not in s:issues.append(key+" missing source "+needle)
- for key in ("fixture","renderer","preview","driver"):
+ for key in ("fixture","itemgate","renderer","preview","driver"):
   s=contents.get(key,"")
   for forbidden in ("originalCommercialRenderer=VERIFIED",
                     "originalEvent18=VERIFIED",
@@ -144,8 +170,23 @@ def audit(contents):
      "libslinkywinky_jni.so"):
    if required not in scoped:
     issues.append("R861 Gradle profile lost "+required)
+ # Independently pin the exactly scoped R861 native-profile admission
+ # before any legacy R300 fallback. Duplicate symbols in other profiles
+ # are not sufficient proof of the R861 gate.
+ preview=contents.get("preview","")
+ prefix=preview.split("if(R300_ESP_READONLY) {",1)
+ if len(prefix)!=2:
+  issues.append("R880 missing R300 source admission branch")
+ else:
+  section=prefix[1].split('if(R237_CLUTCH_READONLY)',1)[0]
+  r880=section.find("if(R861_REAL_ITEM_CI) {")
+  r790=section.find("} else if(R766_CHEST_GUI_X11_CI)")
+  legacy=section.find("} else if(!SPRINT_OBSERVATION||R212_ACTION_TEST")
+  if min(r880,r790,legacy)<0 or not r880<r790<legacy:
+   issues.append("R880 must run before Chest and legacy R300 guards")
  driver=contents.get("driver","")
  signals=[
+  'await_marker "R880_EXACT_R300_ITEM_CI_ADMISSION status=PASS"',
   'await_marker "R304_LOCAL_WORLD_REQUESTED"',
   'await_marker "R861_REAL_INTEGRATED_SERVER_ITEM_FIXTURE_SPAWNED"',
   'await_marker "R861_REAL_CPP_JNI_ITEM_SOURCE_ROWS_READY"',

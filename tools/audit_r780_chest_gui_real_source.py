@@ -39,6 +39,7 @@ REQUIRED={
   "R790R300CiWorldAdmission.check(",
   "R790_EXACT_R300_CHEST_CI_ADMISSION",
   "R801_CHEST_CI_LOST_FOCUS_PAUSE_DISABLED ciOnly=1",
+  "R895_REAL_MINECRAFT_CHEST_X11_INPUT_DIAGNOSTIC",
   'nativeReceipt.chestRows>0 && !r766PositiveNativeRows',
   "R766_REAL_NATIVE_CHEST_SOURCE_ROWS_READY",
   "plan.draws==null || plan.draws.isEmpty()",
@@ -83,6 +84,8 @@ REQUIRED={
   'await_marker "R766_REAL_INTEGRATED_SERVER_CHEST_FIXTURE_STAGED"',
   'await_marker "R766_REAL_NATIVE_CHEST_SOURCE_ROWS_READY"',
   "R801_REAL_CHEST_X11_FOCUSED_BEFORE_NATIVE_ROWS",
+  "R895_REAL_CHEST_X11_FOCUS_GRAB_REQUESTED",
+  "xdotool click --clearmodifiers 3",
   "xdotool search --onlyvisible --name '[Mm]inecraft'",
   'xdotool windowfocus --sync "$window"',
   "xdotool keydown --clearmodifiers F4",
@@ -146,6 +149,12 @@ def audit(contents):
   errors.append("R766 CI Gradle source profile is not unique")
  else:
   section=profile[1].split("\n}\n",1)[0]
+  # R885: the R861 Item ESP profile uses the same legitimate JNI
+  # filename. A *global* required-string search is not sufficient:
+  # audit each R766 source boundary within its own Gradle block.
+  for entry in REQUIRED["gradle"][1:]:
+   if entry not in section:
+    errors.append("R766 CI Gradle source profile lost exact boundary "+entry)
   for gate in (
    "System.getenv('GITHUB_ACTIONS') != 'true'",
    "System.getenv('SLINKYWINKY_R751_CHEST_GUI') != '1'",

@@ -55,6 +55,8 @@ public final class ForgeR717NoHurtCamGuiTrial {
     private int originalMax,restored,verifiedEnds,ciMenuTicks;
     private boolean ciWorldRequested,ciGuiSubmitted,ciOsReadyLogged;
     private int ciWorldTicks,r738GuiPendingTicks,r801NotReadyTicks;
+    private int r895PollingTicks;
+    private boolean r895SawRawF6;
     // R799: exact stage of the first real client field failure. Never
     // manufacture a successful render receipt from an unverified phase.
     private String r799Stage="NOT_ARMED";
@@ -198,6 +200,32 @@ public final class ForgeR717NoHurtCamGuiTrial {
                     "R733_REAL_FORGE_GUI_CI_SIMULATED_CLICK_SUBMITTED "+
                     "manualClickVerified=0 realGuiScreen=1");
                 return;
+            }
+            // R895 CI-only: distinguish X11/LWJGL raw F6 never arriving
+            // from a game KeyBinding event swallowed before Forge tick.
+            // These are observations only; never synthesize onTick,
+            // call actionPerformed, or claim physical keyboard parity.
+            if(R738_OS_INPUT_CI && ciOsReadyLogged && !ciGuiSubmitted) {
+                ++r895PollingTicks;
+                final boolean rawF6=Keyboard.isCreated() &&
+                    Keyboard.isKeyDown(Keyboard.KEY_F6);
+                if(rawF6 && !r895SawRawF6) {
+                    r895SawRawF6=true;
+                    System.out.println(
+                        "R895_REAL_MINECRAFT_LWJGL_F6_RAW_OBSERVED "+
+                        "focus="+(mc.inGameHasFocus?1:0)+
+                        " keybindingAdmissionPending=1 "+
+                        " physicalKeyVerified=0");
+                }
+                if(r895PollingTicks==40) {
+                    System.out.println(
+                        "R895_REAL_MINECRAFT_X11_INPUT_DIAGNOSTIC "+
+                        "focus="+(mc.inGameHasFocus?1:0)+
+                        " keyboardCreated="+(Keyboard.isCreated()?1:0)+
+                        " rawF6Seen="+(r895SawRawF6?1:0)+
+                        " gui="+(mc.currentScreen==null?"null":
+                          mc.currentScreen.getClass().getSimpleName()));
+                }
             }
             if(key.isPressed()) {
                 if(R738_OS_INPUT_CI) {

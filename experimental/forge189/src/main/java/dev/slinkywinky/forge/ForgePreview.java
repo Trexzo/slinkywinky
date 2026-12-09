@@ -16,6 +16,7 @@ import dev.slinkywinky.EspWorldSnapshotSampler;
 import dev.slinkywinky.EspNativeReadOnlyPreview;
 import dev.slinkywinky.R751ChestEspGuiLease;
 import dev.slinkywinky.R790R300CiWorldAdmission;
+import dev.slinkywinky.R880R300ItemCiAdmission;
 import dev.slinkywinky.SourceWorldReadOnlyHost;
 import dev.slinkywinky.SourceRuntimePreview;
 import dev.slinkywinky.SourcePacketReadOnlyQueue;
@@ -141,6 +142,9 @@ public final class ForgePreview {
     private boolean r766PositiveNativeRows;
     private boolean r861NativeItemSeen;
     private int r861NonemptyGlFrames;
+    // R895 CI-only: raw LWJGL F4 versus vanilla KeyBinding receipt.
+    private int r895ChestInputTicks;
+    private boolean r895ChestRawF4Seen;
     private Object r303World,r303Player;
     private int r303RenderFrames;
     private boolean r303Started,r303SawDraw;
@@ -619,7 +623,38 @@ public final class ForgePreview {
             // generic R300 prefix matcher or change ordinary user paths.
             // If refused, the reason is included in the live crash artifact
             // rather than the previous ambiguous aggregate exception.
-            if(R766_CHEST_GUI_X11_CI) {
+            if(R861_REAL_ITEM_CI) {
+                // R880: the genuine C++ R298 / R304 Item ESP CI world
+                // gets an exact fresh JVM TEMP child and offline session.
+                // This is NOT a general R300 bypass and never runs in
+                // ordinary user/peer profiles.
+                final R880R300ItemCiAdmission.Result accepted=
+                    R880R300ItemCiAdmission.check(
+                        mc.mcDataDir,
+                        new java.io.File(System.getProperty("java.io.tmpdir")),
+                        mc.getSession().getUsername(),
+                        "true".equals(System.getenv("GITHUB_ACTIONS")),
+                        "1".equals(System.getenv("SLINKYWINKY_R861_ITEM_CI")),
+                        R861_REAL_ITEM_CI,
+                        SPRINT_OBSERVATION,R300_ESP_READONLY,
+                        R301_NATIVE_ESP_READONLY,R303_CHEST_RENDER,
+                        R304_ENTITY_RENDER,R304_LOCAL_WORLD_TEST,
+                        R766_CHEST_GUI_X11_CI||R751_CHEST_GUI||
+                        R303_CHEST_LOCAL_WORLD_TEST||R305_SOURCE_PHASES||
+                        R302_LOCAL_WORLD_TEST||R212_ACTION_TEST||
+                        R208_LOCAL_WORLD_TEST||R237_CLUTCH_READONLY||
+                        R278_ROSTER_READONLY||R283_NATIVE_ROSTER_READONLY||
+                        R289_ROSTER_LOCAL_WORLD_TEST||
+                        R306_PLAYER_2D||R307_SOURCE_SCREEN);
+                System.out.println("[SlinkyWinkyPreview] "+
+                    "R880_EXACT_R300_ITEM_CI_ADMISSION "+
+                    "status="+(accepted.admitted?"PASS":"REFUSED")+
+                    " reason="+accepted.reason+
+                    " ciOnly=1 originalEvent18=UNVERIFIED");
+                if(!accepted.admitted)
+                    throw new IllegalStateException(
+                        "R880 exact R300 Item CI source refused: "+accepted.reason);
+            } else if(R766_CHEST_GUI_X11_CI) {
                 final R790R300CiWorldAdmission.Result isolated=
                     R790R300CiWorldAdmission.check(
                         mc.mcDataDir,
@@ -970,6 +1005,26 @@ public final class ForgePreview {
         // observer: it only opens a real vanilla GUI to request a
         // finite 64-frame chest draw when native R303 is already alive.
         if(R751_CHEST_GUI && r751ChestGate!=null) {
+            if(R766_CHEST_GUI_X11_CI && r766PositiveNativeRows &&
+               !r751ChestMenuOpened) {
+                ++r895ChestInputTicks;
+                final boolean rawF4=Keyboard.isCreated() &&
+                    Keyboard.isKeyDown(Keyboard.KEY_F4);
+                if(rawF4 && !r895ChestRawF4Seen) {
+                    r895ChestRawF4Seen=true;
+                    System.out.println("[SlinkyWinkyPreview] "+
+                        "R895_REAL_MINECRAFT_LWJGL_F4_RAW_OBSERVED "+
+                        "focus="+(mc.inGameHasFocus?1:0)+
+                        " physicalKeyVerified=0");
+                }
+                if(r895ChestInputTicks==40) {
+                    System.out.println("[SlinkyWinkyPreview] "+
+                        "R895_REAL_MINECRAFT_CHEST_X11_INPUT_DIAGNOSTIC "+
+                        "focus="+(mc.inGameHasFocus?1:0)+
+                        " keyboardCreated="+(Keyboard.isCreated()?1:0)+
+                        " rawF4Seen="+(r895ChestRawF4Seen?1:0));
+                }
+            }
             if(r751ChestGate.armed() &&
                (mc.theWorld!=r303World || mc.thePlayer!=r303Player ||
                 !mc.isSingleplayer())) {

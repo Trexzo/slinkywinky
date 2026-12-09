@@ -52,6 +52,12 @@ class RealChestGuiRuntimeSource(unittest.TestCase):
   self.deny("gradle",
             "new File(nativeDir,'libslinkywinky_jni.so').isFile()",
             "new File(nativeDir,'fake_jni.so').isFile()")
+ def test_pre_f4_ingame_focus_grab_required(self):
+  self.deny("driver","xdotool click --clearmodifiers 3",
+            "echo skipFocusGrab")
+ def test_live_raw_f4_diagnostic_is_required(self):
+  self.deny("preview","R895_REAL_MINECRAFT_CHEST_X11_INPUT_DIAGNOSTIC",
+            "R895_FAKE_RAW_F4_DIAGNOSTIC")
  def test_actual_os_keyboard_event_required(self):
   self.deny("driver","xdotool keydown --clearmodifiers F4",
             "echo mockF4")

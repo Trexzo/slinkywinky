@@ -28,6 +28,7 @@ def valid(rows=1,draw=None):
  if draw is None:draw=rows
  return "\n".join((
   "R861_REAL_ITEM_CI_SOURCE_GATE_PASS",
+  "R880_EXACT_R300_ITEM_CI_ADMISSION status=PASS",
   "R304_LOCAL_WORLD_REQUESTED",
   "R861_REAL_INTEGRATED_SERVER_ITEM_FIXTURE_REQUESTED",
   "R861_REAL_INTEGRATED_SERVER_ITEM_FIXTURE_SPAWNED",
@@ -64,6 +65,10 @@ class RealItemSourceReceipts(unittest.TestCase):
   self.assertNotEqual(run(valid(0)).returncode,0)
  def test_zero_drawn_items_refused(self):
   self.assertNotEqual(run(valid(3,0)).returncode,0)
+ def test_exact_r300_item_ci_profile_is_mandatory(self):
+  self.assertNotEqual(run(valid().replace(
+   "R880_EXACT_R300_ITEM_CI_ADMISSION status=PASS",
+   "R880_EXACT_R300_ITEM_CI_ADMISSION status=REFUSED")).returncode,0)
  def test_missing_real_server_spawn_refused(self):
   self.assertNotEqual(run(valid().replace(
    "R861_REAL_INTEGRATED_SERVER_ITEM_FIXTURE_SPAWNED",

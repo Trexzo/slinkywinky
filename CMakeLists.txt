@@ -2025,6 +2025,8 @@ if(SLINKYWINKY_BUILD_ATTACH)
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R760ChestEspGuiLifetimeStressSmoke.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R790R300CiWorldAdmission.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R795R300CiWorldAdmissionSmoke.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R880R300ItemCiAdmission.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R884R300ItemCiAdmissionSmoke.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R674FifthNativeEffectsMenuLeaseSmoke.java"
      # R657: R622/R653 depend on SprintObservationProbe and MUST be
      # compiled with that JNI wrapper, not the earlier pure-Java8 batch.
@@ -3462,6 +3464,14 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
           dev.slinkywinky.R795R300CiWorldAdmissionSmoke)
       set_tests_properties(r795_java8_exact_chest_ci_world_admission
+        PROPERTIES TIMEOUT 30)
+      # R884: exact distinct R861 native Item ESP singleplayer CI test
+      # while every normal and historical R300 source gate remains intact.
+      add_test(NAME r884_java8_exact_item_ci_world_admission
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R884R300ItemCiAdmissionSmoke)
+      set_tests_properties(r884_java8_exact_item_ci_world_admission
         PROPERTIES TIMEOUT 30)
       # R540: actual first-party Java8/JNI and C++ native owner
       # selection, proposals, source generations and independent teardown.

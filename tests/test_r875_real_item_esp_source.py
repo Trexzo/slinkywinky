@@ -19,6 +19,23 @@ class RealItemEspSource(unittest.TestCase):
   f[k]=f[k].replace(old,new,1)
   r=mod.audit(f)
   self.assertEqual(r["status"],"FAIL",(k,old,new,r))
+ def test_exact_r880_native_item_ci_temp_gate_required(self):
+  self.deny("preview","R880R300ItemCiAdmission.check(",
+            "R880R300ItemCiAdmission.mock(")
+ def test_r880_separate_ci_consent_cannot_be_removed(self):
+  self.deny("itemgate",
+            "if(!githubActions || !separatelyConsented || !r861Selected)",
+            "if(!r861Selected)")
+ def test_all_16_unauthorized_profiles_are_exercised(self):
+  self.deny("itemsmoke","must(refused==16,","must(refused==0,")
+ def test_r884_java8_ctest_mandatory(self):
+  self.deny("cmake",
+            "add_test(NAME r884_java8_exact_item_ci_world_admission",
+            "add_test(NAME removed_r884")
+ def test_exact_item_ci_receipt_mandatory(self):
+  self.deny("driver",
+            'await_marker "R880_EXACT_R300_ITEM_CI_ADMISSION status=PASS"',
+            'await_marker "R880_MOCK_CI_PASS"')
  def test_actual_integrated_server_spawn_required(self):
   self.deny("fixture","world.spawnEntityInWorld(drop)",
             "world.fakeSpawnEntityInWorld(drop)")

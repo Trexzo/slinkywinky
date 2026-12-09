@@ -50,10 +50,19 @@ echo "R738_ACTUAL_LWJGL_X11_WINDOW_FOUND id=$window"
 xdotool windowfocus --sync "$window"
 printf 'R801_REAL_MINECRAFT_X11_FOCUSED_BEFORE_READY window=%s automatedOsInput=1 physicalInputVerified=0\n' "$window"
 await_marker "R738_REAL_FORGE_OS_INPUT_READY" 120
+# R895: X11 keyboard focus alone is not always enough for Minecraft 1.8.9.
+# The LWJGL window can own X focus while the game still has not acquired
+# Minecraft's inGameHasFocus/grab. This one CI-only automated right-click
+# requests in-game focus without invoking the GUI or emitting a module write.
+# It is not physical user input, and is never sent in an ordinary game.
+xdotool mousemove --window "$window" 12 12
+xdotool click --clearmodifiers 3
+printf 'R895_REAL_MINECRAFT_OS_FOCUS_GRAB_REQUESTED window=%s automatedOsInput=1 physicalInputVerified=0\n' "$window"
+sleep 0.45
 # LWJGL Keyboard gets the real X11 focus path; there is no JNI
 # or GuiScreen.actionPerformed invocation by this driver.
 xdotool keydown --clearmodifiers F6
-sleep 0.25
+sleep 0.35
 xdotool keyup --clearmodifiers F6
 await_marker "R738_REAL_FORGE_X11_F6_HOTKEY_OBSERVED" 30
 await_marker "R718_REAL_FORGE_GUI_OPENED noFieldWrites=1" 30

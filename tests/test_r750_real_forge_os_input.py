@@ -25,6 +25,12 @@ class RealForgeX11InputContract(unittest.TestCase):
   self.deny("driver",
     'xdotool windowfocus --sync "$window"',
     'echo "mock focus"')
+ def test_real_x11_focus_grab_mandatory(self):
+  self.deny("driver","xdotool click --clearmodifiers 3",
+            "echo skipFocusGrab")
+ def test_real_lwjgl_f6_diagnostic_mandatory(self):
+  self.deny("trial","R895_REAL_MINECRAFT_X11_INPUT_DIAGNOSTIC",
+            "R895_FAKE_RAW_KEY_DIAGNOSTIC")
  def test_actual_x11_f6_down_required(self):
   self.deny("driver","xdotool keydown --clearmodifiers F6",
     "echo fakeF6")

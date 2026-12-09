@@ -56,8 +56,16 @@ xdotool windowfocus --sync "$window"
 printf 'R801_REAL_CHEST_X11_FOCUSED_BEFORE_NATIVE_ROWS window=%s automatedOsInput=1 physicalInputVerified=0\n' "$window"
 await_marker "R766_REAL_INTEGRATED_SERVER_CHEST_FIXTURE_STAGED" 120
 await_marker "R766_REAL_NATIVE_CHEST_SOURCE_ROWS_READY" 150
+# R895: actual X11 keyboard focus may not mean Minecraft has acquired
+# its in-game LWJGL input grab. One CI-only automated right-click
+# requests that grab before F4. The GUI action remains the later,
+# separately witnessed left-click. No manual/human input is claimed.
+xdotool mousemove --window "$window" 12 12
+xdotool click --clearmodifiers 3
+printf 'R895_REAL_CHEST_X11_FOCUS_GRAB_REQUESTED window=%s automatedOsInput=1 physicalInputVerified=0\n' "$window"
+sleep 0.45
 xdotool keydown --clearmodifiers F4
-sleep 0.25
+sleep 0.35
 xdotool keyup --clearmodifiers F4
 await_marker "R752_REAL_MINECRAFT_CHEST_GUI_OPENED" 35
 geom="$(xdotool getwindowgeometry --shell "$window")"
