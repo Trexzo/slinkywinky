@@ -19,6 +19,7 @@ PROFILE_DIRS={
  "r780":"slinkywinky-r303-independent-forge-R766CI",
  "r861":"slinkywinky-r304-independent-forge-R861CI",
  "r1022":"slinkywinky-r304-independent-forge-R1022CI",
+ "r1027":"slinkywinky-r307-independent-forge-R1027CI",
 }
 ACCEPTED={
  "r733":"R733_REAL_FORGE_GUI_EIGHT_RENDER_FRAMES_CI_PASS",
@@ -26,6 +27,7 @@ ACCEPTED={
  "r780":"R768_REAL_MINECRAFT_189_CHEST_GUI_JNI_GL_CI_PASS",
  "r861":"R862_REAL_MINECRAFT_189_ITEM_ESP_JNI_GL_CI_PASS",
  "r1022":"R1024_REAL_MINECRAFT_189_PLAYER_ESP_JNI_GL_CI_PASS",
+ "r1027":"R1029_REAL_MINECRAFT_189_PLAYER_2D_JNI_GL_CI_PASS",
 }
 MARKER=re.compile(r"R(?:[3-9]\d{2}|1\d{3})_[A-Z0-9_]+")
 ROOT_ERROR=re.compile(

@@ -84,7 +84,7 @@ REQUIRED={
     "abs(float(health.group(3))-(2/12))>.01",
  ),
  "assets":(
-    'choices=("r861","r738","r1022")',
+    'choices=("r861","r738","r1022","r1027")',
     'os.getenv("SLINKYWINKY_R1022_PLAYER_CI")!="1"',
  ),
  "workflow":(
@@ -128,6 +128,8 @@ def audit(source):
             errors.append("R1022 scoped Gradle profile lost "+needle)
     if preview.count("if(r1022NonemptyGlFrames==64)")!=1:
         errors.append("R1024 finite live-render retirement no longer exact")
+    if "first.hurtTime<1" in preview:
+        errors.append("R1030 genuine Minecraft client ticks may legitimately decay hurt animation")
     driver=source.get("driver","")
     if driver.count('await_marker "R1022_REAL_CPP_JNI_PLAYER_SOURCE_ROWS_READY"')!=1:
         errors.append("R1022 exact live JNI player row await missing")
@@ -203,6 +205,15 @@ class RealPlayerEspSource(unittest.TestCase):
     def test_64frames_exact_retirement(self):
         self.deny("preview","if(r1022NonemptyGlFrames==64)",
                   "if(r1022NonemptyGlFrames==640000)")
+    def test_native_absorption_normalization_required(self):
+        self.deny("preview","Math.abs(first.absorption-(2.0f/12.0f))>.01f",
+                  "Math.abs(first.absorption-(2.0f/12.0f))>20.0f")
+    def test_r1030_does_not_invent_static_positive_hurt_time(self):
+        f=dict(self.good)
+        f["preview"]=f["preview"].replace(
+            "Math.abs(first.health-expected)>.01f",
+            "Math.abs(first.health-expected)>.01f || first.hurtTime<1",1)
+        self.assertTrue(audit(f))
     def test_asset_consent_is_separate(self):
         self.deny("assets",'os.getenv("SLINKYWINKY_R1022_PLAYER_CI")!="1"',
                   'os.getenv("SLINKYWINKY_R861_ITEM_CI")!="1"')

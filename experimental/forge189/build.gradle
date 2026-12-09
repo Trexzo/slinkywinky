@@ -251,6 +251,7 @@ if (project.hasProperty('r861RealItemEspCi')) {
         System.getenv('SLINKYWINKY_R861_ITEM_CI') != '1' ||
         project.hasProperty('r766ChestEspGuiX11Ci') ||
         project.hasProperty('r1022RealPlayerEspCi') ||
+        project.hasProperty('r1027RealPlayerScreenCi') ||
         project.hasProperty('r738NoHurtCamOsInputCi') ||
         project.hasProperty('r733NoHurtCamGuiCi') ||
         project.hasProperty('r381NoHurtCamCi') ||
@@ -292,6 +293,7 @@ if (project.hasProperty('r1022RealPlayerEspCi')) {
     if (System.getenv('GITHUB_ACTIONS') != 'true' ||
         System.getenv('SLINKYWINKY_R1022_PLAYER_CI') != '1' ||
         project.hasProperty('r861RealItemEspCi') ||
+        project.hasProperty('r1027RealPlayerScreenCi') ||
         project.hasProperty('r766ChestEspGuiX11Ci') ||
         project.hasProperty('r738NoHurtCamOsInputCi') ||
         project.hasProperty('r733NoHurtCamGuiCi') ||
@@ -321,5 +323,51 @@ if (project.hasProperty('r1022RealPlayerEspCi')) {
             '-Dslinkywinky.r1022RealPlayerEspCi=true',
             '-Xmx1536m')
         client.args('--username','R304Offline','--accessToken','0')
+    }
+}
+
+
+// R1027-R1029: genuine first-party C++ R299 JNI -> source event-7 screen
+// projection in a disposable real Minecraft Forge 1.8.9 singleplayer world.
+// Not the commercial standalone Slinky renderer or real multiplayer users.
+if (project.hasProperty('r1027RealPlayerScreenCi')) {
+    if (System.getenv('GITHUB_ACTIONS') != 'true' ||
+        System.getenv('SLINKYWINKY_R1027_PLAYER_SCREEN_CI') != '1' ||
+        project.hasProperty('r1022RealPlayerEspCi') ||
+        project.hasProperty('r861RealItemEspCi') ||
+        project.hasProperty('r766ChestEspGuiX11Ci') ||
+        project.hasProperty('r738NoHurtCamOsInputCi') ||
+        project.hasProperty('r733NoHurtCamGuiCi') ||
+        project.hasProperty('r381NoHurtCamCi') ||
+        project.hasProperty('r386AntiDebuffCi') ||
+        project.hasProperty('r391NativeAntiDebuffCi'))
+        throw new GradleException('R1027 exclusive Player ESP 2D CI profile refused')
+    def tmp=new File(System.getProperty('java.io.tmpdir')).canonicalFile
+    def trialRoot=new File(tmp,'slinkywinky-r307-independent-forge-R1027CI')
+    if(trialRoot.exists())
+        throw new GradleException('R1027 refuses reused Minecraft gameDir')
+    def root=project.projectDir.parentFile.parentFile.canonicalFile
+    def nativeDir=new File(root,'build-r1027')
+    if(!new File(nativeDir,'libslinkywinky_jni.so').isFile())
+        throw new GradleException('R1027 first-party native Player ESP JNI absent')
+    minecraft.runDir=trialRoot.absolutePath
+    project.afterEvaluate {
+        def client=tasks.getByName('runClient')
+        client.jvmArgs(
+            '-Djava.library.path='+nativeDir.absolutePath,
+            '-Dslinkywinky.sprintObservation=true',
+            '-Dslinkywinky.r300EspReadOnlyProbe=true',
+            '-Dslinkywinky.r301NativeEspReadOnlyProbe=true',
+            '-Dslinkywinky.r303ChestRenderProbe=true',
+            '-Dslinkywinky.r304EntityRenderProbe=true',
+            '-Dslinkywinky.r305SourcePhaseTest=true',
+            '-Dslinkywinky.r305SourcePhaseLocalWorldTest=true',
+            '-Dslinkywinky.r306PlayerScreenRenderProbe=true',
+            '-Dslinkywinky.r306PlayerScreenLocalWorldTest=true',
+            '-Dslinkywinky.r307SourceScreenGeometryTest=true',
+            '-Dslinkywinky.r307SourceScreenLocalWorldTest=true',
+            '-Dslinkywinky.r1027RealPlayerScreenCi=true',
+            '-Xmx1536m')
+        client.args('--username','R307Offline','--accessToken','0')
     }
 }
