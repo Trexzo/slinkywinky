@@ -135,6 +135,29 @@ def audit(source):
     gradle=source.get("gradle","")
     if gradle.count("client.jvmArgs('-Dslinkywinky.r1034StyledPlayerScreenCi=true')")!=1:
         errors.append("single isolated styled JVM consent")
+    # Independent style opt-in is the final explicit Gradle gate,
+    # not the benign earlier branch that passes an authorized JVM flag.
+    style_gate="\nif(project.hasProperty('r1034StyledPlayerScreenCi')) {"
+    scoped_gate=gradle.rsplit(style_gate,1)[-1] if style_gate in gradle else ""
+    if gradle.count(style_gate)!=1 or not scoped_gate:
+        errors.append("R1034 exclusive CI Gradle source gate missing")
+    else:
+        for needle in (
+            "project.hasProperty('r1027RealPlayerScreenCi')",
+            "System.getenv('GITHUB_ACTIONS') != 'true'",
+            "System.getenv('SLINKYWINKY_R1034_STYLED_SCREEN_CI') != '1'",
+            "project.hasProperty('r861RealItemEspCi')",
+            "throw new GradleException('R1034 independent styled Player ESP CI refused')",
+        ):
+            if needle not in scoped_gate:
+                errors.append("R1034 scoped styled Gradle admission lost "+needle)
+    # C++ also has an earlier *unstyled* R306 source event7 gate.
+    # Require the *R308* nativeScreenStyleRows read to retain its own
+    # source event7 requirement, not just another method's copy.
+    jni=source.get("jni","")
+    style_entry="Java_dev_slinkywinky_EspNativeReadOnlyPreview_nativeScreenStyleRows("
+    if style_entry not in jni or "s.source_phase!=7" not in jni.split(style_entry,1)[1]:
+        errors.append("R308 styled JNI phase7-specific guard missing")
     for key in ("adapter","preview","gradle"):
         for bad in ("originalCommercialPixels=VERIFIED",
                     "originalClientSettings=VERIFIED",
@@ -220,14 +243,36 @@ class StyledRealPlayerSource(unittest.TestCase):
         src=dict(self.good);src["preview"]+="\nForgePlayerEspScreenRenderer.drawStyled();\n"
         self.assertTrue(audit(src))
     def test_deny_native_missing_phase7(self):
-        self.deny("jni","s.source_phase!=7","s.source_phase<0")
+        marker="Java_dev_slinkywinky_EspNativeReadOnlyPreview_nativeScreenStyleRows("
+        source=self.good["jni"]
+        self.assertIn(marker,source)
+        prefix,style=source.split(marker,1)
+        self.assertIn("s.source_phase!=7",style)
+        changed=dict(self.good)
+        changed["jni"]=prefix+marker+style.replace(
+            "s.source_phase!=7","s.source_phase<0",1)
+        self.assertTrue(audit(changed))
     def test_deny_native_missing_selected_color(self):
         self.deny("jni","row.source_rgb_known","fakeRowColor")
     def test_deny_windowless_game_ci(self):
         self.deny("workflow","xvfb-run -a","echo bypass_frame_render")
     def test_deny_normal_profile_ci(self):
-        self.deny("gradle","if(project.hasProperty('r1034StyledPlayerScreenCi'))",
-                  "if(false)")
+        marker="\nif(project.hasProperty('r1034StyledPlayerScreenCi')) {"
+        source=self.good["gradle"]
+        self.assertIn(marker,source)
+        before,scoped=source.rsplit(marker,1)
+        changed=dict(self.good)
+        changed["gradle"]=before+"\nif(false) {"+scoped
+        self.assertTrue(audit(changed))
+    def test_deny_styled_ci_unauthorized_second_profile(self):
+        marker="\nif(project.hasProperty('r1034StyledPlayerScreenCi')) {"
+        before,scoped=self.good["gradle"].rsplit(marker,1)
+        self.assertIn("System.getenv('SLINKYWINKY_R1034_STYLED_SCREEN_CI') != '1'",scoped)
+        changed=dict(self.good)
+        changed["gradle"]=before+marker+scoped.replace(
+            "System.getenv('SLINKYWINKY_R1034_STYLED_SCREEN_CI') != '1'",
+            "false",1)
+        self.assertTrue(audit(changed))
     def test_source_style_actual_gl_renderer_required(self):
         self.deny("renderer","public static void drawStyled(",
                   "public static void fakeDrawStyled(")
