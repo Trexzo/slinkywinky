@@ -153,7 +153,10 @@ def audit(source):
     if "s.source_phase!=7" not in cpp or "!s.staged_style" not in cpp:
         errors.append("native R308 style read must guard source phase and staged color")
     exclusive="\nif(project.hasProperty('r1043StyledUnloadCi')) {"
-    gate=gradle.rsplit(exclusive,1)[-1] if exclusive in gradle else ""
+    # R1050 is a separate later Gradle profile with overlapping consent
+    # flags; never let those later literals satisfy the R1043 block.
+    gate=(gradle.rsplit(exclusive,1)[-1].split("\n}\n",1)[0]
+          if exclusive in gradle else "")
     if gradle.count(exclusive)!=1:
         errors.append("R1043 final standalone Gradle gate missing")
     else:
