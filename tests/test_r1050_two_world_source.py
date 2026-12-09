@@ -170,6 +170,12 @@ def audit(source):
     if not second_source or (
             "r301EspNative!=r1050FirstNativeSession" not in second_source):
         errors.append("R1050 same live first-party JNI owner not checked on second world admission")
+    # R1056's *later* second-world style-stage source has another
+    # legitimate generation check. Never let it mask loss of R1050's
+    # own first-party native row-admission epoch ordering.
+    if not second_source or (
+            "nativeReceipt.generation<=r1050FirstGeneration" not in second_source):
+        errors.append("R1050 original native event18 admission must reject old generation")
     if preview.count("r1050FirstNativeSession=r301EspNative;")!=1:
         errors.append("R1050 must pin same JNI session before first retirement")
     # A positive second-world native style is insufficient: C++ must
