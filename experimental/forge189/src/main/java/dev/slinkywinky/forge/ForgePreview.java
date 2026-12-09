@@ -2848,6 +2848,10 @@ public final class ForgePreview {
     }
 
     @SubscribeEvent public void onR303ChestWorldRender(RenderWorldLastEvent event) {
+        // R1046: even a render-world event6 reassigns the current JNI
+        // source-phase receipt. Freeze it after the 64th styled frame
+        // until ClientTick dispatches real event26 on the same owner.
+        if(R1043_STYLED_UNLOAD_CI && r1043PendingUnload)return;
         if(!R303_CHEST_RENDER||!enabled||r301EspNative==null||
            r303LastReceipt==null)return;
         if(R751_CHEST_GUI &&
@@ -3115,6 +3119,11 @@ public final class ForgePreview {
     }
 
     @SubscribeEvent public void onOverlay(RenderGameOverlayEvent.Text event) {
+        // R1046: render FPS can exceed ClientTick frequency. Once the 64th
+        // positive R308 frame has armed a real-world teardown, preserve
+        // that exact event7 receipt; refuse extra GL/JNI overlays until
+        // ClientTick retires it. Normal styled CI is unaffected.
+        if(R1043_STYLED_UNLOAD_CI && r1043PendingUnload)return;
         Minecraft mc=Minecraft.getMinecraft();
         if(R305_SOURCE_PHASES&&enabled&&r301EspNative!=null&&
            r303LastReceipt!=null&&mc.theWorld==r303World&&

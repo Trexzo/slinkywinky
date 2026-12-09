@@ -34,8 +34,12 @@ The independent R1043 workflow requires, in order:
 3. **64 positive real styled GL frames**, with the same health,
    camera/projection and GL-error acceptance as the established R1035 run.
 4. Save the **same exact event-7 `ScreenPlan` and native owner receipt**.
-   The R300 sampler refuses to take a later sample during the pending
-   unload so tick/generation ownership cannot drift.
+   The R300 sampler and both real Forge rendering callbacks (world
+   event 6 and overlay event 7) refuse to replace or render the saved
+   receipt during the pending unload. Minecraft render FPS can exceed
+   ClientTick cadence: preserving all three source phases is necessary
+   to avoid silent 65th-frame acceptance or overwriting the native
+   owner token before event26.
 5. On Minecraft **ClientTick.END**, actively invoke the genuine
    `Minecraft.loadWorld((WorldClient)null)` on the calling Minecraft
    thread, and verify `theWorld==null` and `thePlayer==null`.
@@ -67,7 +71,7 @@ their own fresh canonical disposable TEMP gameDir. R1043 uses the same
 verified JDK8, first-party C++ JNI, Java source contracts, official SHA1
 Minecraft assets, Ubuntu 24.04 Mesa/OpenAL and real Xvfb GL.
 
-R1043 introduces an adversarial source-mutation suite (22 tests) guarding
+R1043 introduces an adversarial source-mutation suite (24 tests) guarding
 real `loadWorld(null)`, native event26 and all-zero rows, prior-frame
 geometry, Java/C++ stale-style denial, staged style flags, per-profile
 consent and retention of 64 real GL frames. R1040's runner pin audit now

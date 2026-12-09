@@ -124,6 +124,11 @@ def audit(source):
         errors.append("native event26 must clear exact rows before closing sampler")
     if "if(++r1027Positive2DFrames==64)" not in preview:
         errors.append("64 actual GL frames before world unload missing")
+    # RenderWorldLast / Text overlays can run repeatedly before one client
+    # tick. Freeze *both* source observation and event7 GL once 64
+    # consecutive positive styled frames have been observed.
+    if preview.count("if(R1043_STYLED_UNLOAD_CI && r1043PendingUnload)return;")!=3:
+        errors.append("extra render after 64th GL frame can overwrite JNI receipt")
     for row in ("cleared.chestRows!=0",
                 "cleared.itemRows!=0",
                 "cleared.playerRows!=0"):
@@ -192,6 +197,16 @@ class RealWorldNativeStyleRetirement(unittest.TestCase):
         source=dict(self.good)
         source[key]=data[:at]+new+data[at+len(old):]
         self.assertTrue(audit(source),(key,old,new))
+    def test_no_extra_world_render_event6_between_frame64_and_unload(self):
+        self.deny("preview",
+                  "if(R1043_STYLED_UNLOAD_CI && r1043PendingUnload)return;",
+                  "if(false)return;",
+                  scope="    @SubscribeEvent public void onR303ChestWorldRender(RenderWorldLastEvent event) {")
+    def test_no_extra_render_overlay_between_frame64_and_unload(self):
+        self.deny("preview",
+                  "if(R1043_STYLED_UNLOAD_CI && r1043PendingUnload)return;",
+                  "if(false)return;",
+                  scope="    @SubscribeEvent public void onOverlay(RenderGameOverlayEvent.Text event) {")
     def test_real_world_unload_not_stubbed(self):
         self.deny("preview",
                   "client.loadWorld((net.minecraft.client.multiplayer.WorldClient)null);",
