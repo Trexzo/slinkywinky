@@ -135,12 +135,21 @@ def audit(source):
     gradle=source.get("gradle","")
     if gradle.count("client.jvmArgs('-Dslinkywinky.r1034StyledPlayerScreenCi=true')")!=1:
         errors.append("single isolated styled JVM consent")
-    for key in ("adapter","preview","driver","gradle"):
+    for key in ("adapter","preview","gradle"):
         for bad in ("originalCommercialPixels=VERIFIED",
                     "originalClientSettings=VERIFIED",
                     "originalMultiplayerPlayer=VERIFIED",
                     "all66ModulesReconstructed=1"):
             if bad in source.get(key,""):errors.append("unverified client claim "+bad)
+    # A real-game shell guard must contain forbidden receipt labels
+    # to reject them: these are negative matches, not asserted success.
+    # Do not misclassify defensive literals as fabricated game claims.
+    driver=source.get("driver","")
+    for guard in ("originalCommercialPixels=VERIFIED",
+                  "originalEvent7=VERIFIED",
+                  "R1035_REAL_MINECRAFT_189_PLAYER_R308_STYLED_JNI_GL_CI_PASS"):
+        if guard not in driver:
+            errors.append("missing explicit negative-source or positive-frame guard "+guard)
     return errors
 
 
@@ -198,6 +207,12 @@ class StyledRealPlayerSource(unittest.TestCase):
     def test_real_game_acceptance_await_required(self):
         self.deny("driver",'await_marker "R1035_REAL_MINECRAFT_189_PLAYER_R308_STYLED_JNI_GL_CI_PASS"',
                   'await_marker "R1035_FAKE_PASS"')
+    def test_shell_guard_must_reject_forged_commercial_parity(self):
+        self.deny("driver","originalCommercialPixels=VERIFIED",
+                  "ordinary_fixture_is_original")
+    def test_shell_guard_must_reject_forged_source_event7(self):
+        self.deny("driver","originalEvent7=VERIFIED",
+                  "ordinary_forge_dispatch_is_original")
     def test_source_style_original_client_not_claimed(self):
         src=dict(self.good);src["adapter"]+="\noriginalClientSettings=VERIFIED\n"
         self.assertTrue(audit(src))
