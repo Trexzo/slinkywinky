@@ -115,7 +115,7 @@ def audit(source):
     # Check the *new* profile's exact source block, not an earlier match.
     gradle=source.get("gradle","")
     start=gradle.find("if (project.hasProperty('r1022RealPlayerEspCi')) {")
-    section=gradle[start:] if start>=0 else ""
+    section=gradle[start:].split("\n}\n",1)[0] if start>=0 else ""
     for needle in (
         "project.hasProperty('r861RealItemEspCi')",
         "client.args('--username','R304Offline'",
@@ -126,6 +126,11 @@ def audit(source):
     ):
         if needle not in section:
             errors.append("R1022 scoped Gradle profile lost "+needle)
+    # R1027 introduces another positive playerRows condition; verify
+    # the exact R1022 branch rather than an arbitrary earlier match.
+    exact="if(R1022_REAL_PLAYER_CI && nativeReceipt.rawPlayers>=2 &&\n                   nativeReceipt.playerRows>0 && !r1022NativePlayerSeen)"
+    if exact not in preview:
+        errors.append("R1022 original positive JNI Player ESP row gate drift")
     if preview.count("if(r1022NonemptyGlFrames==64)")!=1:
         errors.append("R1024 finite live-render retirement no longer exact")
     if "first.hurtTime<1" in preview:
@@ -164,7 +169,9 @@ class RealPlayerEspSource(unittest.TestCase):
     def test_absorption_fixture_not_default(self):
         self.deny("fixture","candidate.setAbsorptionAmount(2.0f)","candidate.setAbsorptionAmount(0.0f)")
     def test_native_player_row_required(self):
-        self.deny("preview","nativeReceipt.playerRows>0","nativeReceipt.playerRows>=0")
+        self.deny("preview",
+                  "if(R1022_REAL_PLAYER_CI && nativeReceipt.rawPlayers>=2 &&\n                   nativeReceipt.playerRows>0 && !r1022NativePlayerSeen)",
+                  "if(R1022_REAL_PLAYER_CI && nativeReceipt.rawPlayers>=2 &&\n                   nativeReceipt.playerRows>=0 && !r1022NativePlayerSeen)")
     def test_native_gl_renderer_required(self):
         self.deny("preview","ForgeEntityEspDebugRenderer.drawVerifiedPlayers(entities)",
                   "fakePlayerDraw(entities)")
