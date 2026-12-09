@@ -27,6 +27,13 @@ await_marker(){
             echo "R1027_MINECRAFT_MARKER_FOUND $marker"
             return 0
         fi
+        # R1033: never silently wait through a first-party JNI, GL or
+        # world-owner abort. The previous failure left an apparently live
+        # Minecraft client for ~80 seconds after the source renderer stopped.
+        if grep -Eq 'R305_SOURCE_RENDER_FAIL|R305_SOURCE_DISPATCH_FAIL|R1029_REAL_PLAYER_SCREEN_GL_ABORT|R1027_REAL_PLAYER_ESP_FIXTURE_ABORT' "$log" 2>/dev/null; then
+            fail "first-party Minecraft source aborted before $marker"
+            return 1
+        fi
         if ! kill -0 "$game_pid" 2>/dev/null; then
             fail "Minecraft terminated before $marker"
             return 1
@@ -70,6 +77,8 @@ if any(token in data for token in (
  "R1029_REAL_PLAYER_SCREEN_GL_ABORT",
  "R306_PLAYER_SCREEN_FAIL",
  "R305_SOURCE_EVENT7_FAIL",
+ "R305_SOURCE_RENDER_FAIL",
+ "R305_SOURCE_DISPATCH_FAIL",
  "R1024_REAL_MINECRAFT_189_PLAYER_ESP_JNI_GL_CI_PASS",
  "originalCommercialPixels=VERIFIED",
  "originalEvent7=VERIFIED",

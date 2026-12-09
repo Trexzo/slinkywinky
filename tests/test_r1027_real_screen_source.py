@@ -60,6 +60,9 @@ REQUIRED={
     "GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS)",
     "GL11.glPopAttrib();",
     "sourceHealthSegments(",
+    "private static final IntBuffer VIEWPORT=BufferUtils.createIntBuffer(16);",
+    "GL11.glGetInteger(GL11.GL_VIEWPORT,VIEWPORT);",
+    "VIEWPORT.get(viewport);",
  ),
  "projection":(
     "projectSource(",
@@ -86,6 +89,7 @@ REQUIRED={
  ),
  "driver":(
     "SLINKYWINKY_R1027_PLAYER_SCREEN_CI=1",
+    "R305_SOURCE_RENDER_FAIL|R305_SOURCE_DISPATCH_FAIL",
     "-Pr1027RealPlayerScreenCi runClient --stacktrace",
     'await_marker "R1027_REAL_CLIENT_PLAYER_FIXTURE_INSERTED"',
     'await_marker "R1027_REAL_CPP_PLAYER_EVENT18_ROWS_READY"',
@@ -217,6 +221,18 @@ class R1029RealPlayerEvent7Screen(unittest.TestCase):
     def test_2d_rect_must_be_visible(self):
         self.deny("preview","rects.size()==1",
                   "rects.size()>=0")
+    def test_r1033_lwjgl_generic_viewport_requires_16_int_scratch(self):
+        self.deny("screen","private static final IntBuffer VIEWPORT=BufferUtils.createIntBuffer(16);",
+                  "private static final IntBuffer VIEWPORT=BufferUtils.createIntBuffer(4);")
+    def test_r1033_real_gl_viewport_query_not_fabricated(self):
+        self.deny("screen","GL11.glGetInteger(GL11.GL_VIEWPORT,VIEWPORT);",
+                  "System.out.println(\"pretend GL_VIEWPORT accepted\");")
+    def test_r1033_reads_only_actual_four_viewport_values(self):
+        self.deny("screen","VIEWPORT.get(viewport);",
+                  "VIEWPORT.get(new int[16]);")
+    def test_r1033_fail_fast_on_real_render_abort(self):
+        self.deny("driver","R305_SOURCE_RENDER_FAIL|R305_SOURCE_DISPATCH_FAIL",
+                  "fake_source_errors_ignored")
     def test_original_screen_geometry_required(self):
         self.deny("screen","public static void drawSource(",
                   "public static void fakeDrawSource(")

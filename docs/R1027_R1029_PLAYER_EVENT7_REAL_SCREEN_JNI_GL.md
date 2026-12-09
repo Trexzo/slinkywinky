@@ -1,5 +1,40 @@
 # R1027–R1029: real native Player ESP event-7 2D screen acceptance
 
+## R1033 — exact source from two live CI runs
+
+On December 9, 2026, the combined R1032 head
+`65855bc62795e7e9052d505a8eaa9bcedd7244f9` reached these verified results:
+
+- **R1024 3D fully passed** the real Minecraft 1.8.9 test-client
+  source check and end-to-end runtime workflow. The log shows one client
+  `EntityOtherPlayerMP` fixture, R299 C++ JNI positive PlayerDraw,
+  normalized health `14/22`, absorption `2/12`, observed hurtTime=0
+  (normal tick decay), and 64 positive real `RenderWorldLast` GL frames.
+  This confirms isolated Forge 3D diagnostic rendering only, not the
+  original standalone client or a true multiplayer player.
+- **R1029 2D failed after successful live-world admission**, source
+  phase profile gates, local world creation and the dummy player
+  insertion. The crash proof identifies
+  `ForgePreview.onR303ChestWorldRender` ->
+  `ForgePlayerEspScreenRenderer.capture`, where
+  LWJGL 2.9.4's `GL11.glGetInteger(GL_VIEWPORT, IntBuffer)` demanded
+  **16 remaining integer elements**, although the GL_VIEWPORT value
+  itself has only four integer fields. Prior code allocated
+  `BufferUtils.createIntBuffer(4)`. R1033 changes this to a
+  **16-integer native scratch buffer** and still reads only the first
+  four viewport fields. It does not relax camera validity, JNI
+  identity, GL error checks, or render acceptance.
+
+R1033 also makes the real-screen shell driver fail immediately on
+actual R305 source-JNI/render abort receipts, rather than allowing
+the CI-only dummy player to remain alive until its separate fixture
+timeout. Four new mutation tests require the 16-int GL scratch,
+the real LWJGL viewport query, the exact four output values, and
+early source-abort detection. **R1029 must still pass its fresh
+real-game 64-frame CI** before the 2D milestone is accepted.
+
+
+
 ## R1032 — exact live CI failures and integrated correction (December 9, 2026)
 
 Both new Player ESP workflows had independent real-Minecraft outcomes at
