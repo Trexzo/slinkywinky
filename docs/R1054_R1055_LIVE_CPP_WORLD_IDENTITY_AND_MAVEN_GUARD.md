@@ -77,9 +77,21 @@ the REAL shell wrapper and verifies transient recovery, exhausted
 attempts, no replay after game start, zero retries after compile
 errors and preservation of the accepted game markers.
 
-**Status:** R1054 and R1055 have been implemented in source and
-require exact-head CI before claiming new game acceptance.
-The accepted R1053 two-world game result remains separate.
-Neither test establishes all 66 original commercial modules,
-standalone injector parity, original GUI color settings or
-unmodified multiplayer gameplay.
+**R1054–R1055 exact-commit accepted:** `c78cac7fc9e899e6d4ac542c7d52e49e0047c8cf`,
+**40/40 GitHub Actions PASS**. Independent real-game R1050 run
+`48429548639`, job `148754241531`, emitted live
+`R1054_REAL_SECOND_WORLD_CPP_JNI_REJECTED_FIRST_WORLD_STYLE`
+before 64 second-world GL frames and a second native event26. The
+final source marker additionally required
+`activeSecondWorldRejectsFirstWorldStyle=1`. The previously failing
+Forge JAR, R1029 2D and R750 GUI workflows also passed at that
+exact commit; an observed Maven HTTP 524 failure is not a game
+fidelity assertion, and retries cannot conceal module failures.
+
+The next independent R1056 style-settings transition experiment
+is described in
+`docs/R1056_R1058_TWO_WORLD_NATIVE_STYLE_TRANSACTIONS.md`;
+it has **not** yet passed exact-head real-game verification.
+Neither accepted R1055 nor pending R1056 establishes all 66
+original commercial modules, standalone injector parity, authentic
+commercial GUI settings or unmodified multiplayer gameplay.

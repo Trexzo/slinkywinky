@@ -140,8 +140,20 @@ retention of the old source receipt, result flag and required
 game marker. The second-world final retirement now also requires
 the live C++ old-world denial witness.
 
-**R1054 remains pending exact-head runtime verification**, and is not
-a claim of original commercial SlinkyWinky rendering or source parity.
+**R1054 accepted at exact R1055 commit `c78cac7fc9e899e6d4ac542c7d52e49e0047c8cf`:**
+all 40 GitHub workflows passed. Independent actual-game job
+`148754241531` confirmed first-party C++ JNI denial of world one's
+old source style while world two's R308 event7/current native style
+was still valid, before another 64 styled GL frames and native event26.
+Its explicit final receipt includes
+`activeSecondWorldRejectsFirstWorldStyle=1`.
+This establishes a live isolated *two-test-world* session boundary,
+not original commercial SlinkyWinky rendering or settings parity.
+
+R1056 now separately tests DIFFERENT native RGB/line-width settings
+transactions between the two worlds; see
+`docs/R1056_R1058_TWO_WORLD_NATIVE_STYLE_TRANSACTIONS.md`. This
+later test remains pending exact-head CI.
 
 ## Acceptance and non-claims
 

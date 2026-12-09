@@ -136,7 +136,10 @@ def audit(source):
     # Keep this new mode separately consented; it must never become
     # unconditional normal Forge loading or overwrite the old R1043 trial.
     gate="\nif(project.hasProperty('r1050TwoWorldStyledCi')) {"
-    block=gradle.rsplit(gate,1)[-1] if gate in gradle else ""
+    # R1056 introduces a later independently consented profile.
+    # Limit R1050's authorization audit to its own closing brace.
+    block=(gradle.rsplit(gate,1)[-1].split("\n}\n",1)[0]
+           if gate in gradle else "")
     if gradle.count(gate)!=1 or not block:
         errors.append("R1050 final exclusive Gradle profile missing")
     else:

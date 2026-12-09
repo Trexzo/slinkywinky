@@ -166,6 +166,9 @@ public final class ForgePreview {
     // not merely after first-world event26 at teardown.
     private EspNativeReadOnlyPreview.Result r1054RetiredWorldOneReceipt;
     private boolean r1054CrossWorldStyleDenied;
+    // R1056 deliberately synthetic second-world style change is staged
+    // through the SAME native R308 handle before event0; separate consent.
+    private boolean r1056SecondPaletteStaged,r1056SecondPaletteGlSeen;
     private int r1027Positive2DFrames,r1027ScreenWatchdog;
     // R895 CI-only: raw LWJGL F4 versus vanilla KeyBinding receipt.
     private int r895ChestInputTicks;
@@ -265,6 +268,8 @@ public final class ForgePreview {
         Boolean.getBoolean("slinkywinky.r1034StyledPlayerScreenCi");
     private static final boolean R1050_TWO_WORLD_STYLED_CI =
         Boolean.getBoolean("slinkywinky.r1050TwoWorldStyledCi");
+    private static final boolean R1056_TWO_PALETTE_CI =
+        Boolean.getBoolean("slinkywinky.r1056TwoPaletteCi");
     private static final boolean R1043_STYLED_UNLOAD_CI =
         Boolean.getBoolean("slinkywinky.r1043StyledUnloadCi");
     private static final boolean R305_SOURCE_PHASES =
@@ -482,6 +487,18 @@ public final class ForgePreview {
                 "R1027_REAL_PLAYER_SCREEN_CI_SOURCE_GATE_PASS "+
                 "nativeR299=1 sourceEvent7=1 clientFixtureOnly=1 "+
                 "playerEspWorldWrites=0 originalCommercialRenderer=UNVERIFIED");
+        }
+        if(R1056_TWO_PALETTE_CI) {
+            if(!R1050_TWO_WORLD_STYLED_CI||
+               !"true".equals(System.getenv("GITHUB_ACTIONS"))||
+               !"1".equals(System.getenv("SLINKYWINKY_R1056_TWO_PALETTE_CI"))||
+               !"1".equals(System.getenv("SLINKYWINKY_R1050_TWO_WORLD_CI")))
+                throw new IllegalStateException(
+                    "R1056 cross-world style transaction independent CI denied");
+            System.out.println("[SlinkyWinkyPreview] "+
+                "R1056_TWO_WORLD_PALETTE_SOURCE_GATE_PASS "+
+                "sameJNI=1 twoSyntheticPalettesOnly=1 "+
+                "originalCommercialColors=UNVERIFIED");
         }
         if(R1050_TWO_WORLD_STYLED_CI) {
             if(!R1043_STYLED_UNLOAD_CI||!R1034_STYLED_SCREEN_CI||
@@ -1001,6 +1018,7 @@ public final class ForgePreview {
             r1050FirstWorld=null;r1050FirstNativeSession=null;
             r1054RetiredWorldOneReceipt=null;
             r1054CrossWorldStyleDenied=false;
+            r1056SecondPaletteStaged=r1056SecondPaletteGlSeen=false;
         r305WorldFrames=r305ScreenFrames=r305Collections=0;
         r305WorldPhaseGeneration=r305WorldPhaseTick=-1;
         r306Camera=null;r306ScreenFrames=0;r306SawVisible=false;
@@ -1136,6 +1154,7 @@ public final class ForgePreview {
             r1050FirstWorld=null;r1050FirstNativeSession=null;
             r1054RetiredWorldOneReceipt=null;
             r1054CrossWorldStyleDenied=false;
+            r1056SecondPaletteStaged=r1056SecondPaletteGlSeen=false;
             r305WorldFrames=r305ScreenFrames=r305Collections=0;
             r305WorldPhaseGeneration=r305WorldPhaseTick=-1;
             r306Camera=null;r306ScreenFrames=0;r306SawVisible=false;
@@ -1412,6 +1431,9 @@ public final class ForgePreview {
                             if(!r1050SecondWorldLaunched||
                                !r1050SecondWorldProven||
                                !r1054CrossWorldStyleDenied||
+                               (R1056_TWO_PALETTE_CI &&
+                                (!r1056SecondPaletteStaged||
+                                 !r1056SecondPaletteGlSeen))||
                                r301EspNative!=r1050FirstNativeSession||
                                oldReceipt.generation<=r1050FirstGeneration||
                                oldReceipt.worldToken==r1050FirstWorldToken||
@@ -1446,6 +1468,7 @@ public final class ForgePreview {
                 r305WorldPhaseGeneration=r305WorldPhaseTick=-1;
                 r306Camera=null;r306ScreenFrames=0;r306SawVisible=false;
                 r1043WorldUnloadRequested=false;r1043PriorScreen=null;
+                r1056SecondPaletteStaged=r1056SecondPaletteGlSeen=false;
                 if(mc.currentScreen==null ||
                    !(mc.currentScreen instanceof GuiMainMenu))
                     mc.displayGuiScreen(new GuiMainMenu());
@@ -2270,9 +2293,27 @@ public final class ForgePreview {
             EspNativeReadOnlyPreview.Result nativeReceipt=
                 r301EspNative.observe(receipt,32.0f,32.0f,32.0f);
             if(R1034_STYLED_SCREEN_CI) {
-                final boolean dummyKnown=
+                final boolean worldTwoPalette=
+                    R1056_TWO_PALETTE_CI&&r1050CompletedWorlds==1;
+                final boolean dummyKnown=worldTwoPalette?
+                    ForgeR1034StyledPlayerScreenAdapter.stageSecondWorld(
+                        r301EspNative,nativeReceipt,receipt):
                     ForgeR1034StyledPlayerScreenAdapter.stage(
                         r301EspNative,nativeReceipt,receipt);
+                if(worldTwoPalette&&dummyKnown&&!r1056SecondPaletteStaged) {
+                    if(!r1050SecondWorldLaunched||
+                       r301EspNative!=r1050FirstNativeSession||
+                       nativeReceipt.generation<=r1050FirstGeneration)
+                        throw new IllegalStateException(
+                            "R1056 alternate JNI settings stage not world two");
+                    r1056SecondPaletteStaged=true;
+                    System.out.println("[SlinkyWinkyPreview] "+
+                        "R1056_REAL_SECOND_WORLD_CPP_NATIVE_STYLE_SWITCH_STAGED "+
+                        "world=2 sourceEvent0Pending=1 "+
+                        "sameJNISession=1 nativeRgbInput=0.8,0.3,0.15 "+
+                        "nativeLineWidthInput=2.25 "+
+                        "originalGuiSettings=UNVERIFIED");
+                }
                 if(dummyKnown && !r1034NativeStyleStaged) {
                     r1034NativeStyleStaged=true;
                     System.out.println("[SlinkyWinkyPreview] "+
@@ -3323,10 +3364,27 @@ public final class ForgePreview {
                                 "generationAdvanced=1 "+
                                 "originalCommercialLifecycle=UNVERIFIED");
                         }
-                        r1034ActualStyledRows=
+                        final boolean worldTwoPalette=
+                            R1056_TWO_PALETTE_CI && r1050CompletedWorlds==1;
+                        if(worldTwoPalette&&!r1056SecondPaletteStaged)
+                            throw new IllegalStateException(
+                                "R1056 second world draw without native restage");
+                        r1034ActualStyledRows=worldTwoPalette?
+                            ForgeR1034StyledPlayerScreenAdapter.drawVerified(
+                                r306Camera.camera,source,style,
+                                (float)r306Camera.partialTicks,true):
                             ForgeR1034StyledPlayerScreenAdapter.drawVerified(
                                 r306Camera.camera,source,style,
                                 (float)r306Camera.partialTicks);
+                        if(worldTwoPalette&&!r1056SecondPaletteGlSeen&&
+                           r1034ActualStyledRows==1) {
+                            r1056SecondPaletteGlSeen=true;
+                            System.out.println("[SlinkyWinkyPreview] "+
+                                "R1056_REAL_SECOND_WORLD_CPP_NATIVE_STYLE_GL_CONFIRMED "+
+                                "world=2 nativeR308=1 rgb=0.8,0.3,0.15 "+
+                                "lineWidth=2.25 actualGL=1 "+
+                                "sameJNISession=1 originalPixels=UNVERIFIED");
+                        }
                     } else {
                         r1034ActualStyledRows=-1;
                         if(R307_SOURCE_SCREEN)
@@ -3361,7 +3419,9 @@ public final class ForgePreview {
                                     "R1034_REAL_CPP_R308_NATIVE_STYLE_EVENT7_PASS "+
                                     "source=real_CPP_JNI_R299_R308 "+
                                     "styledRows="+r1034ActualStyledRows+
-                                    " rgb=0.2,0.65,0.9 lineWidth=1.5 "+
+                                    (R1056_TWO_PALETTE_CI && r1050CompletedWorlds==1?
+                                     " rgb=0.8,0.3,0.15 lineWidth=2.25 ":
+                                     " rgb=0.2,0.65,0.9 lineWidth=1.5 ")+
                                     " health=1 filled=1 hurtEffect=1 "+
                                     " originalGuiSettings=UNVERIFIED");
                             if(r1027Positive2DFrames==0) {
@@ -3401,6 +3461,9 @@ public final class ForgePreview {
                                    r1050CompletedWorlds==1) {
                                     if(!r1050SecondWorldProven||
                                        !r1054CrossWorldStyleDenied||
+                                       (R1056_TWO_PALETTE_CI &&
+                                        (!r1056SecondPaletteStaged||
+                                         !r1056SecondPaletteGlSeen))||
                                        r301EspNative!=r1050FirstNativeSession||
                                        source.generation<=r1050FirstGeneration||
                                        source.worldToken==r1050FirstWorldToken||

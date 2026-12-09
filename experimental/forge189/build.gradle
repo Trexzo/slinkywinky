@@ -375,6 +375,8 @@ if (project.hasProperty('r1027RealPlayerScreenCi')) {
             client.jvmArgs('-Dslinkywinky.r1043StyledUnloadCi=true')
         if(project.hasProperty('r1050TwoWorldStyledCi'))
             client.jvmArgs('-Dslinkywinky.r1050TwoWorldStyledCi=true')
+        if(project.hasProperty('r1056TwoPaletteCi'))
+            client.jvmArgs('-Dslinkywinky.r1056TwoPaletteCi=true')
     }
 }
 
@@ -430,4 +432,26 @@ if(project.hasProperty('r1050TwoWorldStyledCi')) {
        project.hasProperty('r766ChestEspGuiX11Ci') ||
        project.hasProperty('r738NoHurtCamOsInputCi'))
         throw new GradleException('R1050 two-world same-JNI Player ESP CI refused')
+}
+
+
+// R1056 separate same-JNI two-WorldClient R308 style transaction.
+// Never part of normal game or existing R1050 base acceptance.
+// Both first-world and second-world RGB values are fixture-only.
+if(project.hasProperty('r1056TwoPaletteCi')) {
+    if(!project.hasProperty('r1050TwoWorldStyledCi') ||
+       !project.hasProperty('r1043StyledUnloadCi') ||
+       !project.hasProperty('r1034StyledPlayerScreenCi') ||
+       !project.hasProperty('r1027RealPlayerScreenCi') ||
+       System.getenv('GITHUB_ACTIONS') != 'true' ||
+       System.getenv('SLINKYWINKY_R1056_TWO_PALETTE_CI') != '1' ||
+       System.getenv('SLINKYWINKY_R1050_TWO_WORLD_CI') != '1' ||
+       System.getenv('SLINKYWINKY_R1043_STYLED_UNLOAD_CI') != '1' ||
+       System.getenv('SLINKYWINKY_R1034_STYLED_SCREEN_CI') != '1' ||
+       System.getenv('SLINKYWINKY_R1027_PLAYER_SCREEN_CI') != '1' ||
+       project.hasProperty('r738NoHurtCamOsInputCi') ||
+       project.hasProperty('r766ChestEspGuiX11Ci') ||
+       project.hasProperty('r861RealItemEspCi') ||
+       project.hasProperty('r1022RealPlayerEspCi'))
+        throw new GradleException('R1056 native two-palette world-source CI refused')
 }
