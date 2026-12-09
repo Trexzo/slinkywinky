@@ -32,6 +32,8 @@ REQUIRED={
   "R733_REAL_FORGE_GUI_EIGHT_RENDER_FRAMES_CI_PASS",
   "simulatedGuiClick=1 physicalClickVerified=0",
   "R733_REAL_FORGE_GUI_CI_ABORT",
+  "R799_REAL_FORGE_RENDER_FAILURE_DETAIL",
+  "error.printStackTrace(System.err);",
   "mc.shutdown();",
  ),
  "screen":(

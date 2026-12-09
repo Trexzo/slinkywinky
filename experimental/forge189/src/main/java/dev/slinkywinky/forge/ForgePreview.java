@@ -15,6 +15,7 @@ import dev.slinkywinky.RelationshipRosterSampler;
 import dev.slinkywinky.EspWorldSnapshotSampler;
 import dev.slinkywinky.EspNativeReadOnlyPreview;
 import dev.slinkywinky.R751ChestEspGuiLease;
+import dev.slinkywinky.R790R300CiWorldAdmission;
 import dev.slinkywinky.SourceWorldReadOnlyHost;
 import dev.slinkywinky.SourceRuntimePreview;
 import dev.slinkywinky.SourcePacketReadOnlyQueue;
@@ -348,6 +349,14 @@ public final class ForgePreview {
             FMLCommonHandler.instance().bus().register(
                 new ForgeR717NoHurtCamGuiTrial(Minecraft.getMinecraft()));
         }
+        // R801: virtual-X11 first focus can lag world startup. Only
+        // the independent GitHub Actions R766 profile disables the
+        // integrated server's lost-focus pause, never user/game profiles.
+        if(R766_CHEST_GUI_X11_CI) {
+            Minecraft.getMinecraft().gameSettings.pauseOnLostFocus=false;
+            System.out.println("[SlinkyWinkyPreview] "+
+                "R801_CHEST_CI_LOST_FOCUS_PAUSE_DISABLED ciOnly=1");
+        }
         // R781: these CI-only checkpoints distinguish premature Forge
         // initialization failure from integrated-world/JNI/GL failures.
         if(R766_CHEST_GUI_X11_CI)
@@ -581,7 +590,39 @@ public final class ForgePreview {
                 throw new IllegalStateException("R300 no isolated game");
             final String home=mc.mcDataDir.getAbsolutePath().replace('\\','/');
             final String temp=System.getProperty("java.io.tmpdir").replace('\\','/');
-            if(!SPRINT_OBSERVATION||R212_ACTION_TEST||R208_LOCAL_WORLD_TEST||
+            // R790: the strictly opt-in GitHub Actions R766 profile must
+            // use one *canonical* exact TEMP child. It does NOT share the
+            // generic R300 prefix matcher or change ordinary user paths.
+            // If refused, the reason is included in the live crash artifact
+            // rather than the previous ambiguous aggregate exception.
+            if(R766_CHEST_GUI_X11_CI) {
+                final R790R300CiWorldAdmission.Result isolated=
+                    R790R300CiWorldAdmission.check(
+                        mc.mcDataDir,
+                        new java.io.File(System.getProperty("java.io.tmpdir")),
+                        mc.getSession().getUsername(),
+                        "true".equals(System.getenv("GITHUB_ACTIONS")),
+                        "1".equals(System.getenv("SLINKYWINKY_R751_CHEST_GUI")),
+                        R766_CHEST_GUI_X11_CI,
+                        SPRINT_OBSERVATION,R300_ESP_READONLY,
+                        R301_NATIVE_ESP_READONLY,
+                        R303_CHEST_LOCAL_WORLD_TEST,R751_CHEST_GUI,
+                        R212_ACTION_TEST||R208_LOCAL_WORLD_TEST||
+                        R237_CLUTCH_READONLY||R278_ROSTER_READONLY||
+                        R283_NATIVE_ROSTER_READONLY||R289_ROSTER_LOCAL_WORLD_TEST||
+                        R302_LOCAL_WORLD_TEST||R304_ENTITY_RENDER||
+                        R305_SOURCE_PHASES);
+                System.out.println("[SlinkyWinkyPreview] "+
+                    "R790_EXACT_R300_CHEST_CI_ADMISSION "+
+                    "status="+(isolated.admitted?"PASS":"REFUSED")+
+                    " reason="+isolated.reason+
+                    " sprint="+(SPRINT_OBSERVATION?1:0)+
+                    " noAction="+(!R212_ACTION_TEST?1:0)+
+                    " r303World="+(R303_CHEST_LOCAL_WORLD_TEST?1:0));
+                if(!isolated.admitted)
+                    throw new IllegalStateException(
+                        "R790 exact R300 Chest CI source refused: "+isolated.reason);
+            } else if(!SPRINT_OBSERVATION||R212_ACTION_TEST||R208_LOCAL_WORLD_TEST||
                R237_CLUTCH_READONLY||R278_ROSTER_READONLY||
                R283_NATIVE_ROSTER_READONLY||R289_ROSTER_LOCAL_WORLD_TEST||
                !home.startsWith(temp)||

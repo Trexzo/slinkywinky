@@ -1,0 +1,69 @@
+name: R820 exact real-game source gate, GUI render trace and X11 focus recovery
+
+on:
+  push:
+    branches:
+      - reconstruction/r423-candidate-dispatch-static
+    paths:
+      - 'java/dev/slinkywinky/R790R300CiWorldAdmission.java'
+      - 'tests/java/dev/slinkywinky/R795R300CiWorldAdmissionSmoke.java'
+      - 'tests/test_r815_ci_admission_source.py'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR717NoHurtCamGuiTrial.java'
+      - 'tools/run_r738_x11_input.sh'
+      - 'tools/run_r766_chest_x11_input.sh'
+      - 'CMakeLists.txt'
+      - '.github/workflows/r820-exact-world-gui-recovery.yml'
+  pull_request:
+    paths:
+      - 'java/dev/slinkywinky/R790R300CiWorldAdmission.java'
+      - 'tests/java/dev/slinkywinky/R795R300CiWorldAdmissionSmoke.java'
+      - 'tests/test_r815_ci_admission_source.py'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR717NoHurtCamGuiTrial.java'
+      - 'tools/run_r738_x11_input.sh'
+      - 'tools/run_r766_chest_x11_input.sh'
+      - 'CMakeLists.txt'
+      - '.github/workflows/r820-exact-world-gui-recovery.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  exact-source-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p test_r815_ci_admission_source.py -v
+          python3 tools/audit_r737_real_forge_gui_ci.py
+          python3 -m unittest discover -s tests -p test_r737_real_forge_gui_ci.py -v
+          python3 tools/audit_r750_real_forge_os_input.py
+          python3 -m unittest discover -s tests -p test_r750_real_forge_os_input.py -v
+          python3 tools/audit_r780_chest_gui_real_source.py
+          python3 -m unittest discover -s tests -p test_r780_chest_gui_real_source.py -v
+
+  java8-exact-world-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Compile real pure Java8 temp-bound CI gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build-r820/classes
+          javac -source 8 -target 8 -d build-r820/classes \
+            java/dev/slinkywinky/R790R300CiWorldAdmission.java \
+            tests/java/dev/slinkywinky/R795R300CiWorldAdmissionSmoke.java
+          java -cp build-r820/classes dev.slinkywinky.R795R300CiWorldAdmissionSmoke

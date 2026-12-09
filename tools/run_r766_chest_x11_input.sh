@@ -40,9 +40,10 @@ await_marker(){
 # One SERVER-TICK write installs a real BlockChest + TileEntityChest.
 # The R300 sampler and R297 first-party C++ JNI must then see >0 rows.
 await_marker "R751_CHEST_GUI_TEMP_GATE_PASS" 380
-await_marker "R766_REAL_INTEGRATED_SERVER_CHEST_FIXTURE_STAGED" 120
-await_marker "R766_REAL_NATIVE_CHEST_SOURCE_ROWS_READY" 150
-
+await_marker "R790_EXACT_R300_CHEST_CI_ADMISSION status=PASS" 60
+# R801: the virtual X11 window must have focus before the isolated
+# server can reliably produce a live native-world chest fixture receipt.
+await_marker "R303_LOCAL_WORLD_REQUESTED" 120
 window=""
 for ((i=0;i<40;i++)); do
     window="$(xdotool search --onlyvisible --name '[Mm]inecraft' | tail -n 1 || true)"
@@ -52,6 +53,10 @@ done
 [[ "$window" =~ ^[0-9]+$ ]] || fail "No actual Minecraft LWJGL X11 window"
 echo "R766_ACTUAL_MINECRAFT_LWJGL_X11_WINDOW_FOUND id=$window"
 xdotool windowfocus --sync "$window"
+echo "R801_REAL_CHEST_X11_FOCUSED_BEFORE_NATIVE_ROWS "+
+     "window=$window automatedOsInput=1 physicalInputVerified=0"
+await_marker "R766_REAL_INTEGRATED_SERVER_CHEST_FIXTURE_STAGED" 120
+await_marker "R766_REAL_NATIVE_CHEST_SOURCE_ROWS_READY" 150
 xdotool keydown --clearmodifiers F4
 sleep 0.25
 xdotool keyup --clearmodifiers F4

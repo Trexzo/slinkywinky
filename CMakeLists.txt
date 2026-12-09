@@ -2023,6 +2023,8 @@ if(SLINKYWINKY_BUILD_ATTACH)
        "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R751ChestEspGuiLease.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R758ChestEspGuiLeaseSmoke.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R760ChestEspGuiLifetimeStressSmoke.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R790R300CiWorldAdmission.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R795R300CiWorldAdmissionSmoke.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R674FifthNativeEffectsMenuLeaseSmoke.java"
      # R657: R622/R653 depend on SprintObservationProbe and MUST be
      # compiled with that JNI wrapper, not the earlier pure-Java8 batch.
@@ -3453,6 +3455,14 @@ if(SLINKYWINKY_BUILD_ATTACH)
           dev.slinkywinky.R760ChestEspGuiLifetimeStressSmoke)
       set_tests_properties(r760_java8_chest_esp_gui_lifetime_stress
         PROPERTIES TIMEOUT 45)
+      # R795: exact new CI-only native Chest world admission. Preserve
+      # the preexisting R300 gate for every ordinary or historical profile.
+      add_test(NAME r795_java8_exact_chest_ci_world_admission
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R795R300CiWorldAdmissionSmoke)
+      set_tests_properties(r795_java8_exact_chest_ci_world_admission
+        PROPERTIES TIMEOUT 30)
       # R540: actual first-party Java8/JNI and C++ native owner
       # selection, proposals, source generations and independent teardown.
       add_test(NAME r540_java8_two_real_native_owners_same_jvm

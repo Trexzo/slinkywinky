@@ -35,8 +35,10 @@ await_marker(){
     fail "missing exact Java game marker $marker"
     return 1
 }
-await_marker "R738_REAL_FORGE_OS_INPUT_READY" 420
-
+# R801: the first actual Minecraft game window must be focused BEFORE
+# waiting for client gameplay readiness. The previous order deadlocked
+# when the integrated world paused on the unfocused virtual display.
+await_marker "R738_REAL_FORGE_GUI_CI_LOCAL_WORLD_REQUESTED" 420
 window=""
 for ((i=0;i<40;i++)); do
     window="$(xdotool search --onlyvisible --name '[Mm]inecraft' | tail -n 1 || true)"
@@ -46,6 +48,9 @@ done
 [[ "$window" =~ ^[0-9]+$ ]] || fail "No visible Minecraft LWJGL X11 window"
 echo "R738_ACTUAL_LWJGL_X11_WINDOW_FOUND id=$window"
 xdotool windowfocus --sync "$window"
+echo "R801_REAL_MINECRAFT_X11_FOCUSED_BEFORE_READY "+
+     "window=$window automatedOsInput=1 physicalInputVerified=0"
+await_marker "R738_REAL_FORGE_OS_INPUT_READY" 120
 # LWJGL Keyboard gets the real X11 focus path; there is no JNI
 # or GuiScreen.actionPerformed invocation by this driver.
 xdotool keydown --clearmodifiers F6

@@ -54,7 +54,11 @@ public final class ForgeR717NoHurtCamGuiTrial {
     private boolean frameOpen,finished,registeredFirst,restoreVerified;
     private int originalMax,restored,verifiedEnds,ciMenuTicks;
     private boolean ciWorldRequested,ciGuiSubmitted,ciOsReadyLogged;
-    private int ciWorldTicks,r738GuiPendingTicks;
+    private int ciWorldTicks,r738GuiPendingTicks,r801NotReadyTicks;
+    // R799: exact stage of the first real client field failure. Never
+    // manufacture a successful render receipt from an unverified phase.
+    private String r799Stage="NOT_ARMED";
+    private int r799StartCount,r799EndCount;
     private ForgeNoHurtCamFieldPort framePort;
     private NoHurtCamFieldActions.Port cleanupPort;
 
@@ -81,6 +85,17 @@ public final class ForgeR717NoHurtCamGuiTrial {
                 "R717 invalid TEMP gameDir",invalid);
         }
         mc=client;
+        // R801: the isolated virtual X11 display may not have focus until
+        // the CI driver acquires the window. A lost-focus pause can deadlock
+        // a driver that waits for the gameplay-ready marker. This one
+        // setting is changed ONLY for the separately consented CI trials,
+        // never for an ordinary client or the manual F6 profile.
+        if(R733_CI || R738_OS_INPUT_CI) {
+            mc.gameSettings.pauseOnLostFocus=false;
+            System.out.println(
+                "R801_NO_HURT_GUI_CI_LOST_FOCUS_PAUSE_DISABLED "+
+                "ciOnly=1 gameFieldWrites=0");
+        }
         ClientRegistry.registerKeyBinding(key);
         System.out.println(
             "R717_NO_HURT_CAM_REAL_FORGE_GUI_TEMP_GATE_PASS "+
@@ -140,6 +155,17 @@ public final class ForgeR717NoHurtCamGuiTrial {
         }
         if(!gate.armed()) {
             updateSource();
+            if(R738_OS_INPUT_CI && ciWorldRequested && !ciOsReadyLogged &&
+               ++r801NotReadyTicks>1200) {
+                fail(new IllegalStateException(
+                    "R801 virtual-X11 gameplay did not become ready; "+
+                    "world="+(mc.theWorld!=null?1:0)+
+                    " player="+(mc.thePlayer!=null?1:0)+
+                    " focused="+(mc.inGameHasFocus?1:0)+
+                    " screen="+(mc.currentScreen==null?"null":
+                        mc.currentScreen.getClass().getSimpleName())));
+                return;
+            }
             // R741 CI OS-click must reach vanilla GuiScreen.actionPerformed.
             // A dismissed/stuck GUI must never be treated as acceptance.
             if(R738_OS_INPUT_CI && ciGuiSubmitted) {
@@ -205,6 +231,7 @@ public final class ForgeR717NoHurtCamGuiTrial {
             throw new IllegalStateException(
                 "R718 exact GUI source action admission refused");
         }
+        r799Stage="GUI_ACCEPTED";
         System.out.println(
             "R718_REAL_FORGE_NO_HURT_CAM_GUI_CLICK_ACK "+
             "epoch="+epoch+" maxFrames=8 fieldWrites=0");
@@ -216,6 +243,8 @@ public final class ForgeR717NoHurtCamGuiTrial {
         ownerOnly();
         try{
             if(event.phase==TickEvent.Phase.START){
+                r799Stage="BEFORE_START_GATE";
+                ++r799StartCount;
                 if(frameOpen)
                     throw new IllegalStateException("R722 missing render END");
                 if(!worldReady() || mc.currentScreen!=null ||
@@ -223,8 +252,10 @@ public final class ForgeR717NoHurtCamGuiTrial {
                        mc.thePlayer.movementInput,epoch,true,true,true))
                     throw new IllegalStateException(
                         "R722 wrong pre-camera owner or source");
+                r799Stage="BEFORE_LIVE_FIELD_PORT";
                 final ForgeNoHurtCamFieldPort live=
                     new ForgeNoHurtCamFieldPort(mc);
+                r799Stage="BEFORE_READ_ORIGINAL_FIELD";
                 final int current=live.readMaxHurtTime();
                 if(!registeredFirst) {
                     if(current==NoHurtCamFieldActions.SENTINEL)
@@ -236,6 +267,7 @@ public final class ForgeR717NoHurtCamGuiTrial {
                     throw new IllegalStateException(
                         "R722 unexpected external render-field writer");
                 }
+                r799Stage="BEFORE_MAX_FIELD_APPLY";
                 // Cache old-player cleanup BEFORE attempting the MAX write.
                 final NoHurtCamFieldActions.Port old=live.restorationOnly();
                 if(!lease.start(live,old,epoch,true,true) ||
@@ -245,13 +277,24 @@ public final class ForgeR717NoHurtCamGuiTrial {
                 framePort=live;
                 cleanupPort=old;
                 frameOpen=true;
+                r799Stage="MAX_APPLIED_WAIT_FOR_RENDER_END";
+                if(R733_CI || R738_OS_INPUT_CI)
+                    System.out.println(
+                        "R799_REAL_FORGE_RENDER_START_SENTINEL "+ 
+                        "frame="+r799StartCount+
+                        " observedBefore="+current+
+                        " after="+live.readMaxHurtTime()+
+                        " originalRenderer=UNVERIFIED");
                 return;
             }
             if(event.phase!=TickEvent.Phase.END || !frameOpen)return;
+            ++r799EndCount;
+            r799Stage="END_BEFORE_SENTINEL_READ";
             if(framePort==null ||
                framePort.readMaxHurtTime()!=NoHurtCamFieldActions.SENTINEL)
                 throw new IllegalStateException(
                     "R722 render END did not observe original MAX field");
+            r799Stage="END_BEFORE_LEASE_CONFIRM";
             if(!lease.end(true))
                 throw new IllegalStateException(
                     "R722 old-player restoration lease rejected END");
@@ -265,12 +308,18 @@ public final class ForgeR717NoHurtCamGuiTrial {
                 restored=cleanupPort.readMaxHurtTime();
                 restoreVerified=true;
             }
+            r799Stage="END_BEFORE_GUI_ADMISSION_CONFIRM";
             if(!gate.end(mc.theWorld,mc.thePlayer,
                     mc.thePlayer.movementInput,epoch,true,true,
                     mc.currentScreen==null,true))
                 throw new IllegalStateException(
                     "R722 Forge START/END gate denied a render pair");
             frameOpen=false;framePort=null;
+            r799Stage="END_CONFIRMED";
+            if(R733_CI || R738_OS_INPUT_CI)
+                System.out.println(
+                    "R799_REAL_FORGE_RENDER_END_CONFIRMED "+ 
+                    "frame="+verifiedEnds+" originalRenderer=UNVERIFIED");
             if(finalFrame){
                 if(!gate.completed() ||
                    verifiedEnds!=R717NoHurtCamGuiAdmission.FRAME_LIMIT ||
@@ -315,6 +364,16 @@ public final class ForgeR717NoHurtCamGuiTrial {
             clean=!lease.hasPendingRestore();
         }catch(RuntimeException | Error cleanup){
             error.addSuppressed(cleanup);
+        }
+        if(R733_CI || R738_OS_INPUT_CI) {
+            System.err.println("R799_REAL_FORGE_RENDER_FAILURE_DETAIL "+ 
+                "stage="+r799Stage+
+                " startEvents="+r799StartCount+
+                " endEvents="+r799EndCount+
+                " frameOpen="+(frameOpen?1:0)+
+                " exception="+error.getClass().getName()+
+                " detail="+String.valueOf(error.getMessage()));
+            error.printStackTrace(System.err);
         }
         System.err.println(
             "R723_REAL_FORGE_GUI_NO_HURT_CAM_FAIL "+
