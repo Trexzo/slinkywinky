@@ -11,6 +11,7 @@ on:
       - 'java/dev/slinkywinky/R717NoHurtCamGuiAdmission.java'
       - 'tests/java/dev/slinkywinky/R744NoHurtCamGuiReentryStressSmoke.java'
       - 'tools/run_r738_x11_input.sh'
+      - 'tests/test_r842_x11_driver_exec.py'
       - 'tools/audit_r750_real_forge_os_input.py'
       - 'tests/test_r750_real_forge_os_input.py'
       - 'CMakeLists.txt'
@@ -25,6 +26,7 @@ on:
       - 'java/dev/slinkywinky/R717NoHurtCamGuiAdmission.java'
       - 'tests/java/dev/slinkywinky/R744NoHurtCamGuiReentryStressSmoke.java'
       - 'tools/run_r738_x11_input.sh'
+      - 'tests/test_r842_x11_driver_exec.py'
       - 'tools/audit_r750_real_forge_os_input.py'
       - 'tests/test_r750_real_forge_os_input.py'
       - 'CMakeLists.txt'
@@ -79,6 +81,13 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: R842 execute actual shell receipt verifiers before expensive real-client launch
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n tools/run_r738_x11_input.sh
+          bash -n tools/run_r766_chest_x11_input.sh
+          python3 -m unittest discover -s tests -p test_r842_x11_driver_exec.py -v
       - name: Java 8 and actual Minecraft 1.8.9
         uses: actions/setup-java@v4
         with:

@@ -53,8 +53,7 @@ done
 [[ "$window" =~ ^[0-9]+$ ]] || fail "No actual Minecraft LWJGL X11 window"
 echo "R766_ACTUAL_MINECRAFT_LWJGL_X11_WINDOW_FOUND id=$window"
 xdotool windowfocus --sync "$window"
-echo "R801_REAL_CHEST_X11_FOCUSED_BEFORE_NATIVE_ROWS "+
-     "window=$window automatedOsInput=1 physicalInputVerified=0"
+printf 'R801_REAL_CHEST_X11_FOCUSED_BEFORE_NATIVE_ROWS window=%s automatedOsInput=1 physicalInputVerified=0\n' "$window"
 await_marker "R766_REAL_INTEGRATED_SERVER_CHEST_FIXTURE_STAGED" 120
 await_marker "R766_REAL_NATIVE_CHEST_SOURCE_ROWS_READY" 150
 xdotool keydown --clearmodifiers F4
@@ -80,6 +79,7 @@ data=pathlib.Path(os.environ["R766_LOG"]).read_text(
     encoding="utf-8",errors="replace")
 markers=[
  "R751_CHEST_GUI_TEMP_GATE_PASS",
+ "R790_EXACT_R300_CHEST_CI_ADMISSION status=PASS",
  "R766_REAL_INTEGRATED_SERVER_CHEST_FIXTURE_REQUESTED",
  "R766_REAL_INTEGRATED_SERVER_CHEST_FIXTURE_STAGED",
  "R766_REAL_NATIVE_CHEST_SOURCE_ROWS_READY",
@@ -100,11 +100,14 @@ if any(marker in data for marker in (
  "R733_REAL_FORGE_GUI_CI_SIMULATED_CLICK_SUBMITTED",
 )):
     raise SystemExit("R780_REAL_FORGE_CHEST_GUI_FAIL abort/synthetic callback")
+native=re.search(r"R766_REAL_NATIVE_CHEST_SOURCE_ROWS_READY chestRows=(\d+)",data)
+if not native or int(native.group(1))<1:
+    raise SystemExit("R780_REAL_FORGE_CHEST_GUI_FAIL no genuine positive JNI source")
 positive=re.search(r"R768_REAL_MINECRAFT_189_CHEST_GUI_JNI_GL_CI_PASS "+
     r"frames=64 latestRows=(\d+)",data)
 if not positive or int(positive.group(1))<1:
     raise SystemExit("R780_REAL_FORGE_CHEST_GUI_FAIL no native Chest rows")
-verified=re.search(r"glError=0 verifiedGlRows=(\\d+)",data)
+verified=re.search(r"glError=0 verifiedGlRows=(\d+)",data)
 if not verified or int(verified.group(1))!=int(positive.group(1)):
     raise SystemExit("R784_REAL_FORGE_CHEST_GL_ERROR_OR_ROWS_MISMATCH")
 if ("nativeController=R297 openGlSubmitted=1" not in data or

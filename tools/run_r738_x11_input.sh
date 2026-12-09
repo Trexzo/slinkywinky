@@ -48,8 +48,7 @@ done
 [[ "$window" =~ ^[0-9]+$ ]] || fail "No visible Minecraft LWJGL X11 window"
 echo "R738_ACTUAL_LWJGL_X11_WINDOW_FOUND id=$window"
 xdotool windowfocus --sync "$window"
-echo "R801_REAL_MINECRAFT_X11_FOCUSED_BEFORE_READY "+
-     "window=$window automatedOsInput=1 physicalInputVerified=0"
+printf 'R801_REAL_MINECRAFT_X11_FOCUSED_BEFORE_READY window=%s automatedOsInput=1 physicalInputVerified=0\n' "$window"
 await_marker "R738_REAL_FORGE_OS_INPUT_READY" 120
 # LWJGL Keyboard gets the real X11 focus path; there is no JNI
 # or GuiScreen.actionPerformed invocation by this driver.
@@ -107,6 +106,27 @@ if any(x in data for x in (
     raise SystemExit("R738_REAL_CLIENT_ACCEPTANCE_FAIL refused/fake action")
 if "frames=8 nativeRegistered=0" not in data:
     raise SystemExit("R738_REAL_CLIENT_ACCEPTANCE_FAIL eight-frame receipt")
+# The test is not accepted merely because a synthetic print statement
+# mentions eight frames: require eight source-ordered real Forge render
+# START/END witnesses from the separately opted-in R799 trial.
+cursor=data.find("R718_REAL_FORGE_NO_HURT_CAM_GUI_CLICK_ACK")
+if cursor<0:
+    raise SystemExit("R738_REAL_CLIENT_ACCEPTANCE_FAIL missing real GUI source")
+for frame in range(1,9):
+    start_marker=("R799_REAL_FORGE_RENDER_START_SENTINEL frame="+
+        str(frame)+" observedBefore=")
+    start=data.find(start_marker,cursor)
+    if start<0:
+        raise SystemExit("R738_REAL_CLIENT_ACCEPTANCE_FAIL missing START "+str(frame))
+    cursor=start+len(start_marker)
+    end_marker=("R799_REAL_FORGE_RENDER_END_CONFIRMED frame="+
+        str(frame)+" originalRenderer=UNVERIFIED")
+    end=data.find(end_marker,cursor)
+    if end<0:
+        raise SystemExit("R738_REAL_CLIENT_ACCEPTANCE_FAIL missing END "+str(frame))
+    cursor=end+len(end_marker)
+if "R724_REAL_FORGE_GUI_NO_HURT_CAM_EIGHT_FRAME_PASS" not in data[cursor:]:
+    raise SystemExit("R738_REAL_CLIENT_ACCEPTANCE_FAIL render restoration missing")
 if "x11Keyboard=1 x11Mouse=1 physicalClickVerified=0" not in data:
     raise SystemExit("R738_REAL_CLIENT_ACCEPTANCE_FAIL source provenance")
 if "originalRenderer=UNVERIFIED" not in data:
