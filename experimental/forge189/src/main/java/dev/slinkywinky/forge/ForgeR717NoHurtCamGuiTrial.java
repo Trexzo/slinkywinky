@@ -36,6 +36,10 @@ public final class ForgeR717NoHurtCamGuiTrial {
     // Forge launch or a regular manual F6 trial.
     private static final boolean R733_CI=
         Boolean.getBoolean("slinkywinky.r733NoHurtCamCi");
+    // R738: separate CI-only X11 delivered hotkey and mouse-button path.
+    // These are synthetic OS input events, not physical user input.
+    private static final boolean R738_OS_INPUT_CI=
+        Boolean.getBoolean("slinkywinky.r738NoHurtCamOsInputCi");
     private final Minecraft mc;
     private final Thread owner=Thread.currentThread();
     private final KeyBinding key=new KeyBinding(
@@ -49,7 +53,8 @@ public final class ForgeR717NoHurtCamGuiTrial {
     private long epoch;
     private boolean frameOpen,finished,registeredFirst,restoreVerified;
     private int originalMax,restored,verifiedEnds,ciMenuTicks;
-    private boolean ciWorldRequested,ciGuiSubmitted;
+    private boolean ciWorldRequested,ciGuiSubmitted,ciOsReadyLogged;
+    private int ciWorldTicks,r738GuiPendingTicks;
     private ForgeNoHurtCamFieldPort framePort;
     private NoHurtCamFieldActions.Port cleanupPort;
 
@@ -58,7 +63,9 @@ public final class ForgeR717NoHurtCamGuiTrial {
            client.mcDataDir==null || client.getSession()==null ||
            !"R717Offline".equals(client.getSession().getUsername()) ||
            !"1".equals(System.getenv(ENV)) ||
-           (R733_CI && !"true".equals(System.getenv("GITHUB_ACTIONS"))))
+           (R733_CI && R738_OS_INPUT_CI) ||
+           ((R733_CI || R738_OS_INPUT_CI) &&
+            !"true".equals(System.getenv("GITHUB_ACTIONS"))))
             throw new IllegalStateException("R717 distinct TEMP/gui consent absent");
         try{
             final File home=client.mcDataDir.getCanonicalFile();
@@ -107,13 +114,18 @@ public final class ForgeR717NoHurtCamGuiTrial {
         // world using the same game path as the established R381 test.
         // No world automation is compiled into the user-facing manual
         // F6 path because this property is false by default.
-        if(R733_CI && !ciWorldRequested && mc.theWorld==null &&
+        if((R733_CI || R738_OS_INPUT_CI) &&
+           !ciWorldRequested && mc.theWorld==null &&
            mc.currentScreen instanceof GuiMainMenu &&
            ++ciMenuTicks>=30) {
             ciWorldRequested=true;
-            System.out.println("R733_REAL_FORGE_GUI_CI_LOCAL_WORLD_REQUESTED");
-            mc.launchIntegratedServer("R733-local-only",
-                "R733 No Hurt Cam GUI eight-frame local source trial",
+            if(R733_CI)
+                System.out.println("R733_REAL_FORGE_GUI_CI_LOCAL_WORLD_REQUESTED");
+            else
+                System.out.println("R738_REAL_FORGE_GUI_CI_LOCAL_WORLD_REQUESTED");
+            mc.launchIntegratedServer(
+                R733_CI?"R733-local-only":"R738-local-only",
+                "No Hurt Cam eight-frame local source trial",
                 new WorldSettings(733L,WorldSettings.GameType.CREATIVE,
                     false,false,WorldType.FLAT));
             return;
@@ -128,7 +140,24 @@ public final class ForgeR717NoHurtCamGuiTrial {
         }
         if(!gate.armed()) {
             updateSource();
+            // R741 CI OS-click must reach vanilla GuiScreen.actionPerformed.
+            // A dismissed/stuck GUI must never be treated as acceptance.
+            if(R738_OS_INPUT_CI && ciGuiSubmitted) {
+                if(mc.currentScreen instanceof ForgeR717NoHurtCamGuiScreen &&
+                   ++r738GuiPendingTicks<=400)return;
+                fail(new IllegalStateException(
+                    "R741 X11 GUI click timed out or screen was dismissed"));
+                return;
+            }
             if(!worldReady() || mc.currentScreen!=null)return;
+            if(R738_OS_INPUT_CI && ciWorldRequested &&
+               !ciOsReadyLogged && ++ciWorldTicks>=40) {
+                ciOsReadyLogged=true;
+                System.out.println(
+                    "R738_REAL_FORGE_OS_INPUT_READY "+
+                    "game=integratedWorld gui=null frames=8");
+                return;
+            }
             if(R733_CI && ciWorldRequested && !ciGuiSubmitted) {
                 ciGuiSubmitted=true;
                 final ForgeR717NoHurtCamGuiScreen screen=
@@ -145,6 +174,15 @@ public final class ForgeR717NoHurtCamGuiTrial {
                 return;
             }
             if(key.isPressed()) {
+                if(R738_OS_INPUT_CI) {
+                    if(!ciOsReadyLogged || ciGuiSubmitted)
+                        throw new IllegalStateException(
+                            "R738 F6 input outside accepted CI window");
+                    ciGuiSubmitted=true;
+                    System.out.println(
+                        "R738_REAL_FORGE_X11_F6_HOTKEY_OBSERVED "+
+                        "source=LWJGL_Keyboard physicalKeyVerified=0");
+                }
                 mc.displayGuiScreen(new ForgeR717NoHurtCamGuiScreen(
                     this,mc,lastWorld,lastPlayer,lastInput,epoch));
                 System.out.println(
@@ -245,13 +283,21 @@ public final class ForgeR717NoHurtCamGuiTrial {
                     "frames=8 nativeRegistered=0 source=FML_RenderTick "+
                     "restoredValue="+restored+
                     " originalRenderer=UNVERIFIED");
-                if(R733_CI) {
-                    System.out.println(
-                        "R733_REAL_FORGE_GUI_EIGHT_RENDER_FRAMES_CI_PASS "+
-                        "frames="+verifiedEnds+" originalMax="+originalMax+
-                        " restoredMax="+restored+
-                        " simulatedGuiClick=1 physicalClickVerified=0 "+
-                        "originalRenderer=UNVERIFIED");
+                if(R733_CI || R738_OS_INPUT_CI) {
+                    if(R733_CI)
+                        System.out.println(
+                            "R733_REAL_FORGE_GUI_EIGHT_RENDER_FRAMES_CI_PASS "+
+                            "frames="+verifiedEnds+" originalMax="+originalMax+
+                            " restoredMax="+restored+
+                            " simulatedGuiClick=1 physicalClickVerified=0 "+
+                            "originalRenderer=UNVERIFIED");
+                    if(R738_OS_INPUT_CI)
+                        System.out.println(
+                            "R738_REAL_FORGE_X11_GUI_RENDER_EIGHT_FRAMES_CI_PASS "+
+                            "frames="+verifiedEnds+" originalMax="+originalMax+
+                            " restoredMax="+restored+
+                            " x11Keyboard=1 x11Mouse=1 physicalClickVerified=0 "+
+                            "originalRenderer=UNVERIFIED");
                     mc.shutdown();
                 }
             }
@@ -275,9 +321,10 @@ public final class ForgeR717NoHurtCamGuiTrial {
             "oldFieldRestoreConfirmed="+(clean?1:0)+
             " frameStarts="+gate.starts()+" frameEnds="+gate.ends()+
             " cause="+error.getClass().getSimpleName());
-        if(R733_CI) {
+        if(R733_CI || R738_OS_INPUT_CI) {
             System.err.println(
-                "R733_REAL_FORGE_GUI_CI_ABORT noAcceptanceReceipt=1");
+                R733_CI?"R733_REAL_FORGE_GUI_CI_ABORT noAcceptanceReceipt=1":
+                "R738_REAL_FORGE_X11_GUI_CI_ABORT noAcceptanceReceipt=1");
             mc.shutdown();
         }
         if(!clean)

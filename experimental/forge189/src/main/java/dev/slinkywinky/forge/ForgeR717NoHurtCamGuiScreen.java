@@ -49,6 +49,11 @@ public final class ForgeR717NoHurtCamGuiScreen extends GuiScreen {
            game.thePlayer.movementInput!=input)
             throw new IllegalStateException("R718 foreign GUI click rejected");
         trial.armFromRealGui(this,clickedButton,world,player,input,generation);
+        if(Boolean.getBoolean("slinkywinky.r738NoHurtCamOsInputCi") &&
+           "true".equals(System.getenv("GITHUB_ACTIONS")))
+            System.out.println(
+                "R738_REAL_FORGE_X11_GUI_BUTTON_CALLBACK_ACK "+
+                "source=GuiScreen_actionPerformed physicalClickVerified=0");
         clicked=true;
         game.displayGuiScreen(null);
     }

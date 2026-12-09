@@ -165,3 +165,35 @@ if (project.hasProperty('r733NoHurtCamGuiCi')) {
                     '--accessToken', '0')
     }
 }
+
+
+// R738: separate CI-only real X11 keyboard/mouse event path through
+// LWJGL 2 and a genuine Forge 1.8.9 GuiScreen.actionPerformed.
+// Unlike R733, no programmatic callback invocation is permitted.
+// X11 events are automation, NOT evidence of a human physical click.
+if (project.hasProperty('r738NoHurtCamOsInputCi')) {
+    if (System.getenv('GITHUB_ACTIONS') != 'true' ||
+        System.getenv('SLINKYWINKY_R717_NO_HURT_GUI') != '1' ||
+        project.hasProperty('r733NoHurtCamGuiCi') ||
+        project.hasProperty('r381NoHurtCamCi') ||
+        project.hasProperty('r386AntiDebuffCi') ||
+        project.hasProperty('r391NativeAntiDebuffCi'))
+        throw new GradleException('R738 requires exclusive, consented CI-only OS input')
+    def tempRoot = new File(System.getProperty('java.io.tmpdir'))
+        .canonicalFile
+    def trialRoot = new File(tempRoot,
+        'slinkywinky-r717-independent-forge-R738CI')
+    if (trialRoot.exists())
+        throw new GradleException('R738 refuses reused TEMP game directory')
+    minecraft.runDir = trialRoot.absolutePath
+    project.afterEvaluate {
+        def client = tasks.getByName('runClient')
+        client.jvmArgs(
+            '-Dslinkywinky.r717NoHurtCamGuiTrial=true',
+            '-Dslinkywinky.r738NoHurtCamOsInputCi=true',
+            '-Xmx1536m'
+        )
+        client.args('--username', 'R717Offline',
+                    '--accessToken', '0')
+    }
+}

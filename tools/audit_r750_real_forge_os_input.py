@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""R750 exact-source integrity for the OS-delivered Forge GUI path.
+
+This is not a GUI screenshot, human-input receipt or original client parity.
+Executable CI tests in a real Forge client are separately required.
+"""
+import json
+from pathlib import Path
+import re
+FILES={
+ "trial":"experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR717NoHurtCamGuiTrial.java",
+ "screen":"experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR717NoHurtCamGuiScreen.java",
+ "gradle":"experimental/forge189/build.gradle",
+ "driver":"tools/run_r738_x11_input.sh",
+ "workflow":".github/workflows/r750-real-forge-x11-gui.yml",
+ "r744":"tests/java/dev/slinkywinky/R744NoHurtCamGuiReentryStressSmoke.java",
+ "cmake":"CMakeLists.txt",
+ "r737":"tools/audit_r737_real_forge_gui_ci.py",
+}
+REQUIRED={
+ "trial":(
+  'Boolean.getBoolean("slinkywinky.r738NoHurtCamOsInputCi")',
+  "(R733_CI && R738_OS_INPUT_CI)",
+  "R738_REAL_FORGE_GUI_CI_LOCAL_WORLD_REQUESTED",
+  "R738_REAL_FORGE_OS_INPUT_READY",
+  "R738_REAL_FORGE_X11_F6_HOTKEY_OBSERVED",
+  "key.isPressed()",
+  "new ForgeR717NoHurtCamGuiScreen(",
+  "R741 X11 GUI click timed out or screen was dismissed",
+  "R738_REAL_FORGE_X11_GUI_RENDER_EIGHT_FRAMES_CI_PASS",
+  "x11Keyboard=1 x11Mouse=1 physicalClickVerified=0",
+  "R738_REAL_FORGE_X11_GUI_CI_ABORT",
+  "originalRenderer=UNVERIFIED",
+ ),
+ "screen":(
+  "void actionPerformed(GuiButton clickedButton)",
+  '"slinkywinky.r738NoHurtCamOsInputCi"',
+  "R738_REAL_FORGE_X11_GUI_BUTTON_CALLBACK_ACK",
+  "source=GuiScreen_actionPerformed physicalClickVerified=0",
+ ),
+ "gradle":(
+  "if (project.hasProperty('r738NoHurtCamOsInputCi')) {",
+  "System.getenv('GITHUB_ACTIONS') != 'true'",
+  "System.getenv('SLINKYWINKY_R717_NO_HURT_GUI') != '1'",
+  "project.hasProperty('r733NoHurtCamGuiCi')",
+  "project.hasProperty('r381NoHurtCamCi')",
+  "project.hasProperty('r386AntiDebuffCi')",
+  "project.hasProperty('r391NativeAntiDebuffCi')",
+  "'slinkywinky-r717-independent-forge-R738CI'",
+  "if (trialRoot.exists())",
+  "'-Dslinkywinky.r717NoHurtCamGuiTrial=true'",
+  "'-Dslinkywinky.r738NoHurtCamOsInputCi=true'",
+  "client.args('--username', 'R717Offline'",
+ ),
+ "driver":(
+  'timeout --signal=TERM 600s gradle --no-daemon',
+  "-Pr738NoHurtCamOsInputCi runClient --stacktrace",
+  'await_marker "R738_REAL_FORGE_OS_INPUT_READY"',
+  "xdotool search --onlyvisible --name '[Mm]inecraft'",
+  'xdotool windowfocus --sync "$window"',
+  "xdotool keydown --clearmodifiers F6",
+  "xdotool keyup --clearmodifiers F6",
+  'await_marker "R738_REAL_FORGE_X11_F6_HOTKEY_OBSERVED"',
+  'await_marker "R718_REAL_FORGE_GUI_OPENED noFieldWrites=1"',
+  'xdotool mousemove --window "$window"',
+  "xdotool click --clearmodifiers 1",
+  'await_marker "R738_REAL_FORGE_X11_GUI_BUTTON_CALLBACK_ACK"',
+  'await_marker "R738_REAL_FORGE_X11_GUI_RENDER_EIGHT_FRAMES_CI_PASS"',
+  "R738_REAL_CLIENT_ACCEPTANCE_FAIL",
+  "physicalClickVerified=0",
+  "originalRenderer=UNVERIFIED",
+ ),
+ "workflow":(
+  "name: R750 actual Minecraft Forge X11 keyboard/mouse GUI-render acceptance",
+  "python3 tools/audit_r750_real_forge_os_input.py",
+  "python3 -m unittest discover -s tests -p test_r750_real_forge_os_input.py -v",
+  "java-version: '8'",
+  "gradle-version: '2.14.1'",
+  "xvfb-run -a",
+  "sudo apt-get install -y xvfb x11-xserver-utils xdotool",
+  "bash tools/run_r738_x11_input.sh",
+  "R744NoHurtCamGuiReentryStressSmoke",
+ ),
+ "r744":(
+  "for(int i=0;i<1024;i++)",
+  "complete(i);",
+  "interrupt(i);",
+  "R744_JAVA8_NO_HURT_GUI_REENTRY_STRESS_PASS",
+  "originalRenderer=UNVERIFIED",
+ ),
+ "cmake":(
+  "R744NoHurtCamGuiReentryStressSmoke.java",
+  "add_test(NAME r744_java8_gui_no_hurt_cam_reentry_stress",
+ ),
+ "r737":(
+  'R733_CI?"R733-local-only":"R738-local-only",',
+  "trial.count(\"mc.shutdown();\")!=2",
+ ),
+}
+def load(root):
+ root=Path(root)
+ return {k:(root/p).read_text(encoding="utf-8") for k,p in FILES.items()}
+
+def audit(files):
+ errors=[]
+ for key,reqs in REQUIRED.items():
+  value=files.get(key,"")
+  for needle in reqs:
+   if needle not in value:
+    errors.append(key+" missing runtime source "+needle)
+ for key in ("trial","screen","driver","workflow","gradle","r744"):
+  value=files.get(key,"")
+  for forbidden in (
+     "physicalClickVerified=1","manualClickVerified=1",
+     "originalRenderer=VERIFIED","fullOriginalParity=PASS",
+     "all66Reconstructed=true",
+  ):
+   if forbidden in value:
+    errors.append(key+" falsely promoted native/original fidelity "+forbidden)
+ trial=files.get("trial","")
+ if trial.count("screen.r733CiSimulatedClick();")!=1:
+  errors.append("R733 direct callback is not uniquely isolated")
+ if trial.find("if(R733_CI && ciWorldRequested && !ciGuiSubmitted)")<0 or (
+    trial.find("if(R733_CI && ciWorldRequested && !ciGuiSubmitted)")>
+    trial.find("screen.r733CiSimulatedClick();")):
+  errors.append("R733 programmatic click not separately guarded")
+ if (trial.find("R738_REAL_FORGE_OS_INPUT_READY") >
+     trial.find("R738_REAL_FORGE_X11_F6_HOTKEY_OBSERVED")):
+  errors.append("R738 hotkey observed before OS-input-ready state")
+ if (trial.find("R738_REAL_FORGE_X11_F6_HOTKEY_OBSERVED") >
+     trial.find("R738_REAL_FORGE_X11_GUI_RENDER_EIGHT_FRAMES_CI_PASS")):
+  errors.append("R738 render success can precede keyboard input")
+ gradle=files.get("gradle","")
+ profile=gradle.split("if (project.hasProperty('r738NoHurtCamOsInputCi')) {")
+ if len(profile)!=2:
+  errors.append("R738 unique Gradle CI input profile missing")
+ else:
+  active=profile[1]
+  for gate in (
+    "project.hasProperty('r733NoHurtCamGuiCi')",
+    "project.hasProperty('r381NoHurtCamCi')",
+    "project.hasProperty('r386AntiDebuffCi')",
+    "project.hasProperty('r391NativeAntiDebuffCi')",
+    "System.getenv('SLINKYWINKY_R717_NO_HURT_GUI') != '1'",
+  ):
+   if gate not in active:
+    errors.append("R738 missing exclusive profile gate "+gate)
+ if files.get("cmake","").count(
+     "add_test(NAME r744_java8_gui_no_hurt_cam_reentry_stress")!=1:
+  errors.append("R744 executable Java8 CTest absent or duplicated")
+ driver=files.get("driver","")
+ actions=(
+  'await_marker "R738_REAL_FORGE_OS_INPUT_READY"',
+  "xdotool keydown --clearmodifiers F6",
+  "xdotool keyup --clearmodifiers F6",
+  'await_marker "R738_REAL_FORGE_X11_F6_HOTKEY_OBSERVED"',
+  "xdotool click --clearmodifiers 1",
+  'await_marker "R738_REAL_FORGE_X11_GUI_BUTTON_CALLBACK_ACK"',
+  'await_marker "R738_REAL_FORGE_X11_GUI_RENDER_EIGHT_FRAMES_CI_PASS"',
+ )
+ positions=[driver.find(p) for p in actions]
+ if any(p<0 for p in positions) or positions!=sorted(positions):
+  errors.append("X11 input and real Forge receipts not source-ordered")
+ if driver.count("xdotool click --clearmodifiers 1")!=1:
+  errors.append("exactly one OS mouse click required")
+ r744=files.get("r744","")
+ main=re.search(r"public static void main\(String\[\] args\)[^{]*\{(.*)\}\s*\}\s*$",r744,re.S)
+ if not main or not all(t in main.group(1) for t in (
+   "for(int i=0;i<1024;i++)",
+   "complete(i);","interrupt(i);")):
+  errors.append("R744 stress must execute actual complete+interrupt")
+ return {"schema":1,"status":"PASS" if not errors else "FAIL",
+         "errors":errors,"actual_forge_x11_input_ci_pending":True,
+         "os_input_automated_not_human":True,
+         "original_commercial_renderer_verified":False,
+         "all_66_reconstructed":False}
+if __name__=="__main__":
+ r=audit(load(Path(__file__).resolve().parents[1]))
+ print(json.dumps(r,sort_keys=True,indent=2))
+ raise SystemExit(0 if r["status"]=="PASS" else 2)

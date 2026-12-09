@@ -2019,6 +2019,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
        "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R717NoHurtCamGuiAdmission.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R720NoHurtCamGuiAdmissionSmoke.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R721NoHurtCamGuiFieldTransactionSmoke.java"
+       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R744NoHurtCamGuiReentryStressSmoke.java"
        "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R674FifthNativeEffectsMenuLeaseSmoke.java"
      # R657: R622/R653 depend on SprintObservationProbe and MUST be
      # compiled with that JNI wrapper, not the earlier pure-Java8 batch.
@@ -3428,6 +3429,13 @@ if(SLINKYWINKY_BUILD_ATTACH)
           dev.slinkywinky.R721NoHurtCamGuiFieldTransactionSmoke)
       set_tests_properties(r721_java8_gui_no_hurt_cam_field_transactions
         PROPERTIES TIMEOUT 30)
+      # R744: 1024 complete and 1024 interrupted GUI/render field leases.
+      add_test(NAME r744_java8_gui_no_hurt_cam_reentry_stress
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.R744NoHurtCamGuiReentryStressSmoke)
+      set_tests_properties(r744_java8_gui_no_hurt_cam_reentry_stress
+        PROPERTIES TIMEOUT 45)
       # R540: actual first-party Java8/JNI and C++ native owner
       # selection, proposals, source generations and independent teardown.
       add_test(NAME r540_java8_two_real_native_owners_same_jvm

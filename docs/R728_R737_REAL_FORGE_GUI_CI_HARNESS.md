@@ -60,3 +60,24 @@ injected SlinkyWinky GUI. The target of 66 original modules remains
 incomplete. CI software-rendered integrated-world acceptance does
 not substitute for manual real-user F6 testing or parity against
 the original standalone Slinky runtime.
+
+
+## R738 independent operating-system input acceptance
+
+The R733 direct `GuiScreen.actionPerformed` callback is a useful
+real-client harness, but does not exercise LWJGL key or mouse routing.
+R738 adds a **separate** non-default, exclusive `-Pr738NoHurtCamOsInputCi`
+profile and an Xvfb/xdotool driver that sends X11 F6 and button input
+to a real Minecraft 1.8.9 window. This must pass through the actual
+Minecraft KeyBinding, real GUI creation, mouse callback, eight Forge
+RenderTick.START/END pairs and original-field restoration.
+
+The operating-system input is **automated**, not a physical human
+key press or click. Acceptance receipts explicitly state
+`physicalClickVerified=0`, `originalRenderer=UNVERIFIED`, and do
+not represent parity with the commercial original client.
+
+R744 also introduces 2,048 in-memory No Hurt Cam lease lifecycle
+sessions, half complete and half interrupted, to catch stale lease
+ownership or un-restored old-player fields. Neither R733 nor R738
+is considered successful until its own exact-head workflow passes.

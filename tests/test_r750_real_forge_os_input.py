@@ -1,0 +1,75 @@
+"""R750 source mutation tests for actual X11 F6 and Minecraft GUI click."""
+import sys
+import unittest
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
+import audit_r750_real_forge_os_input as mod
+
+class RealForgeX11InputContract(unittest.TestCase):
+ @classmethod
+ def setUpClass(cls):
+  cls.good=mod.load(Path(__file__).resolve().parents[1])
+ def test_exact_x11_and_runtime_nonclaim(self):
+  r=mod.audit(self.good)
+  self.assertEqual(r["status"],"PASS",r)
+  self.assertTrue(r["os_input_automated_not_human"])
+  self.assertFalse(r["original_commercial_renderer_verified"])
+  self.assertFalse(r["all_66_reconstructed"])
+ def deny(self,key,old,new):
+  files=self.good.copy()
+  self.assertIn(old,files[key])
+  files[key]=files[key].replace(old,new,1)
+  r=mod.audit(files)
+  self.assertEqual(r["status"],"FAIL",(key,old,new,r))
+ def test_actual_lwjgl_focus_mandatory(self):
+  self.deny("driver",
+    'xdotool windowfocus --sync "$window"',
+    'echo "mock focus"')
+ def test_actual_x11_f6_down_required(self):
+  self.deny("driver","xdotool keydown --clearmodifiers F6",
+    "echo fakeF6")
+ def test_actual_x11_f6_up_required(self):
+  self.deny("driver","xdotool keyup --clearmodifiers F6",
+    "echo fakeRelease")
+ def test_real_os_mouse_must_click(self):
+  self.deny("driver","xdotool click --clearmodifiers 1",
+    "echo fakeMouse")
+ def test_os_input_ready_witness(self):
+  self.deny("trial","R738_REAL_FORGE_OS_INPUT_READY",
+    "R738_UNVERIFIED_OS_INPUT_READY")
+ def test_native_gui_callback_witness(self):
+  self.deny("screen","R738_REAL_FORGE_X11_GUI_BUTTON_CALLBACK_ACK",
+    "R738_FAKE_GUI_BUTTON_CALLBACK_ACK")
+ def test_old_synthetic_gui_handler_cannot_be_shared(self):
+  self.deny("trial","if(R733_CI && ciWorldRequested && !ciGuiSubmitted)",
+    "if((R733_CI || R738_OS_INPUT_CI) && ciWorldRequested && !ciGuiSubmitted)")
+ def test_distinct_ci_gradle_profile(self):
+  self.deny("gradle","if (project.hasProperty('r738NoHurtCamOsInputCi')) {",
+    "if (project.hasProperty('untrustedOsInputCi')) {")
+ def test_no_r381_overlapping_writer(self):
+  self.deny("gradle",
+    "        project.hasProperty('r733NoHurtCamGuiCi') ||\n        project.hasProperty('r381NoHurtCamCi') ||",
+    "        project.hasProperty('r733NoHurtCamGuiCi') ||\n        project.hasProperty('unsafeHurtCamWriter') ||")
+ def test_real_java8_2048_session_stress_required(self):
+  self.deny("r744","for(int i=0;i<1024;i++)",
+    "for(int i=0;i<0;i++)")
+ def test_java8_ctest_cannot_be_removed(self):
+  self.deny("cmake",
+    "add_test(NAME r744_java8_gui_no_hurt_cam_reentry_stress",
+    "add_test(NAME fake_r744")
+ def test_real_forge_workflow_has_xdotool(self):
+  self.deny("workflow",
+    "sudo apt-get install -y xvfb x11-xserver-utils xdotool",
+    "sudo apt-get install -y xvfb x11-xserver-utils fakeMouse")
+ def test_os_click_not_human_claim(self):
+  self.deny("trial","x11Keyboard=1 x11Mouse=1 physicalClickVerified=0",
+    "x11Keyboard=1 x11Mouse=1 physicalClickVerified=1")
+ def test_ci_requires_real_gradle_runclient(self):
+  self.deny("driver","-Pr738NoHurtCamOsInputCi runClient --stacktrace",
+    "-Pr738NoHurtCamOsInputCi fakeClient --stacktrace")
+ def test_ci_ready_before_x11_key(self):
+  self.deny("driver",
+    'await_marker "R738_REAL_FORGE_OS_INPUT_READY"',
+    'await_marker "UNVERIFIED_OS_INPUT_READY"')
+if __name__=="__main__":
+ unittest.main()

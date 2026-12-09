@@ -22,8 +22,9 @@ class RealForgeGuiCiSource(unittest.TestCase):
   r=mod.audit(src)
   self.assertEqual(r["status"],"FAIL",(key,old,new,r))
  def test_actual_game_world_mandatory(self):
-  self.deny("trial",'mc.launchIntegratedServer("R733-local-only",',
-            'dummy.launchIntegratedServer("R733-local-only",')
+  self.deny("trial",
+            'R733_CI?"R733-local-only":"R738-local-only",',
+            'R733_CI?"untrusted":"untrusted",')
  def test_actual_gui_callback_is_required(self):
   self.deny("screen","actionPerformed(confirm);",
             "mockButton(confirm);")

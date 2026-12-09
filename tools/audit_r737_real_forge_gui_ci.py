@@ -22,7 +22,8 @@ REQUIRED={
   'Boolean.getBoolean("slinkywinky.r733NoHurtCamCi")',
   '"true".equals(System.getenv("GITHUB_ACTIONS"))',
   "mc.currentScreen instanceof GuiMainMenu",
-  'mc.launchIntegratedServer("R733-local-only",',
+  'mc.launchIntegratedServer(',
+  'R733_CI?"R733-local-only":"R738-local-only",',
   "new WorldSettings(733L,WorldSettings.GameType.CREATIVE,",
   "screen.r733CiSimulatedClick();",
   "R733_REAL_FORGE_GUI_CI_SIMULATED_CLICK_SUBMITTED",
@@ -106,7 +107,7 @@ def audit(files):
    if forbidden in source:
     errors.append(key+" incorrectly promotes original parity "+forbidden)
  trial=files.get("trial","")
- if trial.find('mc.launchIntegratedServer("R733-local-only",')>trial.find(
+ if trial.find('R733_CI?"R733-local-only":"R738-local-only",')>trial.find(
           "screen.r733CiSimulatedClick();"):
   errors.append("real integrated world request must precede CI GUI action")
  if trial.find("screen.r733CiSimulatedClick();")>trial.find(
