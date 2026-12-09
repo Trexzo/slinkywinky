@@ -78,7 +78,8 @@ REQUIRED={
         "real-java8-jni-player-style-provenance:",
         "ctest --test-dir build/r308 -R '^r301_java8_real_native_three_esp_controllers$'",
         "test_r1047_native_rejoin_source.py",
-        "R1047_REAL_NATIVE_R308_STYLE_WORLD_REJOIN_AND_FRESH_SESSION_PASS",
+        "grep -Fq 'R1047_REAL_NATIVE_R308_STYLE_WORLD_REJOIN_AND_FRESH_SESSION_PASS' tests/java/dev/slinkywinky/EspNativeReadOnlyPreviewSmoke.java",
+        "grep -Fq 'NOT OUT MATCHES \"R1047_REAL_NATIVE_R308_STYLE_WORLD_REJOIN_AND_FRESH_SESSION_PASS\"' tests/run_r301_esp_native_jni.cmake",
     ),
 }
 def audit(source):
@@ -220,8 +221,12 @@ class FirstPartyNativeWorldRejoin(unittest.TestCase):
                   "echo fakeJniPass")
     def test_ci_requires_r1047_runtime_marker(self):
         self.deny("workflow",
-                  "R1047_REAL_NATIVE_R308_STYLE_WORLD_REJOIN_AND_FRESH_SESSION_PASS",
-                  "R1047_FAKE_SOURCE")
+                  "grep -Fq 'R1047_REAL_NATIVE_R308_STYLE_WORLD_REJOIN_AND_FRESH_SESSION_PASS' tests/java/dev/slinkywinky/EspNativeReadOnlyPreviewSmoke.java",
+                  "grep -Fq 'R1047_FAKE_SOURCE' tests/java/dev/slinkywinky/EspNativeReadOnlyPreviewSmoke.java")
+    def test_ci_requires_real_ctest_runtime_marker_not_just_grep(self):
+        self.deny("workflow",
+                  "grep -Fq 'NOT OUT MATCHES \"R1047_REAL_NATIVE_R308_STYLE_WORLD_REJOIN_AND_FRESH_SESSION_PASS\"' tests/run_r301_esp_native_jni.cmake",
+                  "echo skipping_real_java8_native_r1047_ctest_verification")
     def test_declared_java8_test_is_executable(self):
         self.deny("test","EspNativeReadOnlyPreviewSmoke.java",
                   "EmptyCompileTest.java")
