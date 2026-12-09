@@ -48,9 +48,10 @@ REQUIRED={
  "R1056_LINE_WIDTH=2.25f",
  "new EspNativeReadOnlyPreview.SourceStyleSettings(",
  "nativeSession.stageScreenStyle(observed,source,second,styles);",
- "source.players.size()!=2",
+ "source.players.isEmpty()||source.players.size()>2",
  "observed.generation!=source.generation",
- "self!=1||dummy!=1",
+ "self!=1||dummy>1||source.players.size()!=self+dummy",
+ "return dummy==1;",
  "Math.abs(style.lineWidth-R1056_LINE_WIDTH)>.00001f",
  "Math.abs(row.red-R1056_RED)>.00001f",
  "Math.abs(row.green-R1056_GREEN)>.00001f",
@@ -121,6 +122,14 @@ def audit(source):
         errors.append("R1056 actual JNI style settings not staged on second world")
     if "new float[]{R1056_RED,R1056_GREEN,R1056_BLUE}" not in scoped:
         errors.append("R1056 second native JNI source RGB not changed")
+    # Real R1027 fixture registration can happen after first
+    # PlayerTick in the next WorldClient. The first self-only
+    # receipt must not abort the temporary world; only a genuine
+    # dummy row may authorize the positive native GL witness.
+    if ("source.players.isEmpty()||source.players.size()>2" not in scoped or
+        "self!=1||dummy>1||source.players.size()!=self+dummy" not in scoped or
+        "return dummy==1;" not in scoped):
+        errors.append("R1056 world rejoin must admit self-only then require real dummy")
     if "1,false,false,true,true,true,true,R1056_LINE_WIDTH" not in scoped:
         errors.append("R1056 JNI line width not independently restaged")
     preview=source.get("preview","")
@@ -195,6 +204,16 @@ class DifferentNativeStyleAcrossRealWorlds(unittest.TestCase):
         self.deny("adapter","Math.abs(row.green-R1056_GREEN)>.00001f","Math.abs(row.green-R1056_GREEN)>99f")
     def test_real_native_blue_read_must_check_alt(self):
         self.deny("adapter","Math.abs(row.blue-R1056_BLUE)>.00001f","Math.abs(row.blue-R1056_BLUE)>99f")
+    def test_self_only_source_during_real_world_rejoin_must_not_abort(self):
+        self.deny("adapter","source.players.isEmpty()||source.players.size()>2",
+                  "source.players.size()!=2")
+    def test_positive_world_two_stage_requires_real_dummy(self):
+        self.deny("adapter","return dummy==1;","return true;")
+    def test_only_one_known_dummy_admitted(self):
+        self.deny("adapter",
+                  "self!=1||dummy>1||source.players.size()!=self+dummy",
+                  "self!=1||dummy>1",
+                  scope="public static boolean stageSecondWorld(")
     def test_native_styled_width_must_match(self):
         self.deny("adapter","Math.abs(style.lineWidth-R1056_LINE_WIDTH)>.00001f","Math.abs(style.lineWidth-R1056_LINE_WIDTH)>99f")
     def test_second_world_must_stage_style_in_first_party_jni(self):

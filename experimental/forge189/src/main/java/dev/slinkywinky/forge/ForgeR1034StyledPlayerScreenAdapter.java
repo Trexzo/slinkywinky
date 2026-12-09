@@ -84,7 +84,8 @@ public final class ForgeR1034StyledPlayerScreenAdapter {
         ciOnly();
         r1056Only();
         if(nativeSession==null||observed==null||source==null||
-           source.players.size()!=2||observed.generation!=source.generation)
+           source.players.isEmpty()||source.players.size()>2||
+           observed.generation!=source.generation)
             throw new IllegalStateException("R1056 native world-two stage lacks source");
         final List<EspNativeReadOnlyPreview.SourcePlayerStyle> styles=
             new ArrayList<EspNativeReadOnlyPreview.SourcePlayerStyle>();
@@ -98,8 +99,13 @@ public final class ForgeR1034StyledPlayerScreenAdapter {
             styles.add(new EspNativeReadOnlyPreview.SourcePlayerStyle(
                 row.uuid,0,false,.25f,.75f,.95f));
         }
-        if(self!=1||dummy!=1)
-            throw new IllegalStateException("R1056 exact two-player fixture absent");
+        // A newly created real WorldClient can briefly contain only
+        // the local player before the separately registered R1027
+        // fixture inserts the one known dummy. Restage in C++ but do
+        // not claim a positive 2-player row or GL style acceptance
+        // until that actual source entity appears.
+        if(self!=1||dummy>1||source.players.size()!=self+dummy)
+            throw new IllegalStateException("R1056 foreign or duplicated source roster");
         final EspNativeReadOnlyPreview.SourceStyleSettings second=
             new EspNativeReadOnlyPreview.SourceStyleSettings(
                 1,false,false,true,true,true,true,R1056_LINE_WIDTH,
@@ -107,7 +113,7 @@ public final class ForgeR1034StyledPlayerScreenAdapter {
                 new float[]{.2f,1f,.2f},
                 new float[]{R1056_RED,R1056_GREEN,R1056_BLUE});
         nativeSession.stageScreenStyle(observed,source,second,styles);
-        return true;
+        return dummy==1;
     }
 
     private static void r1056Only(){
