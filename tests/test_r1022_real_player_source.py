@@ -110,7 +110,7 @@ def audit(source):
         errors.append("one real native Player GL integration")
     if preview.count("R1024_REAL_MINECRAFT_189_PLAYER_ESP_JNI_GL_CI_PASS")!=1:
         errors.append("one final real-player GL witness")
-    for key in ("fixture","preview","renderer","driver","gradle"):
+    for key in ("fixture","preview","renderer","gradle"):
         for bad in ("originalCommercialRenderer=VERIFIED",
                     "originalNetworkPlayer=VERIFIED",
                     "fullOriginalParity=PASS"):

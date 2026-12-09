@@ -161,7 +161,8 @@ def audit(contents):
   if any(k<0 for k in positions) or positions!=sorted(positions):
    issues.append("real native Item ESP -> GL -> finite source receipt missing")
  renderer=contents.get("renderer","")
- if renderer.count("GL11.glGetError()")!=2:
+ item_section=renderer.split("public static int drawVerifiedItems(",1)
+ if len(item_section)!=2 or item_section[1].split("public static int drawVerifiedPlayers(",1)[0].count("GL11.glGetError()")!=2:
   issues.append("R862 GL error must be checked before AND after draw")
  profile=contents.get("gradle","").split(
   "if (project.hasProperty('r861RealItemEspCi')) {")

@@ -76,7 +76,7 @@ def audit(source):
   errors.append("forbidden fake Java hotkey activation")
  assets=source.get("assets","")
  for witness in (
-  'parser.add_argument("--profile",choices=("r861","r738"),default="r861")',
+  'parser.add_argument("--profile",choices=("r861","r738","r1022"),default="r861")',
   'if args.profile=="r738":',
   '"SLINKYWINKY_R717_NO_HURT_GUI"',
   'if root!=expected:',
