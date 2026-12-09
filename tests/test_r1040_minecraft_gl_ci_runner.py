@@ -18,6 +18,7 @@ PINNED=(
     ".github/workflows/r750-real-forge-x11-gui.yml",
     ".github/workflows/r733-real-forge-no-hurt-cam-gui.yml",
     ".github/workflows/r1043-real-player-style-world-unload-jni.yml",
+    ".github/workflows/r1050-real-player-two-world-style-jni.yml",
 )
 PKG="sudo apt-get install -y xvfb x11-xserver-utils"
 def jobs(text):
@@ -99,6 +100,9 @@ class R1040StableMinecraftGameRunner(unittest.TestCase):
                     "runs-on: ubuntu-latest")
     def test_real_styled_world_unload_ubuntu26_regression_rejected(self):
         self.mutate(PINNED[7],"runs-on: ubuntu-24.04",
+                    "runs-on: ubuntu-latest")
+    def test_two_real_worldclients_ubuntu26_regression_rejected(self):
+        self.mutate(PINNED[8],"runs-on: ubuntu-24.04",
                     "runs-on: ubuntu-latest")
     def test_styled_player_injecting_fake_runner_rejected(self):
         self.mutate(PINNED[2],"    runs-on: ubuntu-24.04",

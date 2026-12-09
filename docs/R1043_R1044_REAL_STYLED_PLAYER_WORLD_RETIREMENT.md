@@ -139,8 +139,15 @@ not just javac compilation. A separate 21-case source-mutation suite
 rejects removal of C++ JNI stale-identity checks, source event26,
 fresh-handle reconstruction and native source event18/style continuity.
 
-**Acceptance status:** R1047 first-party JNI rejoin CTest is
-implemented but **not yet accepted by exact-head CI**. Unlike R1046,
-it uses deterministic off-game source receipts, not an actual second
-Minecraft `WorldClient`. Commercial/original SlinkyWinky world rejoin,
-configuration and 66-module parity remain unverified.
+**R1047–R1048 acceptance PASS:** exact R1048 commit
+`1ab121a497a46b261f1ca5b5c3fd8776f0871d50` passed **39/39
+GitHub Actions**, including the actual first-party Java8/native-C++
+JNI rejoin CTest and its independently scoped source-mutation checks.
+Unlike the accepted R1046 *single real WorldClient unload*, this
+R1047 rejoin test uses deterministic **off-game** source receipts.
+
+The next independent **R1050 two-actual-WorldClient trial** is
+specified in `docs/R1050_REAL_TWO_WORLD_PLAYER_JNI_GL_EVENT26.md`.
+It has not yet passed exact-head real-game CI and cannot be treated
+as proven original client/module integration. Commercial original
+rendering/configuration and all 66 target modules remain unverified.

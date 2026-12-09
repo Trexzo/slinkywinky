@@ -153,6 +153,14 @@ public final class ForgePreview {
     // after real 64-frame R308 style acceptance. Never normal gameplay.
     private boolean r1043PendingUnload,r1043WorldUnloadRequested;
     private EspNativeReadOnlyPreview.ScreenPlan r1043PriorScreen;
+    // R1050: strictly CI-only second real integrated-server WorldClient.
+    // The SAME JNI session must survive one real event26 and admit a
+    // different world/player with greater R300 generation for 64 new GL frames.
+    private int r1050CompletedWorlds,r1050SecondLaunchTicks;
+    private boolean r1050SecondWorldLaunched,r1050SecondWorldProven;
+    private long r1050FirstWorldToken,r1050FirstPlayerToken,r1050FirstGeneration;
+    private Object r1050FirstWorld;
+    private EspNativeReadOnlyPreview r1050FirstNativeSession;
     private int r1027Positive2DFrames,r1027ScreenWatchdog;
     // R895 CI-only: raw LWJGL F4 versus vanilla KeyBinding receipt.
     private int r895ChestInputTicks;
@@ -250,6 +258,8 @@ public final class ForgePreview {
         Boolean.getBoolean("slinkywinky.r1027RealPlayerScreenCi");
     private static final boolean R1034_STYLED_SCREEN_CI =
         Boolean.getBoolean("slinkywinky.r1034StyledPlayerScreenCi");
+    private static final boolean R1050_TWO_WORLD_STYLED_CI =
+        Boolean.getBoolean("slinkywinky.r1050TwoWorldStyledCi");
     private static final boolean R1043_STYLED_UNLOAD_CI =
         Boolean.getBoolean("slinkywinky.r1043StyledUnloadCi");
     private static final boolean R305_SOURCE_PHASES =
@@ -467,6 +477,20 @@ public final class ForgePreview {
                 "R1027_REAL_PLAYER_SCREEN_CI_SOURCE_GATE_PASS "+
                 "nativeR299=1 sourceEvent7=1 clientFixtureOnly=1 "+
                 "playerEspWorldWrites=0 originalCommercialRenderer=UNVERIFIED");
+        }
+        if(R1050_TWO_WORLD_STYLED_CI) {
+            if(!R1043_STYLED_UNLOAD_CI||!R1034_STYLED_SCREEN_CI||
+               !R1027_REAL_SCREEN_CI||
+               !"true".equals(System.getenv("GITHUB_ACTIONS"))||
+               !"1".equals(System.getenv("SLINKYWINKY_R1050_TWO_WORLD_CI"))||
+               !"1".equals(System.getenv("SLINKYWINKY_R1043_STYLED_UNLOAD_CI"))||
+               !"1".equals(System.getenv("SLINKYWINKY_R1034_STYLED_SCREEN_CI"))||
+               !"1".equals(System.getenv("SLINKYWINKY_R1027_PLAYER_SCREEN_CI")))
+                throw new IllegalStateException(
+                    "R1050 distinct real WorldClient rejoin CI consent denied");
+            System.out.println("[SlinkyWinkyPreview] "+
+                "R1050_SECOND_WORLD_CI_SOURCE_GATE_PASS "+
+                "firstPartyR308=1 gameWorlds=2 originalStandalone=UNVERIFIED");
         }
         if(R1043_STYLED_UNLOAD_CI) {
             if(!R1034_STYLED_SCREEN_CI||!R1027_REAL_SCREEN_CI||
@@ -966,6 +990,10 @@ public final class ForgePreview {
             r1034NativeStyleStaged=false;r1034RenderedStyledFrames=0;
             r1043PendingUnload=r1043WorldUnloadRequested=false;
             r1043PriorScreen=null;
+            r1050CompletedWorlds=r1050SecondLaunchTicks=0;
+            r1050SecondWorldLaunched=r1050SecondWorldProven=false;
+            r1050FirstWorldToken=r1050FirstPlayerToken=r1050FirstGeneration=0;
+            r1050FirstWorld=null;r1050FirstNativeSession=null;
         r305WorldFrames=r305ScreenFrames=r305Collections=0;
         r305WorldPhaseGeneration=r305WorldPhaseTick=-1;
         r306Camera=null;r306ScreenFrames=0;r306SawVisible=false;
@@ -1095,6 +1123,10 @@ public final class ForgePreview {
             r1034NativeStyleStaged=false;r1034RenderedStyledFrames=0;
             r1043PendingUnload=r1043WorldUnloadRequested=false;
             r1043PriorScreen=null;
+            r1050CompletedWorlds=r1050SecondLaunchTicks=0;
+            r1050SecondWorldLaunched=r1050SecondWorldProven=false;
+            r1050FirstWorldToken=r1050FirstPlayerToken=r1050FirstGeneration=0;
+            r1050FirstWorld=null;r1050FirstNativeSession=null;
             r305WorldFrames=r305ScreenFrames=r305Collections=0;
             r305WorldPhaseGeneration=r305WorldPhaseTick=-1;
             r306Camera=null;r306ScreenFrames=0;r306SawVisible=false;
@@ -1336,6 +1368,20 @@ public final class ForgePreview {
                        r1043PriorScreen==null||oldReceipt.playerRows!=1)
                         throw new IllegalStateException(
                             "R1043 event26 stale source or actual world present");
+                    if(R1050_TWO_WORLD_STYLED_CI && r1050CompletedWorlds==0) {
+                        if(r1050FirstWorld!=null||r1050FirstNativeSession!=null)
+                            throw new IllegalStateException(
+                                "R1050 duplicate first-world owner capture");
+                        r1050FirstWorld=r303World;
+                        r1050FirstNativeSession=r301EspNative;
+                        r1050FirstGeneration=oldReceipt.generation;
+                        r1050FirstWorldToken=oldReceipt.worldToken;
+                        r1050FirstPlayerToken=oldReceipt.playerToken;
+                        if(r1050FirstWorld==null||r1050FirstGeneration<=0||
+                           r1050FirstWorldToken<=0||r1050FirstPlayerToken<=0)
+                            throw new IllegalStateException(
+                                "R1050 invalid original WorldClient source provenance");
+                    }
                     // Independent C++ R308 phase/style rejection on SAME live
                     // JNI handle; Java pointer-only refusal is insufficient.
                     r301EspNative.assertRetiredScreenStyleBlocked(
@@ -1345,16 +1391,86 @@ public final class ForgePreview {
                         "nativeRows=0 nativeR308StaleStyleDenied=1 "+
                         "javaStaleStyleDenied=1 realWorldAbsent=1 "+
                         "priorStyledFrames=64 originalClientLifecycle=UNVERIFIED");
+                    if(R1050_TWO_WORLD_STYLED_CI) {
+                        if(r1050CompletedWorlds==0) {
+                            r1050CompletedWorlds=1;
+                            System.out.println("[SlinkyWinkyPreview] "+
+                                "R1050_REAL_FIRST_WORLD_NATIVE_EVENT26_RETIRED "+
+                                "world=1 nativeRows=0 styleDenied=1 "+
+                                "sameNativeHandlePreserved=1");
+                        } else if(r1050CompletedWorlds==1) {
+                            if(!r1050SecondWorldLaunched||
+                               !r1050SecondWorldProven||
+                               r301EspNative!=r1050FirstNativeSession||
+                               oldReceipt.generation<=r1050FirstGeneration||
+                               oldReceipt.worldToken==r1050FirstWorldToken||
+                               oldReceipt.playerToken==r1050FirstPlayerToken)
+                                throw new IllegalStateException(
+                                    "R1050 second source event26 not a new world epoch");
+                            r1050CompletedWorlds=2;
+                            System.out.println("[SlinkyWinkyPreview] "+
+                                "R1050_REAL_SECOND_WORLD_NATIVE_EVENT26_RETIRE_PASS "+
+                                "world=2 afterStyledFrames=64 nativeRows=0 "+
+                                "oldWorldStylesDenied=1 sameJNISession=1 "+
+                                "originalStandaloneLifecycle=UNVERIFIED");
+                        } else
+                            throw new IllegalStateException(
+                                "R1050 unexpected third world retirement");
+                    }
                 }
             }
             r300EspSampler.retire();
             r300World=r300Owner=null;
             r303LastReceipt=null;r303World=r303Player=null;
             r306Camera=null;
-            if(R1043_STYLED_UNLOAD_CI && r1043WorldUnloadRequested) {
+            if(R1050_TWO_WORLD_STYLED_CI &&
+               r1043WorldUnloadRequested&&r1050CompletedWorlds==1) {
+                // Real event26 and native style rejection already completed.
+                // Keep exactly this native JNI handle alive; clear all
+                // world-specific projection/frame state before re-observing.
+                r1027NativeScreenSeen=false;
+                r1027Positive2DFrames=r1027ScreenWatchdog=0;
+                r1034NativeStyleStaged=false;r1034RenderedStyledFrames=0;
+                r305WorldFrames=r305ScreenFrames=r305Collections=0;
+                r305WorldPhaseGeneration=r305WorldPhaseTick=-1;
+                r306Camera=null;r306ScreenFrames=0;r306SawVisible=false;
+                r1043WorldUnloadRequested=false;r1043PriorScreen=null;
+                if(mc.currentScreen==null ||
+                   !(mc.currentScreen instanceof GuiMainMenu))
+                    mc.displayGuiScreen(new GuiMainMenu());
+                System.out.println("[SlinkyWinkyPreview] "+
+                    "R1050_REAL_MINECRAFT_SECOND_WORLD_REJOIN_ADMITTED "+
+                    "firstWorldRetired=1 originalGameClientUnverified=1");
+            } else if(R1043_STYLED_UNLOAD_CI && r1043WorldUnloadRequested) {
                 stop();
                 mc.shutdown();
                 return;
+            }
+        }
+        if(R1050_TWO_WORLD_STYLED_CI && r1050CompletedWorlds==1 &&
+           !r1050SecondWorldLaunched && mc.theWorld==null &&
+           mc.thePlayer==null) {
+            if(++r1050SecondLaunchTicks>500)
+                throw new IllegalStateException(
+                    "R1050 second real Minecraft world launch timed out");
+            // The R1027 fixture's independent FML ClientTick handler
+            // must observe null/null at least once and retire the first
+            // dummy before Minecraft can create a second WorldClient.
+            if(r1050SecondLaunchTicks>=4 &&
+               mc.currentScreen instanceof GuiMainMenu) {
+                if(r301EspNative==null||
+                   r301EspNative!=r1050FirstNativeSession||
+                   r300EspSampler==null||!enabled)
+                    throw new IllegalStateException(
+                        "R1050 native owner replaced before second world");
+                r1050SecondWorldLaunched=true;
+                System.out.println("[SlinkyWinkyPreview] "+
+                    "R1050_REAL_SECOND_INTEGRATED_WORLD_LAUNCH_REQUESTED "+
+                    "gameDir=tempOnly originalStandalone=UNVERIFIED");
+                mc.launchIntegratedServer("R1050-second-local-only",
+                    "R1050 isolated second-world source trial",
+                    new WorldSettings(1050L,WorldSettings.GameType.CREATIVE,
+                                      false,false,WorldType.FLAT));
             }
         }
         if (enabled && sprintProbe!=null && mc.thePlayer==null &&
@@ -2170,6 +2286,25 @@ public final class ForgePreview {
                         "R305_REAL_NATIVE_SOURCE_0_18_PASS ticks="+
                         r305Collections+" gameWrites=0"+
                         " host=Forge_PlayerTick_END_not_original_dispatch");
+            }
+            if(R1050_TWO_WORLD_STYLED_CI &&
+               r1050CompletedWorlds==1 && nativeReceipt.rawPlayers==2 &&
+               nativeReceipt.playerRows==1 && !r1050SecondWorldProven) {
+                if(!r1050SecondWorldLaunched||
+                   mc.theWorld==r1050FirstWorld||
+                   r301EspNative!=r1050FirstNativeSession||
+                   nativeReceipt.worldToken==r1050FirstWorldToken||
+                   nativeReceipt.playerToken==r1050FirstPlayerToken||
+                   nativeReceipt.generation<=r1050FirstGeneration)
+                    throw new IllegalStateException(
+                        "R1050 native rejoin used first-world identity");
+                r1050SecondWorldProven=true;
+                System.out.println("[SlinkyWinkyPreview] "+
+                    "R1050_REAL_SECOND_WORLD_CPP_R299_R308_OWNER_READY "+
+                    "world=2 sourceEvent18=1 newWorldToken=1 "+
+                    "newPlayerToken=1 generationAdvanced=1 "+
+                    "sameJNISession=1 nativePlayerRows=1 "+
+                    "originalMultiplayerPlayer=UNVERIFIED");
             }
             if(nativeReceipt.worldToken!=receipt.worldToken||
                nativeReceipt.playerToken!=receipt.playerToken||
@@ -3226,6 +3361,22 @@ public final class ForgePreview {
                                     " playerEspWorldWrites=0 "+
                                     " syntheticClientPlayer=1 originalEvent7=UNVERIFIED "+
                                     " originalCommercialPixels=UNVERIFIED");
+                                if(R1050_TWO_WORLD_STYLED_CI &&
+                                   r1050CompletedWorlds==1) {
+                                    if(!r1050SecondWorldProven||
+                                       r301EspNative!=r1050FirstNativeSession||
+                                       source.generation<=r1050FirstGeneration||
+                                       source.worldToken==r1050FirstWorldToken||
+                                       source.playerToken==r1050FirstPlayerToken)
+                                        throw new IllegalStateException(
+                                            "R1050 second styled frame came from stale world");
+                                    System.out.println("[SlinkyWinkyPreview] "+
+                                        "R1050_REAL_SECOND_WORLD_R308_STYLED_JNI_GL_PASS "+
+                                        "world=2 frames=64 nativeStyledRows=1 "+
+                                        "sourceEvent7=1 glError=0 "+
+                                        "newWorldEpoch=1 sameJNISession=1 "+
+                                        "originalCommercialPixels=UNVERIFIED");
+                                }
                                 if(R1043_STYLED_UNLOAD_CI) {
                                     r1043PriorScreen=source;
                                     r1043PendingUnload=true;

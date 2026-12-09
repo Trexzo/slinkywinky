@@ -30,6 +30,9 @@ public final class ForgeR1027RealPlayerScreenFixture {
     private EntityOtherPlayerMP fixture;
     private boolean inserted,finished;
     private int ticks;
+    // R1050 exact CI-only second world: client dummy belongs to the
+    // WorldClient and must not survive its first unload.
+    private int r1050UnloadedWorlds;
 
     public ForgeR1027RealPlayerScreenFixture(Minecraft client) {
         if(client==null || client.getSession()==null ||
@@ -64,6 +67,33 @@ public final class ForgeR1027RealPlayerScreenFixture {
         }
         if(inserted && (sourceWorld!=mc.theWorld || sourcePlayer!=mc.thePlayer ||
            mc.theWorld==null || mc.thePlayer==null || mc.theWorld.isRemote==false)) {
+            // R1050: strictly separate full second WorldClient test. The
+            // first disposable dummy must be re-created in world two; it is
+            // never migrated between worlds or treated as a real user.
+            if(Boolean.getBoolean("slinkywinky.r1050TwoWorldStyledCi") &&
+               "true".equals(System.getenv("GITHUB_ACTIONS")) &&
+               "1".equals(System.getenv("SLINKYWINKY_R1050_TWO_WORLD_CI")) &&
+               "1".equals(System.getenv("SLINKYWINKY_R1043_STYLED_UNLOAD_CI")) &&
+               "1".equals(System.getenv("SLINKYWINKY_R1034_STYLED_SCREEN_CI")) &&
+               "1".equals(System.getenv("SLINKYWINKY_R1027_PLAYER_SCREEN_CI")) &&
+               mc.theWorld==null && mc.thePlayer==null && fixture!=null) {
+                ++r1050UnloadedWorlds;
+                if(r1050UnloadedWorlds>2) {
+                    fail("unexpectedThirdCIWorld");return;
+                }
+                System.out.println(
+                    "R1050_REAL_PLAYER_FIXTURE_WORLD_RETIRED "+
+                    "world="+r1050UnloadedWorlds+
+                    " twoDistinctClientWorldFixtures=1 "+
+                    "originalNetworkPlayer=UNVERIFIED");
+                if(r1050UnloadedWorlds==2) {
+                    finished=true;
+                } else {
+                    sourceWorld=sourcePlayer=null;
+                    fixture=null;inserted=false;ticks=0;
+                }
+                return;
+            }
             // R1043 only: the ForgePreview owner deliberately unloads this
             // disposable integrated-server CI world after 64 styled frames.
             // Never authorize an unrelated replacement or live-network world.
@@ -119,6 +149,15 @@ public final class ForgeR1027RealPlayerScreenFixture {
                !mc.theWorld.loadedEntityList.contains(candidate))
                 throw new IllegalStateException("missing actual WorldClient fixture");
             fixture=candidate;inserted=true;
+            if(Boolean.getBoolean("slinkywinky.r1050TwoWorldStyledCi")) {
+                if(r1050UnloadedWorlds>1)
+                    throw new IllegalStateException("R1050 fixture third world");
+                System.out.println(
+                    "R1050_REAL_CLIENT_PLAYER_FIXTURE_INSERTED "+
+                    "world="+(r1050UnloadedWorlds+1)+
+                    " clientWorldFixtureWritesThisWorld=1 "+
+                    "originalNetworkPlayer=UNVERIFIED");
+            }
             System.out.println(
                 "R1027_REAL_CLIENT_PLAYER_FIXTURE_INSERTED "+
                 "source=EntityOtherPlayerMP health=12 maxHealth=20 "+

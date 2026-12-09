@@ -373,6 +373,8 @@ if (project.hasProperty('r1027RealPlayerScreenCi')) {
             client.jvmArgs('-Dslinkywinky.r1034StyledPlayerScreenCi=true')
         if(project.hasProperty('r1043StyledUnloadCi'))
             client.jvmArgs('-Dslinkywinky.r1043StyledUnloadCi=true')
+        if(project.hasProperty('r1050TwoWorldStyledCi'))
+            client.jvmArgs('-Dslinkywinky.r1050TwoWorldStyledCi=true')
     }
 }
 
@@ -408,4 +410,24 @@ if(project.hasProperty('r1043StyledUnloadCi')) {
        project.hasProperty('r1022RealPlayerEspCi') ||
        project.hasProperty('r766ChestEspGuiX11Ci'))
         throw new GradleException('R1043 genuine styled world-unload CI consent refused')
+}
+
+
+// R1049-R1051: two real disposable Minecraft 1.8.9 singleplayer
+// WorldClient instances using SAME first-party R299/R308 C++ JNI
+// handle. Separate strict opt-in; no live players, no local install.
+if(project.hasProperty('r1050TwoWorldStyledCi')) {
+    if(!project.hasProperty('r1027RealPlayerScreenCi') ||
+       !project.hasProperty('r1034StyledPlayerScreenCi') ||
+       !project.hasProperty('r1043StyledUnloadCi') ||
+       System.getenv('GITHUB_ACTIONS') != 'true' ||
+       System.getenv('SLINKYWINKY_R1027_PLAYER_SCREEN_CI') != '1' ||
+       System.getenv('SLINKYWINKY_R1034_STYLED_SCREEN_CI') != '1' ||
+       System.getenv('SLINKYWINKY_R1043_STYLED_UNLOAD_CI') != '1' ||
+       System.getenv('SLINKYWINKY_R1050_TWO_WORLD_CI') != '1' ||
+       project.hasProperty('r861RealItemEspCi') ||
+       project.hasProperty('r1022RealPlayerEspCi') ||
+       project.hasProperty('r766ChestEspGuiX11Ci') ||
+       project.hasProperty('r738NoHurtCamOsInputCi'))
+        throw new GradleException('R1050 two-world same-JNI Player ESP CI refused')
 }

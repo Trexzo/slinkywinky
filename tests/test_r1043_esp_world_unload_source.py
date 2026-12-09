@@ -134,8 +134,11 @@ def audit(source):
                 "cleared.playerRows!=0"):
         if row not in preview:
             errors.append("event26 real C++ controller row-zero acceptance lost "+row)
-    if preview.count("r1043PriorScreen=null;")!=2:
-        errors.append("both enable/disable paths must release old source geometry")
+    # Separate R1050 rejoin profile also clears retained geometry once
+    # after actual event26; keep stop(), startPreview() AND that path.
+    expected_resets=3 if "R1050_REAL_SECOND_INTEGRATED_WORLD_LAUNCH_REQUESTED" in preview else 2
+    if preview.count("r1043PriorScreen=null;")!=expected_resets:
+        errors.append("enable/disable and exact rejoin must release old source geometry")
     if preview.count("R1043_REAL_MINECRAFT_189_NATIVE_PLAYER_STYLE_EVENT26_RETIRE_PASS")!=1:
         errors.append("single genuine post-event26 success marker missing")
     probe="public void assertRetiredScreenStyleBlocked("
