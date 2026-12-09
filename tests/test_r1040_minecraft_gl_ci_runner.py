@@ -43,7 +43,10 @@ def audit(files):
         if "    runs-on: ubuntu-24.04" not in job or (
             len(re.findall(r"(?m)^    runs-on: ",job))!=1):
             problems.append(path+": "+name+": no single stable 24.04 CI runner")
-        if "ubuntu-latest" in job:
+        # Reject executable runner selection only. An explanatory
+        # comment stating why "ubuntu-latest" is unsafe is not an
+        # actual GitHub Actions runner configuration.
+        if re.search(r"(?m)^    runs-on: ubuntu-latest\s*$",job):
             problems.append(path+": "+name+": moving 26.04 runner is unsafe")
         if "sudo apt-get update -qq" not in job:
             problems.append(path+": missing real package index refresh")
