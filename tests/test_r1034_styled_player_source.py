@@ -126,6 +126,12 @@ def audit(source):
         errors.append("R308 first positive source only once")
     if preview.count("R1035_REAL_MINECRAFT_189_PLAYER_R308_STYLED_JNI_GL_CI_PASS")!=1:
         errors.append("R308 64 real GL frames success marker once")
+    # R1043's *different* teardown-path check may also use this test
+    # condition. Require the exact R1035 64-frame renderer branch.
+    rendered=preview.split("if(++r1027Positive2DFrames==64)",1)[-1]
+    if "if(++r1027Positive2DFrames==64)" not in preview or (
+            "r1034RenderedStyledFrames!=64" not in rendered):
+        errors.append("R1035 exact 64 styled GL acceptance guard missing")
     if "R1034_STYLED_SCREEN_CI && r1034NativeStyleStaged" not in preview:
         errors.append("no pre-fixture empty NativeScreenPlan style draw")
     # Keep the older normal Forge preview exactly unstyled without
@@ -138,7 +144,8 @@ def audit(source):
     # Independent style opt-in is the final explicit Gradle gate,
     # not the benign earlier branch that passes an authorized JVM flag.
     style_gate="\nif(project.hasProperty('r1034StyledPlayerScreenCi')) {"
-    scoped_gate=gradle.rsplit(style_gate,1)[-1] if style_gate in gradle else ""
+    scoped_gate=(gradle.rsplit(style_gate,1)[-1].split("\n}\n",1)[0]
+                 if style_gate in gradle else "")
     if gradle.count(style_gate)!=1 or not scoped_gate:
         errors.append("R1034 exclusive CI Gradle source gate missing")
     else:
@@ -219,8 +226,14 @@ class StyledRealPlayerSource(unittest.TestCase):
         self.deny("adapter","ForgePlayerEspScreenRenderer.drawStyled(frame,geometry,style,partialTicks)",
                   "FakeRenderer.drawStyled(frame,geometry,style,partialTicks)")
     def test_64_real_styled_gl_frames_required(self):
-        self.deny("preview","r1034RenderedStyledFrames!=64",
-                  "r1034RenderedStyledFrames!=1")
+        anchor="if(++r1027Positive2DFrames==64)"
+        before,scoped=self.good["preview"].split(anchor,1)
+        self.assertIn("r1034RenderedStyledFrames!=64",scoped)
+        modified=dict(self.good)
+        modified["preview"]=before+anchor+scoped.replace(
+            "r1034RenderedStyledFrames!=64",
+            "r1034RenderedStyledFrames!=1",1)
+        self.assertTrue(audit(modified))
     def test_styled_pass_marker_cannot_be_forged(self):
         self.deny("preview","R1035_REAL_MINECRAFT_189_PLAYER_R308_STYLED_JNI_GL_CI_PASS",
                   "R1035_FAKE_STYLED_PASS")
