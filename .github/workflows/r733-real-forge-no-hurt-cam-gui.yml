@@ -48,7 +48,10 @@ jobs:
           python3 -m unittest discover -s tests -p test_r737_real_forge_gui_ci.py -v
 
   isolated-integrated-minecraft189:
-    runs-on: ubuntu-latest
+    # R1040: legacy Forge 1.8.9 Mesa/X11/OpenAL apt package names are
+    # available on Ubuntu 24.04; ubuntu-latest can resolve to 26.04,
+    # where x11-xserver-utils and libopenal1 no longer install.
+    runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
       - name: Checkout exact tested head

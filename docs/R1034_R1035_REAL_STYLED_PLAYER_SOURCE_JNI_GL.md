@@ -88,11 +88,37 @@ relationships, GUI settings, module activation or pixel parity.
 The repository's 66 registered modules are **not** all reconstructed
 or gameplay-enabled. Keep PR #5 draft/unmerged.
 
+## R1040 — platform portability hardening after acceptance
+
+R1039's *unrelated* R875 Item ESP real-game job failed on the
+`ubuntu-latest` image after it resolved to Ubuntu 26.04, because
+the runner's current package metadata does not offer
+`x11-xserver-utils` or `libopenal1`. Its source tests and exact
+first-party JNI library build passed before that package step. R1040
+pins seven graphics/X11-era Forge 1.8.9 CI game jobs to Ubuntu
+`24.04` rather than a moving latest image, without skipping real
+OpenGL, JNI, asset integrity, or fixture acceptance. Source-only
+jobs can still use latest; only the real-game graphics jobs have the
+legacy native dependency constraint.
+
+A new executable 13-case mutation regression test verifies that
+each relevant job has exactly one stable real-game runner, explicit
+package installation, Mesa/OpenAL, Xvfb, and a real `xvfb-run`
+command. R875 and R1035 source and game preflights execute this
+test; R1040 must still pass fresh exact-head CI before claiming the
+dependency stabilization is accepted.
+
 ## Exact-head status
 
 - [x] R1033 2D **unstyled** native JNI+Forge GL 64-frame CI PASS,
       37/37 total successful workflows.
-- [ ] R1035 exact-head **styled** native R308 JNI+Forge GL runtime
-      accepted; source tests alone are not sufficient.
+- [x] **R1035 styled first-party JNI source + real Minecraft 1.8.9 GL accepted**:
+      exact R1039 head `4785de939fe565741040a9403580269c9f0d883d`,
+      workflow `48411832128`, success job `148690561967`.
+      Game source saw native R308 style stage, real R299 event18,
+      R308 native event7 RGB 0.20/0.65/0.90, line width=1.5,
+      one styled source-identity-aligned row and 64 positive GL frames,
+      with `glError=0` verified by the shared strict acceptance.
+      `originalGuiSettings=UNVERIFIED` remains mandatory.
 - [ ] Original standalone client, original screen colors, style options,
       real multiplayer row identity and all-66 lifecycle parity.

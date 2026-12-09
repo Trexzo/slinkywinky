@@ -22,6 +22,7 @@ on:
       - 'tests/test_r940_ci_assets_source.py'
       - 'tools/audit_r875_real_item_esp_source.py'
       - 'tests/test_r875_real_item_esp_source.py'
+      - 'tests/test_r1040_minecraft_gl_ci_runner.py'
       - 'tests/test_r872_item_ci_receipts_exec.py'
       - '.github/workflows/r875-real-item-esp-jni-gl.yml'
   pull_request:
@@ -43,6 +44,7 @@ on:
       - 'tests/test_r940_ci_assets_source.py'
       - 'tools/audit_r875_real_item_esp_source.py'
       - 'tests/test_r875_real_item_esp_source.py'
+      - 'tests/test_r1040_minecraft_gl_ci_runner.py'
       - 'tests/test_r872_item_ci_receipts_exec.py'
       - '.github/workflows/r875-real-item-esp-jni-gl.yml'
   workflow_dispatch:
@@ -77,6 +79,7 @@ jobs:
           bash -n tools/run_r861_real_item_esp.sh
           python3 tools/audit_r875_real_item_esp_source.py
           python3 -m unittest discover -s tests -p test_r875_real_item_esp_source.py -v
+          python3 -m unittest discover -s tests -p test_r1040_minecraft_gl_ci_runner.py -v
           python3 -m unittest discover -s tests -p test_r1016_esp_receipts.py -v
           python3 -m unittest discover -s tests -p test_r1017_esp_wiring.py -v
           python3 -m unittest discover -s tests -p test_r872_item_ci_receipts_exec.py -v
@@ -85,7 +88,10 @@ jobs:
 
   integrated-game-world-first-party-item-jni-gl:
     needs: source-integrity-and-mutations
-    runs-on: ubuntu-latest
+    # R1040: legacy Forge 1.8.9 Mesa/X11/OpenAL apt package names are
+    # available on Ubuntu 24.04; ubuntu-latest can resolve to 26.04,
+    # where x11-xserver-utils and libopenal1 no longer install.
+    runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
@@ -106,6 +112,7 @@ jobs:
           bash -n tools/run_r861_real_item_esp.sh
           python3 tools/audit_r875_real_item_esp_source.py
           python3 -m unittest discover -s tests -p test_r875_real_item_esp_source.py -v
+          python3 -m unittest discover -s tests -p test_r1040_minecraft_gl_ci_runner.py -v
           python3 -m unittest discover -s tests -p test_r1016_esp_receipts.py -v
           python3 -m unittest discover -s tests -p test_r1017_esp_wiring.py -v
           python3 -m unittest discover -s tests -p test_r872_item_ci_receipts_exec.py -v

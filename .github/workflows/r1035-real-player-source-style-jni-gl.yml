@@ -12,6 +12,7 @@ on:
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR1034StyledPlayerScreenAdapter.java'
       - 'tools/run_r1034_real_player_style_screen.sh'
       - 'tests/test_r1034_styled_player_source.py'
+      - 'tests/test_r1040_minecraft_gl_ci_runner.py'
       - 'java/dev/slinkywinky/PlayerEspScreenProjection.java'
       - 'java/dev/slinkywinky/EspNativeReadOnlyPreview.java'
       - 'tools/run_r1034_real_player_style_screen.sh'
@@ -32,6 +33,7 @@ on:
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR1034StyledPlayerScreenAdapter.java'
       - 'tools/run_r1034_real_player_style_screen.sh'
       - 'tests/test_r1034_styled_player_source.py'
+      - 'tests/test_r1040_minecraft_gl_ci_runner.py'
       - 'java/dev/slinkywinky/PlayerEspScreenProjection.java'
       - 'java/dev/slinkywinky/EspNativeReadOnlyPreview.java'
       - 'tools/run_r1034_real_player_style_screen.sh'
@@ -69,6 +71,7 @@ jobs:
           bash -n tools/run_r1034_real_player_style_screen.sh
           python3 -m unittest discover -s tests -p test_r1027_real_screen_source.py -v
           python3 -m unittest discover -s tests -p test_r1034_styled_player_source.py -v
+          python3 -m unittest discover -s tests -p test_r1040_minecraft_gl_ci_runner.py -v
           python3 -m unittest discover -s tests -p test_r1032_player_screen_ci_source.py -v
           python3 -m unittest discover -s tests -p test_r927_minecraft_asset_https.py -v
           mkdir -p build-r1032-java/classes
@@ -79,7 +82,10 @@ jobs:
 
   integrated-game-world-first-party-player-event7-gl:
     needs: source-contract
-    runs-on: ubuntu-latest
+    # R1040: legacy Forge 1.8.9 Mesa/X11/OpenAL apt package names are
+    # available on Ubuntu 24.04; ubuntu-latest can resolve to 26.04,
+    # where x11-xserver-utils and libopenal1 no longer install.
+    runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
@@ -100,6 +106,7 @@ jobs:
           bash -n tools/run_r1034_real_player_style_screen.sh
           python3 -m unittest discover -s tests -p test_r1027_real_screen_source.py -v
           python3 -m unittest discover -s tests -p test_r1034_styled_player_source.py -v
+          python3 -m unittest discover -s tests -p test_r1040_minecraft_gl_ci_runner.py -v
           python3 -m unittest discover -s tests -p test_r1032_player_screen_ci_source.py -v
           python3 -m unittest discover -s tests -p test_r927_minecraft_asset_https.py -v
           mkdir -p build-r1032-java/classes
