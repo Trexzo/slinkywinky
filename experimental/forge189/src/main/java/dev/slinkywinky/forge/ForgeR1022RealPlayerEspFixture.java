@@ -1,0 +1,114 @@
+package dev.slinkywinky.forge;
+
+import com.mojang.authlib.GameProfile;
+import java.io.File;
+import java.io.IOException;
+import java.util.UUID;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.EntityOtherPlayerMP;
+import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
+
+/**
+ * R1022: a single synthetic offline EntityOtherPlayerMP added to the
+ * REAL Minecraft 1.8.9 WorldClient in a disposable CI-only profile.
+ * The fixture writes client-world state exactly once; the actual R300
+ * sampler, R299 first-party C++ JNI and R304 renderer remain read-only.
+ *
+ * The fixture is NOT a real network-connected player, an original
+ * commercial SlinkyWorld event, or a released Player ESP feature.
+ */
+public final class ForgeR1022RealPlayerEspFixture {
+    private static final String PROPERTY="slinkywinky.r1022RealPlayerEspCi";
+    private static final UUID FIXTURE_UUID=UUID.fromString(
+        "bc748516-34b8-4d01-a2fe-34106d2ab5fd");
+    private static final int ENTITY_ID=-1022;
+    private final Minecraft mc;
+    private final Thread owner=Thread.currentThread();
+    private Object sourceWorld,sourcePlayer;
+    private EntityOtherPlayerMP fixture;
+    private boolean inserted,finished;
+    private int ticks;
+
+    public ForgeR1022RealPlayerEspFixture(Minecraft client) {
+        if(client==null || client.getSession()==null ||
+           !client.isCallingFromMinecraftThread() ||
+           !Boolean.getBoolean(PROPERTY) ||
+           !"true".equals(System.getenv("GITHUB_ACTIONS")) ||
+           !"1".equals(System.getenv("SLINKYWINKY_R1022_PLAYER_CI")) ||
+           !"R304Offline".equals(client.getSession().getUsername()))
+            throw new IllegalStateException("R1022 player fixture CI consent denied");
+        try {
+            File temp=new File(System.getProperty("java.io.tmpdir")).getCanonicalFile();
+            File game=client.mcDataDir.getCanonicalFile();
+            if(!temp.equals(game.getParentFile()) ||
+               !"slinkywinky-r304-independent-forge-R1022CI".equals(game.getName()))
+                throw new IllegalStateException("R1022 noncanonical CI gameDir");
+        } catch(IOException ex) {
+            throw new IllegalStateException("R1022 invalid client path",ex);
+        }
+        mc=client;
+    }
+    private void fail(String why) {
+        if(finished)return;
+        finished=true;
+        System.err.println("R1022_REAL_PLAYER_ESP_FIXTURE_ABORT cause="+why+
+            " fixtureClientWorldWritesAtMost1=1 originalPlayerNetwork=UNVERIFIED");
+        mc.shutdown();
+    }
+    @SubscribeEvent public void onClientTick(TickEvent.ClientTickEvent event) {
+        if(finished || event.phase!=TickEvent.Phase.END)return;
+        if(Thread.currentThread()!=owner || !mc.isCallingFromMinecraftThread()) {
+            fail("wrongClientThread");return;
+        }
+        if(inserted && (sourceWorld!=mc.theWorld || sourcePlayer!=mc.thePlayer ||
+           mc.theWorld==null || mc.thePlayer==null || mc.theWorld.isRemote==false)) {
+            fail("worldOrOwnerChanged");return;
+        }
+        if(mc.theWorld==null || mc.thePlayer==null || !mc.isSingleplayer() ||
+           !mc.theWorld.isRemote || mc.currentScreen instanceof GuiMainMenu)
+            return;
+        if(inserted) {
+            if(mc.theWorld.playerEntities.contains(fixture)) {
+                if(ticks++==31)
+                    System.out.println("R1022_REAL_CLIENT_PLAYER_FIXTURE_VISIBLE "+
+                        "source=WorldClient playerPresent=1 clientFixtureWrites=1");
+            } else {
+                fail("fixtureMissingFromRealWorld");return;
+            }
+            if(ticks>1600)fail("nativePlayerAcceptanceTimeout");
+            return;
+        }
+        if(++ticks<30)return;
+        sourceWorld=mc.theWorld;sourcePlayer=mc.thePlayer;
+        try {
+            final EntityOtherPlayerMP candidate=new EntityOtherPlayerMP(
+                mc.theWorld,new GameProfile(FIXTURE_UUID,"R1022Dummy"));
+            final double x=mc.thePlayer.posX+2.5;
+            final double y=mc.thePlayer.posY;
+            final double z=mc.thePlayer.posZ+4.0;
+            if(!Double.isFinite(x)||!Double.isFinite(y)||!Double.isFinite(z))
+                throw new IllegalStateException("nonfinite player fixture");
+            candidate.setPosition(x,y,z);
+            candidate.prevPosX=x;candidate.prevPosY=y;candidate.prevPosZ=z;
+            candidate.lastTickPosX=x;candidate.lastTickPosY=y;
+            candidate.lastTickPosZ=z;
+            candidate.setHealth(12.0f);
+            candidate.setAbsorptionAmount(2.0f);
+            candidate.hurtTime=3;
+            mc.theWorld.addEntityToWorld(ENTITY_ID,candidate);
+            if(!mc.theWorld.playerEntities.contains(candidate) ||
+               !mc.theWorld.loadedEntityList.contains(candidate))
+                throw new IllegalStateException("missing actual WorldClient fixture");
+            fixture=candidate;inserted=true;
+            System.out.println(
+                "R1022_REAL_CLIENT_PLAYER_FIXTURE_INSERTED "+
+                "source=EntityOtherPlayerMP health=12 maxHealth=20 "+
+                "absorption=2 hurtTime=3 clientFixtureWrites=1 "+
+                "playerEspWorldWrites=0 syntheticPlayer=1 originalNetworkPlayer=UNVERIFIED");
+        } catch(RuntimeException failure) {
+            fail("clientFixture_"+failure.getClass().getSimpleName());
+        }
+    }
+}

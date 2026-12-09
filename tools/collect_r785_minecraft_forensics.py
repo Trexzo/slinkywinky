@@ -18,14 +18,16 @@ PROFILE_DIRS={
  "r738":"slinkywinky-r717-independent-forge-R738CI",
  "r780":"slinkywinky-r303-independent-forge-R766CI",
  "r861":"slinkywinky-r304-independent-forge-R861CI",
+ "r1022":"slinkywinky-r304-independent-forge-R1022CI",
 }
 ACCEPTED={
  "r733":"R733_REAL_FORGE_GUI_EIGHT_RENDER_FRAMES_CI_PASS",
  "r738":"R738_REAL_FORGE_X11_GUI_RENDER_EIGHT_FRAMES_CI_PASS",
  "r780":"R768_REAL_MINECRAFT_189_CHEST_GUI_JNI_GL_CI_PASS",
  "r861":"R862_REAL_MINECRAFT_189_ITEM_ESP_JNI_GL_CI_PASS",
+ "r1022":"R1024_REAL_MINECRAFT_189_PLAYER_ESP_JNI_GL_CI_PASS",
 }
-MARKER=re.compile(r"R(?:[3-9]\d{2})_[A-Z0-9_]+")
+MARKER=re.compile(r"R(?:[3-9]\d{2}|1\d{3})_[A-Z0-9_]+")
 ROOT_ERROR=re.compile(
  r"(?i)(?:^|\b)(?:Caused by:|java\.lang\.[A-Za-z]+(?:Exception|Error)|"
  r"modloadingexception|NoClassDefFoundError|NoSuchMethodError|"

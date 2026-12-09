@@ -82,6 +82,36 @@ public final class ForgeEntityEspDebugRenderer {
         return positive;
     }
 
+    /**
+     * R1023: the actual R299 C++ player plan has at least one source-
+     * eligible non-self player from a disposable real WorldClient fixture.
+     * This is diagnostic 3D geometry, not commercial pixel or GUI parity.
+     */
+    public static int drawVerifiedPlayers(
+            EspNativeReadOnlyPreview.EntityPlan plan) {
+        if(plan==null || plan.players==null || plan.items==null ||
+           plan.players.isEmpty() || plan.players.size()>100)
+            throw new IllegalStateException("R1023 no positive native player plan");
+        int positive=0;
+        for(EspNativeReadOnlyPreview.PlayerDraw row:plan.players) {
+            if(row==null || !Double.isFinite(row.x) ||
+               !Double.isFinite(row.y) || !Double.isFinite(row.z) ||
+               !Float.isFinite(row.health) || row.health<=0f ||
+               row.health>1f || !Float.isFinite(row.absorption) ||
+               row.absorption<0f || row.absorption>1f || row.hurtTime<0)
+                throw new IllegalStateException("R1023 invalid native player health/geometry");
+            ++positive;
+        }
+        final int before=GL11.glGetError();
+        if(before!=GL11.GL_NO_ERROR)
+            throw new IllegalStateException("R1023 preexisting GL error "+before);
+        draw(plan,true);
+        final int after=GL11.glGetError();
+        if(after!=GL11.GL_NO_ERROR)
+            throw new IllegalStateException("R1023 first-party player JNI GL error "+after);
+        return positive;
+    }
+
     public static void draw(EspNativeReadOnlyPreview.EntityPlan plan) {
         draw(plan,true); // R304 legacy behavior unchanged.
     }

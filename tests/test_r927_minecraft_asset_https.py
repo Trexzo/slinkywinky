@@ -140,6 +140,37 @@ class HttpsAssets(unittest.TestCase):
       with self.assertRaises(SystemExit):
        mod.main()
       fetch.assert_not_called()
+ def test_r1022_player_assets_require_separate_consent(self):
+  with tempfile.TemporaryDirectory() as td:
+   env={"GITHUB_ACTIONS":"true","GRADLE_USER_HOME":td}
+   argv=["prefetch_r925_minecraft189_assets.py","--profile","r1022",
+         "--asset-root",str(Path(td)/"caches"/"minecraft"/"assets")]
+   with mock.patch.dict(os.environ,env,clear=True):
+    with mock.patch.object(sys,"argv",argv):
+     with mock.patch.object(mod,"prefetch",return_value=(722,722,114708537)) as fetch:
+      with self.assertRaises(SystemExit):
+       mod.main()
+      fetch.assert_not_called()
+   env["SLINKYWINKY_R1022_PLAYER_CI"]="1"
+   with mock.patch.dict(os.environ,env,clear=True):
+    with mock.patch.object(sys,"argv",argv):
+     with mock.patch.object(mod,"prefetch",return_value=(722,722,114708537)) as fetch:
+      with redirect_stdout(io.StringIO()) as capture:
+       mod.main()
+      self.assertEqual(fetch.call_count,1)
+      self.assertIn("profile=r1022",capture.getvalue())
+ def test_r1022_cannot_reuse_item_ci_consent(self):
+  with tempfile.TemporaryDirectory() as td:
+   env={"GITHUB_ACTIONS":"true","GRADLE_USER_HOME":td,
+        "SLINKYWINKY_R861_ITEM_CI":"1"}
+   argv=["prefetch_r925_minecraft189_assets.py","--profile","r1022",
+         "--asset-root",str(Path(td)/"caches"/"minecraft"/"assets")]
+   with mock.patch.dict(os.environ,env,clear=True):
+    with mock.patch.object(sys,"argv",argv):
+     with mock.patch.object(mod,"prefetch",return_value=(722,722,114708537)) as fetch:
+      with self.assertRaises(SystemExit):
+       mod.main()
+      fetch.assert_not_called()
  def test_invalid_parallelism_refused(self):
   with self.assertRaises(ValueError):
    mod.prefetch(Path("unused"),workers=0)

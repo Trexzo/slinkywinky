@@ -250,6 +250,7 @@ if (project.hasProperty('r861RealItemEspCi')) {
     if (System.getenv('GITHUB_ACTIONS') != 'true' ||
         System.getenv('SLINKYWINKY_R861_ITEM_CI') != '1' ||
         project.hasProperty('r766ChestEspGuiX11Ci') ||
+        project.hasProperty('r1022RealPlayerEspCi') ||
         project.hasProperty('r738NoHurtCamOsInputCi') ||
         project.hasProperty('r733NoHurtCamGuiCi') ||
         project.hasProperty('r381NoHurtCamCi') ||
@@ -278,6 +279,46 @@ if (project.hasProperty('r861RealItemEspCi')) {
             '-Dslinkywinky.r304EntityRenderProbe=true',
             '-Dslinkywinky.r304EntityLocalWorldTest=true',
             '-Dslinkywinky.r861RealItemEspCi=true',
+            '-Xmx1536m')
+        client.args('--username','R304Offline','--accessToken','0')
+    }
+}
+
+
+// R1022-R1024: exactly one client-world dummy EntityOtherPlayerMP, owned by
+// the REAL isolated Forge 1.8.9 test world. Native R299 Player ESP remains
+// read-only, no synthetic native rows, no remote server/player mutation.
+if (project.hasProperty('r1022RealPlayerEspCi')) {
+    if (System.getenv('GITHUB_ACTIONS') != 'true' ||
+        System.getenv('SLINKYWINKY_R1022_PLAYER_CI') != '1' ||
+        project.hasProperty('r861RealItemEspCi') ||
+        project.hasProperty('r766ChestEspGuiX11Ci') ||
+        project.hasProperty('r738NoHurtCamOsInputCi') ||
+        project.hasProperty('r733NoHurtCamGuiCi') ||
+        project.hasProperty('r381NoHurtCamCi') ||
+        project.hasProperty('r386AntiDebuffCi') ||
+        project.hasProperty('r391NativeAntiDebuffCi'))
+        throw new GradleException('R1022 requires exclusive CI-only Player ESP profile')
+    def tmp=new File(System.getProperty('java.io.tmpdir')).canonicalFile
+    def trialRoot=new File(tmp,'slinkywinky-r304-independent-forge-R1022CI')
+    if(trialRoot.exists())
+        throw new GradleException('R1022 refuses reused Minecraft gameDir')
+    def root=project.projectDir.parentFile.parentFile.canonicalFile
+    def nativeDir=new File(root,'build-r1022')
+    if(!new File(nativeDir,'libslinkywinky_jni.so').isFile())
+        throw new GradleException('R1022 first-party C++ JNI library absent')
+    minecraft.runDir=trialRoot.absolutePath
+    project.afterEvaluate {
+        def client=tasks.getByName('runClient')
+        client.jvmArgs(
+            '-Djava.library.path='+nativeDir.absolutePath,
+            '-Dslinkywinky.sprintObservation=true',
+            '-Dslinkywinky.r300EspReadOnlyProbe=true',
+            '-Dslinkywinky.r301NativeEspReadOnlyProbe=true',
+            '-Dslinkywinky.r303ChestRenderProbe=true',
+            '-Dslinkywinky.r304EntityRenderProbe=true',
+            '-Dslinkywinky.r304EntityLocalWorldTest=true',
+            '-Dslinkywinky.r1022RealPlayerEspCi=true',
             '-Xmx1536m')
         client.args('--username','R304Offline','--accessToken','0')
     }

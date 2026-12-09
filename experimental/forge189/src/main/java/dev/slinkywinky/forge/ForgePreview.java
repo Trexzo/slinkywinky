@@ -17,6 +17,7 @@ import dev.slinkywinky.EspNativeReadOnlyPreview;
 import dev.slinkywinky.R751ChestEspGuiLease;
 import dev.slinkywinky.R790R300CiWorldAdmission;
 import dev.slinkywinky.R880R300ItemCiAdmission;
+import dev.slinkywinky.R1022PlayerCiAdmission;
 import dev.slinkywinky.SourceWorldReadOnlyHost;
 import dev.slinkywinky.SourceRuntimePreview;
 import dev.slinkywinky.SourcePacketReadOnlyQueue;
@@ -142,6 +143,8 @@ public final class ForgePreview {
     private boolean r766PositiveNativeRows;
     private boolean r861NativeItemSeen;
     private int r861NonemptyGlFrames;
+    private boolean r1022NativePlayerSeen;
+    private int r1022NonemptyGlFrames,r1022WatchdogFrames;
     // R895 CI-only: raw LWJGL F4 versus vanilla KeyBinding receipt.
     private int r895ChestInputTicks;
     private boolean r895ChestRawF4Seen;
@@ -232,6 +235,8 @@ public final class ForgePreview {
         Boolean.getBoolean("slinkywinky.r304EntityLocalWorldTest");
     private static final boolean R861_REAL_ITEM_CI =
         Boolean.getBoolean("slinkywinky.r861RealItemEspCi");
+    private static final boolean R1022_REAL_PLAYER_CI =
+        Boolean.getBoolean("slinkywinky.r1022RealPlayerEspCi");
     private static final boolean R305_SOURCE_PHASES =
         Boolean.getBoolean("slinkywinky.r305SourcePhaseTest");
     private static final boolean R305_LOCAL_WORLD_TEST =
@@ -390,7 +395,7 @@ public final class ForgePreview {
                !R303_CHEST_RENDER || !R304_ENTITY_RENDER ||
                !R304_LOCAL_WORLD_TEST || R303_CHEST_LOCAL_WORLD_TEST ||
                R751_CHEST_GUI || R766_CHEST_GUI_X11_CI ||
-               R305_SOURCE_PHASES || R212_ACTION_TEST ||
+               R1022_REAL_PLAYER_CI || R305_SOURCE_PHASES || R212_ACTION_TEST ||
                R208_LOCAL_WORLD_TEST)
                 throw new IllegalStateException(
                     "R861 exclusive first-party native Item ESP source denied");
@@ -400,6 +405,28 @@ public final class ForgePreview {
             System.out.println("[SlinkyWinkyPreview] "+
                 "R861_REAL_ITEM_CI_SOURCE_GATE_PASS "+
                 "serverFixtureOnly=1 moduleWorldWrites=0");
+        }
+        // R1022: separately consented local-client remote-player fixture.
+        // Never creates multiplayer players or runs on ordinary profiles.
+        if(R1022_REAL_PLAYER_CI) {
+            if(!"true".equals(System.getenv("GITHUB_ACTIONS")) ||
+               !"1".equals(System.getenv("SLINKYWINKY_R1022_PLAYER_CI")) ||
+               !SPRINT_OBSERVATION || !R300_ESP_READONLY ||
+               !R301_NATIVE_ESP_READONLY || !R303_CHEST_RENDER ||
+               !R304_ENTITY_RENDER || !R304_LOCAL_WORLD_TEST ||
+               R861_REAL_ITEM_CI || R766_CHEST_GUI_X11_CI ||
+               R751_CHEST_GUI || R303_CHEST_LOCAL_WORLD_TEST ||
+               R305_SOURCE_PHASES || R306_PLAYER_2D || R307_SOURCE_SCREEN ||
+               R212_ACTION_TEST || R208_LOCAL_WORLD_TEST)
+                throw new IllegalStateException(
+                    "R1022 exclusive native Player ESP CI profile denied");
+            FMLCommonHandler.instance().bus().register(
+                new ForgeR1022RealPlayerEspFixture(Minecraft.getMinecraft()));
+            Minecraft.getMinecraft().gameSettings.pauseOnLostFocus=false;
+            System.out.println("[SlinkyWinkyPreview] "+
+                "R1022_REAL_PLAYER_ESP_CI_SOURCE_GATE_PASS "+
+                "clientFixtureOnly=1 playerEspWorldWrites=0 "+
+                "originalNetworkPlayer=UNVERIFIED");
         }
         // R386: bounded actual-world Anti Debuff field acceptance.
         // This is a simulated source event 18 in isolated ForgeGradle,
@@ -623,7 +650,34 @@ public final class ForgePreview {
             // generic R300 prefix matcher or change ordinary user paths.
             // If refused, the reason is included in the live crash artifact
             // rather than the previous ambiguous aggregate exception.
-            if(R861_REAL_ITEM_CI) {
+            if(R1022_REAL_PLAYER_CI) {
+                final R1022PlayerCiAdmission.Result accepted=
+                    R1022PlayerCiAdmission.check(
+                        mc.mcDataDir,
+                        new java.io.File(System.getProperty("java.io.tmpdir")),
+                        mc.getSession().getUsername(),
+                        "true".equals(System.getenv("GITHUB_ACTIONS")),
+                        "1".equals(System.getenv("SLINKYWINKY_R1022_PLAYER_CI")),
+                        R1022_REAL_PLAYER_CI,
+                        SPRINT_OBSERVATION,R300_ESP_READONLY,
+                        R301_NATIVE_ESP_READONLY,R303_CHEST_RENDER,
+                        R304_ENTITY_RENDER,R304_LOCAL_WORLD_TEST,
+                        R861_REAL_ITEM_CI||R766_CHEST_GUI_X11_CI||
+                        R751_CHEST_GUI||R303_CHEST_LOCAL_WORLD_TEST||
+                        R305_SOURCE_PHASES||R306_PLAYER_2D||R307_SOURCE_SCREEN||
+                        R302_LOCAL_WORLD_TEST||R212_ACTION_TEST||
+                        R208_LOCAL_WORLD_TEST||R237_CLUTCH_READONLY||
+                        R278_ROSTER_READONLY||R283_NATIVE_ROSTER_READONLY||
+                        R289_ROSTER_LOCAL_WORLD_TEST);
+                System.out.println("[SlinkyWinkyPreview] "+
+                    "R1022_EXACT_R300_PLAYER_CI_ADMISSION "+
+                    "status="+(accepted.admitted?"PASS":"REFUSED")+
+                    " reason="+accepted.reason+
+                    " originalNetworkPlayer=UNVERIFIED");
+                if(!accepted.admitted)
+                    throw new IllegalStateException(
+                        "R1022 exact player CI admission refused: "+accepted.reason);
+            } else if(R861_REAL_ITEM_CI) {
                 // R880: the genuine C++ R298 / R304 Item ESP CI world
                 // gets an exact fresh JVM TEMP child and offline session.
                 // This is NOT a general R300 bypass and never runs in
@@ -807,6 +861,7 @@ public final class ForgePreview {
         r303RenderFrames=0;r303SawDraw=false;
         r304RenderFrames=0;r304SawItem=r304SawPlayer=false;
             r861NativeItemSeen=false;r861NonemptyGlFrames=0;
+            r1022NativePlayerSeen=false;r1022NonemptyGlFrames=r1022WatchdogFrames=0;
         r305WorldFrames=r305ScreenFrames=r305Collections=0;
         r305WorldPhaseGeneration=r305WorldPhaseTick=-1;
         r306Camera=null;r306ScreenFrames=0;r306SawVisible=false;
@@ -931,6 +986,7 @@ public final class ForgePreview {
             r303RenderFrames=0;r303SawDraw=false;
             r304RenderFrames=0;r304SawItem=r304SawPlayer=false;
             r861NativeItemSeen=false;r861NonemptyGlFrames=0;
+            r1022NativePlayerSeen=false;r1022NonemptyGlFrames=r1022WatchdogFrames=0;
             r305WorldFrames=r305ScreenFrames=r305Collections=0;
             r305WorldPhaseGeneration=r305WorldPhaseTick=-1;
             r306Camera=null;r306ScreenFrames=0;r306SawVisible=false;
@@ -1956,6 +2012,17 @@ public final class ForgePreview {
             if(R303_CHEST_RENDER){
                 r303LastReceipt=nativeReceipt;
                 r303World=mc.theWorld;r303Player=mc.thePlayer;
+                if(R1022_REAL_PLAYER_CI && nativeReceipt.rawPlayers>=2 &&
+                   nativeReceipt.playerRows>0 && !r1022NativePlayerSeen) {
+                    r1022NativePlayerSeen=true;
+                    System.out.println("[SlinkyWinkyPreview] "+
+                        "R1022_REAL_CPP_JNI_PLAYER_SOURCE_ROWS_READY "+
+                        "nativeRows="+nativeReceipt.playerRows+
+                        " rawPlayers="+nativeReceipt.rawPlayers+
+                        " source=real_R300_R301_CPP_R299 "+
+                        " clientFixtureWrites=1 playerEspWorldWrites=0 "+
+                        " originalNetworkPlayer=UNVERIFIED");
+                }
                 if(R861_REAL_ITEM_CI && nativeReceipt.itemRows>0 &&
                    !r861NativeItemSeen) {
                     r861NativeItemSeen=true;
@@ -2695,7 +2762,52 @@ public final class ForgePreview {
                         rm.viewerPosX,rm.viewerPosY,rm.viewerPosZ,event.partialTicks);
                 if(mc.theWorld!=r303World||mc.thePlayer!=r303Player)
                     throw new IllegalStateException("R304 owner changed in render");
-                if(R861_REAL_ITEM_CI && r861NativeItemSeen) {
+                if(R1022_REAL_PLAYER_CI) {
+                    if(!r1022NativePlayerSeen) {
+                        if(++r1022WatchdogFrames>2400)
+                            throw new IllegalStateException(
+                                "R1022 no actual native Player ESP rows observed");
+                        return;
+                    }
+                    final int verifiedRows=
+                        ForgeEntityEspDebugRenderer.drawVerifiedPlayers(entities);
+                    if(r1022NonemptyGlFrames==0) {
+                        if(verifiedRows!=1 || entities.players.size()!=1)
+                            throw new IllegalStateException(
+                                "R1023 native player fixture not unique");
+                        final EspNativeReadOnlyPreview.PlayerDraw first=
+                            entities.players.get(0);
+                        // R299 normalizes (12 health + 2 absorption)/(20 + 2).
+                        // Require native C++ result, not fabricated Java rows.
+                        final float expected=14.0f/22.0f;
+                        if(Math.abs(first.health-expected)>.01f ||
+                           Math.abs(first.absorption-(2.0f/12.0f))>.01f ||
+                           first.hurtTime<1)
+                            throw new IllegalStateException(
+                                "R1023 genuine native normalized Player ESP health mismatch");
+                        System.out.println("[SlinkyWinkyPreview] "+
+                            "R1023_REAL_JNI_PLAYER_HEALTH_PASS "+
+                            "positiveRows="+verifiedRows+
+                            " normalizedHealth="+first.health+
+                            " normalizedAbsorption="+first.absorption+
+                            " hurtTime="+first.hurtTime+
+                            " nativeController=R299 source=real_CPP_JNI "+
+                            " originalPlayerText=UNVERIFIED");
+                    }
+                    ++r1022NonemptyGlFrames;
+                    if(r1022NonemptyGlFrames==64) {
+                        System.out.println("[SlinkyWinkyPreview] "+
+                            "R1024_REAL_MINECRAFT_189_PLAYER_ESP_JNI_GL_CI_PASS "+
+                            "frames=64 latestPlayerRows="+verifiedRows+
+                            " nativeController=R299 glError=0 "+
+                            " clientFixtureWrites=1 playerEspWorldWrites=0 "+
+                            " syntheticClientPlayer=1 originalEvent18=UNVERIFIED "+
+                            " originalCommercialRenderer=UNVERIFIED");
+                        stop();
+                        mc.shutdown();
+                        return;
+                    }
+                } else if(R861_REAL_ITEM_CI && r861NativeItemSeen) {
                     final int verifiedRows=
                         ForgeEntityEspDebugRenderer.drawVerifiedItems(entities);
                     // R965: first positive real R298 JNI EntityPlan count
@@ -2780,6 +2892,14 @@ public final class ForgePreview {
                     " gameWrites=0");
         }catch(RuntimeException | LinkageError problem) {
             try {stop();}catch(RuntimeException ignored) { }
+            if(R1022_REAL_PLAYER_CI) {
+                System.err.println("[SlinkyWinkyPreview] "+
+                    "R1024_REAL_PLAYER_ESP_GL_ABORT "+
+                    "observedNativeRows="+(r1022NativePlayerSeen?1:0)+
+                    " GLFrames="+r1022NonemptyGlFrames+
+                    " nativeController=R299 noSuccessReceipt=1");
+                mc.shutdown();
+            }
             if(R861_REAL_ITEM_CI) {
                 System.err.println("[SlinkyWinkyPreview] "+
                     "R862_REAL_ITEM_ESP_GL_ABORT "+

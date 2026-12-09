@@ -144,7 +144,7 @@ def prefetch(root,fetcher=request_https,workers=12):
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--asset-root",required=True)
-    parser.add_argument("--profile",choices=("r861","r738"),default="r861")
+    parser.add_argument("--profile",choices=("r861","r738","r1022"),default="r861")
     parser.add_argument("--workers",type=int,default=12)
     args=parser.parse_args()
     if os.getenv("GITHUB_ACTIONS")!="true":
@@ -155,6 +155,9 @@ def main():
     elif args.profile=="r738":
         if os.getenv("SLINKYWINKY_R717_NO_HURT_GUI")!="1":
             raise SystemExit("R950 separate real-X11 No Hurt Cam CI consent required")
+    elif args.profile=="r1022":
+        if os.getenv("SLINKYWINKY_R1022_PLAYER_CI")!="1":
+            raise SystemExit("R1022 separate Player ESP CI asset consent required")
     else:
         raise SystemExit("R950 unknown bounded CI asset profile")
     root=Path(args.asset_root).expanduser().resolve()
