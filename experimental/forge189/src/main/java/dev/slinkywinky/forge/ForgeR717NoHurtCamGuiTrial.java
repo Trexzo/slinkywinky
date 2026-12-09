@@ -57,6 +57,7 @@ public final class ForgeR717NoHurtCamGuiTrial {
     private int ciWorldTicks,r738GuiPendingTicks,r801NotReadyTicks;
     private int r895PollingTicks;
     private boolean r895SawRawF6;
+    private int r958RenderInputFrames;
     // R799: exact stage of the first real client field failure. Never
     // manufacture a successful render receipt from an unverified phase.
     private String r799Stage="NOT_ARMED";
@@ -267,6 +268,26 @@ public final class ForgeR717NoHurtCamGuiTrial {
 
     @SubscribeEvent
     public void onRenderTick(TickEvent.RenderTickEvent event){
+        // R958: separate actual Forge render-phase keyboard diagnostics.
+        // This is observation of the real LWJGL key/focus status only.
+        // It neither invokes KeyBinding.onTick nor arms the GUI/field.
+        if(R738_OS_INPUT_CI && !finished && !gate.armed() &&
+           ciOsReadyLogged && !ciGuiSubmitted &&
+           event.phase==TickEvent.Phase.END &&
+           ++r958RenderInputFrames<=160 &&
+           r958RenderInputFrames%40==0) {
+            System.out.println(
+                "R958_REAL_FORGE_RENDER_INPUT_DIAGNOSTIC "+
+                "renderFrames="+r958RenderInputFrames+
+                " focus="+(mc.inGameHasFocus?1:0)+
+                " keyboardCreated="+(Keyboard.isCreated()?1:0)+
+                " rawF6="+(Keyboard.isCreated() &&
+                  Keyboard.isKeyDown(Keyboard.KEY_F6)?1:0)+
+                " world="+(mc.theWorld!=null?1:0)+
+                " gui="+(mc.currentScreen==null?"null":
+                         mc.currentScreen.getClass().getSimpleName())+
+                " physicalKeyVerified=0 originalRenderer=UNVERIFIED");
+        }
         if(finished || !gate.armed())return;
         ownerOnly();
         try{

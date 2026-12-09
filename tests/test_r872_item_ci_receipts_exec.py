@@ -34,6 +34,10 @@ def valid(rows=1,draw=None):
   "R861_REAL_INTEGRATED_SERVER_ITEM_FIXTURE_SPAWNED",
   "R861_REAL_CPP_JNI_ITEM_SOURCE_ROWS_READY nativeRows="+
       str(rows)+" rawDrops="+str(rows),
+  "R965_REAL_JNI_ITEM_ESP_COUNT_THREE_PASS "+
+      "positiveRows=1 maxQuantity=3 "+
+      "source=real_R298_cpp nativeRowsVerified=1 "+
+      "originalItemText=UNVERIFIED",
   "R862_REAL_MINECRAFT_189_ITEM_ESP_JNI_GL_CI_PASS "+
       "frames=64 latestItemRows="+str(draw)+
       " nativeController=R298 glError=0 "+
@@ -61,6 +65,16 @@ class RealItemSourceReceipts(unittest.TestCase):
    self.assertEqual(result.returncode,0,result.stderr)
    self.assertIn("R875_REAL_MINECRAFT_189_ITEM_ESP_NONEMPTY_JNI_GL_PASS",
                  result.stdout)
+ def test_r965_real_jni_stack_quantity_three_mandatory(self):
+  self.assertNotEqual(run(valid().replace(
+   "positiveRows=1 maxQuantity=3","positiveRows=1 maxQuantity=2")).returncode,0)
+ def test_r965_must_not_fake_original_item_text(self):
+  self.assertNotEqual(run(valid().replace(
+   "originalItemText=UNVERIFIED","originalItemText=VERIFIED")).returncode,0)
+ def test_r965_requires_real_cpp_item_source(self):
+  self.assertNotEqual(run(valid().replace(
+   "source=real_R298_cpp nativeRowsVerified=1",
+   "source=mock_java nativeRowsVerified=1")).returncode,0)
  def test_zero_native_items_refused(self):
   self.assertNotEqual(run(valid(0)).returncode,0)
  def test_zero_drawn_items_refused(self):

@@ -64,22 +64,39 @@ def verify_focus_source(profile,source):
   "xdotool keyup --clearmodifiers "+key,
   "xdotool click --clearmodifiers 1",
  ]
- positions=[source.find(item) for item in ordered]
+ # F6 has *two* independently witnessed XTEST left clicks: one in the
+ # world to acquire Minecraft 1.8.9 mouse focus and one later on the
+ # genuine GuiScreen. Chest F4 keeps its previously proven right-click
+ # focus handshake and single GUI left click.
+ if profile=="r738":
+  expected_left=2
+  focus_grab="xdotool click --clearmodifiers 1"
+  focus_receipt="R950_REAL_MINECRAFT_X11_INGAME_LEFT_FOCUS_REQUESTED"
+  gui_receipt="R951_REAL_MINECRAFT_GUI_LEFT_CLICK_SENT"
+ else:
+  expected_left=1
+  focus_grab="xdotool click --clearmodifiers 3"
+  focus_receipt="R895_REAL_CHEST_X11_FOCUS_GRAB_REQUESTED"
+  gui_receipt="R752_REAL_MINECRAFT_CHEST_GUI_CLICK_ACK"
+ if source.count("xdotool click --clearmodifiers 1")!=expected_left:
+  raise AssertionError("missing or repeated distinct X11 left click")
+ if source.count(focus_grab)!=(2 if profile=="r738" else 1):
+  raise AssertionError("missing separately admitted OS focus-grab click")
+ if focus_receipt not in source or gui_receipt not in source:
+  raise AssertionError("missing exact OS source provenance receipts")
+ # The *last* left click is the actual GuiScreen action, never the
+ # CI-only in-world focus click.
+ positions=[source.find(item) if item!="xdotool click --clearmodifiers 1"
+            else source.rfind(item) for item in ordered]
  if any(pos<0 for pos in positions) or positions!=sorted(positions):
   raise AssertionError("actual LWJGL focus/ready/OS input order regressed")
- if source.count("xdotool click --clearmodifiers 1")!=1:
-  raise AssertionError("unverified or repeated input click")
- if profile in ("r738","r780"):
-  # R895 requires a distinct automated in-game focus-grab before F6;
-  # no explicit GUI callback or synthetic key is allowed.
-  focus_grab="xdotool click --clearmodifiers 3"
-  if source.count(focus_grab)!=1:
-   raise AssertionError("R895 CI-only in-game focus grab missing")
-  begin=source.find(ready)
-  press=source.find("xdotool keydown --clearmodifiers "+key)
-  grab=source.find(focus_grab)
-  if not begin<grab<press:
-   raise AssertionError("R895 in-game focus must precede genuine X11 "+key)
+ begin=source.find(ready)
+ press=source.find("xdotool keydown --clearmodifiers "+key)
+ grab=source.find(focus_grab)
+ if not begin<grab<press:
+  raise AssertionError("in-game focus must precede genuine X11 "+key)
+ if profile=="r738" and not press<source.rfind(focus_grab):
+  raise AssertionError("GUI click cannot occur before the F6 hotkey")
  if "physicalInputVerified=1" in source or "originalRenderer=VERIFIED" in source:
   raise AssertionError("physical/original commercial parity incorrectly claimed")
 
@@ -227,10 +244,25 @@ class RealMinecraftDriverReceiptTests(unittest.TestCase):
   self.assertNotEqual(r.returncode,0)
  def test_ci_only_ingame_focus_grab_precedes_f6(self):
   source=bash_source_valid("r738")
-  self.assertIn("R895_REAL_MINECRAFT_OS_FOCUS_GRAB_REQUESTED",source)
+  self.assertIn("R950_REAL_MINECRAFT_X11_INGAME_LEFT_FOCUS_REQUESTED",source)
   with self.assertRaises(AssertionError):
    verify_focus_source("r738",source.replace(
-    "xdotool click --clearmodifiers 3","echo skipFocusGrab"))
+    "xdotool click --clearmodifiers 1","echo skipFocusGrab",1))
+ def test_r950_gui_click_separately_required(self):
+  source=bash_source_valid("r738")
+  needle="xdotool click --clearmodifiers 1"
+  self.assertEqual(source.count(needle),2)
+  at=source.rfind(needle)
+  with self.assertRaises(AssertionError):
+   verify_focus_source("r738",source[:at]+"echo fakeGuiClick"+source[at+len(needle):])
+ def test_r951_genuine_f6_retries_required(self):
+  source=bash_source_valid("r738")
+  self.assertIn("for attempt in 1 2 3; do",source)
+  self.assertIn('if grep -Fq "R738_REAL_FORGE_X11_F6_HOTKEY_OBSERVED"',source)
+  executable="\n".join(line for line in source.splitlines()
+     if not line.lstrip().startswith("#"))
+  self.assertNotIn("KeyBinding.onTick(",executable)
+  self.assertNotIn("GuiScreen.actionPerformed(",executable)
  def test_ci_only_chest_focus_grab_precedes_f4(self):
   source=bash_source_valid("r780")
   self.assertIn("R895_REAL_CHEST_X11_FOCUS_GRAB_REQUESTED",source)

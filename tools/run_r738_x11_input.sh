@@ -50,21 +50,39 @@ echo "R738_ACTUAL_LWJGL_X11_WINDOW_FOUND id=$window"
 xdotool windowfocus --sync "$window"
 printf 'R801_REAL_MINECRAFT_X11_FOCUSED_BEFORE_READY window=%s automatedOsInput=1 physicalInputVerified=0\n' "$window"
 await_marker "R738_REAL_FORGE_OS_INPUT_READY" 120
-# R895: X11 keyboard focus alone is not always enough for Minecraft 1.8.9.
-# The LWJGL window can own X focus while the game still has not acquired
-# Minecraft's inGameHasFocus/grab. This one CI-only automated right-click
-# requests in-game focus without invoking the GUI or emitting a module write.
-# It is not physical user input, and is never sent in an ordinary game.
+# R950: F4's right-click focus handshake passes in real Minecraft,
+# but the independently consented F6 path never received its KeyBinding
+# event. Minecraft 1.8.9's in-game mouse-focus acquisition can need a
+# LEFT button event. Emit one genuine XTEST left click in the world
+# BEFORE F6, distinct from the LATER vanilla GuiScreen button click.
+# This is automated input, not a physical operator or Java callback.
 xdotool mousemove --window "$window" 12 12
-xdotool click --clearmodifiers 3
-printf 'R895_REAL_MINECRAFT_OS_FOCUS_GRAB_REQUESTED window=%s automatedOsInput=1 physicalInputVerified=0\n' "$window"
-sleep 0.45
-# LWJGL Keyboard gets the real X11 focus path; there is no JNI
-# or GuiScreen.actionPerformed invocation by this driver.
-xdotool keydown --clearmodifiers F6
-sleep 0.35
-xdotool keyup --clearmodifiers F6
-await_marker "R738_REAL_FORGE_X11_F6_HOTKEY_OBSERVED" 30
+xdotool click --clearmodifiers 1
+printf 'R950_REAL_MINECRAFT_X11_INGAME_LEFT_FOCUS_REQUESTED window=%s automatedOsInput=1 physicalInputVerified=0 gameFieldWrites=0\n' "$window"
+sleep 0.60
+# R951: bounded genuine OS F6 attempts; stop at the very first actual
+# KeyBinding.isPressed receipt. No fake KeyBinding.onTick() or direct
+# GuiScreen.actionPerformed and never generate repeated GUI clicks.
+for attempt in 1 2 3; do
+    if grep -Fq "R738_REAL_FORGE_X11_F6_HOTKEY_OBSERVED" "$log"; then
+        break
+    fi
+    printf 'R951_REAL_X11_F6_OS_ATTEMPT attempt=%s automatedOsInput=1\n' "$attempt"
+    xdotool keydown --clearmodifiers F6
+    sleep 0.55
+    xdotool keyup --clearmodifiers F6
+    for ((probe=0;probe<8;probe++)); do
+        if grep -Fq "R738_REAL_FORGE_X11_F6_HOTKEY_OBSERVED" "$log"; then
+            break
+        fi
+        if ! kill -0 "$client_pid" 2>/dev/null; then
+            fail "Minecraft terminated during genuine F6 X11 input"
+            exit 1
+        fi
+        sleep 0.5
+    done
+done
+await_marker "R738_REAL_FORGE_X11_F6_HOTKEY_OBSERVED" 12
 await_marker "R718_REAL_FORGE_GUI_OPENED noFieldWrites=1" 30
 
 geom="$(xdotool getwindowgeometry --shell "$window")"
@@ -77,6 +95,7 @@ height="$(printf '%s\n' "$geom" | sed -n 's/^HEIGHT=//p')"
 xdotool mousemove --window "$window" "$((width/2))" "$((height/2+2))"
 sleep 0.4
 xdotool click --clearmodifiers 1
+printf 'R951_REAL_MINECRAFT_GUI_LEFT_CLICK_SENT window=%s automatedOsInput=1 physicalInputVerified=0\n' "$window"
 await_marker "R738_REAL_FORGE_X11_GUI_BUTTON_CALLBACK_ACK" 30
 await_marker "R738_REAL_FORGE_X11_GUI_RENDER_EIGHT_FRAMES_CI_PASS" 100
 

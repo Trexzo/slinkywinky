@@ -144,11 +144,19 @@ def prefetch(root,fetcher=request_https,workers=12):
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--asset-root",required=True)
+    parser.add_argument("--profile",choices=("r861","r738"),default="r861")
     parser.add_argument("--workers",type=int,default=12)
     args=parser.parse_args()
-    if os.getenv("GITHUB_ACTIONS")!="true" or os.getenv(
-        "SLINKYWINKY_R861_ITEM_CI")!="1":
-        raise SystemExit("R925 separate Item ESP CI admission required")
+    if os.getenv("GITHUB_ACTIONS")!="true":
+        raise SystemExit("R925 GitHub Actions CI-only consent missing")
+    if args.profile=="r861":
+        if os.getenv("SLINKYWINKY_R861_ITEM_CI")!="1":
+            raise SystemExit("R925 separate Item ESP CI admission required")
+    elif args.profile=="r738":
+        if os.getenv("SLINKYWINKY_R717_NO_HURT_GUI")!="1":
+            raise SystemExit("R950 separate real-X11 No Hurt Cam CI consent required")
+    else:
+        raise SystemExit("R950 unknown bounded CI asset profile")
     root=Path(args.asset_root).expanduser().resolve()
     gradle=Path(os.environ.get("GRADLE_USER_HOME",
                  str(Path.home()/".gradle"))).expanduser().resolve()
@@ -161,6 +169,7 @@ def main():
         raise SystemExit("R925_OFFICIAL_HTTPS_ASSET_PREFETCH_FAIL "+
                          type(error).__name__+" "+str(error))
     print("R925_MINECRAFT_189_OFFICIAL_HTTPS_ASSETS_VERIFIED "+
+          "profile="+args.profile+" "+
           "index=1.8 sha1="+INDEX_SHA1+
           " objects="+str(n)+" fetched="+str(downloaded)+
           " declaredBytes="+str(total)+

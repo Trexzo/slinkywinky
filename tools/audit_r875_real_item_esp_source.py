@@ -73,6 +73,8 @@ REQUIRED={
   "R861_REAL_CPP_JNI_ITEM_SOURCE_ROWS_READY",
   "r301EspNative.entityPlan(",
   "ForgeEntityEspDebugRenderer.drawVerifiedItems(",
+  "R965_REAL_JNI_ITEM_ESP_COUNT_THREE_PASS",
+  "maxQuantity!=3",
   "if(r861NonemptyGlFrames==64)",
   "R862_REAL_MINECRAFT_189_ITEM_ESP_JNI_GL_CI_PASS",
   "R862_REAL_ITEM_ESP_GL_ABORT",
@@ -101,6 +103,7 @@ REQUIRED={
   'await_marker "R304_LOCAL_WORLD_REQUESTED"',
   'await_marker "R861_REAL_INTEGRATED_SERVER_ITEM_FIXTURE_SPAWNED"',
   'await_marker "R861_REAL_CPP_JNI_ITEM_SOURCE_ROWS_READY"',
+  'await_marker "R965_REAL_JNI_ITEM_ESP_COUNT_THREE_PASS"',
   'await_marker "R862_REAL_MINECRAFT_189_ITEM_ESP_JNI_GL_CI_PASS"',
   'native=re.search(r"R861_REAL_CPP_JNI_ITEM_SOURCE_ROWS_READY nativeRows=(\\d+) rawDrops=(\\d+)"',
   'render=re.search(r"R862_REAL_MINECRAFT_189_ITEM_ESP_JNI_GL_CI_PASS frames=64 latestItemRows=(\\d+)"',
@@ -150,6 +153,7 @@ def audit(contents):
   signals=[
    "r301EspNative.entityPlan(",
    "ForgeEntityEspDebugRenderer.drawVerifiedItems(",
+   "R965_REAL_JNI_ITEM_ESP_COUNT_THREE_PASS",
    "if(r861NonemptyGlFrames==64)",
    "R862_REAL_MINECRAFT_189_ITEM_ESP_JNI_GL_CI_PASS",
   ]
@@ -190,6 +194,7 @@ def audit(contents):
   'await_marker "R304_LOCAL_WORLD_REQUESTED"',
   'await_marker "R861_REAL_INTEGRATED_SERVER_ITEM_FIXTURE_SPAWNED"',
   'await_marker "R861_REAL_CPP_JNI_ITEM_SOURCE_ROWS_READY"',
+  'await_marker "R965_REAL_JNI_ITEM_ESP_COUNT_THREE_PASS"',
   'await_marker "R862_REAL_MINECRAFT_189_ITEM_ESP_JNI_GL_CI_PASS"',
  ]
  loc=[driver.find(x) for x in signals]

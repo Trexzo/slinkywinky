@@ -27,6 +27,7 @@ REQUIRED={
   "R801_NO_HURT_GUI_CI_LOST_FOCUS_PAUSE_DISABLED",
   "R895_REAL_MINECRAFT_LWJGL_F6_RAW_OBSERVED",
   "R895_REAL_MINECRAFT_X11_INPUT_DIAGNOSTIC",
+  "R958_REAL_FORGE_RENDER_INPUT_DIAGNOSTIC",
   "R738_REAL_FORGE_X11_F6_HOTKEY_OBSERVED",
   "key.isPressed()",
   "new ForgeR717NoHurtCamGuiScreen(",
@@ -61,8 +62,11 @@ REQUIRED={
   "-Pr738NoHurtCamOsInputCi runClient --stacktrace",
   'await_marker "R738_REAL_FORGE_OS_INPUT_READY"',
   "R801_REAL_MINECRAFT_X11_FOCUSED_BEFORE_READY",
-  "R895_REAL_MINECRAFT_OS_FOCUS_GRAB_REQUESTED",
-  "xdotool click --clearmodifiers 3",
+  "R950_REAL_MINECRAFT_X11_INGAME_LEFT_FOCUS_REQUESTED",
+  "R951_REAL_MINECRAFT_GUI_LEFT_CLICK_SENT",
+  "R951_REAL_X11_F6_OS_ATTEMPT",
+  "for attempt in 1 2 3; do",
+  "xdotool click --clearmodifiers 1",
   "xdotool search --onlyvisible --name '[Mm]inecraft'",
   'xdotool windowfocus --sync "$window"',
   "xdotool keydown --clearmodifiers F6",
@@ -87,6 +91,9 @@ REQUIRED={
   "xvfb-run -a",
   "sudo apt-get install -y xvfb x11-xserver-utils xdotool",
   "bash tools/run_r738_x11_input.sh",
+  "R950 hash-verify official Minecraft assets for CI-only F6 input",
+  "tools/prefetch_r925_minecraft189_assets.py",
+  "--profile r738",
   "R744NoHurtCamGuiReentryStressSmoke",
  ),
  "r744":(
@@ -166,11 +173,28 @@ def audit(files):
   'await_marker "R738_REAL_FORGE_X11_GUI_BUTTON_CALLBACK_ACK"',
   'await_marker "R738_REAL_FORGE_X11_GUI_RENDER_EIGHT_FRAMES_CI_PASS"',
  )
- positions=[driver.find(p) for p in actions]
+ positions=[driver.rfind(p) if p=="xdotool click --clearmodifiers 1"
+            else driver.find(p) for p in actions]
  if any(p<0 for p in positions) or positions!=sorted(positions):
   errors.append("X11 input and real Forge receipts not source-ordered")
- if driver.count("xdotool click --clearmodifiers 1")!=1:
-  errors.append("exactly one OS mouse click required")
+ if driver.count("xdotool click --clearmodifiers 1")!=2:
+  errors.append("exactly two distinct OS left clicks required (focus and GUI)")
+ focus=driver.find("R950_REAL_MINECRAFT_X11_INGAME_LEFT_FOCUS_REQUESTED")
+ first=driver.find("xdotool click --clearmodifiers 1")
+ hotkey=driver.find("xdotool keydown --clearmodifiers F6")
+ second=driver.rfind("xdotool click --clearmodifiers 1")
+ gui=driver.find("R951_REAL_MINECRAFT_GUI_LEFT_CLICK_SENT")
+ if min(first,focus,hotkey,second,gui)<0 or not(
+    first<focus<hotkey<second<gui):
+  errors.append("real in-world focus click and later GUI click provenance lost")
+ if driver.count("for attempt in 1 2 3; do")!=1 or (
+    driver.find("for attempt in 1 2 3; do")>
+    driver.find("xdotool keydown --clearmodifiers F6")):
+  errors.append("bounded actual OS keyboard retries not enforced")
+ wf=files.get("workflow","")
+ if not wf.find("R950 hash-verify official Minecraft assets") < wf.find(
+    "Send real X11 F6 and button events"):
+  errors.append("R950 official HTTPS assets must be ready before real F6")
  r744=files.get("r744","")
  main=re.search(r"public static void main\(String\[\] args\)[^{]*\{(.*)\}\s*\}\s*$",r744,re.S)
  if not main or not all(t in main.group(1) for t in (

@@ -11,6 +11,10 @@ on:
       - 'java/dev/slinkywinky/R717NoHurtCamGuiAdmission.java'
       - 'tests/java/dev/slinkywinky/R744NoHurtCamGuiReentryStressSmoke.java'
       - 'tools/run_r738_x11_input.sh'
+      - 'tools/prefetch_r925_minecraft189_assets.py'
+      - 'tests/test_r927_minecraft_asset_https.py'
+      - 'tools/audit_r980_x11_source.py'
+      - 'tests/test_r980_x11_source.py'
       - 'tests/test_r842_x11_driver_exec.py'
       - 'tools/audit_r750_real_forge_os_input.py'
       - 'tests/test_r750_real_forge_os_input.py'
@@ -26,6 +30,10 @@ on:
       - 'java/dev/slinkywinky/R717NoHurtCamGuiAdmission.java'
       - 'tests/java/dev/slinkywinky/R744NoHurtCamGuiReentryStressSmoke.java'
       - 'tools/run_r738_x11_input.sh'
+      - 'tools/prefetch_r925_minecraft189_assets.py'
+      - 'tests/test_r927_minecraft_asset_https.py'
+      - 'tools/audit_r980_x11_source.py'
+      - 'tests/test_r980_x11_source.py'
       - 'tests/test_r842_x11_driver_exec.py'
       - 'tools/audit_r750_real_forge_os_input.py'
       - 'tests/test_r750_real_forge_os_input.py'
@@ -108,6 +116,17 @@ jobs:
           command -v xdotool
           xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' \
             bash -c 'xrandr --query; xrandr --query | grep -q " connected "'
+      - name: R950 hash-verify official Minecraft assets for CI-only F6 input
+        shell: bash
+        env:
+          SLINKYWINKY_R717_NO_HURT_GUI: "1"
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p test_r927_minecraft_asset_https.py -v
+          timeout --signal=TERM 240s python3 tools/prefetch_r925_minecraft189_assets.py \
+            --profile r738 \
+            --asset-root "${GRADLE_USER_HOME:-$HOME/.gradle}/caches/minecraft/assets" \
+            --workers 16
       - name: Send real X11 F6 and button events, verify original Forge render and restoration
         shell: bash
         env:

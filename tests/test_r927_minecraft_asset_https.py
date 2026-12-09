@@ -4,7 +4,11 @@ No network, Minecraft process, user profile or gameDir is accessed by
 these tests. Runtime downloading is independently CI-only and digest pinned.
 """
 import hashlib
+import io
 import json
+import os
+from contextlib import redirect_stdout
+from unittest import mock
 from pathlib import Path
 import sys
 import tempfile
@@ -105,6 +109,37 @@ class HttpsAssets(unittest.TestCase):
   with self.assertRaises(ValueError):
    mod.request_https("https://example.org/x",2,
                      "resources.download.minecraft.net")
+ def test_r950_real_x11_assets_require_separate_consent(self):
+  with tempfile.TemporaryDirectory() as td:
+   env={"GITHUB_ACTIONS":"true","GRADLE_USER_HOME":td}
+   argv=["prefetch_r925_minecraft189_assets.py","--profile","r738",
+         "--asset-root",str(Path(td)/"caches"/"minecraft"/"assets")]
+   with mock.patch.dict(os.environ,env,clear=True):
+    with mock.patch.object(sys,"argv",argv):
+     with mock.patch.object(mod,"prefetch",return_value=(722,722,114708537)) as fetch:
+      with self.assertRaises(SystemExit):
+       mod.main()
+      fetch.assert_not_called()
+   env["SLINKYWINKY_R717_NO_HURT_GUI"]="1"
+   with mock.patch.dict(os.environ,env,clear=True):
+    with mock.patch.object(sys,"argv",argv):
+     with mock.patch.object(mod,"prefetch",return_value=(722,722,114708537)) as fetch:
+      with redirect_stdout(io.StringIO()) as capture:
+       mod.main()
+      self.assertEqual(fetch.call_count,1)
+      self.assertIn("profile=r738",capture.getvalue())
+ def test_r950_cannot_reuse_item_ci_consent_for_x11(self):
+  with tempfile.TemporaryDirectory() as td:
+   env={"GITHUB_ACTIONS":"true","GRADLE_USER_HOME":td,
+        "SLINKYWINKY_R861_ITEM_CI":"1"}
+   argv=["prefetch_r925_minecraft189_assets.py","--profile","r738",
+         "--asset-root",str(Path(td)/"caches"/"minecraft"/"assets")]
+   with mock.patch.dict(os.environ,env,clear=True):
+    with mock.patch.object(sys,"argv",argv):
+     with mock.patch.object(mod,"prefetch",return_value=(722,722,114708537)) as fetch:
+      with self.assertRaises(SystemExit):
+       mod.main()
+      fetch.assert_not_called()
  def test_invalid_parallelism_refused(self):
   with self.assertRaises(ValueError):
    mod.prefetch(Path("unused"),workers=0)

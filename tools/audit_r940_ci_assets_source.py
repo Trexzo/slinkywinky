@@ -30,6 +30,9 @@ REQUIRED={
   'ThreadPoolExecutor(max_workers=workers)',
   'if os.getenv("GITHUB_ACTIONS")!="true"',
   '"SLINKYWINKY_R861_ITEM_CI"',
+  'parser.add_argument("--profile",choices=("r861","r738"),default="r861")',
+  'if args.profile=="r738":',
+  '"SLINKYWINKY_R717_NO_HURT_GUI"',
   'if root!=expected:',
   'R925_MINECRAFT_189_OFFICIAL_HTTPS_ASSETS_VERIFIED',
   'R925_OFFICIAL_HTTPS_ASSET_PREFETCH_FAIL',
@@ -41,6 +44,8 @@ REQUIRED={
   "test_corrupt_remote_payload_never_admitted",
   "test_verified_https_object_written_atomically",
   "test_invalid_parallelism_refused",
+  "test_r950_real_x11_assets_require_separate_consent",
+  "test_r950_cannot_reuse_item_ci_consent_for_x11",
  ),
  "workflow":(
   "R925 fetch hash-verified official Minecraft 1.8 assets over HTTPS (CI only)",

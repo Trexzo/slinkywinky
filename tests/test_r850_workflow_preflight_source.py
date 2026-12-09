@@ -42,8 +42,13 @@ def audit(contents):
   src=contents.get(name,"")
   if src.count("xdotool windowfocus --sync")!=1:
    failures.append(name+" lost exact LWJGL focus source")
-  if src.count("xdotool click --clearmodifiers 1")!=1:
-   failures.append(name+" lost exact X11 mouse source")
+  expected_clicks=2 if name=="cam_script" else 1
+  if src.count("xdotool click --clearmodifiers 1")!=expected_clicks:
+   failures.append(name+" lost exact X11 GUI/focus click source")
+  if name=="cam_script" and (
+    "R950_REAL_MINECRAFT_X11_INGAME_LEFT_FOCUS_REQUESTED" not in src or
+    "R951_REAL_MINECRAFT_GUI_LEFT_CLICK_SENT" not in src):
+   failures.append("No Hurt Cam must distinguish in-world focus and GUI clicks")
   if src.count("printf 'R801_REAL_")!=1:
    failures.append(name+" lost atomic focus receipt")
   if "physicalInputVerified=1" in src:

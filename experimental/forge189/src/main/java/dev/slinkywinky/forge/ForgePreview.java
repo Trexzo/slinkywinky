@@ -2698,6 +2698,30 @@ public final class ForgePreview {
                 if(R861_REAL_ITEM_CI && r861NativeItemSeen) {
                     final int verifiedRows=
                         ForgeEntityEspDebugRenderer.drawVerifiedItems(entities);
+                    // R965: first positive real R298 JNI EntityPlan count
+                    // from the actual integrated-server 3-diamond stack,
+                    // not a Java-side fabricated count or a raster result.
+                    // Distinct from commercial Item ESP count-text fidelity.
+                    if(r861NonemptyGlFrames==0) {
+                        int actualPositive=0,maxQuantity=0;
+                        for(EspNativeReadOnlyPreview.ItemDraw row:entities.items) {
+                            if(row.quantity>0) {
+                                ++actualPositive;
+                                maxQuantity=Math.max(maxQuantity,row.quantity);
+                            }
+                        }
+                        if(actualPositive!=verifiedRows || maxQuantity!=3)
+                            throw new IllegalStateException(
+                                "R965 real JNI Item ESP fixture count mismatch"+
+                                " positive="+actualPositive+
+                                " maxQuantity="+maxQuantity);
+                        System.out.println("[SlinkyWinkyPreview] "+
+                            "R965_REAL_JNI_ITEM_ESP_COUNT_THREE_PASS "+
+                            "positiveRows="+actualPositive+
+                            " maxQuantity="+maxQuantity+
+                            " source=real_R298_cpp nativeRowsVerified=1 "+
+                            " originalItemText=UNVERIFIED");
+                    }
                     ++r861NonemptyGlFrames;
                     if(r861NonemptyGlFrames==64) {
                         System.out.println("[SlinkyWinkyPreview] "+

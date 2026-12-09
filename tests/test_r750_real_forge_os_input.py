@@ -26,8 +26,25 @@ class RealForgeX11InputContract(unittest.TestCase):
     'xdotool windowfocus --sync "$window"',
     'echo "mock focus"')
  def test_real_x11_focus_grab_mandatory(self):
-  self.deny("driver","xdotool click --clearmodifiers 3",
+  self.deny("driver","xdotool click --clearmodifiers 1",
             "echo skipFocusGrab")
+ def test_f6_gui_click_is_distinct_from_focus(self):
+  src=self.good["driver"]
+  needle="xdotool click --clearmodifiers 1"
+  self.assertEqual(src.count(needle),2)
+  at=src.rfind(needle)
+  payload=self.good.copy()
+  payload["driver"]=src[:at]+"echo fakeGuiClick"+src[at+len(needle):]
+  self.assertEqual(mod.audit(payload)["status"],"FAIL")
+ def test_f6_retries_are_genuine_and_bounded(self):
+  self.deny("driver","for attempt in 1 2 3; do",
+            "for attempt in 1 2 300; do")
+ def test_real_forge_render_keyboard_diagnostics_required(self):
+  self.deny("trial","R958_REAL_FORGE_RENDER_INPUT_DIAGNOSTIC",
+            "R958_MOCKED_RENDER_KEYBOARD_PROBE")
+ def test_https_assets_required_before_real_x11(self):
+  self.deny("workflow","R950 hash-verify official Minecraft assets for CI-only F6 input",
+            "R950 skipped downloading assets")
  def test_real_lwjgl_f6_diagnostic_mandatory(self):
   self.deny("trial","R895_REAL_MINECRAFT_X11_INPUT_DIAGNOSTIC",
             "R895_FAKE_RAW_KEY_DIAGNOSTIC")

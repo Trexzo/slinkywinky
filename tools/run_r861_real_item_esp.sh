@@ -40,6 +40,7 @@ await_marker "R880_EXACT_R300_ITEM_CI_ADMISSION status=PASS" 60
 await_marker "R304_LOCAL_WORLD_REQUESTED" 120
 await_marker "R861_REAL_INTEGRATED_SERVER_ITEM_FIXTURE_SPAWNED" 120
 await_marker "R861_REAL_CPP_JNI_ITEM_SOURCE_ROWS_READY" 150
+await_marker "R965_REAL_JNI_ITEM_ESP_COUNT_THREE_PASS" 120
 await_marker "R862_REAL_MINECRAFT_189_ITEM_ESP_JNI_GL_CI_PASS" 120
 wait "$game_pid"
 export R861_LOG="$log"
@@ -54,6 +55,7 @@ markers=[
  "R861_REAL_INTEGRATED_SERVER_ITEM_FIXTURE_REQUESTED",
  "R861_REAL_INTEGRATED_SERVER_ITEM_FIXTURE_SPAWNED",
  "R861_REAL_CPP_JNI_ITEM_SOURCE_ROWS_READY",
+ "R965_REAL_JNI_ITEM_ESP_COUNT_THREE_PASS",
  "R862_REAL_MINECRAFT_189_ITEM_ESP_JNI_GL_CI_PASS",
 ]
 at=0
@@ -72,6 +74,12 @@ render=re.search(r"R862_REAL_MINECRAFT_189_ITEM_ESP_JNI_GL_CI_PASS frames=64 lat
 if (not native or int(native.group(1))<1 or int(native.group(2))<1 or
     not render or int(render.group(1))<1):
     raise SystemExit("R875_REAL_ITEM_ESP_FAIL absent real native Item rows")
+quantity=re.search(
+    r"R965_REAL_JNI_ITEM_ESP_COUNT_THREE_PASS positiveRows=(\d+) maxQuantity=(\d+)",data)
+if (not quantity or int(quantity.group(1))!=1 or int(quantity.group(2))!=3 or
+    "source=real_R298_cpp nativeRowsVerified=1" not in data or
+    "originalItemText=UNVERIFIED" not in data):
+    raise SystemExit("R965_REAL_ITEM_ESP_COUNT_MISMATCH_OR_UNVERIFIED_SOURCE")
 if ("nativeController=R298 glError=0" not in data or
     "integratedItemFixtureWrites=1 itemEspWorldWrites=0" not in data or
     "originalEvent18=UNVERIFIED" not in data or
@@ -80,5 +88,6 @@ if ("nativeController=R298 glError=0" not in data or
 print("R875_REAL_MINECRAFT_189_ITEM_ESP_NONEMPTY_JNI_GL_PASS "+
       "nativeItemRows="+native.group(1)+
       " drawnItemRows="+render.group(1)+
+      " mergedStackQuantity="+quantity.group(2)+
       " glError=0 originalRenderer=UNVERIFIED")
 PY

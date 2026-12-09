@@ -64,6 +64,16 @@ class RealItemEspSource(unittest.TestCase):
  def test_nonempty_item_draw_required(self):
   self.deny("renderer","if(positive<1 || positive>100)",
             "if(positive<0 || positive>100)")
+ def test_actual_native_quantity_three_contract(self):
+  self.deny("preview","R965_REAL_JNI_ITEM_ESP_COUNT_THREE_PASS",
+            "R965_FAKE_JAVA_ITEM_COUNT")
+ def test_forged_one_item_stack_quantity_rejected(self):
+  self.deny("preview","maxQuantity!=3",
+            "maxQuantity!=0")
+ def test_real_game_requires_quantity_receipt(self):
+  self.deny("driver",
+            'await_marker "R965_REAL_JNI_ITEM_ESP_COUNT_THREE_PASS"',
+            'await_marker "R965_FAKE_ITEM_COUNT"')
  def test_exact_64frame_in_game_retirement(self):
   self.deny("preview","if(r861NonemptyGlFrames==64)",
             "if(r861NonemptyGlFrames==640000)")
