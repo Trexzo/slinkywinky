@@ -149,6 +149,10 @@ public final class ForgePreview {
     private boolean r1027NativeScreenSeen;
     private boolean r1034NativeStyleStaged;
     private int r1034RenderedStyledFrames;
+    // R1043: separate exact CI consent for a genuine WorldClient teardown
+    // after real 64-frame R308 style acceptance. Never normal gameplay.
+    private boolean r1043PendingUnload,r1043WorldUnloadRequested;
+    private EspNativeReadOnlyPreview.ScreenPlan r1043PriorScreen;
     private int r1027Positive2DFrames,r1027ScreenWatchdog;
     // R895 CI-only: raw LWJGL F4 versus vanilla KeyBinding receipt.
     private int r895ChestInputTicks;
@@ -246,6 +250,8 @@ public final class ForgePreview {
         Boolean.getBoolean("slinkywinky.r1027RealPlayerScreenCi");
     private static final boolean R1034_STYLED_SCREEN_CI =
         Boolean.getBoolean("slinkywinky.r1034StyledPlayerScreenCi");
+    private static final boolean R1043_STYLED_UNLOAD_CI =
+        Boolean.getBoolean("slinkywinky.r1043StyledUnloadCi");
     private static final boolean R305_SOURCE_PHASES =
         Boolean.getBoolean("slinkywinky.r305SourcePhaseTest");
     private static final boolean R305_LOCAL_WORLD_TEST =
@@ -461,6 +467,19 @@ public final class ForgePreview {
                 "R1027_REAL_PLAYER_SCREEN_CI_SOURCE_GATE_PASS "+
                 "nativeR299=1 sourceEvent7=1 clientFixtureOnly=1 "+
                 "playerEspWorldWrites=0 originalCommercialRenderer=UNVERIFIED");
+        }
+        if(R1043_STYLED_UNLOAD_CI) {
+            if(!R1034_STYLED_SCREEN_CI||!R1027_REAL_SCREEN_CI||
+               !"true".equals(System.getenv("GITHUB_ACTIONS"))||
+               !"1".equals(System.getenv("SLINKYWINKY_R1027_PLAYER_SCREEN_CI"))||
+               !"1".equals(System.getenv("SLINKYWINKY_R1034_STYLED_SCREEN_CI"))||
+               !"1".equals(System.getenv("SLINKYWINKY_R1043_STYLED_UNLOAD_CI")))
+                throw new IllegalStateException(
+                    "R1043 independent real styled world-unload CI consent denied");
+            System.out.println("[SlinkyWinkyPreview] "+
+                "R1043_STYLED_WORLD_UNLOAD_CI_SOURCE_GATE_PASS "+
+                "source=real_R300_R308_CI onlyAfter64Frames=1 "+
+                "originalCommercialLifecycle=UNVERIFIED");
         }
         // R1034: standalone CI-only explicit source-style diagnostics.
         // This is NOT a normal user option or recovered original GUI color.
@@ -945,6 +964,8 @@ public final class ForgePreview {
             r1022NativePlayerSeen=false;r1022NonemptyGlFrames=r1022WatchdogFrames=0;
             r1027NativeScreenSeen=false;r1027Positive2DFrames=r1027ScreenWatchdog=0;
             r1034NativeStyleStaged=false;r1034RenderedStyledFrames=0;
+            r1043PendingUnload=r1043WorldUnloadRequested=false;
+            r1043PriorScreen=null;
         r305WorldFrames=r305ScreenFrames=r305Collections=0;
         r305WorldPhaseGeneration=r305WorldPhaseTick=-1;
         r306Camera=null;r306ScreenFrames=0;r306SawVisible=false;
@@ -1072,6 +1093,8 @@ public final class ForgePreview {
             r1022NativePlayerSeen=false;r1022NonemptyGlFrames=r1022WatchdogFrames=0;
             r1027NativeScreenSeen=false;r1027Positive2DFrames=r1027ScreenWatchdog=0;
             r1034NativeStyleStaged=false;r1034RenderedStyledFrames=0;
+            r1043PendingUnload=r1043WorldUnloadRequested=false;
+            r1043PriorScreen=null;
             r305WorldFrames=r305ScreenFrames=r305Collections=0;
             r305WorldPhaseGeneration=r305WorldPhaseTick=-1;
             r306Camera=null;r306ScreenFrames=0;r306SawVisible=false;
@@ -1136,6 +1159,30 @@ public final class ForgePreview {
 
     @SubscribeEvent public void onClientTick(TickEvent.ClientTickEvent event) {
         if(event.phase!=TickEvent.Phase.END) return;
+        if(R1043_STYLED_UNLOAD_CI && r1043PendingUnload) {
+            final Minecraft client=Minecraft.getMinecraft();
+            if(!enabled||r301EspNative==null||r1043PriorScreen==null||
+               r303LastReceipt==null||!r1034NativeStyleStaged||
+               r1027Positive2DFrames!=64||r1034RenderedStyledFrames!=64||
+               !client.isCallingFromMinecraftThread()||
+               client.theWorld==null||client.thePlayer==null||
+               client.theWorld!=r303World||client.thePlayer!=r303Player||
+               !client.theWorld.isRemote||!client.isSingleplayer())
+                throw new IllegalStateException(
+                    "R1043 world owner changed before explicit CI unload");
+            r1043PendingUnload=false;
+            r1043WorldUnloadRequested=true;
+            // Deliberate CI-world transition, not an ESP game write:
+            // verify R300/Event26 will retire the exact native owner below.
+            client.loadWorld((net.minecraft.client.multiplayer.WorldClient)null);
+            if(client.theWorld!=null||client.thePlayer!=null)
+                throw new IllegalStateException(
+                    "R1043 actual Minecraft client world not unloaded");
+            System.out.println("[SlinkyWinkyPreview] "+
+                "R1043_REAL_MINECRAFT_189_WORLDCLIENT_UNLOAD_REQUESTED "+
+                "afterStyledFrames=64 realWorldToNull=1 "+
+                "firstPartyNativeSessionStillAlive=1");
+        }
         if(toggle.isPressed()) {
             if(enabled) {stop();status="F9: enable read-only preview";}
             else startPreview();
@@ -1276,18 +1323,39 @@ public final class ForgePreview {
             (r300World!=null && (mc.theWorld!=r300World||
                                  mc.thePlayer!=r300Owner)))) {
             if(R305_SOURCE_PHASES&&r301EspNative!=null&&r303LastReceipt!=null) {
+                final EspNativeReadOnlyPreview.Result oldReceipt=r303LastReceipt;
                 final EspNativeReadOnlyPreview.Result cleared=
-                    r301EspNative.sourceEvent(r303LastReceipt,26);
+                    r301EspNative.sourceEvent(oldReceipt,26);
                 if(cleared.chestRows!=0||cleared.itemRows!=0||
                    cleared.playerRows!=0)
                     throw new IllegalStateException("R305 native event26 missed rows");
                 System.out.println("[SlinkyWinkyPreview] "+
                     "R305_SOURCE_EVENT26_UNLOAD_PASS rows=0 gameWrites=0");
+                if(R1043_STYLED_UNLOAD_CI && r1043WorldUnloadRequested) {
+                    if(mc.theWorld!=null||mc.thePlayer!=null||
+                       r1043PriorScreen==null||oldReceipt.playerRows!=1)
+                        throw new IllegalStateException(
+                            "R1043 event26 stale source or actual world present");
+                    // Independent C++ R308 phase/style rejection on SAME live
+                    // JNI handle; Java pointer-only refusal is insufficient.
+                    r301EspNative.assertRetiredScreenStyleBlocked(
+                        oldReceipt,r1043PriorScreen);
+                    System.out.println("[SlinkyWinkyPreview] "+
+                        "R1043_REAL_MINECRAFT_189_NATIVE_PLAYER_STYLE_EVENT26_RETIRE_PASS "+
+                        "nativeRows=0 nativeR308StaleStyleDenied=1 "+
+                        "javaStaleStyleDenied=1 realWorldAbsent=1 "+
+                        "priorStyledFrames=64 originalClientLifecycle=UNVERIFIED");
+                }
             }
             r300EspSampler.retire();
             r300World=r300Owner=null;
             r303LastReceipt=null;r303World=r303Player=null;
             r306Camera=null;
+            if(R1043_STYLED_UNLOAD_CI && r1043WorldUnloadRequested) {
+                stop();
+                mc.shutdown();
+                return;
+            }
         }
         if (enabled && sprintProbe!=null && mc.thePlayer==null &&
             (sprintWorld!=null || sprintPlayer!=null)) {
@@ -2046,6 +2114,10 @@ public final class ForgePreview {
     // R300: source-order raw observations only, no GL, Java action or JNI.
     // Forge PlayerTick.END is diagnostic cadence, not original ESP event 18/0.
     private void sampleR300ReadOnlyEsp(Minecraft mc) {
+        // R1043: freeze the exact R308 event7 receipt between the 64th
+        // GL frame and the next ClientTick world unload. No silent new
+        // PlayerTick receipt may replace the identity being retired.
+        if(R1043_STYLED_UNLOAD_CI && r1043PendingUnload)return;
         if(r300EspSampler==null||mc.theWorld==null||mc.thePlayer==null||
            !mc.theWorld.isRemote||!mc.isSingleplayer())
             throw new IllegalStateException("R300 world not ready");
@@ -3145,8 +3217,18 @@ public final class ForgePreview {
                                     " playerEspWorldWrites=0 "+
                                     " syntheticClientPlayer=1 originalEvent7=UNVERIFIED "+
                                     " originalCommercialPixels=UNVERIFIED");
-                                stop();
-                                mc.shutdown();
+                                if(R1043_STYLED_UNLOAD_CI) {
+                                    r1043PriorScreen=source;
+                                    r1043PendingUnload=true;
+                                    System.out.println("[SlinkyWinkyPreview] "+
+                                        "R1043_REAL_STYLED_RENDER_EPOCH_READY "+
+                                        "frames=64 sourceTick="+r303LastReceipt.tick+
+                                        " sourceGeneration="+r303LastReceipt.generation+
+                                        " originalClientLifecycle=UNVERIFIED");
+                                } else {
+                                    stop();
+                                    mc.shutdown();
+                                }
                                 return;
                             }
                         }

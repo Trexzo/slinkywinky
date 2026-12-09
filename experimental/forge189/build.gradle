@@ -371,6 +371,8 @@ if (project.hasProperty('r1027RealPlayerScreenCi')) {
         client.args('--username','R307Offline','--accessToken','0')
         if(project.hasProperty('r1034StyledPlayerScreenCi'))
             client.jvmArgs('-Dslinkywinky.r1034StyledPlayerScreenCi=true')
+        if(project.hasProperty('r1043StyledUnloadCi'))
+            client.jvmArgs('-Dslinkywinky.r1043StyledUnloadCi=true')
     }
 }
 
@@ -389,4 +391,21 @@ if(project.hasProperty('r1034StyledPlayerScreenCi')) {
        project.hasProperty('r766ChestEspGuiX11Ci') ||
        project.hasProperty('r738NoHurtCamOsInputCi'))
         throw new GradleException('R1034 independent styled Player ESP CI refused')
+}
+
+
+// R1043-R1044: separate CI-world *unload* after native R308 source
+// styled event7 acceptance. Reuses only the disposable R1027 offline
+// Forge WorldClient, never a normal user world or commercial client.
+if(project.hasProperty('r1043StyledUnloadCi')) {
+    if(!project.hasProperty('r1027RealPlayerScreenCi') ||
+       !project.hasProperty('r1034StyledPlayerScreenCi') ||
+       System.getenv('GITHUB_ACTIONS') != 'true' ||
+       System.getenv('SLINKYWINKY_R1027_PLAYER_SCREEN_CI') != '1' ||
+       System.getenv('SLINKYWINKY_R1034_STYLED_SCREEN_CI') != '1' ||
+       System.getenv('SLINKYWINKY_R1043_STYLED_UNLOAD_CI') != '1' ||
+       project.hasProperty('r861RealItemEspCi') ||
+       project.hasProperty('r1022RealPlayerEspCi') ||
+       project.hasProperty('r766ChestEspGuiX11Ci'))
+        throw new GradleException('R1043 genuine styled world-unload CI consent refused')
 }

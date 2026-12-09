@@ -64,6 +64,20 @@ public final class ForgeR1027RealPlayerScreenFixture {
         }
         if(inserted && (sourceWorld!=mc.theWorld || sourcePlayer!=mc.thePlayer ||
            mc.theWorld==null || mc.thePlayer==null || mc.theWorld.isRemote==false)) {
+            // R1043 only: the ForgePreview owner deliberately unloads this
+            // disposable integrated-server CI world after 64 styled frames.
+            // Never authorize an unrelated replacement or live-network world.
+            if(Boolean.getBoolean("slinkywinky.r1043StyledUnloadCi") &&
+               "true".equals(System.getenv("GITHUB_ACTIONS")) &&
+               "1".equals(System.getenv("SLINKYWINKY_R1043_STYLED_UNLOAD_CI")) &&
+               "1".equals(System.getenv("SLINKYWINKY_R1034_STYLED_SCREEN_CI")) &&
+               "1".equals(System.getenv("SLINKYWINKY_R1027_PLAYER_SCREEN_CI")) &&
+               mc.theWorld==null && mc.thePlayer==null && fixture!=null) {
+                finished=true;
+                System.out.println("R1043_REAL_CLIENT_PLAYER_FIXTURE_OWNER_UNLOADED "+
+                    "worldAbsent=1 originalNetworkPlayer=UNVERIFIED");
+                return;
+            }
             fail("worldOrOwnerChanged");return;
         }
         if(mc.theWorld==null || mc.thePlayer==null || !mc.isSingleplayer() ||

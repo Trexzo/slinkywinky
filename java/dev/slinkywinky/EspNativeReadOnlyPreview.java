@@ -516,6 +516,45 @@ public final class EspNativeReadOnlyPreview implements AutoCloseable {
             out[4]!=0,out[5]!=0,out[6]!=0,rows);
     }
 
+    /**
+     * R1043: negative first-party JNI witness after event26 on the SAME owner.
+     * This checks the actual C++ source-phase/style state, not just Java's
+     * rejected lastSource pointer, and never tries to draw stale geometry.
+     * No original-client lifecycle equivalence is inferred.
+     */
+    public void assertRetiredScreenStyleBlocked(Result retired,
+                                                ScreenPlan oldScreen){
+        owner();
+        if(!phased||retired==null||oldScreen==null||
+           retired==lastSource||lastStyleSettings!=null||
+           retired.worldToken!=oldScreen.worldToken||
+           retired.playerToken!=oldScreen.playerToken||
+           retired.generation!=oldScreen.generation||
+           retired.tick!=oldScreen.tick)
+            throw new IllegalStateException("R1043 missing event26 retired receipt");
+        boolean javaDenied=false;
+        try{
+            screenStylePlan(retired,oldScreen);
+        }catch(IllegalStateException expected){
+            if(!"R308 stale/mismatched style geometry".equals(expected.getMessage()))
+                throw expected;
+            javaDenied=true;
+        }
+        if(!javaDenied)
+            throw new IllegalStateException("R1043 stale Java style accepted");
+        boolean nativeDenied=false;
+        try{
+            nativeScreenStyleRows(handle,new long[]{retired.worldToken,
+                retired.playerToken,retired.generation,retired.tick});
+        }catch(IllegalStateException expected){
+            if(!"R308 stale/non-screen style source".equals(expected.getMessage()))
+                throw expected;
+            nativeDenied=true;
+        }
+        if(!nativeDenied)
+            throw new IllegalStateException("R1043 stale native R308 style accepted");
+    }
+
     @Override public void close(){
         owner();nativeClose(handle);handle=0;lastSource=null;lastStyleSettings=null;
     }
