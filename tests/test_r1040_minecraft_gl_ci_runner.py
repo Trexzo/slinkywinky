@@ -47,8 +47,13 @@ def audit(files):
             problems.append(path+": "+name+": moving 26.04 runner is unsafe")
         if "sudo apt-get update -qq" not in job:
             problems.append(path+": missing real package index refresh")
-        if "libopenal1" not in job or "libgl1-mesa-dri" not in job:
-            problems.append(path+": incomplete real game audio/GL package list")
+        # Extract the actual apt command. An explanatory comment mentioning
+        # a package cannot satisfy real dependency installation.
+        commands=re.findall(r"(?m)^\s+sudo apt-get install -y ([^\n]+)$",job)
+        package_names=set(commands[0].split()) if len(commands)==1 else set()
+        if not {"xvfb","x11-xserver-utils","libopenal1",
+                "libgl1-mesa-dri"}.issubset(package_names):
+            problems.append(path+": incomplete actual Mesa/X11/OpenAL apt install")
         if "xvfb-run -a" not in job:
             problems.append(path+": missing real Xvfb game run")
         if "R1040:" not in job:
@@ -94,7 +99,8 @@ class R1040StableMinecraftGameRunner(unittest.TestCase):
     def test_without_real_minecraft_graphics_rejected(self):
         self.mutate(PINNED[4],"xvfb-run -a","echo skipped-real-render")
     def test_without_real_libopenal_apt_rejected(self):
-        self.mutate(PINNED[4],"libopenal1","libaudio-not-installed")
+        self.mutate(PINNED[4],"libxtst6 libopenal1",
+                    "libxtst6 libaudio-not-installed")
     def test_without_real_index_refresh_rejected(self):
         self.mutate(PINNED[4],"sudo apt-get update -qq","echo offline")
     def test_without_explanatory_dependency_regression_rejected(self):
