@@ -350,7 +350,58 @@ public final class R526OriginalMousePollingChainAudit implements Opcodes {
             counts[3]>=1 && counts[3]<=64;
     }
 
+    /** R1187: the separate original axu.k()V handler owns its own
+     * mouse button/state reads. This is NOT a second ave.s()V polling
+     * source; no loaded class is woven by this audit.
+     */
+    static int[] originalGuiMouseValueSites(byte[] gui) {
+        final int[] counts={0,0,0};
+        final ClassReader reader=new ClassReader(gui);
+        require(GUI.equals(reader.getClassName()),
+                "R1187 original mouse handler class was not axu");
+        reader.accept(new ClassVisitor(ASM5) {
+            @Override public MethodVisitor visitMethod(int access,String name,
+                    String descriptor,String sig,String[] ex) {
+                if(!"k".equals(name)||!"()V".equals(descriptor)||
+                   (access&(ACC_STATIC|ACC_ABSTRACT|ACC_NATIVE))!=0)
+                    return null;
+                ++counts[0];
+                return new MethodVisitor(ASM5) {
+                    @Override public void visitMethodInsn(int op,
+                            String owner,String method,String desc,
+                            boolean itf) {
+                        if(op!=INVOKESTATIC || itf || !MOUSE.equals(owner))
+                            return;
+                        if("getEventButton".equals(method)&&"()I".equals(desc))
+                            ++counts[1];
+                        if("getEventButtonState".equals(method)&&"()Z".equals(desc))
+                            ++counts[2];
+                    }
+                };
+            }
+        },ClassReader.SKIP_DEBUG|ClassReader.SKIP_FRAMES);
+        return counts;
+    }
+    static boolean originalGuiMouseValueSourceEligible(int[] counts) {
+        return counts!=null && counts.length==3 &&
+            counts[0]==1 && counts[1]==1 && counts[2]==1;
+    }
+
     static void syntheticSmoke() {
+        final int[] guiValues=originalGuiMouseValueSites(
+            testGui(false,false,false));
+        require(originalGuiMouseValueSourceEligible(guiValues),
+            "R1187 exact GUI mouse value source missing");
+        require(!originalGuiMouseValueSourceEligible(
+                originalGuiMouseValueSites(testGui(true,false,false))),
+            "R1187 missing GUI button call admitted");
+        require(!originalGuiMouseValueSourceEligible(
+                originalGuiMouseValueSites(testGui(false,false,true))),
+            "R1187 missing GUI state call admitted");
+        System.out.println(
+            "R1187_SPLIT_ORIGINAL_MOUSE_VALUE_OWNERS_SYNTHETIC_PASS "+
+            "gameTick=ave.s handler=axu.k duplicateMousePoll=0 "+
+            "gameWrites=0 hardwareInput=UNVERIFIED");
         final int[] onlyNext=originalGameMouseValueSites(
             testMinecraft(true,true,true,false,false));
         require(onlyNext[0]==1 && onlyNext[1]==1 &&
@@ -421,6 +472,27 @@ public final class R526OriginalMousePollingChainAudit implements Opcodes {
             final int[] mouseSites=originalGameMouseValueSites(minecraft);
             final boolean queuedCompatible=
                 originalGameMouseValueSourceEligible(mouseSites);
+            final int[] guiSites=originalGuiMouseValueSites(gui);
+            require(originalGuiMouseValueSourceEligible(guiSites),
+                "R1187 original GUI mouse value source missing");
+            // If ave.s has no direct button/state reads, its current
+            // single-method shadow weaver cannot see axu.k values.
+            // Source provenance does not authorize a two-class live
+            // instrumentation operation; that requires separate
+            // loaded axu admission and verified retirement.
+            System.out.println(
+                "R1187_PINNED_MOJANG_SPLIT_MOUSE_VALUE_SOURCE_AUDITED "+
+                "aveNext="+mouseSites[1]+
+                " aveButton="+mouseSites[2]+
+                " aveState="+mouseSites[3]+
+                " axuHandler="+guiSites[0]+
+                " axuButton="+guiSites[1]+
+                " axuState="+guiSites[2]+
+                " twoClassLiveHook=UNVERIFIED gameWrites=0");
+            if(!queuedCompatible)
+                System.out.println(
+                    "R1187_SINGLE_METHOD_ORIGINAL_MOUSE_SHADOW_BLOCKED "+
+                    "requires=source-pinned-axu.k-admission");
             System.out.println(
                 "R1168_PINNED_MOJANG_AVE_S_MOUSE_VALUE_SOURCE_AUDITED "+
                 "method="+mouseSites[0]+" next="+mouseSites[1]+

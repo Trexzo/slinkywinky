@@ -179,6 +179,10 @@ def main():
                     "R526_PINNED_MOJANG_189_MOUSE_POLL_CHAIN_PASS ") != 1 or
                 original_mouse_poll.stdout.count(
                     "R1168_PINNED_MOJANG_AVE_S_MOUSE_VALUE_SOURCE_AUDITED ") != 1 or
+                original_mouse_poll.stdout.count(
+                    "R1187_SPLIT_ORIGINAL_MOUSE_VALUE_OWNERS_SYNTHETIC_PASS ") != 1 or
+                original_mouse_poll.stdout.count(
+                    "R1187_PINNED_MOJANG_SPLIT_MOUSE_VALUE_SOURCE_AUDITED ") != 1 or
                 (("R1168_ORIGINAL_MOUSE_QUEUED_SHADOW_STATIC_SOURCE_ELIGIBLE"
                     in original_mouse_poll.stdout) ==
                  ("R1168_ORIGINAL_MOUSE_QUEUED_SHADOW_STATIC_SOURCE_BLOCKED"

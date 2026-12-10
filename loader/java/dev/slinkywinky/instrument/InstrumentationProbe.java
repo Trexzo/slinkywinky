@@ -1737,7 +1737,8 @@ public final class InstrumentationProbe {
                     r1156PollState.get()<1 ||
                     r1156PollButton.get()>64 || r1156PollState.get()>64))
                     throw new IllegalStateException(
-                        "R1156 original ave.s()V LWJGL mouse poll value callsites unavailable");
+                        "R1187 source mismatch: ave.s()V mouse event values unavailable; "+
+                        "original axu.k()V needs separate exact-source admission");
                 modified.incrementAndGet();
                 return writer.toByteArray();
             }

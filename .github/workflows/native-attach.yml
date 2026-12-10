@@ -108,7 +108,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/audit_r574_reconstruction_parity.py --json-out r574-parity-ledger.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: R583 source observation: renderer + player effects read-only
+      - name: 'R583 source observation: renderer + player effects read-only'
         shell: pwsh
         run: |
           python -m unittest discover -s tests -p test_r583_readonly_sources.py -v
