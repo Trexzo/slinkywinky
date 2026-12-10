@@ -7,6 +7,9 @@ on:
       - main
   pull_request:
 
+permissions:
+  contents: read
+
 # R384: avoid building obsolete intermediate commits during large source
 # reconstruction batches. Push and PR for the same branch share a group.
 concurrency:
@@ -22,23 +25,35 @@ jobs:
         build: [Debug, Release]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, resolved 2026-12-10
+        with:
+          persist-credentials: false
       - name: Canonical 66-module reconstruction evidence guard
+        if: matrix.build == 'Debug' # Identical source-only checks, once on each OS.
         run: |
           python tools/verify_completion_matrix.py
           python -m unittest discover -s tests -p test_completion_matrix.py -v
       - name: R258 reconstruction coverage consistency
+        if: matrix.build == 'Debug' # Identical source-only checks, once on each OS.
         run: python tools/audit_module_coverage.py
       - name: R316 controller evidence consistency
+        if: matrix.build == 'Debug' # Identical source-only checks, once on each OS.
         run: |
           python tools/audit_r316_controller_evidence.py
           python -m unittest discover -s tests -p test_r316_controller_evidence.py -v
       - name: R373 native descriptor and binder category fidelity
+        if: matrix.build == 'Debug' # Identical source-only checks, once on each OS.
         run: |
           python tools/audit_bridge_native_category.py
           python -m unittest discover -s tests -p test_r373_native_bridge_category_audit.py -v
       - name: R218 synthetic P6 diagnostic parser tests
+        if: matrix.build == 'Debug' # Identical source-only checks, once on each OS.
         run: python -m unittest discover -s tests -p test_probe_wgl_arraylist_ppm.py -v
+      - name: Record toolchain versions
+        run: |
+          cmake --version
+          ctest --version
+          python --version
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build }}
       - name: Build
@@ -48,7 +63,7 @@ jobs:
           # Disposable WGL fixture only. Capture a P6 frame before its
           # exact-accent assertion, without touching any real game display.
           SLINKYWINKY_R207_ARRAYLIST_PPM: wgl-arraylist-ci.ppm
-        run: ctest --test-dir build -C ${{ matrix.build }} --output-on-failure
+        run: ctest --test-dir build -C ${{ matrix.build }} --output-on-failure --no-tests=error
       - name: R218 inspect failed Windows ArrayList pixels (read-only)
         if: ${{ failure() && runner.os == 'Windows' }}
         shell: pwsh
@@ -69,7 +84,18 @@ jobs:
           & ./build-r219-wgl/Release/r219_wgl_probe.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: R102 read-only original-window identity negative controls
+        if: matrix.build == 'Debug' # Identical source-only checks, once on each OS.
         run: python -m unittest discover -s tests -p test_windows_r102_window_evidence.py -v
+      - name: Standalone presentation resource baseline
+        if: matrix.os == 'ubuntu-latest' && matrix.build == 'Release'
+        shell: bash
+        run: |
+          # Existing local presentation fixtures, no game process or GL hooks.
+          # Report process-level CPU/RSS and wall time, not GPU or allocation claims.
+          for fixture in slinkywinky_r325_glyph_metrics_tests slinkywinky_r326_utf8_tests slinkywinky_menu_render_tests; do
+            echo "STANDALONE_RESOURCE_BASELINE $fixture"
+            /usr/bin/time -v "./build/$fixture"
+          done
       - name: Demo smoke test
         shell: bash
         run: |
@@ -83,8 +109,10 @@ jobs:
   jni-smoke:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, resolved 2026-12-10
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4, resolved 2026-12-10
         with:
           distribution: temurin
           java-version: '17'
@@ -93,12 +121,14 @@ jobs:
       - name: Build JNI
         run: cmake --build build-jni --parallel
       - name: JNI smoke test
-        run: ctest --test-dir build-jni --output-on-failure
+        run: ctest --test-dir build-jni --output-on-failure --no-tests=error
 
   sanitizers:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, resolved 2026-12-10
+        with:
+          persist-credentials: false
       - name: Configure ASan/UBSan
         run: >-
           cmake -S . -B build-sanitize -DCMAKE_BUILD_TYPE=Debug
@@ -109,4 +139,4 @@ jobs:
       - name: Build
         run: cmake --build build-sanitize --parallel
       - name: Sanitized tests
-        run: ctest --test-dir build-sanitize --output-on-failure
+        run: ctest --test-dir build-sanitize --output-on-failure --no-tests=error

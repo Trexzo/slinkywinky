@@ -5154,6 +5154,13 @@
       "scope": "12/13 pull_request plus push-only R501. C++ core six jobs, Windows JNI and standalone build passed; R453 passed; R1050 failed. Cause of current R1050 failure not investigated in this review.",
       "originalParity": false,
       "url": "https://github.com/Trexzo/slinkywinky/commit/fdea53bbb1d403dd0010b72ec6ab2863bbd4cb22"
+    },
+    {
+      "head": "d511b1aa54fbde07521fbed7708c26a6b0f58703",
+      "result": "14/14 SUCCESS; 0 NONSUCCESS; 0 PENDING",
+      "scope": "All 13 pull-request workflows and one push-only workflow passed. All six C++ core jobs passed; Linux Release 133/133. R1050 and R453 passed at this head; their previous intermittent failures are not proven resolved.",
+      "originalParity": false,
+      "url": "https://github.com/Trexzo/slinkywinky/commit/d511b1aa54fbde07521fbed7708c26a6b0f58703"
     }
   ],
   "independent_architecture_progress": {
@@ -5218,7 +5225,7 @@
       "limits": "Desktop failure handling was compiled, not observed in interactive Windows session; complete PR workflows not all finished at this checkpoint."
     },
     "backup_replacement": {
-      "status": "IMPLEMENTED_PENDING_CI",
+      "status": "TESTED_BOUNDED_OFFLINE_DOCUMENT_RECOVERY",
       "scope": "Explicit offline document replacement with validated prior document and exact-byte no-clobber backup; preserve backup if publication fails; copy backup to new destination for recovery.",
       "paths": [
         "include/slinkywinky/menu_preview_document.hpp",
@@ -5230,7 +5237,13 @@
         "Exclusive caller ownership and trusted directories required",
         "No cross-process isolation or two-file crash-durability guarantee",
         "Does not modify existing ordinary save or game configuration behavior"
-      ]
+      ],
+      "accepted_evidence": {
+        "commit": "d511b1aa54fbde07521fbed7708c26a6b0f58703",
+        "core_run": 48660860361,
+        "linux_release_job": 149561074593,
+        "scope": "Six core jobs passed, Linux Release 133/133, existing preview CLI backup tests included; no cross-process or crash durability guarantee."
+      }
     }
   },
   "independent_persistence": {
@@ -5347,7 +5360,25 @@
         "Desktop interactive acceptance remains partial.",
         "Full independently controlled standalone application is not accepted.",
         "No engineering milestone or test promotes static original-source fidelity."
-      ]
+      ],
+      "production_inventory": {
+        "basis": "d511b1aa54fbde07521fbed7708c26a6b0f58703",
+        "cpp": {
+          "main_source": 36,
+          "reference_compat": 84,
+          "tests": 100,
+          "examples": 5,
+          "tools": 1,
+          "core_static_library_translation_units": 23
+        },
+        "java": {
+          "main_directory": 55,
+          "loader_agent": 58,
+          "experimental": 50,
+          "tests": 267
+        },
+        "interpretation": "Exact Git tree and top-level CMake source list; directory membership is not proof of active or fully accepted production code. Loader/agent and experimental paths are distinct from independent standalone scope. Individual unused/obsolete paths remain unquantified."
+      }
     },
     "reference_provenance": {
       "status": "THREE_EXACT_ARCHIVES_IDENTIFIED; CANDIDATE_LINEAGE_SUPPORTED; OFFICIAL_AUTHENTICATION_AND_REUSE_RIGHTS_UNESTABLISHED",
@@ -5414,7 +5445,7 @@
       "limit": "Historical findings are reviewed reports tied to matching input hashes, not fresh execution or re-verification of each historical experiment. No official signed release or developer attestation, authenticated source origin, or applicable blanket reuse authorization established. Use public documentation for documented features and genuinely authorized/appropriately licensed inputs for independent software; availability alone is not rights clearance."
     },
     "runtime_acceptance": {
-      "status": "BOUNDED_INDEPENDENT_TESTS; ISOLATED_INTEGRATION_FAILURE; ORIGINAL_PARITY_BLOCKED",
+      "status": "BOUNDED_INDEPENDENT_TESTS; INTERMITTENT_LIFECYCLE_NOT_RESOLVED; ORIGINAL_PARITY_BLOCKED",
       "pinned_module_snapshot": {
         "commit": "b1b460c12625dcc1e1ecbe38a964bfa99a586a70",
         "counts": {
@@ -5425,18 +5456,17 @@
         },
         "interpretation": "Historical assessment, not current exact-head summary. TESTED denotes specific isolated Forge evidence; no original commercial parity."
       },
-      "recent_commit": "fdea53bbb1d403dd0010b72ec6ab2863bbd4cb22",
+      "recent_commit": "d511b1aa54fbde07521fbed7708c26a6b0f58703",
       "ci_at_review": {
-        "success": 13,
-        "failure": 1,
+        "success": 14,
+        "failure": 0,
         "in_progress": 0,
-        "core_run": 48654281153,
-        "windows_jni_run": 48654279766,
-        "failed_run": 48654279807,
-        "standalone_build_run": 48654279845
+        "core_run": 48660860361,
+        "windows_jni_run": 48660860389,
+        "standalone_build_run": 48660860402
       },
-      "new_independent_acceptance": "Settings persistence TESTED in existing core suite and Windows JNI build/test; Linux Release 133/133 and Windows JNI 184/184. This is not a full exact-head green claim.",
-      "current_failure": "R1050 failed at this exact head; cause not established in this review. Prior R453 dependency acquisition failure did not recur, but reliability is not certified.",
+      "new_independent_acceptance": "All 14 workflows passed at the recorded prior head, including bounded offline backup recovery acceptance in the C++ core suite. This does not establish original commercial parity or eliminate historical intermittent failures.",
+      "current_failure": "Prior R1050 run 48654279807 reached second-world rendering and disconnect before failing; R1050 passed at this head (48660860485). Root cause remains unestablished. Earlier R453 truncated dependency transfer did not recur; no permanent reliability claim.",
       "original_reference_parity_accepted": 0,
       "original_reference_targets": 66,
       "original_source_semantic_equivalence_percent": null,
@@ -5470,10 +5500,10 @@
         }
       },
       "isolated_runtime": {
-        "basis": "fdea53bbb1d403dd0010b72ec6ab2863bbd4cb22",
+        "basis": "d511b1aa54fbde07521fbed7708c26a6b0f58703",
         "workflows": {
-          "success": 13,
-          "failure": 1,
+          "success": 14,
+          "failure": 0,
           "pending": 0
         },
         "module_snapshot_basis": "b1b460c12625dcc1e1ecbe38a964bfa99a586a70"
@@ -5484,5 +5514,37 @@
         "status": "BLOCKED"
       }
     }
+  },
+  "build_and_maintenance": {
+    "status": "IMPLEMENTED_PENDING_CI",
+    "basis": "d511b1aa54fbde07521fbed7708c26a6b0f58703",
+    "inventory": {
+      "workflows": 70,
+      "docs_files": 625,
+      "test_directory_files": 573,
+      "tools_files": 97,
+      "exact_duplicate_groups": 3,
+      "duplicate_scope": "Three pairs of documentation screenshots; retain distinct historical references."
+    },
+    "implementation": {
+      "workflow": ".github/workflows/core.yml",
+      "checkout_action": "11d5960a326750d5838078e36cf38b85af677262",
+      "setup_java_action": "cf277c60eb25467037889841efdb72551f06f6c3",
+      "scope": "Pin existing core workflow actions to observed v4 tag commit identities; read-only permissions, no persisted checkout credential, reject empty CTest selection, record toolchain versions. Six source-only audit steps run once per OS instead of twice per OS; Debug/Release native test matrix unchanged."
+    },
+    "profiling": {
+      "status": "BASELINE_INSTRUMENTATION_PENDING_CI",
+      "prior_linux_release": {
+        "job": 149561074593,
+        "tests": 133,
+        "ctest_wall_seconds": 3.56
+      },
+      "scope": "Existing standalone glyph, UTF-8 and render-lifecycle fixture process CPU, wall time and maximum RSS using GNU time. Not a representative interactive application or GPU/allocator profile."
+    },
+    "limits": [
+      "No new workflows or dependencies; no Maven mirror or dependency validation changes.",
+      "Toolchain image and Java version remain rolling, so not bit-reproducible.",
+      "No original-source semantic fidelity claim; no live gameplay feature or acceptance promotion."
+    ]
   }
 }
