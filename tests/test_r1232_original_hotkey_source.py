@@ -48,7 +48,7 @@ class R1232OriginalF7(unittest.TestCase):
     def test_full_source(self):self.assertEqual(audit(self.src),[])
     def mutate(self,key,term):
         self.assertIn(term,self.src[key])
-        x=dict(self.src);x[key]=x[key].replace(term,"R1232_REMOVED",1)
+        x=dict(self.src);x[key]=x[key].replace(term,"R1232_REMOVED")
         self.assertTrue(audit(x),(key,term))
     def test_symbolic_lwjgl_constant(self):self.mutate("trial",'keyboard.getField("KEY_F7")')
     def test_read_only_key(self):self.mutate("trial",'keyboard.getMethod("isKeyDown",Integer.TYPE)')

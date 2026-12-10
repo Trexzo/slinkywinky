@@ -28,6 +28,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m unittest discover -s tests -p test_r1232_original_hotkey_source.py -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_r1241_original_no_jump_action.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Static-check manual vanilla acceptance script (never launch game)
         run: |
           python -m py_compile tests/windows_vanilla189_isolated_manual.py

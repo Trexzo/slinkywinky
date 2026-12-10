@@ -1,87 +1,39 @@
-# Bundles the already BUILT AND CTEST-VERIFIED Java8/Windows injector.
-# Execution is explicit. No networking, Minecraft attach or extraction
-# on the user's PC. PowerShell 5.1-compatible artifact and digest audit.
+# R1242: reproducible single ZIP for already-built-and-CTEST-verified
+# Windows Java8 injector. Never runs Minecraft or attaches to a process.
 [CmdletBinding()]
 param(
     [string]$ReleaseDirectory = (Join-Path $PSScriptRoot '..\build-inject\Release'),
     [string]$OutputDirectory = (Join-Path $PSScriptRoot '..')
 )
-$ErrorActionPreference = 'Stop'
-$root = (Resolve-Path -LiteralPath $ReleaseDirectory).Path
-$outRoot = (Resolve-Path -LiteralPath $OutputDirectory).Path
-$out = Join-Path $outRoot 'slinkywinky-injectable-x64-preview.zip'
-$checksum = "$out.sha256"
-# Include the manual original-client control script in the ZIP and
-# hash it in the same manifest as the already-built native binaries.
-$controlSource=Join-Path $PSScriptRoot 'control_original_no_hurt_cam.ps1'
-if(!(Test-Path -LiteralPath $controlSource)){
-    throw 'R1232 control source script missing'
-}
-$controlName='slinkywinky_no_hurt_cam.ps1'
-$controlTarget=Join-Path $root $controlName
-Copy-Item -LiteralPath $controlSource -Destination $controlTarget -Force
-$controlHash=(Get-FileHash -LiteralPath $controlTarget -Algorithm SHA256).Hash.ToLowerInvariant()
+$ErrorActionPreference='Stop'
+$root=(Resolve-Path -LiteralPath $ReleaseDirectory).Path
+$outRoot=(Resolve-Path -LiteralPath $OutputDirectory).Path
+$archive=Join-Path $outRoot 'slinkywinky-injectable-x64-preview.zip'
+$archiveHash="$archive.sha256"
 $manifest=Join-Path $root 'SHA256SUMS.txt'
-$existing=@(Get-Content -LiteralPath $manifest |
-    Where-Object { $_ -notmatch '  slinkywinky_no_hurt_cam\.ps1
-    'slinkywinky_agent.dll',
-    'slinkywinky_instrument.jar',
-    'slinkywinky_render_audit.jar',
-    'slinkywinky_jni.dll',
-    'slinkywinky_hud_preview.exe',
-    'slinkywinky_menu_preview.exe',
-    'slinkywinky_gl11_menu_preview.exe',
-    'attach-classes',
-    'SHA256SUMS.txt'
+if(!(Test-Path -LiteralPath $manifest)) {
+    throw 'R1242 missing verified native SHA256SUMS.txt'
+}
+$scripts=@(
+    @{Source='control_original_no_hurt_cam.ps1';Name='slinkywinky_no_hurt_cam.ps1'},
+    @{Source='control_original_no_jump_delay.ps1';Name='slinkywinky_no_jump_delay.ps1'}
 )
-foreach ($entry in $entries) {
-    if (!(Test-Path -LiteralPath (Join-Path $root $entry))) {
-        throw "R1229 missing binary package entry $entry"
+$existing=@(Get-Content -LiteralPath $manifest | Where-Object {
+    $_ -notmatch '  slinkywinky_no_hurt_cam\.ps1$' -and
+    $_ -notmatch '  slinkywinky_no_jump_delay\.ps1$'
+})
+foreach($item in $scripts) {
+    $source=Join-Path $PSScriptRoot $item.Source
+    $dest=Join-Path $root $item.Name
+    if(!(Test-Path -LiteralPath $source)){
+        throw "R1242 missing control source $($item.Source)"
     }
+    Copy-Item -LiteralPath $source -Destination $dest -Force
+    $sha=(Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash.ToLowerInvariant()
+    $existing+=("$sha  $($item.Name)")
 }
-Push-Location $root
-try {
-    Compress-Archive -LiteralPath $entries -DestinationPath $out -CompressionLevel Optimal -Force
-} finally {
-    Pop-Location
-}
-if (!(Test-Path -LiteralPath $out)) {
-    throw 'R1229 standalone ZIP not created'
-}
-$digest = (Get-FileHash -LiteralPath $out -Algorithm SHA256).Hash.ToLowerInvariant()
-"$digest  slinkywinky-injectable-x64-preview.zip" |
-    Set-Content -LiteralPath $checksum -Encoding ascii
-$verified = (Get-FileHash -LiteralPath $out -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($digest -ne $verified) {
-    throw 'R1229 archive SHA mismatch'
-}
-$temporary = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
-$unpack = Join-Path $temporary 'r1229-single-zip-check'
-if (Test-Path -LiteralPath $unpack) {
-    Remove-Item -LiteralPath $unpack -Recurse -Force
-}
-Expand-Archive -LiteralPath $out -DestinationPath $unpack
-foreach ($line in (Get-Content -LiteralPath (Join-Path $unpack 'SHA256SUMS.txt'))) {
-    if ($line -notmatch '^([a-f0-9]{64})  (.+)$') {
-        throw 'R1229 invalid nested hash manifest'
-    }
-    $target = Join-Path $unpack $Matches[2]
-    if (!(Test-Path -LiteralPath $target)) {
-        throw "R1229 missing nested manifest path $target"
-    }
-    $observed = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($Matches[1] -ne $observed) {
-        throw "R1229 nested artifact SHA mismatch $target"
-    }
-}
-Write-Host "R1229_ONE_ZIP_CHECKED_SHA256=$digest"
-Write-Host 'R1229_STANDALONE_INJECTOR_PREVIEW_NOT_66_MODULE_PARITY'
-Write-Host 'R1229_PREVIEW_ARCHIVE_READY'
- })
-$existing += "$controlHash  $controlName"
 $existing | Set-Content -LiteralPath $manifest -Encoding ascii
-$entries = @(
-    'slinkywinky_no_hurt_cam.ps1',
+$items=@(
     'slinkywinky_loader.exe',
     'slinkywinky_agent.dll',
     'slinkywinky_instrument.jar',
@@ -91,48 +43,61 @@ $entries = @(
     'slinkywinky_menu_preview.exe',
     'slinkywinky_gl11_menu_preview.exe',
     'attach-classes',
+    'slinkywinky_no_hurt_cam.ps1',
+    'slinkywinky_no_jump_delay.ps1',
     'SHA256SUMS.txt'
 )
-foreach ($entry in $entries) {
-    if (!(Test-Path -LiteralPath (Join-Path $root $entry))) {
-        throw "R1229 missing binary package entry $entry"
+foreach($item in $items) {
+    if(!(Test-Path -LiteralPath (Join-Path $root $item))){
+        throw "R1242 missing ZIP entry $item"
     }
 }
 Push-Location $root
 try {
-    Compress-Archive -LiteralPath $entries -DestinationPath $out -CompressionLevel Optimal -Force
-} finally {
+    Compress-Archive -LiteralPath $items -DestinationPath $archive -CompressionLevel Optimal -Force
+}finally {
     Pop-Location
 }
-if (!(Test-Path -LiteralPath $out)) {
-    throw 'R1229 standalone ZIP not created'
+if(!(Test-Path -LiteralPath $archive)) {
+    throw 'R1242 ZIP creation failed'
 }
-$digest = (Get-FileHash -LiteralPath $out -Algorithm SHA256).Hash.ToLowerInvariant()
-"$digest  slinkywinky-injectable-x64-preview.zip" |
-    Set-Content -LiteralPath $checksum -Encoding ascii
-$verified = (Get-FileHash -LiteralPath $out -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($digest -ne $verified) {
-    throw 'R1229 archive SHA mismatch'
+$shaZip=(Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+("$shaZip  slinkywinky-injectable-x64-preview.zip") |
+    Set-Content -LiteralPath $archiveHash -Encoding ascii
+$tmpRoot=if($env:RUNNER_TEMP){$env:RUNNER_TEMP}else{[IO.Path]::GetTempPath()}
+$expanded=Join-Path $tmpRoot 'r1242-one-zip-verify'
+if(Test-Path -LiteralPath $expanded){
+    Remove-Item -LiteralPath $expanded -Recurse -Force
 }
-$temporary = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
-$unpack = Join-Path $temporary 'r1229-single-zip-check'
-if (Test-Path -LiteralPath $unpack) {
-    Remove-Item -LiteralPath $unpack -Recurse -Force
+Expand-Archive -LiteralPath $archive -DestinationPath $expanded
+$unpackedManifest=Join-Path $expanded 'SHA256SUMS.txt'
+if(!(Test-Path -LiteralPath $unpackedManifest)){
+    throw 'R1242 embedded SHA manifest missing'
 }
-Expand-Archive -LiteralPath $out -DestinationPath $unpack
-foreach ($line in (Get-Content -LiteralPath (Join-Path $unpack 'SHA256SUMS.txt'))) {
-    if ($line -notmatch '^([a-f0-9]{64})  (.+)$') {
-        throw 'R1229 invalid nested hash manifest'
+$checked=0
+foreach($line in (Get-Content -LiteralPath $unpackedManifest)){
+    if($line -notmatch '^([a-f0-9]{64})  (.+)$'){
+        throw "R1242 malformed manifest line $line"
     }
-    $target = Join-Path $unpack $Matches[2]
-    if (!(Test-Path -LiteralPath $target)) {
-        throw "R1229 missing nested manifest path $target"
+    $expected=$Matches[1]
+    $relative=$Matches[2]
+    if($relative -match '(^[\\/]|\.\.|:)'){
+        throw "R1242 unsafe manifest path $relative"
     }
-    $observed = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($Matches[1] -ne $observed) {
-        throw "R1229 nested artifact SHA mismatch $target"
+    $file=Join-Path $expanded $relative
+    if(!(Test-Path -LiteralPath $file)){
+        throw "R1242 manifest entry absent $relative"
     }
+    $actual=(Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+    if($actual -ne $expected){
+        throw "R1242 nested artifact SHA mismatch $relative"
+    }
+    ++$checked
 }
-Write-Host "R1229_ONE_ZIP_CHECKED_SHA256=$digest"
-Write-Host 'R1229_STANDALONE_INJECTOR_PREVIEW_NOT_66_MODULE_PARITY'
-Write-Host 'R1229_PREVIEW_ARCHIVE_READY'
+if($checked -lt 11) {
+    throw 'R1242 incomplete manifest; expected original loader, agent, JNI and controls'
+}
+$actualZip=(Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+if($actualZip -ne $shaZip){throw 'R1242 one-ZIP SHA mismatch'}
+Write-Host "R1242_ONE_ZIP_VERIFIED_SHA256=$shaZip files=$checked"
+Write-Host 'R1242_INJECTOR_PREVIEW_ONLY originalRuntime=UNVERIFIED modules66=INCOMPLETE'

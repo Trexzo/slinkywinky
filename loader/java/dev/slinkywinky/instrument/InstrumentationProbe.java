@@ -326,6 +326,10 @@ public final class InstrumentationProbe {
             System.err.println(PREFIX+"R1155_ORIGINAL_MOUSE_POLL_ABORT "+failure);
         }
     }
+    /** R1241 source-pinned original game tick action, not an Attach-thread write. */
+    public static void onR1241JumpTick(){
+        OriginalVanillaNoJumpDelay189Trial.onOriginalTick();
+    }
     /** R1205 independent original tick/Mouse.next source-only callbacks. */
     public static void onR1205TickStart(){OriginalTwoClassMouseTrial.tickStart();}
     public static void onR1205TickEnd(){OriginalTwoClassMouseTrial.tickEnd();}
@@ -1038,6 +1042,16 @@ public final class InstrumentationProbe {
                 throw new IllegalStateException("R1230 no admitted original render action");
             System.out.println("R1230_ORIGINAL_RENDER_STOP_REQUESTED "+
                 "oldPlayerRestore=PENDING_OWNER_RENDER_CALLBACK");
+            return;
+        }
+        // R1241 independent original 1.8.9 No Jump Delay original tick.
+        if("minecraft-original-no-jump-delay-r1241".equals(options)){
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("R1241 original instrumentation busy");
+            try{OriginalVanillaNoJumpDelay189Trial.start(instrumentation);}
+            catch(Exception denied){
+                throw new IllegalStateException("R1241 original jump field action refused",denied);
+            }
             return;
         }
         // R1205 exclusive opt-in, finite, read-only two-class input owner.

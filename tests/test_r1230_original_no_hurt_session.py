@@ -63,7 +63,7 @@ class OriginalNoHurtLongSession(unittest.TestCase):
     def mutate(self,key,needle):
         self.assertIn(needle,self.good[key])
         changed=dict(self.good)
-        changed[key]=changed[key].replace(needle,'R1230_REMOVED',1)
+        changed[key]=changed[key].replace(needle,'R1230_REMOVED')
         self.assertNotEqual(audit(changed),[])
     def test_external_request_only(self):
         self.mutate('trial','session.requestExternalStop()')

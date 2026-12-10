@@ -1,0 +1,263 @@
+package dev.slinkywinky.instrument;
+
+import java.lang.instrument.ClassFileTransformer;
+import java.lang.instrument.Instrumentation;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.security.ProtectionDomain;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.objectweb.asm.*;
+
+/**
+ * R1241: independently consented original 1.8.9 No Jump Delay gameplay
+ * candidate. SHA-pinned original ave.s()V game tick, same-thread original
+ * pr.bn:I jumpTicks clear, F8 local STOP and verified ave restoration.
+ *
+ * NOT the historical 66-module GUI or native event-17 owner yet.
+ * Real original Minecraft acceptance must be witnessed separately.
+ */
+public final class OriginalVanillaNoJumpDelay189Trial {
+    interface StopKey {boolean down() throws Exception;}
+    static final int CAP=36000;
+    static final class Session {
+        final Class<?> game;
+        final ClassLoader loader;
+        final StopKey key;
+        final CountDownLatch done=new CountDownLatch(1);
+        Thread owner;
+        OriginalVanillaJumpTicks189Port port;
+        int ticks,writes;
+        boolean armed,released,previousDown,stopped,failed,hotkeyStop;
+        Session(Class<?> game,ClassLoader loader,StopKey key) {
+            if(game==null || loader==null || game.getClassLoader()!=loader ||
+               !"ave".equals(game.getName()) || key==null)
+                throw new IllegalArgumentException("R1241 unadmitted original tick");
+            this.game=game;this.loader=loader;this.key=key;
+        }
+        synchronized void arm() {
+            if(armed || stopped || ticks!=0 || owner!=null)
+                throw new IllegalStateException("R1241 rearm denied");
+            armed=true;
+        }
+        synchronized void tick() {
+            // Callbacks during retransformation are never a game action.
+            if(!armed||stopped)return;
+            if(owner==null)owner=Thread.currentThread();
+            if(Thread.currentThread()!=owner){fail();return;}
+            try {
+                final boolean down=key.down();
+                if(!down)released=true;
+                if(down && released && !previousDown) {
+                    hotkeyStop=true;stop();return;
+                }
+                previousDown=down;
+                if(port==null)port=OriginalVanillaJumpTicks189Port.bind(game,loader);
+                writes+=port.clearIfPositive();
+                if(++ticks>=CAP)stop();
+            }catch(Throwable sourceFailure) {
+                fail();
+            }
+        }
+        synchronized void fail(){failed=true;stop();}
+        synchronized void stop(){stopped=true;done.countDown();}
+        synchronized int[] snapshot(){
+            return new int[]{ticks,writes,failed?1:0,hotkeyStop?1:0,
+                released?1:0,port==null?0:port.ticks()};
+        }
+    }
+
+    private static volatile Session active;
+    static Session testSession(Class<?> game,ClassLoader loader,StopKey key){
+        return new Session(game,loader,key);
+    }
+    /** Disposable source-shaped JVM fixture; no Instrumentation capability. */
+    static synchronized void beginSyntheticTest(Session s){
+        if(active!=null)throw new IllegalStateException("R1241 busy");
+        active=s;
+        try{s.arm();}catch(Throwable e){active=null;throw e;}
+    }
+    static synchronized void finishSyntheticTest(Session s){
+        if(active!=s)throw new IllegalStateException("R1241 wrong fixture");
+        s.stop();active=null;
+    }
+    static boolean observing(){return active!=null;}
+    /** Invoked by the actual game tick only, never by Attach worker. */
+    public static void onOriginalTick(){
+        final Session session=active;
+        if(session!=null)try{session.tick();}
+        catch(Throwable ignored){session.fail();}
+    }
+    static byte[] weaveGame(byte[] bytes) {
+        final ClassReader reader=new ClassReader(bytes);
+        if(!"ave".equals(reader.getClassName()))
+            throw new IllegalArgumentException("R1241 wrong original game class");
+        final ClassWriter writer=new ClassWriter(reader,ClassWriter.COMPUTE_MAXS);
+        final AtomicInteger matched=new AtomicInteger();
+        reader.accept(new ClassVisitor(Opcodes.ASM5,writer) {
+            @Override public MethodVisitor visitMethod(int flags,String name,
+                    String desc,String signature,String[] exceptions) {
+                MethodVisitor visitor=super.visitMethod(flags,name,desc,
+                    signature,exceptions);
+                if(!"s".equals(name)||!"()V".equals(desc)||
+                   (flags&(Opcodes.ACC_STATIC|Opcodes.ACC_NATIVE|
+                            Opcodes.ACC_ABSTRACT))!=0)
+                    return visitor;
+                matched.incrementAndGet();
+                return new MethodVisitor(Opcodes.ASM5,visitor){
+                    @Override public void visitCode() {
+                        super.visitCode();
+                        super.visitMethodInsn(Opcodes.INVOKESTATIC,
+                            "dev/slinkywinky/instrument/InstrumentationProbe",
+                            "onR1241JumpTick","()V",false);
+                    }
+                };
+            }
+        },0);
+        if(matched.get()!=1)
+            throw new IllegalStateException("R1241 original ave.s()V missing");
+        return writer.toByteArray();
+    }
+    private static StopKey bindOriginalF8(ClassLoader loader)
+            throws ReflectiveOperationException {
+        final Class<?> keyboard=Class.forName(
+            "org.lwjgl.input.Keyboard",false,loader);
+        final Method read=keyboard.getMethod("isKeyDown",Integer.TYPE);
+        final Field f8=keyboard.getField("KEY_F8");
+        if(read.getReturnType()!=Boolean.TYPE ||
+           f8.getType()!=Integer.TYPE || f8.getInt(null)<1 ||
+           f8.getInt(null)>255)
+            throw new IllegalStateException("R1241 original F8 keyboard ABI");
+        final int key=f8.getInt(null);
+        return new StopKey(){
+            @Override public boolean down() throws Exception {
+                return ((Boolean)read.invoke(null,Integer.valueOf(key)))
+                    .booleanValue();
+            }
+        };
+    }
+    /** Restore the original game class after the weaving transformer
+     * was removed. Never release the global agent gate on uncertainty. */
+    private static boolean restore(Instrumentation inst,final Class<?> game) {
+        final AtomicInteger seen=new AtomicInteger(),valid=new AtomicInteger();
+        final ClassFileTransformer audit=new ClassFileTransformer() {
+            @Override public byte[] transform(ClassLoader owner,String name,
+                    Class<?> type,ProtectionDomain domain,byte[] raw) {
+                if(type==game) {
+                    seen.incrementAndGet();
+                    try {
+                        RendererLivePreflight.checkPinnedRuntimeInput(game,raw);
+                        valid.incrementAndGet();
+                    }catch(Throwable wrong){
+                        System.err.println("R1241_ORIGINAL_GAME_RESTORE_SOURCE_MISMATCH");
+                    }
+                }
+                return null;
+            }
+        };
+        boolean added=false,removed=false;
+        try {
+            inst.addTransformer(audit,true);added=true;
+            inst.retransformClasses(game);
+        }catch(Throwable failure){
+            System.err.println("R1241_GAME_CLASS_RESTORE_FAILED");
+        }finally{
+            if(added)try{removed=inst.removeTransformer(audit);}
+            catch(Throwable ignored){removed=false;}
+        }
+        return added&&removed&&seen.get()==1&&valid.get()==1;
+    }
+    public static void start(final Instrumentation inst)throws Exception {
+        if(inst==null||!inst.isRetransformClassesSupported()||
+           active!=null)
+            throw new IllegalStateException("R1241 original attach refused");
+        final Class<?> gui=OriginalGuiLoadedClassPreflight.admitGui(inst,true);
+        final Class<?> game=Class.forName("ave",false,gui.getClassLoader());
+        if(game.getClassLoader()!=gui.getClassLoader()||
+           !inst.isModifiableClass(game))
+            throw new IllegalStateException("R1241 loaded game mismatch");
+        final StopKey keyboard=bindOriginalF8(game.getClassLoader());
+        final Session session=new Session(game,game.getClassLoader(),keyboard);
+        final AtomicInteger seen=new AtomicInteger(),faults=new AtomicInteger();
+        final ClassFileTransformer weave=new ClassFileTransformer(){
+            @Override public byte[] transform(ClassLoader owner,String name,
+                    Class<?> type,ProtectionDomain protection,byte[] raw) {
+                if(type!=game)return null;
+                try {
+                    if(owner!=game.getClassLoader())
+                        throw new IllegalStateException("R1241 foreign game loader");
+                    RendererLivePreflight.checkPinnedRuntimeInput(game,raw);
+                    seen.incrementAndGet();
+                    return weaveGame(raw);
+                }catch(Throwable failure){
+                    faults.incrementAndGet();return null;
+                }
+            }
+        };
+        active=session;
+        boolean added=false,removed=false;
+        Throwable failure=null;
+        try {
+            inst.addTransformer(weave,true);added=true;
+            inst.retransformClasses(game);
+        }catch(Throwable bad){failure=bad;}
+        finally{
+            if(added)try{removed=inst.removeTransformer(weave);}
+            catch(Throwable bad){removed=false;}
+        }
+        if(!removed){
+            session.stop();active=null;
+            throw new IllegalStateException(
+                "R1241 uncertain first-party transformer removal");
+        }
+        if(failure!=null||faults.get()!=0||seen.get()!=1){
+            session.stop();active=null;
+            final boolean restored=restore(inst,game);
+            InstrumentationProbe.finishRenderDiagnostic(restored);
+            throw new IllegalStateException(
+                "R1241 original game weave refused",failure);
+        }
+        try{session.arm();}
+        catch(Throwable bad){
+            session.stop();active=null;
+            final boolean restored=restore(inst,game);
+            InstrumentationProbe.finishRenderDiagnostic(restored);
+            throw new IllegalStateException("R1241 source arm refused",bad);
+        }
+        final Thread supervisor=new Thread(new Runnable(){
+            @Override public void run(){
+                try{session.done.await(3600L,TimeUnit.SECONDS);}
+                catch(InterruptedException stopped){Thread.currentThread().interrupt();}
+                finally {
+                    session.stop();
+                    // No more gameplay callbacks after this flag, even
+                    // while the JVM restores the exact original ave.s.
+                    int[] result=session.snapshot();
+                    final boolean restored=restore(inst,game);
+                    if(restored)active=null;
+                    InstrumentationProbe.finishRenderDiagnostic(restored);
+                    System.out.println("R1241_ORIGINAL_NO_JUMP_ACTION_SUMMARY "+
+                        "ticks="+result[0]+" writes="+result[1]+
+                        " failed="+result[2]+" F8Stop="+result[3]+
+                        " originalRestored="+(restored?1:0)+
+                        " java8Source=ave.s/pr.bn "+
+                        "nativeEvent17=NOT_YET_INTEGRATED "+
+                        "originalInGame=REQUIRES_EXTERNAL_RECEIPT");
+                    if(!restored || result[2]!=0 || result[0]<1 ||
+                       result[1]<1)
+                        System.err.println("R1241_NO_JUMP_ACCEPTANCE_NOT_ESTABLISHED");
+                }
+            }
+        },"SlinkyWinky-R1241-OriginalJump-Restore");
+        supervisor.setDaemon(true);
+        try{supervisor.start();}
+        catch(Throwable error){
+            session.stop();
+            final boolean restored=restore(inst,game);
+            if(restored)active=null;
+            InstrumentationProbe.finishRenderDiagnostic(restored);
+            throw new IllegalStateException("R1241 supervisor unavailable",error);
+        }
+    }
+}
