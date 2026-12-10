@@ -6,6 +6,7 @@ on:
       - reconstruction/r423-candidate-dispatch-static
     paths:
       - '.github/workflows/r1090-original-click-return-cooldown-jni.yml'
+      - 'src/windows_loader.cpp'
       - 'loader/java/dev/slinkywinky/attach/AttachMain.java'
       - 'loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java'
       - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaClickCounter189Port.java'
@@ -17,6 +18,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/r1090-original-click-return-cooldown-jni.yml'
+      - 'src/windows_loader.cpp'
       - 'loader/java/dev/slinkywinky/attach/AttachMain.java'
       - 'loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java'
       - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaClickCounter189Port.java'
