@@ -48,8 +48,8 @@ def audit(source):
     errors=[]
     for key,needles in REQUIRED.items():
         errors += [key+": "+n for n in needles if n not in source[key]]
-    if 'port.writeMaxHurtTime(' in source['trial'] or
-       'port.writeMaxHurtTime(' in source['probe']:
+    if ('port.writeMaxHurtTime(' in source['trial'] or
+        'port.writeMaxHurtTime(' in source['probe']):
         errors.append('foreign-render original field write')
     if 'restore=VERIFIED_BY_ATTACH' in source['attach']:
         errors.append('unearned stop acknowledgment')
