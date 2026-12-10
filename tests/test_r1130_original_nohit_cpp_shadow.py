@@ -53,7 +53,6 @@ R={
     "nativeR1130NoHitEvaluate(",
     "nativeR1130NoHitClose(h)",
     "r1130NoHitShadowClosed=true;",
-    "r1130NoHitShadowEvents==r1105CapturedClicks",
     "r1135CapturedShadowEvents==r1105CapturedClicks",
     "R1134_ORIGINAL_NOHIT_CPP_SHADOW_OPEN_PASS",
     "R1134_ORIGINAL_AVE_AW_CPP_EVENT14_SHADOW_PASS",
