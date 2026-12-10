@@ -90,7 +90,9 @@ class R1196OriginalGuiValueBridge(unittest.TestCase):
         s=self.good[key]
         self.assertIn(old,s)
         other=dict(self.good)
-        other[key]=s.replace(old,replacement,1)
+        # Replace ALL repeated source references. In particular CMake test
+        # names occur in both add_test and set_tests_properties.
+        other[key]=s.replace(old,replacement)
         self.assertTrue(audit(other),(key,old,replacement))
     def test_original_gui_method_only(self):
         self.mutate("gui_weaver",'"k".equals(method)', '"s".equals(method)')
