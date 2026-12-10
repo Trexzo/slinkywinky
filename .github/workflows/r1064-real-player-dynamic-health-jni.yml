@@ -118,6 +118,7 @@ jobs:
           python3 -m unittest discover -s tests -p test_r1043_esp_world_unload_source.py -v
           python3 -m unittest discover -s tests -p test_r1050_two_world_source.py -v
           python3 -m unittest discover -s tests -p test_r1056_two_palette_source.py -v
+          python3 -m unittest discover -s tests -p test_r1064_dynamic_health_source.py -v
           python3 -m unittest discover -s tests -p test_r1040_minecraft_gl_ci_runner.py -v
           python3 -m unittest discover -s tests -p test_r1032_player_screen_ci_source.py -v
           python3 -m unittest discover -s tests -p test_r927_minecraft_asset_https.py -v
@@ -155,7 +156,7 @@ jobs:
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y xvfb x11-xserver-utils libgl1-mesa-dri libgl1 libxrandr2 libxcursor1 libxi6 libxtst6 libopenal1
-      - name: R1056 two real WorldClients native RGB/width style transitions then event26
+      - name: R1069 real dynamic Player ESP health in two WorldClients
         shell: bash
         env:
           SLINKYWINKY_R1027_PLAYER_SCREEN_CI: "1"
@@ -163,6 +164,7 @@ jobs:
           SLINKYWINKY_R1043_STYLED_UNLOAD_CI: "1"
           SLINKYWINKY_R1050_TWO_WORLD_CI: "1"
           SLINKYWINKY_R1056_TWO_PALETTE_CI: "1"
+          SLINKYWINKY_R1064_DYNAMIC_HEALTH_CI: "1"
           LIBGL_ALWAYS_SOFTWARE: "1"
           MESA_GL_VERSION_OVERRIDE: "2.1"
           JAVA_TOOL_OPTIONS: "-Djava.awt.headless=false"
