@@ -44,19 +44,24 @@ def verify_mouse_shadow(appended):
         if len(indices)!=1:
             raise VerificationError("R1161 ambiguous stage "+marker)
         return indices[0]
-    sequence=(
-       where("R1134_ORIGINAL_NOHIT_CPP_SHADOW_OPEN_PASS"),
-       matched["correlated"][0],
-       where("R1134_ORIGINAL_AVE_AW_CPP_EVENT14_SHADOW_PASS"),
-       where("R1091_ORIGINAL_AVE_AW_COOLDOWN_RETURN_READONLY_PASS"),
-       matched["summary"][0],
-       where("R1135_ORIGINAL_CPP_SHADOW_SUMMARY"),
-       where("R358_NATIVE_SOURCE_SUMMARY"),
-       where("CLASS_BYTECODE_RESTORE_PASS"),
-       where("R1135_ORIGINAL_REAL_CPP_EVENT14_SHADOW_RESTORED_PASS"),
-       matched["restored"][0]
-    )
-    if list(sequence)!=sorted(sequence) or len(set(sequence))!=len(sequence):
+    # A first accepted ave.aw click may precede the *first correlated*
+    # LWJGL primary candidate; R1134 emits its one-shot first-event
+    # marker before R1155 in that case. Do NOT impose false cross-event
+    # ordering. Instead enforce common lifecycle and per-source bounds.
+    open_at=where("R1134_ORIGINAL_NOHIT_CPP_SHADOW_OPEN_PASS")
+    cpp_at=where("R1134_ORIGINAL_AVE_AW_CPP_EVENT14_SHADOW_PASS")
+    click_at=where("R1091_ORIGINAL_AVE_AW_COOLDOWN_RETURN_READONLY_PASS")
+    summary_at=matched["summary"][0]
+    native_summary_at=where("R1135_ORIGINAL_CPP_SHADOW_SUMMARY")
+    native_close_at=where("NATIVE_SESSION_CLOSE_PASS")
+    class_restored_at=where("CLASS_BYTECODE_RESTORE_PASS")
+    first_final_at=where("R1135_ORIGINAL_REAL_CPP_EVENT14_SHADOW_RESTORED_PASS")
+    last_at=matched["restored"][0]
+    if not (open_at<cpp_at<summary_at and
+            open_at<click_at<summary_at and
+            open_at<matched["correlated"][0]<summary_at and
+            summary_at<native_summary_at<native_close_at<
+            class_restored_at<first_final_at<last_at):
         raise VerificationError("R1161 mouse→C++→cleanup→bytecode lifecycle order broken")
     polls,presses,correlated=map(int,matched["summary"][1].groups())
     final_matches,final_polls,final_events=map(
@@ -67,7 +72,7 @@ def verify_mouse_shadow(appended):
             final_events==shadow["reported_real_cpp_shadow_event14"]):
         raise VerificationError("R1161 source queued candidates and native events disagree")
     return dict(
-        lwgjl_queue_primaries_correlated=correlated,
+        lwjgl_queue_primaries_correlated=correlated,
         original_queued_events=polls,
         reported_real_cpp_event14=final_events,
         physical_mouse="UNVERIFIED",
@@ -88,7 +93,7 @@ def main():
     except (UnicodeDecodeError,VerificationError) as failure:
         raise SystemExit("R1161 rejected "+str(failure))
     print("R1161_ORIGINAL_MOUSE_QUEUE_CPP_SHADOW_TRANSCRIPT_STRUCTURAL_PASS "+
-          "correlations="+str(report["lwgjl_queue_primaries_correlated"])+
+          "correlations="+str(report["lwjgl_queue_primaries_correlated"])+
           " nativeEvent14="+str(report["reported_real_cpp_event14"])+
           " originalHardwareInput=UNVERIFIED gameWrites=0 "+
           "realGameJVM=NOT_PROVEN_BY_PARSER")
