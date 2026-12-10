@@ -1261,8 +1261,24 @@ public final class ForgePreview {
                     "R1043 world owner changed before explicit CI unload");
             r1043PendingUnload=false;
             r1043WorldUnloadRequested=true;
-            // Deliberate CI-world transition, not an ESP game write:
-            // verify R300/Event26 will retire the exact native owner below.
+            // Deliberate CI-only world transition. Follow Minecraft 1.8.9's
+            // real GuiIngameMenu Disconnect sequence: first close the play
+            // connection, THEN unload the WorldClient. Calling loadWorld(null)
+            // directly invokes NetHandlerPlayClient.cleanup(), which clears
+            // clientWorldController while server S21 chunk tasks may still be
+            // queued; the old CI path crashed in handleChunkData after E26.
+            // Closing the actual channel is not packet fabrication/bypass.
+            final net.minecraft.client.multiplayer.WorldClient leavingWorld =
+                client.theWorld;
+            leavingWorld.sendQuittingDisconnectingPacket();
+            if(client.theWorld!=leavingWorld)
+                throw new IllegalStateException(
+                    "CI world owner changed during normal network disconnect");
+            System.out.println("[SlinkyWinkyPreview] "+
+                "R1043_REAL_MINECRAFT_189_NETWORK_CLOSE_REQUESTED "+
+                "source=WorldClient.sendQuittingDisconnectingPacket "+
+                "orderedBeforeUnload=1 originalLifecycle=UNVERIFIED");
+            // Verify R300/Event26 will now retire the exact native owner.
             client.loadWorld((net.minecraft.client.multiplayer.WorldClient)null);
             if(client.theWorld!=null||client.thePlayer!=null)
                 throw new IllegalStateException(

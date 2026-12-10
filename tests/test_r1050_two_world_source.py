@@ -163,6 +163,18 @@ def audit(source):
     if "r1050SecondLaunchTicks>=4" not in preview or (
             "client.loadWorld((net.minecraft.client.multiplayer.WorldClient)null);" not in preview):
         errors.append("first disposable world must really unload before next world")
+    # Minecraft's actual Disconnect GUI closes the connection before
+    # loadWorld(null). Without the close, old in-flight S21 chunk tasks
+    # can dereference a NetHandlerPlayClient whose WorldClient was cleared.
+    disconnect=preview.find("leavingWorld.sendQuittingDisconnectingPacket();")
+    unload=preview.find(
+        "client.loadWorld((net.minecraft.client.multiplayer.WorldClient)null);")
+    if disconnect<0 or unload<0 or disconnect>=unload or (
+            "client.theWorld!=leavingWorld" not in preview):
+        errors.append("native Minecraft channel must close before world teardown")
+    if 'await_marker "R1043_REAL_MINECRAFT_189_NETWORK_CLOSE_REQUESTED"' not in driver or (
+            'data.count("R1043_REAL_MINECRAFT_189_NETWORK_CLOSE_REQUESTED")!=2' not in driver):
+        errors.append("two real channel closure observations not required")
     second_source_marker=("if(R1050_TWO_WORLD_STYLED_CI &&\n"
                           "               r1050CompletedWorlds==1 && nativeReceipt.rawPlayers==2")
     second_source=preview.split(second_source_marker,1)[-1].split(
@@ -241,6 +253,17 @@ class RealSecondWorldSource(unittest.TestCase):
         changed=dict(self.good)
         changed[key]=data[:at]+new+data[at+len(old):]
         self.assertTrue(audit(changed),(key,old,new))
+    def test_normal_minecraft_channel_close_required(self):
+        self.deny("preview","leavingWorld.sendQuittingDisconnectingPacket();",
+                  "System.out.println(\"pretend network closed\");")
+    def test_network_close_must_precede_world_release(self):
+        self.deny("preview",
+                  "client.loadWorld((net.minecraft.client.multiplayer.WorldClient)null);",
+                  "client.theWorld=mockWorld;")
+    def test_driver_requires_exact_two_network_closes(self):
+        self.deny("driver",
+                  'data.count("R1043_REAL_MINECRAFT_189_NETWORK_CLOSE_REQUESTED")!=2',
+                  'data.count("R1043_REAL_MINECRAFT_189_NETWORK_CLOSE_REQUESTED")!=1')
     def test_no_fake_second_game_server(self):
         self.deny("preview",'mc.launchIntegratedServer("R1050-second-local-only",',
                   'System.out.println("fakeSecondWorld"')
