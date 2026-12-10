@@ -22,6 +22,14 @@ public final class R1241OriginalNoJumpDelaySourceSmoke implements Opcodes {
         w.visit(V1_8,ACC_PUBLIC|ACC_SUPER,name,null,parent,null);
         if("pr".equals(name))w.visitField(ACC_PROTECTED,"bn",
             badField?"J":"I",null,null).visitEnd();
+        if("pk".equals(name))
+            w.visitField(ACC_PUBLIC,"sprint","Z",null,null).visitEnd();
+        if("wn".equals(name))
+            w.visitField(ACC_PUBLIC,"using","Z",null,null).visitEnd();
+        if("beu".equals(name))
+            w.visitField(ACC_PUBLIC,"b","F",null,null).visitEnd();
+        if("bew".equals(name))
+            w.visitField(ACC_PUBLIC,"b","Lbeu;",null,null).visitEnd();
         if("ave".equals(name)){
             w.visitField(ACC_PUBLIC|ACC_STATIC,"INSTANCE","Lave;",null,null).visitEnd();
             w.visitField(ACC_PUBLIC,"f","Lbdb;",null,null).visitEnd();
@@ -33,6 +41,22 @@ public final class R1241OriginalNoJumpDelaySourceSmoke implements Opcodes {
         v.visitVarInsn(ALOAD,0);
         v.visitMethodInsn(INVOKESPECIAL,parent,"<init>","()V",false);
         v.visitInsn(RETURN);v.visitMaxs(1,1);v.visitEnd();
+        if("pk".equals(name)){
+            v=w.visitMethod(ACC_PUBLIC,"aw","()Z",null,null);
+            v.visitCode();v.visitVarInsn(ALOAD,0);
+            v.visitFieldInsn(GETFIELD,"pk","sprint","Z");
+            v.visitInsn(IRETURN);v.visitMaxs(1,1);v.visitEnd();
+            v=w.visitMethod(ACC_PUBLIC,"d","(Z)V",null,null);
+            v.visitCode();v.visitVarInsn(ALOAD,0);v.visitVarInsn(ILOAD,1);
+            v.visitFieldInsn(PUTFIELD,"pk","sprint","Z");
+            v.visitInsn(RETURN);v.visitMaxs(2,2);v.visitEnd();
+        }
+        if("wn".equals(name)){
+            v=w.visitMethod(ACC_PUBLIC,"bS","()Z",null,null);
+            v.visitCode();v.visitVarInsn(ALOAD,0);
+            v.visitFieldInsn(GETFIELD,"wn","using","Z");
+            v.visitInsn(IRETURN);v.visitMaxs(1,1);v.visitEnd();
+        }
         if("ave".equals(name)){
             v=w.visitMethod(ACC_PUBLIC|ACC_STATIC,"A","()Lave;",null,null);
             v.visitCode();v.visitFieldInsn(GETSTATIC,"ave","INSTANCE","Lave;");
@@ -50,8 +74,12 @@ public final class R1241OriginalNoJumpDelaySourceSmoke implements Opcodes {
             domain=new ProtectionDomain(
                 new CodeSource(new URL("file:/R1241-fake-original-189.jar"),
                     (Certificate[])null),null,this,null);
-            classes.put("pr",cls("pr","java/lang/Object",bad));
-            classes.put("bew",cls("bew","pr",false));
+            classes.put("pk",cls("pk","java/lang/Object",false));
+            classes.put("pr",cls("pr","pk",bad));
+            classes.put("wn",cls("wn","pr",false));
+            classes.put("bet",cls("bet","wn",false));
+            classes.put("bew",cls("bew","bet",false));
+            classes.put("beu",cls("beu","java/lang/Object",false));
             classes.put("bdb",cls("bdb","java/lang/Object",false));
             classes.put("axu",cls("axu","java/lang/Object",false));
             classes.put("ave",OriginalVanillaNoJumpDelay189Trial.weaveGame(
@@ -73,7 +101,7 @@ public final class R1241OriginalNoJumpDelaySourceSmoke implements Opcodes {
         final Loader loader;
         final Class<?> gameType;
         final Object game,player;
-        final Field jump,world,screen;
+        final Field jump,world,screen,movement,forward,itemUse,sprint;
         Fixture(boolean bad)throws Exception {
             loader=new Loader(bad);
             gameType=Class.forName("ave",true,loader);
@@ -86,14 +114,31 @@ public final class R1241OriginalNoJumpDelaySourceSmoke implements Opcodes {
             gameType.getField("h").set(game,player);
             jump=Class.forName("pr",true,loader).getDeclaredField("bn");
             jump.setAccessible(true);
+            movement=Class.forName("bew",true,loader).getDeclaredField("b");
+            forward=Class.forName("beu",true,loader).getDeclaredField("b");
+            movement.set(player,Class.forName("beu",true,loader).newInstance());
+            itemUse=Class.forName("wn",true,loader).getDeclaredField("using");
+            sprint=Class.forName("pk",true,loader).getDeclaredField("sprint");
         }
         void set(int n)throws Exception{jump.setInt(player,n);}
         int get()throws Exception{return jump.getInt(player);}
+        void move(float amount)throws Exception{forward.setFloat(movement.get(player),amount);}
+        void use(boolean value)throws Exception{itemUse.setBoolean(player,value);}
+        void sprinting(boolean value)throws Exception{sprint.setBoolean(player,value);}
+        boolean sprinting()throws Exception{return sprint.getBoolean(player);}
         void tick()throws Exception{gameType.getMethod("s").invoke(game);}
         OriginalVanillaNoJumpDelay189Trial.Session arm(
                 OriginalVanillaNoJumpDelay189Trial.StopKey key){
             OriginalVanillaNoJumpDelay189Trial.Session s=
                 OriginalVanillaNoJumpDelay189Trial.testSession(
+                    gameType,loader,key);
+            OriginalVanillaNoJumpDelay189Trial.beginSyntheticTest(s);
+            return s;
+        }
+        OriginalVanillaNoJumpDelay189Trial.Session armCombined(
+                OriginalVanillaNoJumpDelay189Trial.StopKey key){
+            OriginalVanillaNoJumpDelay189Trial.Session s=
+                OriginalVanillaNoJumpDelay189Trial.testCombinedSession(
                     gameType,loader,key);
             OriginalVanillaNoJumpDelay189Trial.beginSyntheticTest(s);
             return s;

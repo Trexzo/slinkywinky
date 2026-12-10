@@ -1044,6 +1044,18 @@ public final class InstrumentationProbe {
                 "oldPlayerRestore=PENDING_OWNER_RENDER_CALLBACK");
             return;
         }
+        // R1250: one original ave.s tick drives two independent game
+        // actions, with distinct source-verified Sprint opt-in and
+        // shared F8/world/player/GUI/thread retirement.
+        if("minecraft-original-jump-and-sprint-r1250".equals(options)){
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("R1250 instrumentation busy");
+            try{OriginalVanillaNoJumpDelay189Trial.start(instrumentation,true);}
+            catch(Exception denied){
+                throw new IllegalStateException("R1250 combined source refused",denied);
+            }
+            return;
+        }
         // R1241 independent original 1.8.9 No Jump Delay original tick.
         if("minecraft-original-no-jump-delay-r1241".equals(options)){
             if(!hookInstalled.compareAndSet(false,true))

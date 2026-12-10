@@ -6,6 +6,7 @@ param(
     [Parameter(Mandatory=$true)]
     [ValidateRange(1,4294967295)]
     [long]$TargetPid,
+    [switch]$WithSprint,
     [string]$Jdk8Home=$env:JAVA8_HOME
 )
 $ErrorActionPreference='Stop'
@@ -22,20 +23,31 @@ if(!(Test-Path -LiteralPath $loader)){
     throw 'Slinkywinky native Windows loader not found.'
 }
 $flags=@('SLINKYWINKY_ORIGINAL_NO_JUMP_ACTION',
-         'SLINKYWINKY_ORIGINAL_NO_JUMP_SOURCE')
+         'SLINKYWINKY_ORIGINAL_NO_JUMP_SOURCE',
+         'SLINKYWINKY_ORIGINAL_SPRINT_ACTION')
 $old=@{}
 foreach($name in $flags){
     $old[$name]=[Environment]::GetEnvironmentVariable($name,'Process')
 }
 try{
-    foreach($name in $flags){
+    foreach($name in $flags[0..1]){
         [Environment]::SetEnvironmentVariable($name,'1','Process')
     }
-    & $loader attach $TargetPid $Jdk8Home '--original-no-jump-delay=36000'
+    $option='--original-no-jump-delay=36000'
+    if($WithSprint){
+        [Environment]::SetEnvironmentVariable(
+            'SLINKYWINKY_ORIGINAL_SPRINT_ACTION','1','Process')
+        $option='--original-no-jump-and-sprint=36000'
+    }
+    & $loader attach $TargetPid $Jdk8Home $option
     if($LASTEXITCODE -ne 0){
         throw "R1241 rejected original Minecraft attach (exit $LASTEXITCODE)."
     }
-    Write-Host 'R1241_ORIGINAL_NO_JUMP_ATTACH_RETURNED; F8 requests original-tick STOP.'
+    if($WithSprint){
+        Write-Host 'R1250_COMBINED_ATTACH_RETURNED: one original tick; F8 stops BOTH.'
+    }else{
+        Write-Host 'R1241_ORIGINAL_NO_JUMP_ATTACH_RETURNED; F8 requests original-tick STOP.'
+    }
     Write-Host 'Only independently observed original JVM action receipts prove runtime success.'
 }finally{
     foreach($name in $flags){

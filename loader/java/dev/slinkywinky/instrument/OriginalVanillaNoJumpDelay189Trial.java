@@ -25,16 +25,24 @@ public final class OriginalVanillaNoJumpDelay189Trial {
         final Class<?> game;
         final ClassLoader loader;
         final StopKey key;
+        final boolean withSprint;
+        OriginalVanillaSprint189Port sprintPort;
+        int sprintWrites;
         final CountDownLatch done=new CountDownLatch(1);
         Thread owner;
         OriginalVanillaJumpTicks189Port port;
         int ticks,writes;
         boolean armed,released,previousDown,stopped,failed,hotkeyStop;
         Session(Class<?> game,ClassLoader loader,StopKey key) {
+            this(game,loader,key,false);
+        }
+        Session(Class<?> game,ClassLoader loader,StopKey key,
+                boolean withSprint) {
             if(game==null || loader==null || game.getClassLoader()!=loader ||
                !"ave".equals(game.getName()) || key==null)
                 throw new IllegalArgumentException("R1241 unadmitted original tick");
             this.game=game;this.loader=loader;this.key=key;
+            this.withSprint=withSprint;
         }
         synchronized void arm() {
             if(armed || stopped || ticks!=0 || owner!=null)
@@ -55,6 +63,11 @@ public final class OriginalVanillaNoJumpDelay189Trial {
                 previousDown=down;
                 if(port==null)port=OriginalVanillaJumpTicks189Port.bind(game,loader);
                 writes+=port.clearIfPositive();
+                if(withSprint) {
+                    if(sprintPort==null)
+                        sprintPort=OriginalVanillaSprint189Port.bind(game,loader);
+                    sprintWrites+=sprintPort.sprintIfForwardAndFree();
+                }
                 if(++ticks>=CAP)stop();
             }catch(Throwable sourceFailure) {
                 fail();
@@ -64,13 +77,18 @@ public final class OriginalVanillaNoJumpDelay189Trial {
         synchronized void stop(){stopped=true;done.countDown();}
         synchronized int[] snapshot(){
             return new int[]{ticks,writes,failed?1:0,hotkeyStop?1:0,
-                released?1:0,port==null?0:port.ticks()};
+                released?1:0,port==null?0:port.ticks(),
+                sprintWrites,sprintPort==null?0:sprintPort.ticks()};
         }
     }
 
     private static volatile Session active;
     static Session testSession(Class<?> game,ClassLoader loader,StopKey key){
         return new Session(game,loader,key);
+    }
+    static Session testCombinedSession(Class<?> game,ClassLoader loader,
+                                      StopKey key){
+        return new Session(game,loader,key,true);
     }
     /** Disposable source-shaped JVM fixture; no Instrumentation capability. */
     static synchronized void beginSyntheticTest(Session s){
@@ -169,6 +187,10 @@ public final class OriginalVanillaNoJumpDelay189Trial {
         return added&&removed&&seen.get()==1&&valid.get()==1;
     }
     public static void start(final Instrumentation inst)throws Exception {
+        start(inst,false);
+    }
+    public static void start(final Instrumentation inst,
+            final boolean withSprint)throws Exception {
         if(inst==null||!inst.isRetransformClassesSupported()||
            active!=null)
             throw new IllegalStateException("R1241 original attach refused");
@@ -178,7 +200,7 @@ public final class OriginalVanillaNoJumpDelay189Trial {
            !inst.isModifiableClass(game))
             throw new IllegalStateException("R1241 loaded game mismatch");
         final StopKey keyboard=bindOriginalF8(game.getClassLoader());
-        final Session session=new Session(game,game.getClassLoader(),keyboard);
+        final Session session=new Session(game,game.getClassLoader(),keyboard,withSprint);
         final AtomicInteger seen=new AtomicInteger(),faults=new AtomicInteger();
         final ClassFileTransformer weave=new ClassFileTransformer(){
             @Override public byte[] transform(ClassLoader owner,String name,
@@ -239,13 +261,17 @@ public final class OriginalVanillaNoJumpDelay189Trial {
                     InstrumentationProbe.finishRenderDiagnostic(restored);
                     System.out.println("R1241_ORIGINAL_NO_JUMP_ACTION_SUMMARY "+
                         "ticks="+result[0]+" writes="+result[1]+
+                        " sprintEnabled="+(withSprint?1:0)+
+                        " sprintWrites="+result[6]+
                         " failed="+result[2]+" F8Stop="+result[3]+
                         " originalRestored="+(restored?1:0)+
                         " java8Source=ave.s/pr.bn "+
                         "nativeEvent17=NOT_YET_INTEGRATED "+
+                        "originalSprintNativeOwner=NOT_YET_INTEGRATED "+
                         "originalInGame=REQUIRES_EXTERNAL_RECEIPT");
                     if(!restored || result[2]!=0 || result[0]<1 ||
-                       result[1]<1)
+                       result[1]<1 ||
+                       (withSprint && result[7]<1))
                         System.err.println("R1241_NO_JUMP_ACCEPTANCE_NOT_ESTABLISHED");
                 }
             }
