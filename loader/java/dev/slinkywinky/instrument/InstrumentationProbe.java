@@ -57,6 +57,15 @@ public final class InstrumentationProbe {
     private static native long[] nativeReadOriginalSprintOwner(long handle);
     private static native long[] nativeReadOriginalSprintOwnerWithGui(long handle);
     private static native int nativeCloseObservation(long handle);
+    // R1130: five thin symbol bridges into the exact SAME first-party
+    // C++ R536 JNI NoHitDelayController. Proposals only: no game write,
+    // input replay, field action or actual Minecraft module activation.
+    private static native long nativeR1130NoHitCreate();
+    private static native boolean nativeR1130NoHitRequest(long h,boolean requested);
+    private static native long[] nativeR1130NoHitState(long h);
+    private static native long[] nativeR1130NoHitEvaluate(
+        long h,long[] clocks,int[] context);
+    private static native void nativeR1130NoHitClose(long h);
     // R513 original GuiScreen uses the already-existing R467/R468
     // JNI observation + real C++ Sprint owner, NEVER a second fake
     // native manager and NEVER a GUI-driven request/ACK.
@@ -107,6 +116,10 @@ public final class InstrumentationProbe {
     private static OriginalVanillaClickCounter189Port r1090CounterSource;
     private static long r1090ClickCounterReads,r1090CounterTickReads,
                         r1090LastCounterSequence;
+    private static volatile boolean r1130NoHitShadowReadOnly;
+    private static long r1130NoHitShadowHandle,r1130NoHitShadowProposals,
+                        r1130NoHitShadowEvents,r1130NoHitShadowLastSequence;
+    private static boolean r1130NoHitShadowClosed;
     private static Thread r362OwnerThread;
     private static int r358Executed,r358CandidateTargets,r360AttackCallbacks;
     private static long r362ClickReturns,r362AcceptedClicks;
@@ -626,6 +639,7 @@ public final class InstrumentationProbe {
             r366PacketMode=false;r366PacketFault=false;
             r362ExactClickMode=false;r362CallbackFault=false;
             r1090OriginalCounterReadOnly=false;r1090CounterSource=null;
+            r1130NoHitShadowReadOnly=false;r1130NoHitShadowHandle=0;
             r362OwnerThread=null;
             r358SourceReadOnly=false;
             System.out.println(PREFIX+"OBSERVATION_RELEASE_PASS");
@@ -1367,8 +1381,11 @@ public final class InstrumentationProbe {
         final boolean continuous = "hook-continuous".equals(mode) ||
                                    "minecraft-continuous".equals(mode);
         final boolean packetMode="minecraft-network-source-readonly".equals(mode);
+        final boolean shadowMode=
+            "minecraft-original-nohit-native-shadow-readonly-r1130".equals(mode);
         final boolean counterMode=
-            "minecraft-original-click-counter-readonly-r1090".equals(mode);
+            "minecraft-original-click-counter-readonly-r1090".equals(mode) ||
+            shadowMode;
         final boolean clickMode=
             "minecraft-click-source-readonly".equals(mode)||packetMode||counterMode;
         final boolean sourceMode="minecraft-source-readonly".equals(mode)||clickMode;
@@ -1485,6 +1502,7 @@ public final class InstrumentationProbe {
                 Boolean.getBoolean("slinkywinky.r358OriginalSourceTickReadOnly");
             r362ExactClickMode=clickMode;
             r1090OriginalCounterReadOnly=counterMode;
+            r1130NoHitShadowReadOnly=shadowMode;
             r366PacketMode=packetMode;
             try {
                 if (delimiter < 0 || delimiter == options.length() - 1)
@@ -1565,6 +1583,8 @@ public final class InstrumentationProbe {
                 r362ExactClickMode=false;
                 r1090OriginalCounterReadOnly=false;
                 r1090CounterSource=null;
+                r1130NoHitShadowReadOnly=false;
+                r1130NoHitShadowHandle=0;
                 r366PacketMode=false;
                 installedNetworkClass=null;
                 r368ActiveNetworkManager=null;
@@ -1595,6 +1615,9 @@ public final class InstrumentationProbe {
             r362OwnerThread=null;r362CallbackFault=false;
             r1090CounterSource=null;r1090ClickCounterReads=0;
             r1090CounterTickReads=r1090LastCounterSequence=0;
+            r1130NoHitShadowHandle=r1130NoHitShadowEvents=0;
+            r1130NoHitShadowProposals=r1130NoHitShadowLastSequence=0;
+            r1130NoHitShadowClosed=false;
             r366Outbound=null;r366PacketFault=false;r366WorldGeneration=0;
             r368ActiveNetworkManager=null;
             r366Packets=r366NativeEvent3=r366HoldProposals=0;
