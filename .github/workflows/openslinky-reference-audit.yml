@@ -3,33 +3,7 @@ on:
   push:
     branches:
       - 'integration/openslinky-*'
-  pull_request:
-    paths:
-      - '.gitmodules'
-      - 'references/OpenSlinky'
-      - 'docs/OPENSLINKY_INTEGRATION.md'
-      - 'tools/audit_openslinky_reference.py'
-      - 'tools/verify_candidate_binary.py'
-      - 'tests/test_candidate_binary_verifier.py'
-      - 'tools/audit_openslinky_dispatch.py'
-      - 'tests/test_openslinky_dispatch_audit.py'
-      - 'tools/audit_openslinky_data.py'
-      - 'tests/test_openslinky_data_audit.py'
-      - 'reference_compat/**'
-      - 'tools/export_candidate_event_manifest.py'
-      - 'tests/test_candidate_event_fixture_export.py'
-      - 'tools/probe_openslinky_native_toolchain.py'
-      - 'tests/test_openslinky_native_toolchain.py'
-      - 'tools/prepare_openslinky_registration_66.py'
-      - 'tests/test_openslinky_registration_66.py'
-      - 'tools/verify_compiled_registration_66.py'
-      - 'tests/test_compiled_registration_66.py'
-      - 'tools/extract_r196_linked_descriptor_manifest.py'
-      - 'tests/test_r196_linked_descriptor_manifest.py'
-      - 'tools/export_r197_private_native_records.py'
-      - 'tests/test_r197_native_record_serializer.py'
-      - 'tools/run_r197_private_native_acceptance.ps1'
-      - '.github/workflows/openslinky-reference-audit.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 # R384: avoid building obsolete intermediate commits during large source

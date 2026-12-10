@@ -11,14 +11,6 @@ on:
       - 'tools/verify_r436_real_world_phase.py'
       - 'tools/verify_r435_world_callsite.py'
       - 'CMakeLists.txt'
-  pull_request:
-    paths:
-      - '.github/workflows/r436-real-native-world-phase.yml'
-      - 'experimental/forge_gui189/**'
-      - 'reference_compat/src/r436_real_world_phase_jni.cpp'
-      - 'reference_compat/include/slinkywinky/candidate_world_tick_sequence.hpp'
-      - 'tools/verify_r436_real_world_phase.py'
-      - 'tools/verify_r435_world_callsite.py'
   workflow_dispatch:
 permissions:
   contents: read

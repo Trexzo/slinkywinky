@@ -13,16 +13,6 @@ on:
       - '.github/workflows/r750-real-forge-x11-gui.yml'
       - '.github/workflows/r780-real-forge-chest-x11.yml'
       - '.github/workflows/r850-x11-driver-parser.yml'
-  pull_request:
-    paths:
-      - 'tools/run_r738_x11_input.sh'
-      - 'tools/run_r766_chest_x11_input.sh'
-      - 'tests/test_r842_x11_driver_exec.py'
-      - 'tests/test_r850_workflow_preflight_source.py'
-      - '.github/workflows/r820-exact-world-gui-recovery.yml'
-      - '.github/workflows/r750-real-forge-x11-gui.yml'
-      - '.github/workflows/r780-real-forge-chest-x11.yml'
-      - '.github/workflows/r850-x11-driver-parser.yml'
   workflow_dispatch:
 
 permissions:

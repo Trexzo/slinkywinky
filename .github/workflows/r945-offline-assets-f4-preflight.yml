@@ -14,17 +14,6 @@ on:
       - 'tools/run_r766_chest_x11_input.sh'
       - '.github/workflows/r875-real-item-esp-jni-gl.yml'
       - '.github/workflows/r945-offline-assets-f4-preflight.yml'
-  pull_request:
-    paths:
-      - 'tools/prefetch_r925_minecraft189_assets.py'
-      - 'tests/test_r927_minecraft_asset_https.py'
-      - 'tools/audit_r940_ci_assets_source.py'
-      - 'tests/test_r940_ci_assets_source.py'
-      - 'tests/test_r842_x11_driver_exec.py'
-      - 'tools/run_r738_x11_input.sh'
-      - 'tools/run_r766_chest_x11_input.sh'
-      - '.github/workflows/r875-real-item-esp-jni-gl.yml'
-      - '.github/workflows/r945-offline-assets-f4-preflight.yml'
   workflow_dispatch:
 
 permissions:

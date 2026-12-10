@@ -17,20 +17,6 @@ on:
       - 'tests/java/dev/slinkywinky/forgegui/R454GuiFramebufferCoordinatesTest.java'
       - 'src/r405_four_native_gl11_jni.cpp'
       - 'CMakeLists.txt'
-  pull_request:
-    paths:
-      - '.github/workflows/r438-native-owner-field-action.yml'
-      - 'experimental/forge_gui189/**'
-      - 'reference_compat/src/r436_real_world_phase_jni.cpp'
-      - 'java/dev/slinkywinky/NativeAntiDebuffFieldBridge.java'
-      - 'reference_compat/include/slinkywinky/candidate_world_tick_sequence.hpp'
-      - 'reference_compat/include/slinkywinky/native_event18_claim_ledger.hpp'
-      - 'tools/verify_r438_native_field_action.py'
-      - 'tools/verify_r435_world_callsite.py'
-      - 'tools/verify_r436_real_world_phase.py'
-      - 'tests/verify_r453_world_effects_source_click.py'
-      - 'tests/java/dev/slinkywinky/forgegui/R454GuiFramebufferCoordinatesTest.java'
-      - 'src/r405_four_native_gl11_jni.cpp'
   workflow_dispatch:
 permissions:
   contents: read

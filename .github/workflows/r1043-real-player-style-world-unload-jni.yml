@@ -26,29 +26,6 @@ on:
       - 'tests/java/dev/slinkywinky/R1032PlayerScreenCiAdmissionSmoke.java'
       - 'tests/test_r1032_player_screen_ci_source.py'
       - '.github/workflows/r1043-real-player-style-world-unload-jni.yml'
-  pull_request:
-    paths:
-      - 'experimental/forge189/build.gradle'
-      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
-      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR1027RealPlayerScreenFixture.java'
-      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePlayerEspScreenRenderer.java'
-      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR1034StyledPlayerScreenAdapter.java'
-      - 'tools/run_r1043_real_player_style_unload.sh'
-      - 'tests/test_r1034_styled_player_source.py'
-      - 'tests/test_r1043_esp_world_unload_source.py'
-      - 'tools/run_r1043_real_player_style_unload.sh'
-      - 'tests/test_r1040_minecraft_gl_ci_runner.py'
-      - 'java/dev/slinkywinky/PlayerEspScreenProjection.java'
-      - 'java/dev/slinkywinky/EspNativeReadOnlyPreview.java'
-      - 'tools/run_r1043_real_player_style_unload.sh'
-      - 'tools/prefetch_r925_minecraft189_assets.py'
-      - 'tools/collect_r785_minecraft_forensics.py'
-      - 'tests/test_r927_minecraft_asset_https.py'
-      - 'tests/test_r1027_real_screen_source.py'
-      - 'java/dev/slinkywinky/R1032PlayerScreenCiAdmission.java'
-      - 'tests/java/dev/slinkywinky/R1032PlayerScreenCiAdmissionSmoke.java'
-      - 'tests/test_r1032_player_screen_ci_source.py'
-      - '.github/workflows/r1043-real-player-style-world-unload-jni.yml'
   workflow_dispatch:
 
 permissions:

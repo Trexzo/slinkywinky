@@ -14,17 +14,6 @@ on:
       - '.github/workflows/r750-real-forge-x11-gui.yml'
       - '.github/workflows/r780-real-forge-chest-x11.yml'
       - '.github/workflows/r789-ci-crash-gl-evidence.yml'
-  pull_request:
-    paths:
-      - 'tools/collect_r785_minecraft_forensics.py'
-      - 'tests/test_r785_minecraft_forensics.py'
-      - 'tests/test_r789_ci_evidence_source.py'
-      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeChestEspDebugRenderer.java'
-      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
-      - '.github/workflows/r733-real-forge-no-hurt-cam-gui.yml'
-      - '.github/workflows/r750-real-forge-x11-gui.yml'
-      - '.github/workflows/r780-real-forge-chest-x11.yml'
-      - '.github/workflows/r789-ci-crash-gl-evidence.yml'
   workflow_dispatch:
 
 permissions:

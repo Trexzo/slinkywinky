@@ -15,18 +15,6 @@ on:
       - 'tools/run_r766_chest_x11_input.sh'
       - 'CMakeLists.txt'
       - '.github/workflows/r820-exact-world-gui-recovery.yml'
-  pull_request:
-    paths:
-      - 'java/dev/slinkywinky/R790R300CiWorldAdmission.java'
-      - 'tests/java/dev/slinkywinky/R795R300CiWorldAdmissionSmoke.java'
-      - 'tests/test_r815_ci_admission_source.py'
-      - 'tests/test_r842_x11_driver_exec.py'
-      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
-      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR717NoHurtCamGuiTrial.java'
-      - 'tools/run_r738_x11_input.sh'
-      - 'tools/run_r766_chest_x11_input.sh'
-      - 'CMakeLists.txt'
-      - '.github/workflows/r820-exact-world-gui-recovery.yml'
   workflow_dispatch:
 
 permissions:

@@ -15,18 +15,6 @@ on:
       - 'tests/test_r727_no_hurt_cam_gui_source.py'
       - 'CMakeLists.txt'
       - '.github/workflows/r727-no-hurt-cam-gui.yml'
-  pull_request:
-    paths:
-      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR717NoHurtCamGui*.java'
-      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
-      - 'java/dev/slinkywinky/R717NoHurtCamGuiAdmission.java'
-      - 'java/dev/slinkywinky/NoHurtCamRenderLease.java'
-      - 'tests/java/dev/slinkywinky/R720NoHurtCamGuiAdmissionSmoke.java'
-      - 'tests/java/dev/slinkywinky/R721NoHurtCamGuiFieldTransactionSmoke.java'
-      - 'tools/audit_r727_no_hurt_cam_gui_source.py'
-      - 'tests/test_r727_no_hurt_cam_gui_source.py'
-      - 'CMakeLists.txt'
-      - '.github/workflows/r727-no-hurt-cam-gui.yml'
   workflow_dispatch:
 
 permissions:

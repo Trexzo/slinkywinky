@@ -24,28 +24,7 @@ on:
       - 'loader/java/dev/slinkywinky/attach/AttachMain.java'
       - 'tests/java/dev/slinkywinky/attach/R532OriginalMouseAttachPolicySmoke.java'
       - '.github/workflows/r503-r504-first-party-gui.yml'
-  pull_request:
-    paths:
-      - 'CMakeLists.txt'
-      - 'loader/java/dev/slinkywinky/instrument/**'
-      - 'tests/java/dev/slinkywinky/instrument/**'
-      - 'java/dev/slinkywinky/R533NaturalJumpLease.java'
-      - 'tests/java/dev/slinkywinky/R533NaturalJumpLeaseSmoke.java'
-      - 'java/dev/slinkywinky/R534JumpGuiRequestGate.java'
-      - 'tests/java/dev/slinkywinky/R534JumpGuiRequestGateSmoke.java'
-      - 'java/dev/slinkywinky/R536NoHitDelayNative.java'
-      - 'tests/java/dev/slinkywinky/R536NoHitDelayNativeSmoke.java'
-      - 'java/dev/slinkywinky/R537ClickCooldownLease.java'
-      - 'tests/java/dev/slinkywinky/R537ClickCooldownLeaseSmoke.java'
-      - 'java/dev/slinkywinky/R538NoHitGuiRequestGate.java'
-      - 'tests/java/dev/slinkywinky/R538NoHitGuiRequestGateSmoke.java'
-      - 'java/dev/slinkywinky/R539UnifiedLocalProfile.java'
-      - 'tests/java/dev/slinkywinky/R539UnifiedLocalProfileSmoke.java'
-      - 'java/dev/slinkywinky/SprintObservationProbe.java'
-      - 'tests/java/dev/slinkywinky/R540TwoNativeOwnersOneJvmSmoke.java'
-      - 'loader/java/dev/slinkywinky/attach/AttachMain.java'
-      - 'tests/java/dev/slinkywinky/attach/R532OriginalMouseAttachPolicySmoke.java'
-      - '.github/workflows/r503-r504-first-party-gui.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:

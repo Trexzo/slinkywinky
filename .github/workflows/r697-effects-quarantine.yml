@@ -24,28 +24,6 @@ on:
       - 'tests/test_r697_effects_quarantine_source.py'
       - 'CMakeLists.txt'
       - '.github/workflows/r697-effects-quarantine.yml'
-  pull_request:
-    paths:
-      - 'java/dev/slinkywinky/R666OwnedAntiDebuffSourceActions.java'
-      - 'tests/java/dev/slinkywinky/R69*AntiDebuff*Smoke.java'
-      - 'tests/java/dev/slinkywinky/R694NativeAntiDebuffFaultQuarantineSmoke.java'
-      - 'tests/java/dev/slinkywinky/R700EffectsReenableFenceSmoke.java'
-      - 'tests/java/dev/slinkywinky/R701NativeEffectsReenableJniSmoke.java'
-      - 'tests/java/dev/slinkywinky/R704CrossModuleFieldOwnerSmoke.java'
-      - 'tests/java/dev/slinkywinky/R709EffectsStickyWorldLineageSmoke.java'
-      - 'tests/java/dev/slinkywinky/R710EffectsPrewriteValidationSmoke.java'
-      - 'tests/java/dev/slinkywinky/R711NativeEffectsWorldLineageJniSmoke.java'
-      - 'tests/java/dev/slinkywinky/R712EffectsLongSessionStressSmoke.java'
-      - 'tests/java/dev/slinkywinky/R713CrossModuleOldWorldCleanupSmoke.java'
-      - 'tests/java/dev/slinkywinky/R714NativeEffectsAdmissionMatrixSmoke.java'
-      - 'tools/audit_r716_native_effects_source.py'
-      - 'tests/test_r716_native_effects_source.py'
-      - 'docs/R708_R716_SOURCE_LINEAGE_AND_VALIDATION.md'
-      - 'docs/R698_R707_EFFECTS_REENABLE_AND_CROSS_MODULE.md'
-      - 'tools/audit_r697_effects_quarantine_source.py'
-      - 'tests/test_r697_effects_quarantine_source.py'
-      - 'CMakeLists.txt'
-      - '.github/workflows/r697-effects-quarantine.yml'
   workflow_dispatch:
 permissions:
   contents: read

@@ -17,20 +17,6 @@ on:
       - 'loader/java/dev/slinkywinky/attach/AttachMain.java'
       - 'src/windows_loader.cpp'
       - 'CMakeLists.txt'
-  pull_request:
-    paths:
-      - '.github/workflows/r1114-original-vanilla-nohit-field-trial.yml'
-      - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaNoHitDelay189FieldTrial.java'
-      - 'tests/java/dev/slinkywinky/instrument/R1114OriginalVanillaNoHitDelayTrialSmoke.java'
-      - 'tests/java/dev/slinkywinky/instrument/R1123NativeOriginalNoHitDelayRoundTripSmoke.java'
-      - 'java/dev/slinkywinky/R536NoHitDelayNative.java'
-      - 'reference_compat/src/r536_no_hit_delay_jni.cpp'
-      - 'tests/java/r1083_original_cooldown/**'
-      - 'tests/test_r1114_original_nohit_field_trial.py'
-      - 'loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java'
-      - 'loader/java/dev/slinkywinky/attach/AttachMain.java'
-      - 'src/windows_loader.cpp'
-      - 'CMakeLists.txt'
   workflow_dispatch:
 
 permissions:

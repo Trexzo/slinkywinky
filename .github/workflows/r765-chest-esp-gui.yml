@@ -16,19 +16,6 @@ on:
       - 'tests/test_r765_chest_esp_gui_source.py'
       - 'CMakeLists.txt'
       - '.github/workflows/r765-chest-esp-gui.yml'
-  pull_request:
-    paths:
-      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
-      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR752ChestEspGuiScreen.java'
-      - 'java/dev/slinkywinky/R751ChestEspGuiLease.java'
-      - 'tests/java/dev/slinkywinky/R758ChestEspGuiLeaseSmoke.java'
-      - 'tests/java/dev/slinkywinky/R760ChestEspGuiLifetimeStressSmoke.java'
-      - 'tests/java/dev/slinkywinky/EspNativeReadOnlyPreviewSmoke.java'
-      - 'tests/run_r301_esp_native_jni.cmake'
-      - 'tools/audit_r765_chest_esp_gui_source.py'
-      - 'tests/test_r765_chest_esp_gui_source.py'
-      - 'CMakeLists.txt'
-      - '.github/workflows/r765-chest-esp-gui.yml'
   workflow_dispatch:
 
 permissions:

@@ -3,11 +3,7 @@ on:
   push:
     branches:
       - reconstruction/r423-candidate-dispatch-static
-  pull_request:
-    paths:
-      - 'tests/original_189_source_fields_audit.py'
-      - 'tests/test_original_189_source_fields.py'
-      - '.github/workflows/r501-original-gui-subclass.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

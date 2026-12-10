@@ -15,18 +15,6 @@ on:
       - 'tests/r1100_original_click_runtime_receipts.py'
       - 'tests/test_r1100_original_click_runtime_receipts.py'
       - 'CMakeLists.txt'
-  pull_request:
-    paths:
-      - '.github/workflows/r1090-original-click-return-cooldown-jni.yml'
-      - 'src/windows_loader.cpp'
-      - 'loader/java/dev/slinkywinky/attach/AttachMain.java'
-      - 'loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java'
-      - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaClickCounter189Port.java'
-      - 'loader/java/dev/slinkywinky/instrument/Vanilla189ClickExitWeaver.java'
-      - 'tests/test_r1090_original_click_callback_source.py'
-      - 'tests/r1100_original_click_runtime_receipts.py'
-      - 'tests/test_r1100_original_click_runtime_receipts.py'
-      - 'CMakeLists.txt'
   workflow_dispatch:
 
 permissions:

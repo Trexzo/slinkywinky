@@ -29,32 +29,6 @@ on:
       - 'tests/test_r1140_original_cpp_shadow_receipts.py'
       - 'tests/java/dev/slinkywinky/instrument/R1136OriginalNativeNoHitShadowBridgeSmoke.java'
       - 'CMakeLists.txt'
-  pull_request:
-    paths:
-      - '.github/workflows/r1130-original-nohit-cpp-shadow.yml'
-      - 'src/windows_loader.cpp'
-      - 'loader/java/dev/slinkywinky/attach/AttachMain.java'
-      - 'loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java'
-      - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaClickCounter189Port.java'
-      - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaMousePressCandidate189.java'
-      - 'loader/java/dev/slinkywinky/instrument/Vanilla189MousePollValueWeaver.java'
-      - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaGuiMouseValueWeaver.java'
-      - 'tests/java/dev/slinkywinky/instrument/R1153OriginalMousePressCandidateSmoke.java'
-      - 'tests/java/dev/slinkywinky/instrument/R1154OriginalMouseValueWeaverSmoke.java'
-      - 'tests/java/dev/slinkywinky/instrument/R1172OriginalMouseEventConsistencySmoke.java'
-      - 'tests/java/dev/slinkywinky/instrument/R1181OriginalMouseReleaseOrderSmoke.java'
-      - 'tests/java/dev/slinkywinky/instrument/R1199OriginalGuiMouseValueWeaverSmoke.java'
-      - 'tests/test_r1196_original_gui_value_bridge.py'
-      - 'tests/test_r1151_original_mouse_queue_source.py'
-      - 'tests/r1161_original_mouse_cpp_shadow_receipts.py'
-      - 'tests/test_r1161_original_mouse_cpp_shadow_receipts.py'
-      - 'reference_compat/src/r536_no_hit_delay_jni.cpp'
-      - 'reference_compat/include/slinkywinky/no_hit_delay_controller.hpp'
-      - 'tests/test_r1130_original_nohit_cpp_shadow.py'
-      - 'tests/r1140_original_cpp_shadow_receipts.py'
-      - 'tests/test_r1140_original_cpp_shadow_receipts.py'
-      - 'tests/java/dev/slinkywinky/instrument/R1136OriginalNativeNoHitShadowBridgeSmoke.java'
-      - 'CMakeLists.txt'
   workflow_dispatch:
 
 permissions:

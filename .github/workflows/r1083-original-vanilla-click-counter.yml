@@ -12,15 +12,6 @@ on:
       - 'tests/test_original_189_source_fields.py'
       - 'CMakeLists.txt'
       - '.github/workflows/r1083-original-vanilla-click-counter.yml'
-  pull_request:
-    paths:
-      - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaClickCounter189Port.java'
-      - 'tests/java/r1083_original_cooldown/**'
-      - 'tests/java/dev/slinkywinky/instrument/R1083OriginalClickCounterSmoke.java'
-      - 'tests/original_189_source_fields_audit.py'
-      - 'tests/test_original_189_source_fields.py'
-      - 'CMakeLists.txt'
-      - '.github/workflows/r1083-original-vanilla-click-counter.yml'
   workflow_dispatch:
 
 permissions:

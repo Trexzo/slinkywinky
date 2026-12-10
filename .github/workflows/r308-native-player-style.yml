@@ -12,18 +12,7 @@ on:
       - 'tests/test_r1047_native_rejoin_source.py'
       - 'tests/run_r301_esp_native_jni.cmake'
       - '.github/workflows/r308-native-player-style.yml'
-  pull_request:
-    paths:
-      - 'reference_compat/include/slinkywinky/player_esp_controller.hpp'
-      - 'reference_compat/src/esp_world_snapshot_jni.cpp'
-      - 'java/dev/slinkywinky/EspNativeReadOnlyPreview.java'
-      - 'java/dev/slinkywinky/PlayerEspScreenProjection.java'
-      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePlayerEspScreenRenderer.java'
-      - 'tests/java/dev/slinkywinky/EspNativeReadOnlyPreviewSmoke.java'
-      - 'tests/test_r1047_native_rejoin_source.py'
-      - 'tests/run_r301_esp_native_jni.cmake'
-      - '.github/workflows/r308-native-player-style.yml'
-
+  workflow_dispatch:
 jobs:
   real-java8-jni-player-style-provenance:
     runs-on: ubuntu-latest

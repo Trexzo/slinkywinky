@@ -8,11 +8,6 @@ on:
       - 'experimental/forge_gui189/**'
       - 'tools/verify_r435_world_callsite.py'
       - 'CMakeLists.txt'
-  pull_request:
-    paths:
-      - '.github/workflows/r435-real-world-callsite.yml'
-      - 'experimental/forge_gui189/**'
-      - 'tools/verify_r435_world_callsite.py'
   workflow_dispatch:
 permissions:
   contents: read

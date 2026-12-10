@@ -13,16 +13,6 @@ on:
       - 'tools/verify_r435_world_callsite.py'
       - 'tools/verify_r436_real_world_phase.py'
       - 'CMakeLists.txt'
-  pull_request:
-    paths:
-      - '.github/workflows/r437-native-event18-field-admission.yml'
-      - 'experimental/forge_gui189/**'
-      - 'reference_compat/src/r436_real_world_phase_jni.cpp'
-      - 'java/dev/slinkywinky/NativeAntiDebuffFieldBridge.java'
-      - 'reference_compat/include/slinkywinky/candidate_world_tick_sequence.hpp'
-      - 'tools/verify_r437_event18_field_gate.py'
-      - 'tools/verify_r435_world_callsite.py'
-      - 'tools/verify_r436_real_world_phase.py'
   workflow_dispatch:
 permissions:
   contents: read

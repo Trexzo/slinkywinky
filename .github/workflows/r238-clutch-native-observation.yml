@@ -7,13 +7,7 @@ on:
       - 'reference_compat/tests/test_clutch_world_observation_bridge.cpp'
       - 'reference_compat/CMakeLists.txt'
       - '.github/workflows/r238-clutch-native-observation.yml'
-  pull_request:
-    paths:
-      - 'reference_compat/include/slinkywinky/clutch_observation_bridge.hpp'
-      - 'reference_compat/include/slinkywinky/clutch_candidate_planner.hpp'
-      - 'reference_compat/tests/test_clutch_world_observation_bridge.cpp'
-      - 'reference_compat/CMakeLists.txt'
-      - '.github/workflows/r238-clutch-native-observation.yml'
+  workflow_dispatch:
 jobs:
   native-source-receipt:
     strategy:

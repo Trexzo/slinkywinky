@@ -11,15 +11,6 @@ on:
       - 'tests/java/dev/slinkywinky/attach/R526OriginalMousePollingChainAudit.java'
       - 'tests/official_189_render_audit.py'
       - 'loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java'
-  pull_request:
-    paths:
-      - '.github/workflows/native-attach.yml'
-      - '.github/workflows/r1187-workflow-syntax.yml'
-      - 'tests/test_r1187_workflow_syntax.py'
-      - 'tests/test_r1187_original_mouse_topology.py'
-      - 'tests/java/dev/slinkywinky/attach/R526OriginalMousePollingChainAudit.java'
-      - 'tests/official_189_render_audit.py'
-      - 'loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java'
   workflow_dispatch:
 
 permissions:
