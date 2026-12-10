@@ -128,7 +128,10 @@ def audit(src):
     if "OriginalVanillaNoHitDelay189FieldTrial" in a or (
             "counterField.setInt(" in a):
         failures.append("original queued mouse candidate enabled dormant field writer")
-    if "Mouse.next()" in a or "Mouse.getEventButton()" in a:
+    # Distinguish documentation naming an LWJGL call from executable
+    # code invoking it. Only the original transformed ave.s()V may poll.
+    if ("Mouse.next();" in a or "Mouse.getEventButton();" in a or
+        "org.lwjgl.input.Mouse.next(" in a):
         failures.append("agent consumed a second LWJGL source event")
     if any("setInt(" in src.get(k,"") for k in ("weaver","lease")):
         failures.append("original mouse value weaver wrote game fields")
