@@ -139,11 +139,16 @@ public final class AttachMain {
                 "--source-click-readonly=600".equals(requestedOption);
             final boolean clickHook=clickExtended||
                 "--source-click-readonly".equals(requestedOption);
+            // R1090: reuses pinned original ave.aw()V read-only callback.
+            // Separate explicit flag and consent; never a gameplay module.
+            final boolean originalCounterReadOnly=
+                "--original-click-counter-readonly-r1090".equals(requestedOption);
             final boolean networkExtended=
                 "--source-network-readonly=600".equals(requestedOption);
             final boolean networkHook=networkExtended||
                 "--source-network-readonly".equals(requestedOption);
-            final boolean sourceDiagnostic=sourceHook||clickHook||networkHook;
+            final boolean sourceDiagnostic=
+                sourceHook||clickHook||networkHook||originalCounterReadOnly;
             final boolean extendedHook = "--hook-probe=120".equals(requestedOption) ||
                                          "--hook-probe=600".equals(requestedOption);
             final boolean continuousHook = "--hook-probe=continuous".equals(requestedOption);
@@ -266,7 +271,7 @@ public final class AttachMain {
                  !"1".equals(System.getenv("SLINKYWINKY_SOURCE_NATIVE_READONLY"))))
                 throw new IllegalArgumentException(
                     "R359 requires separate original source and experimental hook consent");
-            if ((clickHook||networkHook) &&
+            if ((clickHook||networkHook||originalCounterReadOnly) &&
                 !"1".equals(System.getenv("SLINKYWINKY_SOURCE_CLICK_READONLY")))
                 throw new IllegalArgumentException(
                     "R363 exact source click diagnostic needs separate click consent");
@@ -300,6 +305,11 @@ public final class AttachMain {
                 throw new IllegalArgumentException(
                     "R532 original loaded mouse preflight forbids fixture JVMs");
             // Never allow the synthetic Attach-test bypass for the original-only R75 hook.
+            if (originalCounterReadOnly &&
+                !"1".equals(System.getenv(
+                    "SLINKYWINKY_ORIGINAL_CLICK_COUNTER_READONLY")))
+                throw new IllegalArgumentException(
+                    "R1090 original cooldown source requires independent consent");
             if (sourceDiagnostic && test)
                 throw new IllegalArgumentException(
                     "R359 original source JNI cannot run in synthetic Attach test mode");
@@ -379,7 +389,9 @@ public final class AttachMain {
                         File jniLibrary = new File(dll.getParentFile(), "slinkywinky_jni.dll");
                         if (!jniLibrary.isFile())
                             throw new IllegalArgumentException("Missing standalone JNI library");
-                        final String selectedMode=networkHook ? "minecraft-network-source-readonly" :
+                        final String selectedMode=originalCounterReadOnly ?
+                            "minecraft-original-click-counter-readonly-r1090" :
+                            networkHook ? "minecraft-network-source-readonly" :
                             (clickHook ? "minecraft-click-source-readonly" :
                             (sourceHook ? "minecraft-source-readonly" :
                              (continuousHook ? (test ? "hook-continuous" : "minecraft-continuous") :
