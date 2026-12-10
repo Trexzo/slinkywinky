@@ -11,6 +11,7 @@ from original_189_source_fields_audit import (
     audit_original_sprint_movement,
     audit_original_sprint_key,
     audit_original_item_use,
+    audit_original_left_click_counter,
     class_fields
 )
 
@@ -484,6 +485,69 @@ class SourceFieldAuditTest(unittest.TestCase):
         self.items["ff.class"] = sample_class("ft", [])
         with self.assertRaises(ValueError):
             audit_original_network_send(self.items.__getitem__)
+
+    def _r1083_left_click_fixture(self):
+        self.items["ave.class"]=sample_class(
+            "ave",[("ag","I"),("f","Lbdb;"),("h","Lbew;"),("m","Laxu;")],
+            [("A","()Lave;"),("s","()V"),("aw","()V")],
+            method_flags={("A","()Lave;"):0x0009})
+        for owner in ("bdb","bew","axu"):
+            self.items[owner+".class"]=sample_class(owner,[])
+
+    def test_r1083_pinned_original_left_click_shape(self):
+        self._r1083_left_click_fixture()
+        audit_original_left_click_counter(self.items.__getitem__)
+
+    def test_r1083_wrong_counter_descriptor_denied(self):
+        self._r1083_left_click_fixture()
+        self.items["ave.class"]=sample_class(
+            "ave",[("ag","J"),("f","Lbdb;"),("h","Lbew;"),("m","Laxu;")],
+            [("A","()Lave;"),("s","()V"),("aw","()V")],
+            method_flags={("A","()Lave;"):9})
+        with self.assertRaises(ValueError):
+            audit_original_left_click_counter(self.items.__getitem__)
+
+    def test_r1083_missing_counter_denied(self):
+        self._r1083_left_click_fixture()
+        self.items["ave.class"]=sample_class(
+            "ave",[("f","Lbdb;"),("h","Lbew;"),("m","Laxu;")],
+            [("A","()Lave;"),("s","()V"),("aw","()V")],
+            method_flags={("A","()Lave;"):9})
+        with self.assertRaises(ValueError):
+            audit_original_left_click_counter(self.items.__getitem__)
+
+    def test_r1083_wrong_vanilla_world_owner_denied(self):
+        self._r1083_left_click_fixture()
+        self.items["bdb.class"]=sample_class("fakeWorld",[])
+        with self.assertRaises(ValueError):
+            audit_original_left_click_counter(self.items.__getitem__)
+
+    def test_r1083_mcp_field_alias_cannot_replace_obfuscated(self):
+        self._r1083_left_click_fixture()
+        self.items["ave.class"]=sample_class(
+            "ave",[("leftClickCounter","I"),("f","Lbdb;"),
+                   ("h","Lbew;"),("m","Laxu;")],
+            [("A","()Lave;"),("s","()V"),("aw","()V")],
+            method_flags={("A","()Lave;"):9})
+        with self.assertRaises(ValueError):
+            audit_original_left_click_counter(self.items.__getitem__)
+
+    def test_r1083_wrong_original_tick_denied(self):
+        self._r1083_left_click_fixture()
+        self.items["ave.class"]=sample_class(
+            "ave",[("ag","I"),("f","Lbdb;"),("h","Lbew;"),("m","Laxu;")],
+            [("A","()Lave;"),("badTick","()V"),("aw","()V")],
+            method_flags={("A","()Lave;"):9})
+        with self.assertRaises(ValueError):
+            audit_original_left_click_counter(self.items.__getitem__)
+
+    def test_r1083_nonstatic_original_singleton_denied(self):
+        self._r1083_left_click_fixture()
+        self.items["ave.class"]=sample_class(
+            "ave",[("ag","I"),("f","Lbdb;"),("h","Lbew;"),("m","Laxu;")],
+            [("A","()Lave;"),("s","()V"),("aw","()V")])
+        with self.assertRaises(ValueError):
+            audit_original_left_click_counter(self.items.__getitem__)
 
     def test_original_click_mouse_mapping(self):
         self.items["ave.class"] = sample_class("ave", [], [("s", "()V"), ("aw", "()V")])
