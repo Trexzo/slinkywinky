@@ -2216,6 +2216,8 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R1136OriginalNativeNoHitShadowBridgeSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R1153OriginalMousePressCandidateSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R1154OriginalMouseValueWeaverSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R1172OriginalMouseEventConsistencySmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R1181OriginalMouseReleaseOrderSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/Vanilla189ClickExitWeaverSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/Vanilla189OutboundEntryWeaverSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/R258Event8ObservationSmoke.java"
@@ -3612,6 +3614,20 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
           dev.slinkywinky.instrument.R1154OriginalMouseValueWeaverSmoke)
       set_tests_properties(r1158_java8_original_mouse_value_asm5_weave
+        PROPERTIES TIMEOUT 20)
+      # R1183: run 512 repeated-getter and 1,024 primary release
+      # source-only sessions in the native Windows Java 8 CTest package.
+      add_test(NAME r1183_java8_original_mouse_event_consistency
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R1172OriginalMouseEventConsistencySmoke)
+      set_tests_properties(r1183_java8_original_mouse_event_consistency
+        PROPERTIES TIMEOUT 20)
+      add_test(NAME r1183_java8_original_mouse_primary_release_fence
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R1181OriginalMouseReleaseOrderSmoke)
+      set_tests_properties(r1183_java8_original_mouse_primary_release_fence
         PROPERTIES TIMEOUT 20)
       # R534: real vanilla GuiScreen callback -> same JNI owner ACK
       # fencing; refuses synthetic/out-of-order/foreign GUI input.

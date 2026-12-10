@@ -15,6 +15,7 @@ on:
       - 'tests/java/dev/slinkywinky/instrument/R1153OriginalMousePressCandidateSmoke.java'
       - 'tests/java/dev/slinkywinky/instrument/R1154OriginalMouseValueWeaverSmoke.java'
       - 'tests/java/dev/slinkywinky/instrument/R1172OriginalMouseEventConsistencySmoke.java'
+      - 'tests/java/dev/slinkywinky/instrument/R1181OriginalMouseReleaseOrderSmoke.java'
       - 'tests/test_r1151_original_mouse_queue_source.py'
       - 'tests/r1161_original_mouse_cpp_shadow_receipts.py'
       - 'tests/test_r1161_original_mouse_cpp_shadow_receipts.py'
@@ -37,6 +38,7 @@ on:
       - 'tests/java/dev/slinkywinky/instrument/R1153OriginalMousePressCandidateSmoke.java'
       - 'tests/java/dev/slinkywinky/instrument/R1154OriginalMouseValueWeaverSmoke.java'
       - 'tests/java/dev/slinkywinky/instrument/R1172OriginalMouseEventConsistencySmoke.java'
+      - 'tests/java/dev/slinkywinky/instrument/R1181OriginalMouseReleaseOrderSmoke.java'
       - 'tests/test_r1151_original_mouse_queue_source.py'
       - 'tests/r1161_original_mouse_cpp_shadow_receipts.py'
       - 'tests/test_r1161_original_mouse_cpp_shadow_receipts.py'
@@ -85,13 +87,16 @@ jobs:
             loader/java/dev/slinkywinky/instrument/Vanilla189MousePollValueWeaver.java \
             tests/java/dev/slinkywinky/instrument/R1153OriginalMousePressCandidateSmoke.java \
             tests/java/dev/slinkywinky/instrument/R1154OriginalMouseValueWeaverSmoke.java \
-            tests/java/dev/slinkywinky/instrument/R1172OriginalMouseEventConsistencySmoke.java
+            tests/java/dev/slinkywinky/instrument/R1172OriginalMouseEventConsistencySmoke.java \
+            tests/java/dev/slinkywinky/instrument/R1181OriginalMouseReleaseOrderSmoke.java
           java -cp build-r1165/classes:build-r1165/lib/asm-5.2.jar \
             dev.slinkywinky.instrument.R1153OriginalMousePressCandidateSmoke
           java -cp build-r1165/classes:build-r1165/lib/asm-5.2.jar \
             dev.slinkywinky.instrument.R1154OriginalMouseValueWeaverSmoke
           java -cp build-r1165/classes:build-r1165/lib/asm-5.2.jar \
             dev.slinkywinky.instrument.R1172OriginalMouseEventConsistencySmoke
+          java -cp build-r1165/classes:build-r1165/lib/asm-5.2.jar \
+            dev.slinkywinky.instrument.R1181OriginalMouseReleaseOrderSmoke
           echo "R1165_ORIGINAL_AVE_MOUSE_QUEUE_JAVA8_ASM5_COMPILE_AND_SMOKE_PASS syntheticOnly=1 gameWrites=0 hardwareInput=UNVERIFIED"
       - name: R1138 adversarial original Java / C++ / native loader boundary
         shell: bash

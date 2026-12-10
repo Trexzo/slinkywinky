@@ -14,6 +14,7 @@ P={
   "java_candidate":"tests/java/dev/slinkywinky/instrument/R1153OriginalMousePressCandidateSmoke.java",
   "java_weaver":"tests/java/dev/slinkywinky/instrument/R1154OriginalMouseValueWeaverSmoke.java",
   "java_consistency":"tests/java/dev/slinkywinky/instrument/R1172OriginalMouseEventConsistencySmoke.java",
+  "java_release":"tests/java/dev/slinkywinky/instrument/R1181OriginalMouseReleaseOrderSmoke.java",
   "workflow":".github/workflows/r1130-original-nohit-cpp-shadow.yml",
   "cmake":"CMakeLists.txt",
 }
@@ -68,6 +69,11 @@ REQUIRED={
     "void button(int observedButton)",
     "buttonKnown && button!=observedButton",
     "buttonKnown=true;button=observedButton;",
+    "        cancelPendingOnRelease();",
+    "eventActive && stateKnown && !down && button==0",
+    "pressSequence>usedSequence",
+    "++releasedPendingPresses;",
+    "int releasedPendingPresses(){owner();return releasedPendingPresses;}",
     "stateKnown && down!=observedDown",
     "retired=true;",
     "buttonKnown=false;stateKnown=false;down=false;button=-2;",
@@ -111,13 +117,27 @@ REQUIRED={
     "R1172_ORIGINAL_MOUSE_EVENT_CONSISTENCY_JAVA8_PASS",
     "gameWrites=0 moduleEnabled=0",
   ),
+  "java_release":(
+    "for(int i=0;i<1024;i++)",
+    "queued(s,0,false,!reverse)",
+    "s.releasedPendingPresses()==1",
+    "!s.correlateClick(1)",
+    "queued(s,0,true,!reverse)",
+    "other.releasedPendingPresses()==0",
+    "queueEnd.next(false)",
+    "R1181_ORIGINAL_MOUSE_PRIMARY_RELEASE_FENCE_JAVA8_PASS",
+    "gameWrites=0 moduleEnabled=0",
+  ),
   "workflow":(
     "R1172OriginalMouseEventConsistencySmoke.java",
     "dev.slinkywinky.instrument.R1172OriginalMouseEventConsistencySmoke",
+    "dev.slinkywinky.instrument.R1181OriginalMouseReleaseOrderSmoke",
   ),
   "cmake":(
     "r1158_java8_original_mouse_queue_candidate",
     "r1158_java8_original_mouse_value_asm5_weave",
+    "r1183_java8_original_mouse_primary_release_fence",
+    "r1183_java8_original_mouse_event_consistency",
     "R1153OriginalMousePressCandidateSmoke.java",
     "R1154OriginalMouseValueWeaverSmoke.java",
   )
@@ -265,6 +285,31 @@ class R1151OriginalMouseQueueSource(unittest.TestCase):
         self.mutate("workflow",
                     "dev.slinkywinky.instrument.R1172OriginalMouseEventConsistencySmoke",
                     "dev.slinkywinky.instrument.R1172DisabledSmoke")
+
+    def test_pending_primary_release_must_cancel(self):
+        self.mutate("lease",
+                    "        cancelPendingOnRelease();",
+                    "        // release fence removed")
+    def test_primary_release_only_may_cancel(self):
+        self.mutate("lease",
+                    "eventActive && stateKnown && !down && button==0",
+                    "eventActive && stateKnown && button==0")
+    def test_pending_candidate_must_exist_before_release_cancel(self):
+        self.mutate("lease",
+                    "pressSequence>usedSequence",
+                    "pressSequence>=usedSequence")
+    def test_release_count_accounting_mandatory(self):
+        self.mutate("lease",
+                    "++releasedPendingPresses;",
+                    "releasedPendingPresses+=0;")
+    def test_1024_session_release_smoke_mandatory(self):
+        self.mutate("java_release",
+                    "for(int i=0;i<1024;i++)",
+                    "for(int i=0;i<1;i++)")
+    def test_windows_ctest_release_registration_mandatory(self):
+        self.mutate("cmake",
+                    "r1183_java8_original_mouse_primary_release_fence",
+                    "r1183_java8_original_mouse_primary_release_removed")
 
     def test_no_accidental_original_writes(self):
         other=dict(self.good)

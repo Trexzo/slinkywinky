@@ -4,6 +4,8 @@ package dev.slinkywinky.instrument;
  * R1151: bounded read-only correlation of Mojang original ave.s()V
  * LWJGL2 Mouse.next/getEventButton/getEventButtonState values.
  *
+ * R1178: an original queued primary release cancels an unconsumed
+ * same-tick primary-down candidate; no fake mouse authority is claimed.
  * R1170: repeated same-value getters are accepted; conflicting values
  * within one original queued event permanently retire this observer.
  * Pure source observations. Neither an LWJGL queued event nor a same-tick
@@ -14,7 +16,7 @@ final class OriginalVanillaMousePressCandidate189 {
     private static final int MAX_TICKS=20,MAX_EVENTS=256;
     private final Thread owner=Thread.currentThread();
     private long tick,lastTick,sequence,pressSequence,usedSequence;
-    private int polls,candidates,correlations;
+    private int polls,candidates,correlations,releasedPendingPresses;
     private boolean eventActive,buttonKnown,stateKnown,down,retired;
     private int button=-2;
 
@@ -69,10 +71,24 @@ final class OriginalVanillaMousePressCandidate189 {
         candidate();
     }
     private void candidate() {
+        cancelPendingOnRelease();
         if(eventActive && stateKnown && down && button==0 &&
            pressSequence<sequence) {
             pressSequence=sequence;
             ++candidates;
+        }
+    }
+    /**
+     * A later primary release in this same original queued game tick
+     * invalidates an earlier unconsumed primary-down candidate.
+     * Right-button and wheel events never cancel a distinct left press;
+     * a subsequent new primary-down event may create a fresh candidate.
+     */
+    private void cancelPendingOnRelease() {
+        if(eventActive && stateKnown && !down && button==0 &&
+           pressSequence>usedSequence) {
+            usedSequence=pressSequence;
+            ++releasedPendingPresses;
         }
     }
     /**
@@ -89,6 +105,7 @@ final class OriginalVanillaMousePressCandidate189 {
     int polls(){owner();return polls;}
     int candidates(){owner();return candidates;}
     int correlations(){owner();return correlations;}
+    int releasedPendingPresses(){owner();return releasedPendingPresses;}
     void retire(){owner();retired=true;eventActive=false;}
     private void owner() {
         if(retired || Thread.currentThread()!=owner)
