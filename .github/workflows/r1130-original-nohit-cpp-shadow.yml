@@ -13,6 +13,8 @@ on:
       - 'reference_compat/src/r536_no_hit_delay_jni.cpp'
       - 'reference_compat/include/slinkywinky/no_hit_delay_controller.hpp'
       - 'tests/test_r1130_original_nohit_cpp_shadow.py'
+      - 'tests/r1140_original_cpp_shadow_receipts.py'
+      - 'tests/test_r1140_original_cpp_shadow_receipts.py'
       - 'tests/java/dev/slinkywinky/instrument/R1136OriginalNativeNoHitShadowBridgeSmoke.java'
       - 'CMakeLists.txt'
   pull_request:
@@ -25,6 +27,8 @@ on:
       - 'reference_compat/src/r536_no_hit_delay_jni.cpp'
       - 'reference_compat/include/slinkywinky/no_hit_delay_controller.hpp'
       - 'tests/test_r1130_original_nohit_cpp_shadow.py'
+      - 'tests/r1140_original_cpp_shadow_receipts.py'
+      - 'tests/test_r1140_original_cpp_shadow_receipts.py'
       - 'tests/java/dev/slinkywinky/instrument/R1136OriginalNativeNoHitShadowBridgeSmoke.java'
       - 'CMakeLists.txt'
   workflow_dispatch:
@@ -55,6 +59,8 @@ jobs:
           set -euo pipefail
           python3 -m unittest discover -s tests -p test_r1090_original_click_callback_source.py -v
           python3 -m unittest discover -s tests -p test_r1100_original_click_runtime_receipts.py -v
+          python3 -m unittest discover -s tests -p test_r1140_original_cpp_shadow_receipts.py -v
+          python3 tests/r1140_original_cpp_shadow_receipts.py --help
           echo "R1138_CPP_EVENT14_SOURCE_CONTRACT_ONLY_PASS nativeCppRuntime=WINDOWS_CTEST_REQUIRED originalMinecraft=UNVERIFIED hardware=UNVERIFIED fieldWrites=0"
       - name: Assert game action writer remains unreachable from original agent
         shell: bash
