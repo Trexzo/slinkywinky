@@ -5147,6 +5147,13 @@
       "scope": "12/13 pull_request runs plus one push-only R501. R1050 two-world and R733 retry passed. R453 failed acquiring MCP SRG archive before runtime (131072/471509 bytes); runtime untested by that attempt.",
       "originalParity": false,
       "url": "https://github.com/Trexzo/slinkywinky/commit/14b9718187063f9de780271a3938d4ff1046c280"
+    },
+    {
+      "head": "fdea53bbb1d403dd0010b72ec6ab2863bbd4cb22",
+      "result": "13/14 SUCCESS; 1 FAILURE; 0 PENDING",
+      "scope": "12/13 pull_request plus push-only R501. C++ core six jobs, Windows JNI and standalone build passed; R453 passed; R1050 failed. Cause of current R1050 failure not investigated in this review.",
+      "originalParity": false,
+      "url": "https://github.com/Trexzo/slinkywinky/commit/fdea53bbb1d403dd0010b72ec6ab2863bbd4cb22"
     }
   ],
   "independent_architecture_progress": {
@@ -5209,6 +5216,21 @@
       "windows_release_job": 149504096024,
       "results": "Linux Debug 133/133, Windows Release 138/138; r324 document and CLI tests PASS on both; GL11 desktop executable compiled on Windows",
       "limits": "Desktop failure handling was compiled, not observed in interactive Windows session; complete PR workflows not all finished at this checkpoint."
+    },
+    "backup_replacement": {
+      "status": "IMPLEMENTED_PENDING_CI",
+      "scope": "Explicit offline document replacement with validated prior document and exact-byte no-clobber backup; preserve backup if publication fails; copy backup to new destination for recovery.",
+      "paths": [
+        "include/slinkywinky/menu_preview_document.hpp",
+        "src/menu_preview_document.cpp",
+        "examples/preview_document_cli.cpp",
+        "tests/run_r324_preview_document_cli.cmake"
+      ],
+      "limitations": [
+        "Exclusive caller ownership and trusted directories required",
+        "No cross-process isolation or two-file crash-durability guarantee",
+        "Does not modify existing ordinary save or game configuration behavior"
+      ]
     }
   },
   "independent_persistence": {
@@ -5246,7 +5268,7 @@
       "limitations": "This acceptance is scoped to the independently implemented local persistence requirements. Whole exact-head CI is not green; isolated R1050 failed."
     },
     "follow_up": {
-      "status": "IMPLEMENTED_PENDING_CI",
+      "status": "TESTED_BOUNDED_FILE_PUBLICATION",
       "scope": "Shared standalone regular-file reading and publication; reject nonregular destinations and preserve existing objects; error-code directory/rename failure handling",
       "paths": [
         "src/prefs_file_io.hpp",
@@ -5256,7 +5278,12 @@
         "Trusted directory and no hostile path race guarantee",
         "No new crash-durability guarantee",
         "No original behavior evidence added"
-      ]
+      ],
+      "accepted_evidence": {
+        "commit": "fdea53bbb1d403dd0010b72ec6ab2863bbd4cb22",
+        "core_run": 48654281153,
+        "scope": "All six core jobs successful including Linux/Windows Debug/Release and sanitizers; no hostile-path or crash-durability guarantee."
+      }
     }
   },
   "completion_dimensions": {
@@ -5387,7 +5414,7 @@
       "limit": "Historical findings are reviewed reports tied to matching input hashes, not fresh execution or re-verification of each historical experiment. No official signed release or developer attestation, authenticated source origin, or applicable blanket reuse authorization established. Use public documentation for documented features and genuinely authorized/appropriately licensed inputs for independent software; availability alone is not rights clearance."
     },
     "runtime_acceptance": {
-      "status": "BOUNDED_INDEPENDENT_TESTS; DEPENDENCY_ACQUISITION_FAILURE; ORIGINAL_PARITY_BLOCKED",
+      "status": "BOUNDED_INDEPENDENT_TESTS; ISOLATED_INTEGRATION_FAILURE; ORIGINAL_PARITY_BLOCKED",
       "pinned_module_snapshot": {
         "commit": "b1b460c12625dcc1e1ecbe38a964bfa99a586a70",
         "counts": {
@@ -5398,18 +5425,18 @@
         },
         "interpretation": "Historical assessment, not current exact-head summary. TESTED denotes specific isolated Forge evidence; no original commercial parity."
       },
-      "recent_commit": "14b9718187063f9de780271a3938d4ff1046c280",
+      "recent_commit": "fdea53bbb1d403dd0010b72ec6ab2863bbd4cb22",
       "ci_at_review": {
         "success": 13,
         "failure": 1,
         "in_progress": 0,
-        "core_run": 48647794913,
-        "windows_jni_run": 48647794889,
-        "failed_run": 48647794798,
-        "standalone_build_run": 48647794885
+        "core_run": 48654281153,
+        "windows_jni_run": 48654279766,
+        "failed_run": 48654279807,
+        "standalone_build_run": 48654279845
       },
       "new_independent_acceptance": "Settings persistence TESTED in existing core suite and Windows JNI build/test; Linux Release 133/133 and Windows JNI 184/184. This is not a full exact-head green claim.",
-      "current_failure": "R453 dependency acquisition failed before runtime startup; R1050 two-world integration passed at this head. Neither result establishes original parity.",
+      "current_failure": "R1050 failed at this exact head; cause not established in this review. Prior R453 dependency acquisition failure did not recur, but reliability is not certified.",
       "original_reference_parity_accepted": 0,
       "original_reference_targets": 66,
       "original_source_semantic_equivalence_percent": null,
@@ -5443,7 +5470,7 @@
         }
       },
       "isolated_runtime": {
-        "basis": "14b9718187063f9de780271a3938d4ff1046c280",
+        "basis": "fdea53bbb1d403dd0010b72ec6ab2863bbd4cb22",
         "workflows": {
           "success": 13,
           "failure": 1,

@@ -296,6 +296,36 @@ bool create_menu_preview_document(const std::filesystem::path& path,
         return data && prefs_file_io::create_new(path,*data);
     }catch(...){return false;}
 }
+PreviewReplacementResult replace_menu_preview_document_with_backup(
+    const std::filesystem::path& destination,
+    const std::filesystem::path& backup,
+    const MenuPreviewDocument& doc) noexcept {
+    using Result=PreviewReplacementResult;
+    bool backup_published=false;
+    try {
+        const auto replacement=encode_menu_preview_document(doc);
+        if(!replacement)return Result::invalid_document;
+        // A symlink is not an owned regular destination. Reject it before
+        // capturing a backup, consistent with the shared publisher.
+        std::error_code error;
+        if(!std::filesystem::is_regular_file(
+            std::filesystem::symlink_status(destination,error)) || error)
+            return Result::invalid_destination;
+        std::string original;
+        if(!prefs_file_io::read(destination,menu_preview_document_limit,original)
+           || !decode_menu_preview_document(original))
+            return Result::invalid_destination;
+        if(!prefs_file_io::create_new(backup,original))
+            return Result::backup_not_published;
+        backup_published=true;
+        if(!prefs_file_io::replace(destination,*replacement))
+            return Result::replacement_failed_backup_retained;
+        return Result::replaced;
+    }catch(...){
+        return backup_published ? Result::replacement_failed_backup_retained
+                                : Result::backup_not_published;
+    }
+}
 std::optional<MenuPreviewDocument> load_menu_preview_document(
     const std::filesystem::path& path) noexcept {
     try {

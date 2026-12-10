@@ -12,6 +12,7 @@ void usage() {
              <<"  slinkywinky_preview_document create <output.swp>\n"
              <<"  slinkywinky_preview_document inspect <input.swp>\n"
              <<"  slinkywinky_preview_document copy <input.swp> <output.swp>\n"
+             <<"  slinkywinky_preview_document replace-with-backup <input.swp> <destination.swp> <backup.swp>\n"
              <<"  slinkywinky_preview_document edit-appearance <input.swp> <output.swp>"
                 " [compact=true|false] [wide=true|false] [scale=0.65..1.8] [accent=RRGGBB]\n";
 }
@@ -52,6 +53,25 @@ int run(int argc,char** argv) {
             return 1;
         }
         std::cout<<"Created default offline preview document.\n";return 0;
+    }
+    if(command=="replace-with-backup" && argc==5) {
+        const auto doc=load_menu_preview_document(fs::path(argv[2]));
+        if(!doc){std::cerr<<"Invalid replacement document. No changes made.\n";return 1;}
+        using Result=PreviewReplacementResult;
+        const auto result=replace_menu_preview_document_with_backup(
+            fs::path(argv[3]),fs::path(argv[4]),*doc);
+        switch(result) {
+        case Result::replaced:
+            std::cout<<"Replaced offline document; prior bytes retained in backup.\n";return 0;
+        case Result::invalid_document:
+        case Result::invalid_destination:
+            std::cerr<<"Invalid replacement or existing destination. No changes made.\n";return 1;
+        case Result::backup_not_published:
+            std::cerr<<"Backup could not be published; destination was not replaced.\n";return 1;
+        case Result::replacement_failed_backup_retained:
+            std::cerr<<"Replacement failed; backup retained.\n";return 1;
+        }
+        return 1;
     }
     if((command=="inspect" && argc==3)||(command=="copy" && argc==4)||
        (command=="edit-appearance" && argc>=5 && argc<=8)) {
