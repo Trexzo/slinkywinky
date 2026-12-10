@@ -2209,6 +2209,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/ClassLoaderSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/ObservationSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/R362SyntheticClickTarget.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R1136OriginalNativeNoHitShadowBridgeSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/Vanilla189ClickExitWeaverSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/Vanilla189OutboundEntryWeaverSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/R258Event8ObservationSmoke.java"
@@ -3581,6 +3582,16 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/r1114-original-nohit-fixture;$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
           dev.slinkywinky.instrument.R1123NativeOriginalNoHitDelayRoundTripSmoke)
       set_tests_properties(r1124_java8_real_cpp_jni_fake_original_nohit_field
+        PROPERTIES TIMEOUT 35)
+      # R1137: execute the exact original-client InstrumentationProbe JNI
+      # shadow symbols into the real R536 native C++ NoHitDelayController.
+      # Only a synthetic source, never a game or original mouse event.
+      add_test(NAME r1137_java8_original_nohit_real_cpp_native_shadow
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R1136OriginalNativeNoHitShadowBridgeSmoke
+          "$<TARGET_FILE:slinkywinky_jni>")
+      set_tests_properties(r1137_java8_original_nohit_real_cpp_native_shadow
         PROPERTIES TIMEOUT 35)
       # R534: real vanilla GuiScreen callback -> same JNI owner ACK
       # fencing; refuses synthetic/out-of-order/foreign GUI input.
