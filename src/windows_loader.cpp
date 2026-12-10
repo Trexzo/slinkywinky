@@ -48,7 +48,10 @@ int wmain(int argc, wchar_t** argv) {
                              option == L"--source-network-readonly=600" ||
                              // R1110 explicit read-only original ave.ag click
                              // source joins the existing native hook route.
-                             option == L"--original-click-counter-readonly-r1090";
+                             option == L"--original-click-counter-readonly-r1090" ||
+                             // R1132: separately consented original JNI
+                             // No Hit Delay proposal shadow (game writes OFF).
+                             option == L"--original-nohit-native-shadow-readonly-r1130";
     const bool hook_option = source_option || option == L"--hook-probe" ||
                              option == L"--hook-probe=120" ||
                              option == L"--hook-probe=600" ||
