@@ -19,7 +19,7 @@ public final class OriginalNoHurtCam189RenderTransaction {
 
     public OriginalNoHurtCam189RenderTransaction(
             OriginalNoHurtCam189Port source,int maxFrames) {
-        if(source==null || maxFrames<1 || maxFrames>60)
+        if(source==null || maxFrames<1 || maxFrames>36000)
             throw new IllegalArgumentException("Invalid bounded original render trial");
         live=source;
         restoration=source.restorationPort();

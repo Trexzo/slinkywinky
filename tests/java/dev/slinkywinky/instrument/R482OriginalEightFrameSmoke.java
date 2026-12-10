@@ -194,6 +194,63 @@ public final class R482OriginalEightFrameSmoke {
             "guiBetween=restored foreignWrite=preserved worldBetween=restored "+
             "newFrameWrites=0 syntheticOnly=1");
 
+        // R1230: a long session is a genuine repeated ORIGINAL-NAME
+        // bfk renderer field action, not eight synthetic menu toggles.
+        // On a separate attach-thread STOP, only the next admitted
+        // renderer frame can release the held old player field.
+        nextFixture();
+        trial=OriginalNoHurtCam189RenderTrial.begin(
+            fixture.gameClass,fixture.loader,36000);
+        R474OriginalRendererWeaveSmoke.checkOneFrameSentinel=true;
+        for(int i=0;i<120;i++)frame();
+        require(!trial.await(0L) && !trial.completed && !trial.aborted &&
+            trial.transaction.entered()==120 &&
+            trial.transaction.paired()==120 &&
+            field()==NoHurtCamFieldActions.SENTINEL,
+            "R1230 long original renderer session stopped at eight frames");
+        final java.util.concurrent.atomic.AtomicBoolean stopAccepted=
+            new java.util.concurrent.atomic.AtomicBoolean(false);
+        Thread stopSender=new Thread(new Runnable(){
+            @Override public void run(){
+                stopAccepted.set(
+                    OriginalNoHurtCam189RenderTrial.requestExternalStop());
+            }
+        },"R1230-external-stop-source-only");
+        stopSender.start();stopSender.join(3000L);
+        require(!stopSender.isAlive() && stopAccepted.get() &&
+            trial.aborted && field()==NoHurtCamFieldActions.SENTINEL &&
+            OriginalNoHurtCam189RenderHooks.hasActionLease(),
+            "R1230 stop requester falsely performed field restoration");
+        R474OriginalRendererWeaveSmoke.checkOneFrameSentinel=false;
+        frame();
+        require(trial.await(1L) && !trial.successful() &&
+            trial.safeToRestoreSource() && trial.cleanupSafe &&
+            trial.restored && field()==7 &&
+            !OriginalNoHurtCam189RenderHooks.hasActionLease(),
+            "R1230 original renderer owner failed cooperative STOP");
+        OriginalNoHurtCam189RenderTrial.finishSyntheticTest(trial);
+        require(!OriginalNoHurtCam189RenderTrial.requestExternalStop(),
+            "R1230 inactive original STOP was accepted");
+        frame();
+        require(field()==7 && !OriginalNoHurtCam189RenderTrial.armed(),
+            "R1230 long-session stop leaked source field action");
+        System.out.println("R1230_LONG_ORIGINAL_RENDER_STOP_JAVA8_PASS "+
+            "frames=120 stop=externalRequest restore=ownerOnly "+
+            "foreignWrite=0 postStopFrames=0 originalMinecraft=UNVERIFIED");
+
+        // A stop before the first renderer callback must refuse all
+        // pending actions and release without pretending a field was
+        // ever modified.
+        nextFixture();
+        trial=OriginalNoHurtCam189RenderTrial.begin(
+            fixture.gameClass,fixture.loader,36000);
+        require(OriginalNoHurtCam189RenderTrial.requestExternalStop() &&
+                trial.aborted && !trial.actionStarted && field()==7,
+                "R1230 pre-action STOP failed closed");
+        OriginalNoHurtCam189RenderTrial.finishSyntheticTest(trial);
+        frame();
+        require(field()==7,"R1230 pre-stop wrote original player");
+
         require(!OriginalNoHurtCam189RenderTrial.armed(),
             "R482 source trial leaked action ownership");
         System.out.println("R482_EIGHT_FRAME_SOURCE_STOP_AND_WORLD_FENCE_JAVA8_PASS "+

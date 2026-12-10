@@ -84,6 +84,10 @@ public final class AttachMain {
                 "--no-hurt-cam-render-action=1".equals(args[3]);
             final boolean noHurtCamEightFrames = args.length == 4 &&
                 "--no-hurt-cam-render-action=8".equals(args[3]);
+            final boolean noHurtCamLongSession = args.length == 4 &&
+                "--no-hurt-cam-render-action=36000".equals(args[3]);
+            final boolean noHurtCamStopSession = args.length == 4 &&
+                "--no-hurt-cam-render-stop".equals(args[3]);
             final boolean renderContext = args.length == 4 && "--render-context=8".equals(args[3]);
             final boolean renderWindowAudit = args.length == 4 && "--render-window-audit=8".equals(args[3]);
             final boolean renderOverlay = args.length == 4 && "--render-overlay=8".equals(args[3]);
@@ -252,6 +256,14 @@ public final class AttachMain {
                 throw new IllegalArgumentException("R78 requires SLINKYWINKY_RENDER_CONTEXT=1 and SLINKYWINKY_RENDER_CALLBACK=1");
             if (renderCallback && !"1".equals(System.getenv("SLINKYWINKY_RENDER_CALLBACK")))
                 throw new IllegalArgumentException("R75 requires SLINKYWINKY_RENDER_CALLBACK=1");
+            if(noHurtCamLongSession &&
+                (!"1".equals(System.getenv("SLINKYWINKY_NO_HURT_CAM_LONG_SESSION")) ||
+                 !"1".equals(System.getenv("SLINKYWINKY_NO_HURT_CAM_ACTION_TRIAL")) ||
+                 !"1".equals(System.getenv("SLINKYWINKY_NO_HURT_CAM_CANARY")) ||
+                 !"1".equals(System.getenv("SLINKYWINKY_RENDER_PREFLIGHT")) ||
+                 !"1".equals(System.getenv("SLINKYWINKY_RENDER_CALLBACK"))))
+                throw new IllegalArgumentException(
+                    "R1230 long original field action requires five explicit opt-ins");
             if(noHurtCamEightFrames &&
                 (!"1".equals(System.getenv("SLINKYWINKY_NO_HURT_CAM_EIGHT_FRAME")) ||
                  !"1".equals(System.getenv("SLINKYWINKY_NO_HURT_CAM_ACTION_TRIAL")) ||
@@ -299,7 +311,8 @@ public final class AttachMain {
             if (continuousHook && !"1".equals(System.getenv("SLINKYWINKY_CONTINUOUS_OBSERVATION")))
                 throw new IllegalArgumentException("Continuous hook requires SLINKYWINKY_CONTINUOUS_OBSERVATION=1");
             if (args.length == 4 && !tickProbe && !instrumentProbe &&
-                !renderPreflight && !renderCallback && !noHurtCamCanary && !noHurtCamActionTrial && !noHurtCamEightFrames && !renderContext && !renderWindowAudit && !renderOverlay && !renderMultiframe && !renderRetained && !renderOperator && !renderVisibility && !manualVisibility && !originalGuiNative && !originalMouseR527 && !originalTwoClassR1205 &&
+                !renderPreflight && !renderCallback && !noHurtCamCanary && !noHurtCamActionTrial && !noHurtCamEightFrames &&
+                !noHurtCamLongSession && !noHurtCamStopSession && !renderContext && !renderWindowAudit && !renderOverlay && !renderMultiframe && !renderRetained && !renderOperator && !renderVisibility && !manualVisibility && !originalGuiNative && !originalMouseR527 && !originalTwoClassR1205 &&
                 !hookProbe && !sourceDiagnostic) throw new IllegalArgumentException("Unknown option");
             final String pid = args[1];
             if (!pid.matches("[0-9]{1,10}"))
@@ -327,7 +340,8 @@ public final class AttachMain {
             if (sourceDiagnostic && test)
                 throw new IllegalArgumentException(
                     "R359 original source JNI cannot run in synthetic Attach test mode");
-            if ((renderCallback || noHurtCamCanary || noHurtCamActionTrial || noHurtCamEightFrames || renderContext || renderWindowAudit || renderOverlay || renderMultiframe || renderRetained || renderOperator || originalGuiNative) && test)
+            if ((renderCallback || noHurtCamCanary || noHurtCamActionTrial || noHurtCamEightFrames ||
+                 noHurtCamLongSession || noHurtCamStopSession || renderContext || renderWindowAudit || renderOverlay || renderMultiframe || renderRetained || renderOperator || originalGuiNative) && test)
                 throw new IllegalArgumentException("R75 cannot run in Attach test mode");
             if (!test && !recognizedMinecraft(target.displayName()))
                 throw new IllegalArgumentException("Refusing non-Minecraft target: " + target.displayName());
@@ -342,7 +356,8 @@ public final class AttachMain {
                         props==null?null:props.getProperty("sun.java.command"),
                         props==null?null:props.getProperty("java.version"));
                 }
-                if (originalMouseR527 || originalTwoClassR1205 || instrumentProbe || hookProbe || sourceDiagnostic || renderPreflight || renderCallback || noHurtCamCanary || noHurtCamActionTrial || noHurtCamEightFrames || renderContext || renderWindowAudit || renderOverlay || renderMultiframe || renderRetained || renderOperator || renderVisibility || manualVisibility || originalGuiNative) {
+                if (originalMouseR527 || originalTwoClassR1205 || instrumentProbe || hookProbe || sourceDiagnostic || renderPreflight || renderCallback || noHurtCamCanary || noHurtCamActionTrial || noHurtCamEightFrames ||
+                 noHurtCamLongSession || noHurtCamStopSession || renderContext || renderWindowAudit || renderOverlay || renderMultiframe || renderRetained || renderOperator || renderVisibility || manualVisibility || originalGuiNative) {
                     File instrumentationJar = new File(dll.getParentFile(), "slinkywinky_instrument.jar");
                     if (!instrumentationJar.isFile())
                         throw new IllegalArgumentException("Missing instrumentation agent JAR");
@@ -361,6 +376,10 @@ public final class AttachMain {
                         "minecraft-render-no-hurt-cam-action-trial-r478";
                     if(noHurtCamEightFrames) options =
                         "minecraft-render-no-hurt-cam-action-trial-r482";
+                    if(noHurtCamLongSession) options =
+                        "minecraft-render-no-hurt-cam-action-session-r1230";
+                    if(noHurtCamStopSession) options =
+                        "minecraft-render-no-hurt-cam-stop-r1230";
                     if (originalGuiGl11) options = "minecraft-original-guiscreen-gl11-r510|" +
                         new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
                     if (originalGuiRows) options = "minecraft-original-guiscreen-rows-r511|" +
@@ -433,6 +452,17 @@ public final class AttachMain {
             if(noHurtCamCanary)receipt=" mode=render-no-hurt-cam-canary-r476";
             if(noHurtCamActionTrial)receipt=" mode=render-no-hurt-cam-action-r478";
             if(noHurtCamEightFrames)receipt=" mode=render-no-hurt-cam-action-r482";
+            if(noHurtCamLongSession) {
+                System.out.println("R1230_ORIGINAL_RENDER_ACTION_ATTACH_RETURNED "+
+                    "pid="+pid+" longSession=36000 "+
+                    "sourceAcceptance=UNVERIFIED targetJVMReceiptRequired=1");
+                return;
+            }
+            if(noHurtCamStopSession) {
+                System.out.println("R1230_ORIGINAL_RENDER_STOP_SENT "+
+                    "pid="+pid+" restore=NOT_ACKNOWLEDGED_BY_ATTACH");
+                return;
+            }
             if(sourceHook)receipt=" mode=original-source-readonly-r359";
             if(clickHook)receipt=" mode=original-click-readonly-r363";
             if(networkHook)receipt=" mode=original-network-readonly-r366";

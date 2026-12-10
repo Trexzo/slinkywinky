@@ -35,7 +35,7 @@ public final class OriginalNoHurtCam189RenderTrial {
         Session(Class<?> game,ClassLoader loader,int frameLimit) {
             if(game==null || loader==null || !"ave".equals(game.getName()) ||
                game.getClassLoader()!=loader ||
-               (frameLimit!=1 && frameLimit!=8))
+               (frameLimit!=1 && frameLimit!=8 && frameLimit!=36000))
                 throw new IllegalArgumentException("Unadmitted bounded trial");
             this.game=game;
             this.loader=loader;
@@ -247,6 +247,24 @@ public final class OriginalNoHurtCam189RenderTrial {
 
     static boolean armed(){return active!=null;}
 
+    /**
+     * R1230: a second Java Attach request can only mark a live original
+     * session for cooperative STOP. It cannot touch Minecraft fields,
+     * fake an owner acknowledgment, or restore a renderer off-thread.
+     * The next admitted original bfk renderer callback performs release.
+     */
+    public static boolean requestExternalStop(){
+        final Session session=active;
+        if(session==null || session.closed)return false;
+        session.abort();
+        // This is a REQUEST, not proof the old player's sentinel was
+        // restored. If no action has started, the cleanup supervisor may
+        // release the original source without needing a renderer callback.
+        if(session.actionStarted)
+            OriginalNoHurtCam189RenderHooks.requestStop();
+        return true;
+    }
+
     static void onEntry(){
         final Session session=active;
         if(session!=null)session.enter();
@@ -315,9 +333,9 @@ public final class OriginalNoHurtCam189RenderTrial {
 
     public static void start(final Instrumentation instrumentation,
                              final int frameLimit) throws Exception {
-        if(frameLimit!=1 && frameLimit!=8)
+        if(frameLimit!=1 && frameLimit!=8 && frameLimit!=36000)
             throw new IllegalArgumentException(
-                "Only one or eight source-verified render frames admitted");
+                "Only 1, 8 or 36000 source-verified render frames admitted");
         final Class<?> renderer;
         final Class<?> game;
         try {
@@ -392,7 +410,7 @@ public final class OriginalNoHurtCam189RenderTrial {
         Thread restore=new Thread(new Runnable(){
             @Override public void run(){
                 boolean complete=false;
-                try {complete=trial.await(12L);}
+                try {complete=trial.await(frameLimit==36000?3600L:12L);}
                 catch(InterruptedException stopped){
                     Thread.currentThread().interrupt();
                 }
@@ -423,7 +441,12 @@ public final class OriginalNoHurtCam189RenderTrial {
                 else
                     System.err.println("R478_ORIGINAL_RENDERER_RESTORE_UNCERTAIN");
                 if(pass) {
-                    if(frameLimit==8)
+                    if(frameLimit==36000)
+                        System.out.println(
+                            "R1230_ORIGINAL_NO_HURT_CAM_LONG_SESSION_ACTION_PASS "+
+                            "entered=36000 paired=36000 restored=exact "+
+                            "stopAvailable=1 source=ave.h:bew.pr.av");
+                    else if(frameLimit==8)
                         System.out.println(
                             "R482_ORIGINAL_NO_HURT_CAM_EIGHT_FRAME_ACTION_PASS "+
                             "entered=8 paired=8 restored=exact "+

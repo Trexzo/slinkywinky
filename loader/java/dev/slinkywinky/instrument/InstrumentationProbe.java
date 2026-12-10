@@ -1030,6 +1030,16 @@ public final class InstrumentationProbe {
     }
 
     public static void agentmain(String options, Instrumentation instrumentation) {
+        // R1230: second attach only requests source-owner STOP. It must
+        // not claim restoration, write an entity field or bypass existing
+        // exclusive first-attach admission for any gameplay action.
+        if("minecraft-render-no-hurt-cam-stop-r1230".equals(options)){
+            if(!OriginalNoHurtCam189RenderTrial.requestExternalStop())
+                throw new IllegalStateException("R1230 no admitted original render action");
+            System.out.println("R1230_ORIGINAL_RENDER_STOP_REQUESTED "+
+                "oldPlayerRestore=PENDING_OWNER_RENDER_CALLBACK");
+            return;
+        }
         // R1205 exclusive opt-in, finite, read-only two-class input owner.
         if("minecraft-original-two-class-source-r1205".equals(options)){
             if(!hookInstalled.compareAndSet(false,true))
@@ -1536,6 +1546,20 @@ public final class InstrumentationProbe {
                     options.substring(contextPrefix.length()));
             } catch(Exception error) {
                 throw new IllegalStateException("R78 passive render-context audit refused",error);
+            }
+            return;
+        }
+        // R1230: one bounded long-lived source-only ORIGINAL game field
+        // mode. The same renderer owner MUST restore the old player
+        // either at the frame cap or via a second explicit stop attach.
+        if("minecraft-render-no-hurt-cam-action-session-r1230".equals(options)){
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Minecraft instrumentation already active");
+            try {
+                OriginalNoHurtCam189RenderTrial.start(instrumentation,36000);
+            }catch(Exception error) {
+                throw new IllegalStateException(
+                    "R1230 extended original render action refused",error);
             }
             return;
         }
