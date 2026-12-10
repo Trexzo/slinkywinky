@@ -86,7 +86,10 @@ jobs:
           JAVA
           cat > build-r1211/stubs/dev/slinkywinky/instrument/InstrumentationProbe.java <<'JAVA'
           package dev.slinkywinky.instrument;
-          final class InstrumentationProbe {
+          // Actual injected ave.s()V resolves this class from a
+          // distinct classloader. The fixture MUST match production
+          // public visibility, or Java8 throws IllegalAccessError.
+          public final class InstrumentationProbe {
               static volatile int restoreCalls;
               static volatile boolean lastRestored;
               static void finishRenderDiagnostic(boolean good){
