@@ -141,8 +141,11 @@ public final class AttachMain {
                 "--source-click-readonly".equals(requestedOption);
             // R1090: reuses pinned original ave.aw()V read-only callback.
             // Separate explicit flag and consent; never a gameplay module.
+            final boolean originalShadowReadOnly=
+                "--original-nohit-native-shadow-readonly-r1130".equals(requestedOption);
             final boolean originalCounterReadOnly=
-                "--original-click-counter-readonly-r1090".equals(requestedOption);
+                "--original-click-counter-readonly-r1090".equals(requestedOption) ||
+                originalShadowReadOnly;
             final boolean networkExtended=
                 "--source-network-readonly=600".equals(requestedOption);
             final boolean networkHook=networkExtended||
@@ -310,6 +313,11 @@ public final class AttachMain {
                     "SLINKYWINKY_ORIGINAL_CLICK_COUNTER_READONLY")))
                 throw new IllegalArgumentException(
                     "R1090 original cooldown source requires independent consent");
+            if (originalShadowReadOnly &&
+                !"1".equals(System.getenv(
+                    "SLINKYWINKY_ORIGINAL_NOHIT_NATIVE_SHADOW_READONLY")))
+                throw new IllegalArgumentException(
+                    "R1130 original native shadow requires independent operator consent");
             if (sourceDiagnostic && test)
                 throw new IllegalArgumentException(
                     "R359 original source JNI cannot run in synthetic Attach test mode");
@@ -389,7 +397,9 @@ public final class AttachMain {
                         File jniLibrary = new File(dll.getParentFile(), "slinkywinky_jni.dll");
                         if (!jniLibrary.isFile())
                             throw new IllegalArgumentException("Missing standalone JNI library");
-                        final String selectedMode=originalCounterReadOnly ?
+                        final String selectedMode=originalShadowReadOnly ?
+                            "minecraft-original-nohit-native-shadow-readonly-r1130" :
+                            originalCounterReadOnly ?
                             "minecraft-original-click-counter-readonly-r1090" :
                             networkHook ? "minecraft-network-source-readonly" :
                             (clickHook ? "minecraft-click-source-readonly" :
