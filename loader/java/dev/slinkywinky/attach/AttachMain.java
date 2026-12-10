@@ -137,16 +137,23 @@ public final class AttachMain {
                 "--original-no-jump-delay=36000".equals(requestedOption);
             final boolean originalJumpSprintR1250=
                 "--original-no-jump-and-sprint=36000".equals(requestedOption);
-            if((originalNoJumpR1241||originalJumpSprintR1250) &&
+            final boolean originalHotkeysR1260=
+                "--original-module-hotkeys=36000".equals(requestedOption);
+            if((originalNoJumpR1241||originalJumpSprintR1250||
+                originalHotkeysR1260) &&
                (!"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_NO_JUMP_ACTION")) ||
                 !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_NO_JUMP_SOURCE")) ||
                 "1".equals(System.getenv("SLINKYWINKY_ATTACH_TEST"))))
                 throw new IllegalArgumentException(
                     "R1241/R1250 explicit original source/action consent required");
-            if(originalJumpSprintR1250 &&
+            if((originalJumpSprintR1250||originalHotkeysR1260) &&
                !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_SPRINT_ACTION")))
                 throw new IllegalArgumentException(
-                    "R1250 requires separately approved original Sprint action");
+                    "R1250/R1260 requires separately approved original Sprint action");
+            if(originalHotkeysR1260 &&
+               !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_CONTROLLER")))
+                throw new IllegalArgumentException(
+                    "R1260 requires separately approved original module controller");
             if(originalTwoClassR1205 &&
                (!"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_TWO_CLASS_READONLY")) ||
                 "1".equals(System.getenv("SLINKYWINKY_ATTACH_TEST"))))
@@ -327,7 +334,8 @@ public final class AttachMain {
             if (args.length == 4 && !tickProbe && !instrumentProbe &&
                 !renderPreflight && !renderCallback && !noHurtCamCanary && !noHurtCamActionTrial && !noHurtCamEightFrames &&
                 !noHurtCamLongSession && !noHurtCamStopSession && !renderContext && !renderWindowAudit && !renderOverlay && !renderMultiframe && !renderRetained && !renderOperator && !renderVisibility && !manualVisibility && !originalGuiNative && !originalMouseR527 && !originalTwoClassR1205 &&
-                !originalNoJumpR1241 && !originalJumpSprintR1250 && !hookProbe && !sourceDiagnostic) throw new IllegalArgumentException("Unknown option");
+                !originalNoJumpR1241 && !originalJumpSprintR1250 &&
+                !originalHotkeysR1260 && !hookProbe && !sourceDiagnostic) throw new IllegalArgumentException("Unknown option");
             final String pid = args[1];
             if (!pid.matches("[0-9]{1,10}"))
                 throw new IllegalArgumentException("Numeric PID required");
@@ -338,7 +346,8 @@ public final class AttachMain {
             if (target == null) throw new IllegalArgumentException("Target is not an attachable JVM owned by this user");
             final boolean test = "1".equals(System.getenv("SLINKYWINKY_ATTACH_TEST"));
             if((originalMouseR527||originalTwoClassR1205||
-                originalNoJumpR1241||originalJumpSprintR1250) && test)
+                originalNoJumpR1241||originalJumpSprintR1250||
+                originalHotkeysR1260) && test)
                 throw new IllegalArgumentException(
                     "R532 original loaded mouse preflight forbids fixture JVMs");
             // Never allow the synthetic Attach-test bypass for the original-only R75 hook.
@@ -363,7 +372,8 @@ public final class AttachMain {
             VirtualMachine vm = VirtualMachine.attach(target);
             try {
                 if(originalMouseR527 || originalTwoClassR1205 ||
-                   originalNoJumpR1241 || originalJumpSprintR1250) {
+                   originalNoJumpR1241 || originalJumpSprintR1250 ||
+                   originalHotkeysR1260) {
                     // Must happen before loadAgent. A launcher label alone
                     // is not enough; JVM properties must independently
                     // identify Java 8 and an original-compatible main.
@@ -373,7 +383,8 @@ public final class AttachMain {
                         props==null?null:props.getProperty("java.version"));
                 }
                 if (originalMouseR527 || originalTwoClassR1205 ||
-                    originalNoJumpR1241 || originalJumpSprintR1250 || instrumentProbe || hookProbe || sourceDiagnostic || renderPreflight || renderCallback || noHurtCamCanary || noHurtCamActionTrial || noHurtCamEightFrames ||
+                    originalNoJumpR1241 || originalJumpSprintR1250 ||
+                    originalHotkeysR1260 || instrumentProbe || hookProbe || sourceDiagnostic || renderPreflight || renderCallback || noHurtCamCanary || noHurtCamActionTrial || noHurtCamEightFrames ||
                  noHurtCamLongSession || noHurtCamStopSession || renderContext || renderWindowAudit || renderOverlay || renderMultiframe || renderRetained || renderOperator || renderVisibility || manualVisibility || originalGuiNative) {
                     File instrumentationJar = new File(dll.getParentFile(), "slinkywinky_instrument.jar");
                     if (!instrumentationJar.isFile())
@@ -440,6 +451,8 @@ public final class AttachMain {
                         options="minecraft-original-no-jump-delay-r1241";
                     if(originalJumpSprintR1250)
                         options="minecraft-original-jump-and-sprint-r1250";
+                    if(originalHotkeysR1260)
+                        options="minecraft-original-module-hotkeys-r1260";
                     if (hookProbe || sourceDiagnostic) {
                         File jniLibrary = new File(dll.getParentFile(), "slinkywinky_jni.dll");
                         if (!jniLibrary.isFile())
@@ -499,6 +512,13 @@ public final class AttachMain {
             if(originalGuiSprintKey)receipt=" mode=original-gui-sprint-key-source-r519";
             if(originalGuiItemUse)receipt=" mode=original-gui-item-use-source-r520";
             if(originalGuiNativeTriple)receipt=" mode=original-gui-native-source-triple-r521";
+            if(originalHotkeysR1260) {
+                System.out.println("R1260_ORIGINAL_CONTROLLER_ATTACH_RETURNED "+
+                    "pid="+pid+" originalRuntimeAcceptance=UNVERIFIED "+
+                    "bothModulesInitially=OFF F7=JumpToggle "+
+                    "F9=SprintToggle F8=Stop targetJVMReceiptRequired=1");
+                return;
+            }
             if(originalJumpSprintR1250) {
                 System.out.println("R1250_ORIGINAL_JUMP_AND_SPRINT_ATTACH_RETURNED "+
                     "pid="+pid+" originalRuntimeAcceptance=UNVERIFIED "+

@@ -26,6 +26,11 @@ public final class OriginalVanillaNoJumpDelay189Trial {
         final ClassLoader loader;
         final StopKey key;
         final boolean withSprint;
+        final boolean controllerMode;
+        final StopKey jumpToggleKey,sprintToggleKey;
+        boolean jumpEnabled,sprintEnabled;
+        boolean jumpKeyReleased,sprintKeyReleased,previousJumpKey,previousSprintKey;
+        int jumpToggles,sprintToggles;
         OriginalVanillaSprint189Port sprintPort;
         int sprintWrites;
         final CountDownLatch done=new CountDownLatch(1);
@@ -38,11 +43,23 @@ public final class OriginalVanillaNoJumpDelay189Trial {
         }
         Session(Class<?> game,ClassLoader loader,StopKey key,
                 boolean withSprint) {
+            this(game,loader,key,withSprint,false,null,null);
+        }
+        Session(Class<?> game,ClassLoader loader,StopKey key,
+                boolean withSprint,boolean controller,
+                StopKey jumpToggle,StopKey sprintToggle) {
             if(game==null || loader==null || game.getClassLoader()!=loader ||
-               !"ave".equals(game.getName()) || key==null)
+               !"ave".equals(game.getName()) || key==null ||
+               (controller && (!withSprint || jumpToggle==null ||
+                                sprintToggle==null)))
                 throw new IllegalArgumentException("R1241 unadmitted original tick");
             this.game=game;this.loader=loader;this.key=key;
             this.withSprint=withSprint;
+            controllerMode=controller;
+            jumpToggleKey=jumpToggle;
+            sprintToggleKey=sprintToggle;
+            jumpEnabled=!controller;
+            sprintEnabled=withSprint && !controller;
         }
         synchronized void arm() {
             if(armed || stopped || ticks!=0 || owner!=null)
@@ -61,13 +78,45 @@ public final class OriginalVanillaNoJumpDelay189Trial {
                     hotkeyStop=true;stop();return;
                 }
                 previousDown=down;
+                boolean changed=false;
+                if(controllerMode) {
+                    // R1260: these are READS of the original key states,
+                    // performed on Minecraft's authenticated game tick.
+                    // Neither the launcher nor GUI owns a game field.
+                    final boolean jumpDown=jumpToggleKey.down();
+                    final boolean sprintDown=sprintToggleKey.down();
+                    if(!jumpDown)jumpKeyReleased=true;
+                    if(!sprintDown)sprintKeyReleased=true;
+                    if(jumpDown && jumpKeyReleased && !previousJumpKey) {
+                        jumpEnabled=!jumpEnabled;
+                        ++jumpToggles;changed=true;
+                    }
+                    if(sprintDown && sprintKeyReleased && !previousSprintKey) {
+                        sprintEnabled=!sprintEnabled;
+                        ++sprintToggles;changed=true;
+                    }
+                    previousJumpKey=jumpDown;
+                    previousSprintKey=sprintDown;
+                }
                 if(port==null)port=OriginalVanillaJumpTicks189Port.bind(game,loader);
-                writes+=port.clearIfPositive();
-                if(withSprint) {
+                // Even while disabled, authenticate original world,
+                // GUI, player and inherited source before acknowledging
+                // any state transition. No field writes if both OFF.
+                if(jumpEnabled)writes+=port.clearIfPositive();
+                else port.verifyEpoch();
+                if(sprintEnabled) {
                     if(sprintPort==null)
                         sprintPort=OriginalVanillaSprint189Port.bind(game,loader);
                     sprintWrites+=sprintPort.sprintIfForwardAndFree();
                 }
+                if(changed)
+                    System.out.println(
+                        "R1260_ORIGINAL_MODULE_CONTROLLER_APPLIED "+
+                        "source=ave.s owner=gameTick "+
+                        "jump="+(jumpEnabled?1:0)+
+                        " sprint="+(sprintEnabled?1:0)+
+                        " generationTick="+ticks+
+                        " realGameAcceptance=UNVERIFIED");
                 if(++ticks>=CAP)stop();
             }catch(Throwable sourceFailure) {
                 fail();
@@ -78,7 +127,9 @@ public final class OriginalVanillaNoJumpDelay189Trial {
         synchronized int[] snapshot(){
             return new int[]{ticks,writes,failed?1:0,hotkeyStop?1:0,
                 released?1:0,port==null?0:port.ticks(),
-                sprintWrites,sprintPort==null?0:sprintPort.ticks()};
+                sprintWrites,sprintPort==null?0:sprintPort.ticks(),
+                jumpToggles,sprintToggles,controllerMode?1:0,
+                jumpEnabled?1:0,sprintEnabled?1:0};
         }
     }
 
@@ -89,6 +140,10 @@ public final class OriginalVanillaNoJumpDelay189Trial {
     static Session testCombinedSession(Class<?> game,ClassLoader loader,
                                       StopKey key){
         return new Session(game,loader,key,true);
+    }
+    static Session testHotkeyControllerSession(Class<?> game,
+            ClassLoader loader,StopKey stop,StopKey jump,StopKey sprint){
+        return new Session(game,loader,stop,true,true,jump,sprint);
     }
     /** Disposable source-shaped JVM fixture; no Instrumentation capability. */
     static synchronized void beginSyntheticTest(Session s){
@@ -155,6 +210,34 @@ public final class OriginalVanillaNoJumpDelay189Trial {
             }
         };
     }
+    /** R1260 read-only original LWJGL key status; no event consumption. */
+    private static StopKey bindOriginalToggle(ClassLoader loader,
+            String symbolicKey) throws ReflectiveOperationException {
+        if(!"KEY_F7".equals(symbolicKey) &&
+           !"KEY_F9".equals(symbolicKey))
+            throw new IllegalArgumentException("R1260 unsupported original key");
+        final Class<?> keyboard=Class.forName(
+            "org.lwjgl.input.Keyboard",false,loader);
+        final Method read=keyboard.getMethod("isKeyDown",Integer.TYPE);
+        final Field field=keyboard.getField(symbolicKey);
+        if(read.getReturnType()!=Boolean.TYPE ||
+           !java.lang.reflect.Modifier.isPublic(read.getModifiers()) ||
+           !java.lang.reflect.Modifier.isStatic(read.getModifiers()) ||
+           field.getType()!=Integer.TYPE ||
+           !java.lang.reflect.Modifier.isPublic(field.getModifiers()) ||
+           !java.lang.reflect.Modifier.isStatic(field.getModifiers()))
+            throw new IllegalStateException("R1260 invalid original key ABI");
+        final int code=field.getInt(null);
+        if(code<1 || code>255)
+            throw new IllegalStateException("R1260 invalid key scan");
+        return new StopKey(){
+            @Override public boolean down() throws Exception {
+                return ((Boolean)read.invoke(null,Integer.valueOf(code)))
+                    .booleanValue();
+            }
+        };
+    }
+
     /** Restore the original game class after the weaving transformer
      * was removed. Never release the global agent gate on uncertainty. */
     private static boolean restore(Instrumentation inst,final Class<?> game) {
@@ -191,6 +274,12 @@ public final class OriginalVanillaNoJumpDelay189Trial {
     }
     public static void start(final Instrumentation inst,
             final boolean withSprint)throws Exception {
+        start(inst,withSprint,false);
+    }
+    public static void start(final Instrumentation inst,
+            final boolean withSprint,final boolean controllerMode)throws Exception {
+        if(controllerMode && !withSprint)
+            throw new IllegalArgumentException("R1260 Sprint capability required");
         if(inst==null||!inst.isRetransformClassesSupported()||
            active!=null)
             throw new IllegalStateException("R1241 original attach refused");
@@ -200,7 +289,12 @@ public final class OriginalVanillaNoJumpDelay189Trial {
            !inst.isModifiableClass(game))
             throw new IllegalStateException("R1241 loaded game mismatch");
         final StopKey keyboard=bindOriginalF8(game.getClassLoader());
-        final Session session=new Session(game,game.getClassLoader(),keyboard,withSprint);
+        final StopKey jumpToggle=controllerMode ?
+            bindOriginalToggle(game.getClassLoader(),"KEY_F7") : null;
+        final StopKey sprintToggle=controllerMode ?
+            bindOriginalToggle(game.getClassLoader(),"KEY_F9") : null;
+        final Session session=new Session(game,game.getClassLoader(),keyboard,
+            withSprint,controllerMode,jumpToggle,sprintToggle);
         final AtomicInteger seen=new AtomicInteger(),faults=new AtomicInteger();
         final ClassFileTransformer weave=new ClassFileTransformer(){
             @Override public byte[] transform(ClassLoader owner,String name,
@@ -263,6 +357,9 @@ public final class OriginalVanillaNoJumpDelay189Trial {
                         "ticks="+result[0]+" writes="+result[1]+
                         " sprintEnabled="+(withSprint?1:0)+
                         " sprintWrites="+result[6]+
+                        " controllerMode="+result[10]+
+                        " jumpToggles="+result[8]+
+                        " sprintToggles="+result[9]+
                         " failed="+result[2]+" F8Stop="+result[3]+
                         " originalRestored="+(restored?1:0)+
                         " java8Source=ave.s/pr.bn "+
@@ -271,7 +368,7 @@ public final class OriginalVanillaNoJumpDelay189Trial {
                         "originalInGame=REQUIRES_EXTERNAL_RECEIPT");
                     if(!restored || result[2]!=0 || result[0]<1 ||
                        result[1]<1 ||
-                       (withSprint && result[7]<1))
+                       (withSprint && !controllerMode && result[7]<1))
                         System.err.println("R1241_NO_JUMP_ACCEPTANCE_NOT_ESTABLISHED");
                 }
             }

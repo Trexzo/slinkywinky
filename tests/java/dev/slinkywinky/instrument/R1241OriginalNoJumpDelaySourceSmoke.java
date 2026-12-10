@@ -143,6 +143,16 @@ public final class R1241OriginalNoJumpDelaySourceSmoke implements Opcodes {
             OriginalVanillaNoJumpDelay189Trial.beginSyntheticTest(s);
             return s;
         }
+        OriginalVanillaNoJumpDelay189Trial.Session armController(
+                OriginalVanillaNoJumpDelay189Trial.StopKey stop,
+                OriginalVanillaNoJumpDelay189Trial.StopKey jump,
+                OriginalVanillaNoJumpDelay189Trial.StopKey sprint){
+            OriginalVanillaNoJumpDelay189Trial.Session s=
+                OriginalVanillaNoJumpDelay189Trial.testHotkeyControllerSession(
+                    gameType,loader,stop,jump,sprint);
+            OriginalVanillaNoJumpDelay189Trial.beginSyntheticTest(s);
+            return s;
+        }
     }
     private static final OriginalVanillaNoJumpDelay189Trial.StopKey UP=
         new OriginalVanillaNoJumpDelay189Trial.StopKey(){

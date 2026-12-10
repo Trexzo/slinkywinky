@@ -7,6 +7,7 @@ param(
     [ValidateRange(1,4294967295)]
     [long]$TargetPid,
     [switch]$WithSprint,
+    [switch]$HotkeyController,
     [string]$Jdk8Home=$env:JAVA8_HOME
 )
 $ErrorActionPreference='Stop'
@@ -22,9 +23,13 @@ $loader=Join-Path $PSScriptRoot 'slinkywinky_loader.exe'
 if(!(Test-Path -LiteralPath $loader)){
     throw 'Slinkywinky native Windows loader not found.'
 }
+if($WithSprint -and $HotkeyController){
+    throw 'Select only one of -WithSprint or -HotkeyController.'
+}
 $flags=@('SLINKYWINKY_ORIGINAL_NO_JUMP_ACTION',
          'SLINKYWINKY_ORIGINAL_NO_JUMP_SOURCE',
-         'SLINKYWINKY_ORIGINAL_SPRINT_ACTION')
+         'SLINKYWINKY_ORIGINAL_SPRINT_ACTION',
+         'SLINKYWINKY_ORIGINAL_CONTROLLER')
 $old=@{}
 foreach($name in $flags){
     $old[$name]=[Environment]::GetEnvironmentVariable($name,'Process')
@@ -34,16 +39,23 @@ try{
         [Environment]::SetEnvironmentVariable($name,'1','Process')
     }
     $option='--original-no-jump-delay=36000'
-    if($WithSprint){
+    if($WithSprint -or $HotkeyController){
         [Environment]::SetEnvironmentVariable(
             'SLINKYWINKY_ORIGINAL_SPRINT_ACTION','1','Process')
         $option='--original-no-jump-and-sprint=36000'
+    }
+    if($HotkeyController){
+        [Environment]::SetEnvironmentVariable(
+            'SLINKYWINKY_ORIGINAL_CONTROLLER','1','Process')
+        $option='--original-module-hotkeys=36000'
     }
     & $loader attach $TargetPid $Jdk8Home $option
     if($LASTEXITCODE -ne 0){
         throw "R1241 rejected original Minecraft attach (exit $LASTEXITCODE)."
     }
-    if($WithSprint){
+    if($HotkeyController){
+        Write-Host 'R1260_MODULE_CONTROLLER_ATTACH_RETURNED: F7 toggles Jump, F9 toggles Sprint, F8 stops. Both initially OFF.'
+    }elseif($WithSprint){
         Write-Host 'R1250_COMBINED_ATTACH_RETURNED: one original tick; F8 stops BOTH.'
     }else{
         Write-Host 'R1241_ORIGINAL_NO_JUMP_ATTACH_RETURNED; F8 requests original-tick STOP.'

@@ -1044,6 +1044,18 @@ public final class InstrumentationProbe {
                 "oldPlayerRestore=PENDING_OWNER_RENDER_CALLBACK");
             return;
         }
+        // R1260: original game-thread hotkey controller, both modules
+        // initially OFF. F7/F9 change per-module state, F8 retires
+        // the single source-authenticated Java8 game tick owner.
+        if("minecraft-original-module-hotkeys-r1260".equals(options)){
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("R1260 instrumentation busy");
+            try{OriginalVanillaNoJumpDelay189Trial.start(instrumentation,true,true);}
+            catch(Exception denied){
+                throw new IllegalStateException("R1260 module controller refused",denied);
+            }
+            return;
+        }
         // R1250: one original ave.s tick drives two independent game
         // actions, with distinct source-verified Sprint opt-in and
         // shared F8/world/player/GUI/thread retirement.

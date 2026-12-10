@@ -112,6 +112,32 @@ final class OriginalVanillaJumpTicks189Port {
         return Modifier.isPublic(f.getModifiers()) &&
                !Modifier.isStatic(f.getModifiers());
     }
+    /** Read-only validation of the SAME exact original world/player epoch
+     * while both controller modules are OFF. A missing world or open
+     * GUI retires the session before a subsequent enable can write.
+     */
+    synchronized void verifyEpoch() throws ReflectiveOperationException {
+        require(!closed && Thread.currentThread()==owner,
+                "foreign or retired source epoch");
+        try {
+            require(singleton.invoke(null)==game &&
+                    game.getClass()==gameType &&
+                    worldField.get(game)==world &&
+                    playerField.get(game)==player &&
+                    screenField.get(game)==null &&
+                    world.getClass()==worldType &&
+                    player.getClass()==playerType,
+                    "original world/player/GUI changed while idle");
+            final int value=jumpField.getInt(player);
+            require(value>=0 && value<=10,
+                    "original jumpTicks invalid while idle");
+        }catch(ReflectiveOperationException error){
+            closed=true;throw error;
+        }catch(RuntimeException error){
+            closed=true;throw error;
+        }
+    }
+
     /** Returns 1 only when original cooldown was actually cleared. */
     synchronized int clearIfPositive() throws ReflectiveOperationException {
         require(!closed && Thread.currentThread()==owner,

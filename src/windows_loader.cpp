@@ -46,6 +46,8 @@ int wmain(int argc, wchar_t** argv) {
         option==L"--original-no-jump-delay=36000";
     const bool original_combined_option=
         option==L"--original-no-jump-and-sprint=36000";
+    const bool original_hotkey_controller=
+        option==L"--original-module-hotkeys=36000";
     const bool source_option=option == L"--source-tick-readonly" ||
                              option == L"--source-tick-readonly=600" ||
                              option == L"--source-click-readonly" ||
@@ -95,9 +97,9 @@ int wmain(int argc, wchar_t** argv) {
          !no_hurt_cam_long && !no_hurt_cam_stop && !render_context && !render_window_audit && !render_overlay && !render_multiframe && !render_retained && !render_operator && !render_visibility && !manual_visibility &&
          !toggle_visibility && !stop_visibility && !operator_command &&
          !two_class_option && !original_jump_option &&
-         !original_combined_option)) {
+         !original_combined_option && !original_hotkey_controller)) {
         std::wcerr << L"Usage: slinkywinky_loader.exe list JDK8_HOME\n"
-                   << L"   or: slinkywinky_loader.exe attach PID JDK8_HOME [--hook-probe[=120|600|continuous]|--source-tick-readonly[=600]|--source-click-readonly[=600]|--source-network-readonly[=600]|--stop-observation|--render-preflight|--render-callback=8|--no-hurt-cam-render-canary=8|--no-hurt-cam-render-action=1|--no-hurt-cam-render-action=8|--no-hurt-cam-render-action=36000|--no-hurt-cam-render-stop|--original-no-jump-delay=36000|--original-no-jump-and-sprint=36000|--render-context=8|--render-window-audit=8|--render-overlay=8|--render-overlay=72|--render-retained=72|--render-menu=operator|--render-visibility=72|--render-visibility=manual|--toggle-visibility|--stop-visibility|--menu-next-tab|--menu-previous-tab|--menu-next-row|--menu-previous-row|--menu-expand|--menu-toggle-preview|--menu-increase|--menu-decrease|--menu-stop]\n";
+                   << L"   or: slinkywinky_loader.exe attach PID JDK8_HOME [--hook-probe[=120|600|continuous]|--source-tick-readonly[=600]|--source-click-readonly[=600]|--source-network-readonly[=600]|--stop-observation|--render-preflight|--render-callback=8|--no-hurt-cam-render-canary=8|--no-hurt-cam-render-action=1|--no-hurt-cam-render-action=8|--no-hurt-cam-render-action=36000|--no-hurt-cam-render-stop|--original-no-jump-delay=36000|--original-no-jump-and-sprint=36000|--original-module-hotkeys=36000|--render-context=8|--render-window-audit=8|--render-overlay=8|--render-overlay=72|--render-retained=72|--render-menu=operator|--render-visibility=72|--render-visibility=manual|--toggle-visibility|--stop-visibility|--menu-next-tab|--menu-previous-tab|--menu-next-row|--menu-previous-row|--menu-expand|--menu-toggle-preview|--menu-increase|--menu-decrease|--menu-stop]\n";
         return 2;
     }
     // R100 producer is serialized by a process-birth-scoped named mutex.
@@ -257,6 +259,7 @@ int wmain(int argc, wchar_t** argv) {
     if (!regular_file_exists(java) || !regular_file_exists(tools) || !regular_file_exists(agent) ||
         (argc == 5 && (option == L"--instrument-probe" || two_class_option ||
          original_jump_option || original_combined_option ||
+         original_hotkey_controller ||
          hook_option || stop_option || render_preflight || render_callback || no_hurt_cam_canary || no_hurt_cam_action || no_hurt_cam_eight ||
          no_hurt_cam_long || no_hurt_cam_stop || render_context || render_window_audit || render_overlay || render_multiframe || render_retained || render_operator || render_visibility || manual_visibility) &&
          !regular_file_exists(instrument)) ||
