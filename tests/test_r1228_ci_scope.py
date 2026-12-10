@@ -82,8 +82,11 @@ class WorkflowFanout(unittest.TestCase):
         self.assertIn("slinkywinky-standalone-loader-x64-preview",body)
         self.assertIn("SHA256SUMS.txt",body)
         self.assertIn("slinkywinky-injectable-x64-preview.zip.sha256",body)
-        self.assertIn("Expand-Archive -LiteralPath $out",body)
-        self.assertIn("R1229 nested artifact SHA mismatch",body)
-        self.assertIn("R1229_STANDALONE_INJECTOR_PREVIEW_NOT_66_MODULE_PARITY",body)
+        self.assertIn("./tools/build_injector_preview_zip.ps1",body)
+        script=(WF.parents[1]/"tools"/"build_injector_preview_zip.ps1").read_text(
+            encoding="utf-8")
+        self.assertIn("Expand-Archive -LiteralPath $out",script)
+        self.assertIn("R1229 nested artifact SHA mismatch",script)
+        self.assertIn("R1229_STANDALONE_INJECTOR_PREVIEW_NOT_66_MODULE_PARITY",script)
 if __name__=="__main__":
     unittest.main()
