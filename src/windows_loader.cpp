@@ -45,7 +45,10 @@ int wmain(int argc, wchar_t** argv) {
                              option == L"--source-click-readonly" ||
                              option == L"--source-click-readonly=600" ||
                              option == L"--source-network-readonly" ||
-                             option == L"--source-network-readonly=600";
+                             option == L"--source-network-readonly=600" ||
+                             // R1110 explicit read-only original ave.ag click
+                             // source joins the existing native hook route.
+                             option == L"--original-click-counter-readonly-r1090";
     const bool hook_option = source_option || option == L"--hook-probe" ||
                              option == L"--hook-probe=120" ||
                              option == L"--hook-probe=600" ||
