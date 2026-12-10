@@ -252,6 +252,16 @@ public final class InstrumentationProbe {
                            decision[6]!=evidence.generation)
                             throw new IllegalStateException(
                                 "R1134 native R536 shadow event14 proposal contradicted source");
+                        // R1148 require a SECOND independent JNI state
+                        // read after the native policy evaluation. A lone
+                        // proposal array cannot claim an active, current
+                        // first-party C++ module owner.
+                        final long[] after=nativeR1130NoHitState(h);
+                        if(after==null || after.length!=4 ||
+                           after[0]!=1 || after[1]!=1 ||
+                           after[2]!=1 || after[3]!=evidence.generation)
+                            throw new IllegalStateException(
+                                "R1148 first-party C++ native shadow state ACK drift");
                         r1130NoHitShadowLastSequence=sample.sequence;
                         ++r1130NoHitShadowEvents;
                         if(expectedClear==1)++r1130NoHitShadowProposals;
@@ -602,6 +612,19 @@ public final class InstrumentationProbe {
                 } else {
                     try {
                         nativeR1130NoHitClose(h);
+                        // R1149 JNI nativeClose returns void; that alone
+                        // was never evidence the C++ handle was erased.
+                        // Ask the SAME first-party native owner to reject
+                        // this exact closed handle, on the same game thread.
+                        boolean postCloseRefused=false;
+                        try {
+                            nativeR1130NoHitState(h);
+                        } catch(IllegalStateException expected) {
+                            postCloseRefused=true;
+                        }
+                        if(!postCloseRefused)
+                            throw new IllegalStateException(
+                                "R1149 native C++ shadow handle survived close");
                         r1130NoHitShadowClosed=true;
                     } catch(Throwable failure) {
                         sourceClosed=false;
@@ -614,6 +637,7 @@ public final class InstrumentationProbe {
                     r1130NoHitShadowEvents+
                     " nativeClearProposals="+r1130NoHitShadowProposals+
                     " closed="+(r1130NoHitShadowClosed?1:0)+
+                    " postCloseStateDenied="+(r1130NoHitShadowClosed?1:0)+
                     " originalHardwareInput=UNVERIFIED "+
                     "gameplayEnabled=0 fieldWrites=0");
             }
@@ -812,7 +836,8 @@ public final class InstrumentationProbe {
                                 "R1135_ORIGINAL_REAL_CPP_EVENT14_SHADOW_RESTORED_PASS "+
                                 "ticks=20 events="+r1135CapturedShadowEvents+
                                 " clearProposals="+r1135CapturedShadowProposals+
-                                " nativeController=R536 originalHardware=UNVERIFIED "+
+                                " nativeController=R536 postCloseStateDenied=1 "+
+                                "originalHardware=UNVERIFIED "+
                                 "gameplayEnabled=0 fieldWrites=0");
                     } catch (Throwable problem) {
                         System.err.println(PREFIX + "GAME_THREAD_HOOK_CLEANUP_FAIL " + problem);
