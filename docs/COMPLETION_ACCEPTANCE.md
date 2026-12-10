@@ -54,3 +54,22 @@ Every **legitimate module** requires (a) approved reference/rights and traceable
 5. Consolidate only duplicate test infrastructure where equivalent coverage and CI proof survive removal; keep PR #5 draft.
 
 This document does not request any local installation or Remote Desktop access.
+
+## Canonical component ownership — no extra dispatcher
+
+The implementation substrate stays within existing components, not another experimental framework:
+
+| Boundary | Authoritative owner | Limits |
+| --- | --- | --- |
+| JVM attach and class restore | Windows loader + Java8 AttachMain + first-party JVMTI agent | Consent/identities and original pinned Minecraft class; no gameplay authority by a successful attach alone |
+| Original callback sampling | Java8 `InstrumentationProbe` and the selected original vanilla source adapter | Exact source thread/epoch; dormant or unverified source mapping cannot grant full commercial event parity |
+| Native decision and lifetime | First-party JNI handle + C++ owner/receipt; one source generation | JNI proposes state; Java source-owned field Port alone may make an authorized game write |
+| Standalone independently specified state | `HostSession` with `RuntimeMailbox` and bounded `PacketHoldQueue` | Owner-thread drain, producer queue, explicit epoch changes, disable/release, no actual packet interception |
+| GUI command admission | `GuiModuleControlHandoff` + authoritative native `ModuleArrayListFeed` | Explicit pending/ACK/retirement; `MenuState` preview toggles are not gameplay |
+| Configuration | Versioned `ClientSettings` parse/load/save; native preview profile separately scoped | Persisted values do not automatically enable a game module |
+| Rendering | WGL/GL11 owner renderer and immutable source paint receipts | No original proprietary GUI fidelity inferred from a painted preview |
+| Experimental real-game test | `ForgePreview`, isolated `R1027` fixture and ForgeGradle runner | CI-only integration evidence; not the production non-Forge standalone architecture |
+
+The first engineering correction uses the **existing** `HostSession::release_state` and `RuntimeMailbox::world_changed` for invalid world frames, rather than a second shutdown state machine. An invalid source must discard queued commands, publish one explicit `release_all` with the *prior* generation, and require a new `start_world` before any other command. This is independently specified offline behavior; original standalone parity remains blocked on authorized reference and live source evidence.
+
+The three shared baseline CI workflows (`core.yml`, `native-attach.yml`, `windows-jni.yml`) had duplicate push and PR jobs, with redundant push jobs cancelled while PR jobs ran. Restricting these three push triggers to `main` **preserves full pull-request and default-branch coverage** while removing redundant draft-PR startup. The other specialized workflow triggers and meaningful regression tests are unchanged.

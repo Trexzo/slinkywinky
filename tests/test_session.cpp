@@ -45,9 +45,33 @@ int main(){
     snap.generation=session.mailbox().generation();snap.elapsed_ms=1000;
     batch=session.tick(snap,settings);
     CHECK(batch.valid && batch.released_packet_notices.empty());
+    const auto stale_generation=session.mailbox().generation();
+    CHECK(session.mailbox().submit(CommandKind::set_attack,1.f));
+    CHECK(session.queue_packet_notice(62,1001));
     snap.generation--;
     batch=session.tick(snap,settings);
     CHECK(!batch.valid && batch.emergency_release);
+    CHECK(batch.commands.size()==1);
+    CHECK(batch.commands[0].kind==CommandKind::release_all);
+    CHECK(batch.commands[0].generation==stale_generation);
+    CHECK(session.mailbox().phase()==RuntimePhase::attached);
+    CHECK(session.mailbox().generation()==stale_generation+1);
+    CHECK(session.mailbox().queued()==0);
+    CHECK(!session.queue_packet_notice(64,1002));
+    CHECK(session.start_world());
+    snap.generation=session.mailbox().generation();
+    // An absent world has the same fail-closed release and epoch rotation.
+    snap.world_valid=false;
+    const auto missing_world_generation=session.mailbox().generation();
+    batch=session.tick(snap,settings);
+    CHECK(!batch.valid && batch.emergency_release);
+    CHECK(batch.commands.size()==1 &&
+          batch.commands[0].kind==CommandKind::release_all);
+    CHECK(batch.commands[0].generation==missing_world_generation);
+    CHECK(session.mailbox().phase()==RuntimePhase::attached &&
+          session.mailbox().generation()==missing_world_generation+1);
+    CHECK(session.start_world());
+    snap.world_valid=true;
     snap.generation=session.mailbox().generation();
     int thread_failed=-100;
     std::thread worker([&]{

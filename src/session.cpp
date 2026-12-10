@@ -13,10 +13,16 @@ HostBatch HostSession::tick(TickSnapshot snapshot,const ClientSettings& settings
     if(!mailbox_.on_owner_thread() || mailbox_.phase()!=RuntimePhase::running) return batch;
     const auto gen=mailbox_.generation();
     if(snapshot.generation!=gen || !snapshot.world_valid) {
-        // Inconsistent frame must never send queued operations to a new world.
+        // An invalid source frame is a world-epoch boundary, not a harmless
+        // skipped tick. The old path omitted release_all and retained queued
+        // commands, allowing them to be replayed after a later valid frame.
+        // Reuse the canonical owner-thread disable/release transaction.
+        batch=release_state(snapshot.mouse_left,snapshot.mouse_right);
+        batch.valid=false; // no game-world action may be admitted
         held_.discard_all();
-        batch.decision=coordinator_.disable(snapshot.mouse_left,snapshot.mouse_right);
-        batch.emergency_release=true;
+        // Clear all pending producer commands and rotate the generation.
+        // A subsequent world MUST explicitly call start_world() again.
+        if(!mailbox_.world_changed())batch.commands.clear();
         return batch;
     }
     batch.decision=coordinator_.tick(snapshot,settings.combat);
