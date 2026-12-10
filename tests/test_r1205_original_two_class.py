@@ -8,6 +8,8 @@ P={
 "attach":"loader/java/dev/slinkywinky/attach/AttachMain.java",
 "windows":"src/windows_loader.cpp",
 "fixture":"tests/java/dev/slinkywinky/instrument/R1208OriginalTwoClassSourceSmoke.java",
+"transaction":"tests/java/dev/slinkywinky/instrument/R1220TwoClassInstrumentationTransactionSmoke.java",
+"workflow":".github/workflows/r1205-original-two-class.yml",
 "cmake":"CMakeLists.txt"
 }
 R={
@@ -31,6 +33,21 @@ R={
 "attach":('SLINKYWINKY_ORIGINAL_TWO_CLASS_READONLY',
           'minecraft-original-two-class-source-r1205'),
 "windows":('--original-two-class-source-r1205',),
+"transaction":(
+    'R1220_ORIGINAL_TWO_CLASS_INSTRUMENTATION_TRANSACTION_JAVA8_PASS',
+    'normalPairRestored=1 partialJvmFailureRestored=1',
+    'FakeJVM partiallyChanged=new FakeJVM(true)',
+    'partiallyChanged.retransformCalls==2',
+    'partiallyChanged.gameSeen==2',
+    'partiallyChanged.guiSeen==1',
+    'InstrumentationProbe.lastRestored',
+    'originalHashes=STUBBED',
+),
+"workflow":(
+    'R1220TwoClassInstrumentationTransactionSmoke.java',
+    'dev.slinkywinky.instrument.R1220TwoClassInstrumentationTransactionSmoke',
+    'build-r1211/stubs/ave.java build-r1211/stubs/axu.java',
+),
 "fixture":('R1208_ORIGINAL_TWO_CLASS_SOURCE_JAVA8_PASS','sessions=256',
            'preArmIgnored=1 midTickIgnored=1',
            'duplicateArmDenied=1',
@@ -82,4 +99,10 @@ class R1205OriginalTwoClassSource(unittest.TestCase):
     def test_native_loader_option(self):self.mutate('windows','--original-two-class-source-r1205')
     def test_windows_ctest(self):self.mutate('cmake','r1210_java8_original_two_class_source')
     def test_fixture(self):self.mutate('fixture','sessions=256')
+    def test_transaction_partial_failure_restores_both_classes(self):
+        self.mutate('transaction','partiallyChanged.guiSeen==1')
+    def test_actual_transaction_executes_in_ci(self):
+        self.mutate('workflow','dev.slinkywinky.instrument.R1220TwoClassInstrumentationTransactionSmoke')
+    def test_disposable_java8_original_shaped_owners(self):
+        self.mutate('workflow','build-r1211/stubs/ave.java build-r1211/stubs/axu.java')
 if __name__=="__main__":unittest.main()

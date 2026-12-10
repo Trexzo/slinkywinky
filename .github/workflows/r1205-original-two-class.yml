@@ -8,6 +8,7 @@ on:
       - 'loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java'
       - 'tests/test_r1205_original_two_class.py'
       - 'tests/java/dev/slinkywinky/instrument/R1208OriginalTwoClassSourceSmoke.java'
+      - 'tests/java/dev/slinkywinky/instrument/R1220TwoClassInstrumentationTransactionSmoke.java'
       - '.github/workflows/r1205-original-two-class.yml'
   pull_request:
     paths:
@@ -15,6 +16,7 @@ on:
       - 'loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java'
       - 'tests/test_r1205_original_two_class.py'
       - 'tests/java/dev/slinkywinky/instrument/R1208OriginalTwoClassSourceSmoke.java'
+      - 'tests/java/dev/slinkywinky/instrument/R1220TwoClassInstrumentationTransactionSmoke.java'
       - '.github/workflows/r1205-original-two-class.yml'
   workflow_dispatch:
 permissions:
@@ -53,14 +55,28 @@ jobs:
           import java.lang.instrument.Instrumentation;
           final class OriginalGuiLoadedClassPreflight {
               static Class<?> admitGui(Instrumentation inst,boolean policy){
-                  throw new UnsupportedOperationException("fixture cannot admit original runtime");
+                  try { return Class.forName("axu"); }
+                  catch(ClassNotFoundException missing){
+                      throw new IllegalStateException("R1220 missing disposable axu");
+                  }
               }
           }
+          JAVA
+          cat > build-r1211/stubs/ave.java <<'JAVA'
+          public class ave {}
+          JAVA
+          cat > build-r1211/stubs/axu.java <<'JAVA'
+          public class axu {}
           JAVA
           cat > build-r1211/stubs/dev/slinkywinky/instrument/InstrumentationProbe.java <<'JAVA'
           package dev.slinkywinky.instrument;
           final class InstrumentationProbe {
-              static void finishRenderDiagnostic(boolean good){}
+              static volatile int restoreCalls;
+              static volatile boolean lastRestored;
+              static void finishRenderDiagnostic(boolean good){
+                  lastRestored=good;
+                  ++restoreCalls;
+              }
               public static void onOriginalMouseButton(int value){}
               public static void onOriginalMouseButtonState(boolean value){}
               public static void onR1205TickStart(){}
@@ -72,10 +88,14 @@ jobs:
             -cp build-r1211/lib/asm-5.2.jar \
             -d build-r1211/classes \
             build-r1211/stubs/dev/slinkywinky/instrument/*.java \
+            build-r1211/stubs/ave.java build-r1211/stubs/axu.java \
             loader/java/dev/slinkywinky/instrument/OriginalVanillaGuiMouseValueWeaver.java \
             loader/java/dev/slinkywinky/instrument/OriginalTwoClassMouseTrial.java \
-            tests/java/dev/slinkywinky/instrument/R1208OriginalTwoClassSourceSmoke.java
+            tests/java/dev/slinkywinky/instrument/R1208OriginalTwoClassSourceSmoke.java \
+            tests/java/dev/slinkywinky/instrument/R1220TwoClassInstrumentationTransactionSmoke.java
           java -cp build-r1211/classes:build-r1211/lib/asm-5.2.jar \
             dev.slinkywinky.instrument.R1208OriginalTwoClassSourceSmoke
-          echo "R1211_JAVA8_TWO_CLASS_SOURCE_AND_HANDOFF_TEST_PASS originalGame=UNVERIFIED moduleEnabled=0"
+          java -cp build-r1211/classes:build-r1211/lib/asm-5.2.jar \
+            dev.slinkywinky.instrument.R1220TwoClassInstrumentationTransactionSmoke
+          echo "R1219_R1226_JAVA8_TWO_CLASS_SOURCE_RESTORE_TRANSACTION_PASS originalGame=UNVERIFIED moduleEnabled=0"
 

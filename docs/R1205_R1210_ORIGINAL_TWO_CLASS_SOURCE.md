@@ -54,3 +54,15 @@ admission dependencies, then executes the R1208 synthetic bytecode
 and 256-session test. Stubbed original admission **cannot establish
 live runtime parity**. Windows continues to compile the unmodified
 production dependency graph. No original field writer enabled.
+
+## R1219–R1226 transaction verification
+
+A Java 8 test now runs the **actual source transaction** using a
+disposable Instrumentation API proxy: both original-shaped methods
+are woven and then restored, and a simulated JVM failure *after the
+first class has been transformed* must trigger successful restoration
+of both classes. The test verifies two retransform calls, no temporary
+transformer leak, and a restoration confirmation. It does NOT run the
+original Minecraft client: loaded `ave`/`axu` objects are placeholders
+and the original-class hash/ABI preflight is deliberately stubbed. The
+separate real game preflight continues to enforce pinned sources.
