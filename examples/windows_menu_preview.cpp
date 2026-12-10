@@ -56,15 +56,84 @@ std::wstring widen(const std::string& v) {
     return std::wstring(v.begin(),v.end()); // public catalog is ASCII
 }
 void rect(HDC dc,int x,int y,int w,int h,COLORREF shade) {
-    RECT r{x,y,x+w,y+h}; HBRUSH brush=CreateSolidBrush(shade);
-    if(brush){FillRect(dc,&r,brush);DeleteObject(brush);}
+    RECT r{x,y,x+w,y+h};
+    // DC_BRUSH is a borrowed stock object; its color belongs to this DC.
+    const auto brush=static_cast<HBRUSH>(GetStockObject(DC_BRUSH));
+    if(brush && SetDCBrushColor(dc,shade)!=CLR_INVALID)FillRect(dc,&r,brush);
 }
 HFONT font(int size,int weight) {
     return CreateFontW(-size,0,0,0,weight,FALSE,FALSE,FALSE,
         DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,
         CLEARTYPE_QUALITY,DEFAULT_PITCH|FF_SWISS,L"Segoe UI");
 }
-void draw(HDC dc,std::wstring s,int x,int y,int w,int h,COLORREF shade,
+// Single UI-thread owner for the offline GDI window. Keep a compatible
+// drawing surface and immutable font handles across paints; never retain
+// the borrowed BeginPaint DC. Failed replacement leaves the old surface
+// intact, but it is not admitted for a different client size.
+class PreviewGdiResources final {
+    HDC dc_=nullptr;
+    HBITMAP bitmap_=nullptr;
+    HGDIOBJ previous_=nullptr;
+    int width_=0,height_=0;
+    std::array<HFONT,4> fonts_{};
+public:
+    PreviewGdiResources()=default;
+    PreviewGdiResources(const PreviewGdiResources&)=delete;
+    PreviewGdiResources& operator=(const PreviewGdiResources&)=delete;
+    ~PreviewGdiResources(){reset();}
+    void release_surface() noexcept {
+        if(dc_) {
+            if(previous_)SelectObject(dc_,previous_);
+            DeleteDC(dc_);
+        }
+        if(bitmap_)DeleteObject(bitmap_);
+        dc_=nullptr;bitmap_=nullptr;previous_=nullptr;
+        width_=height_=0;
+    }
+    void reset() noexcept {
+        release_surface();
+        for(auto& handle:fonts_) {
+            if(handle)DeleteObject(handle);
+            handle=nullptr;
+        }
+    }
+    bool ensure(HDC target,int width,int height) noexcept {
+        if(!target || width<320 || height<240 || width>8192 || height>8192)
+            return false;
+        if(!fonts_[0]) {
+            std::array<HFONT,4> pending{font(24,FW_SEMIBOLD),
+                font(17,FW_NORMAL),font(13,FW_NORMAL),font(16,FW_SEMIBOLD)};
+            for(const auto handle:pending) {
+                if(!handle) {
+                    for(const auto created:pending)if(created)DeleteObject(created);
+                    return false;
+                }
+            }
+            fonts_=pending;
+        }
+        if(dc_ && width_==width && height_==height)return true;
+        const HDC next=CreateCompatibleDC(target);
+        if(!next)return false;
+        const HBITMAP bitmap=CreateCompatibleBitmap(target,width,height);
+        if(!bitmap){DeleteDC(next);return false;}
+        const HGDIOBJ previous=SelectObject(next,bitmap);
+        if(!previous || previous==HGDI_ERROR) {
+            DeleteDC(next);DeleteObject(bitmap);return false;
+        }
+        release_surface();
+        dc_=next;bitmap_=bitmap;previous_=previous;
+        width_=width;height_=height;
+        return true;
+    }
+    HDC dc() const noexcept {return dc_;}
+    HFONT heading() const noexcept {return fonts_[0];}
+    HFONT body() const noexcept {return fonts_[1];}
+    HFONT small() const noexcept {return fonts_[2];}
+    HFONT name() const noexcept {return fonts_[3];}
+};
+PreviewGdiResources paintResources;
+
+void draw(HDC dc,const std::wstring& s,int x,int y,int w,int h,COLORREF shade,
           UINT align=DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS) {
     RECT bounds{x,y,x+w,y+h};SetBkMode(dc,TRANSPARENT);SetTextColor(dc,shade);
     DrawTextW(dc,s.c_str(),static_cast<int>(s.length()),&bounds,
@@ -73,18 +142,20 @@ void draw(HDC dc,std::wstring s,int x,int y,int w,int h,COLORREF shade,
 int tab_x(int index,int width) {return 18+index*(width-36)/7;}
 void repaint(HWND hwnd) {InvalidateRect(hwnd,nullptr,FALSE);}
 void redraw(HWND hwnd,HDC target) {
-    RECT client{};GetClientRect(hwnd,&client);
+    RECT client{};
+    if(!GetClientRect(hwnd,&client) || client.right<320 || client.bottom<240 ||
+       client.right>8192 || client.bottom>8192) {
+        paintResources.release_surface();
+        return;
+    }
     // No frame is rendered unless the host surface belongs to the current
     // validated owner-thread context with this exact viewport.
     const auto frame=renderSession.next(menu,&profile);
     if(!frame || frame->viewport_width!=static_cast<unsigned>(client.right) ||
        frame->viewport_height!=static_cast<unsigned>(client.bottom))
         return;
-    HDC buffer=CreateCompatibleDC(target);
-    if(!buffer)return;
-    HBITMAP bitmap=CreateCompatibleBitmap(target,client.right,client.bottom);
-    if(!bitmap){DeleteDC(buffer);return;}
-    HGDIOBJ previousBitmap=SelectObject(buffer,bitmap);
+    if(!paintResources.ensure(target,client.right,client.bottom))return;
+    const HDC buffer=paintResources.dc();
     const COLORREF bg=RGB(22,22,23),panel=RGB(28,28,29),
                    subtle=RGB(37,37,38),muted=RGB(151,151,153),
                    bright=RGB(244,244,245);
@@ -92,9 +163,10 @@ void redraw(HWND hwnd,HDC target) {
     const int w=client.right;
     rect(buffer,0,0,w,client.bottom,bg);
     rect(buffer,0,0,w,4,accent);
-    HFONT heading=font(24,FW_SEMIBOLD),body=font(17,FW_NORMAL),
-          small=font(13,FW_NORMAL),nameFont=font(16,FW_SEMIBOLD);
-    HGDIOBJ prevFont=SelectObject(buffer,heading);
+    const HFONT heading=paintResources.heading(),body=paintResources.body(),
+                small=paintResources.small(),nameFont=paintResources.name();
+    const HGDIOBJ prevFont=SelectObject(buffer,heading);
+    if(!prevFont || prevFont==HGDI_ERROR)return;
     draw(buffer,L"SLINKYWINKY",21,15,w-40,37,bright);
     SelectObject(buffer,small);
     draw(buffer,L"NATIVE MENU  /  STANDALONE VISUAL PREVIEW  /  NO GAME ACTIONS",
@@ -162,21 +234,29 @@ void redraw(HWND hwnd,HDC target) {
          21,594,w-42,18,RGB(203,137,90));
     BitBlt(target,0,0,client.right,client.bottom,buffer,0,0,SRCCOPY);
     SelectObject(buffer,prevFont);
-    DeleteObject(heading);DeleteObject(body);DeleteObject(small);
-    DeleteObject(nameFont);
-    SelectObject(buffer,previousBitmap);DeleteObject(bitmap);DeleteDC(buffer);
+    // The owner retains the surface and fonts until resize/display change
+    // or shutdown. The paint DC is never retained.
 }
 LRESULT CALLBACK wndproc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
     switch(message){
         case WM_ERASEBKGND:return 1;
         case WM_SIZE: {
             const unsigned width=LOWORD(lp),height=HIWORD(lp);
+            if(wp==SIZE_MINIMIZED || width<320u || height<240u ||
+               width>8192u || height>8192u) {
+                paintResources.release_surface();
+                return 0;
+            }
             if(!renderSession.attached())
                 renderSession.attach(1,width,height);
             else
                 renderSession.resize(width,height);
             return 0;
         }
+        case WM_DISPLAYCHANGE:
+            paintResources.reset(); // Rebuild against the next paint DC.
+            repaint(hwnd);
+            return 0;
         case WM_PAINT: {
             PAINTSTRUCT ps{};HDC dc=BeginPaint(hwnd,&ps);
             if(dc)redraw(hwnd,dc);EndPaint(hwnd,&ps);return 0;
@@ -249,6 +329,7 @@ LRESULT CALLBACK wndproc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             repaint(hwnd);return 0;
         }
         case WM_DESTROY:
+            paintResources.reset();
             renderSession.detach(); // Only owner thread may release the context.
             PostQuitMessage(0);
             return 0;
@@ -274,11 +355,14 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR args,int show) {
     HWND hwnd=CreateWindowExW(WS_EX_TOOLWINDOW,klass,
          L"SlinkyWinky native menu preview - offline",WS_OVERLAPPED|WS_CAPTION|
          WS_SYSMENU,160,110,windowWidth,panelHeight,nullptr,nullptr,instance,nullptr);
-    if(!hwnd)return 2;
+    if(!hwnd){UnregisterClassW(klass,instance);return 2;}
     ShowWindow(hwnd,show==SW_HIDE?SW_SHOWNORMAL:show);UpdateWindow(hwnd);
     MSG msg{};
-    while(GetMessageW(&msg,nullptr,0,0)>0) {
+    BOOL result=0;
+    while((result=GetMessageW(&msg,nullptr,0,0))>0) {
         TranslateMessage(&msg);DispatchMessageW(&msg);
     }
-    return static_cast<int>(msg.wParam);
+    if(result<0 && IsWindow(hwnd))DestroyWindow(hwnd);
+    UnregisterClassW(klass,instance);
+    return result<0?4:static_cast<int>(msg.wParam);
 }
