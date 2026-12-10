@@ -13,6 +13,8 @@ P={
   "lease":"loader/java/dev/slinkywinky/instrument/OriginalVanillaMousePressCandidate189.java",
   "java_candidate":"tests/java/dev/slinkywinky/instrument/R1153OriginalMousePressCandidateSmoke.java",
   "java_weaver":"tests/java/dev/slinkywinky/instrument/R1154OriginalMouseValueWeaverSmoke.java",
+  "java_consistency":"tests/java/dev/slinkywinky/instrument/R1172OriginalMouseEventConsistencySmoke.java",
+  "workflow":".github/workflows/r1130-original-nohit-cpp-shadow.yml",
   "cmake":"CMakeLists.txt",
 }
 REQUIRED={
@@ -64,6 +66,11 @@ REQUIRED={
     "!worldAndPlayer || !noGui",
     "void next(boolean eventAvailable)",
     "void button(int observedButton)",
+    "buttonKnown && button!=observedButton",
+    "buttonKnown=true;button=observedButton;",
+    "stateKnown && down!=observedDown",
+    "retired=true;",
+    "buttonKnown=false;stateKnown=false;down=false;button=-2;",
     "void state(boolean observedDown)",
     "eventActive && stateKnown && down && button==0",
     "pressSequence<sequence",
@@ -94,6 +101,19 @@ REQUIRED={
     "originalCalls.get()==4 && injected.get()==3 && other.get()==0",
     "sourceCallsPreserved=4 callbacks=3",
     "normalStackDUP=3 noMouseConsume=1",
+  ),
+  "java_consistency":(
+    "for(int i=0;i<512;i++)",
+    "buttonFlip.button(1)",
+    "stateFlip.state(false)",
+    "beforeCandidate.button(0)",
+    "reverseState.state(true)",
+    "R1172_ORIGINAL_MOUSE_EVENT_CONSISTENCY_JAVA8_PASS",
+    "gameWrites=0 moduleEnabled=0",
+  ),
+  "workflow":(
+    "R1172OriginalMouseEventConsistencySmoke.java",
+    "dev.slinkywinky.instrument.R1172OriginalMouseEventConsistencySmoke",
   ),
   "cmake":(
     "r1158_java8_original_mouse_queue_candidate",
@@ -227,6 +247,25 @@ class R1151OriginalMouseQueueSource(unittest.TestCase):
         self.mutate("java_weaver",
                     "sourceCallsPreserved=4 callbacks=3",
                     "sourceCallsUnverified=4 callbacks=3")
+    def test_no_contradictory_button_getter_after_first_press(self):
+        self.mutate("lease","buttonKnown && button!=observedButton",
+                    "false")
+    def test_no_contradictory_state_getter_after_first_press(self):
+        self.mutate("lease","stateKnown && down!=observedDown",
+                    "false")
+    def test_reset_button_observation_for_new_queued_event(self):
+        self.mutate("lease",
+                    "buttonKnown=false;stateKnown=false;down=false;button=-2;",
+                    "stateKnown=false;down=false;button=-2;")
+    def test_required_512_session_consistency_smoke(self):
+        self.mutate("java_consistency",
+                    "for(int i=0;i<512;i++)",
+                    "for(int i=0;i<1;i++)")
+    def test_no_missing_java8_workflow_exec(self):
+        self.mutate("workflow",
+                    "dev.slinkywinky.instrument.R1172OriginalMouseEventConsistencySmoke",
+                    "dev.slinkywinky.instrument.R1172DisabledSmoke")
+
     def test_no_accidental_original_writes(self):
         other=dict(self.good)
         other["agent"]+="\ncounterField.setInt(game,0);"

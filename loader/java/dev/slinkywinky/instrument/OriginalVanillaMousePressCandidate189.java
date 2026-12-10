@@ -4,6 +4,8 @@ package dev.slinkywinky.instrument;
  * R1151: bounded read-only correlation of Mojang original ave.s()V
  * LWJGL2 Mouse.next/getEventButton/getEventButtonState values.
  *
+ * R1170: repeated same-value getters are accepted; conflicting values
+ * within one original queued event permanently retire this observer.
  * Pure source observations. Neither an LWJGL queued event nor a same-tick
  * click-return proves a physical mouse press, input exclusivity, or native
  * gameplay action. Does not touch LWJGL, Minecraft fields or packets.
@@ -13,7 +15,7 @@ final class OriginalVanillaMousePressCandidate189 {
     private final Thread owner=Thread.currentThread();
     private long tick,lastTick,sequence,pressSequence,usedSequence;
     private int polls,candidates,correlations;
-    private boolean eventActive,stateKnown,down,retired;
+    private boolean eventActive,buttonKnown,stateKnown,down,retired;
     private int button=-2;
 
     void beginTick(long nextTick,boolean worldAndPlayer,boolean noGui) {
@@ -25,14 +27,14 @@ final class OriginalVanillaMousePressCandidate189 {
             throw new IllegalStateException("R1151 original mouse owner or tick invalid");
         }
         lastTick=nextTick;tick=nextTick;
-        eventActive=false;stateKnown=false;down=false;button=-2;
+        eventActive=false;buttonKnown=false;stateKnown=false;down=false;button=-2;
         // Never allow last-tick mouse candidates to authorize this tick.
         pressSequence=usedSequence;
     }
     void next(boolean eventAvailable) {
         ownerTick();
         eventActive=eventAvailable;
-        stateKnown=false;down=false;button=-2;
+        buttonKnown=false;stateKnown=false;down=false;button=-2;
         if(!eventAvailable)return;
         if(++polls>MAX_EVENTS) {
             retired=true;
@@ -47,12 +49,22 @@ final class OriginalVanillaMousePressCandidate189 {
             retired=true;
             throw new IllegalStateException("R1151 invalid original mouse button");
         }
-        button=observedButton;
+        // A repeated read of the same original queued event is harmless.
+        // Conflicting getters cannot re-authorize an earlier press.
+        if(buttonKnown && button!=observedButton) {
+            retired=true;
+            throw new IllegalStateException("R1170 contradictory queued mouse button");
+        }
+        buttonKnown=true;button=observedButton;
         candidate();
     }
     void state(boolean observedDown) {
         ownerTick();
         if(!eventActive)return;
+        if(stateKnown && down!=observedDown) {
+            retired=true;
+            throw new IllegalStateException("R1170 contradictory queued mouse press state");
+        }
         stateKnown=true;down=observedDown;
         candidate();
     }
