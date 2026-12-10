@@ -177,6 +177,12 @@ def main():
                     "R526_MOUSE_NEXT_TO_GUI_POLL_SYNTHETIC_NEGATIVES_PASS ") != 1 or
                 original_mouse_poll.stdout.count(
                     "R526_PINNED_MOJANG_189_MOUSE_POLL_CHAIN_PASS ") != 1 or
+                original_mouse_poll.stdout.count(
+                    "R1168_PINNED_MOJANG_AVE_S_MOUSE_VALUE_SOURCE_AUDITED ") != 1 or
+                (("R1168_ORIGINAL_MOUSE_QUEUED_SHADOW_STATIC_SOURCE_ELIGIBLE"
+                    in original_mouse_poll.stdout) ==
+                 ("R1168_ORIGINAL_MOUSE_QUEUED_SHADOW_STATIC_SOURCE_BLOCKED"
+                    in original_mouse_poll.stdout)) or
                 "R526_STATIC_ONLY_NO_INPUT_HOOK_NO_GAMEPLAY_ACK"
                     not in original_mouse_poll.stdout):
             raise RuntimeError("R526 original LWJGL polling audit failed: " +
