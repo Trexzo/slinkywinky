@@ -108,6 +108,17 @@ jobs:
               public static void onR1205TickStart(){}
               public static void onR1205TickEnd(){}
               public static void onR1205MouseNext(boolean value){}
+              static long r1270OriginalOwnerOpen(){
+                  throw new IllegalStateException("R1271 JNI not present in fixture");
+              }
+              static long[] r1270OriginalOwnerTick(
+                      long handle,long tick,int mask,int jump,
+                      float forward,boolean item,boolean sprint){
+                  throw new IllegalStateException("R1271 fixture without JNI");
+              }
+              static boolean r1270OriginalOwnerClose(long handle){
+                  throw new IllegalStateException("R1271 fixture without JNI");
+              }
               public static void onR1241JumpTick(){
                   OriginalVanillaNoJumpDelay189Trial.onOriginalTick();
               }

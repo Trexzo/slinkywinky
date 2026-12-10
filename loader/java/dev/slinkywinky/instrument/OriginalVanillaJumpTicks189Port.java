@@ -138,6 +138,11 @@ final class OriginalVanillaJumpTicks189Port {
         }
     }
 
+    /** R1271: original-source primitive snapshot, never a game write. */
+    synchronized int nativeCooldown() throws ReflectiveOperationException{
+        verifyEpoch();
+        return jumpField.getInt(player);
+    }
     /** Returns 1 only when original cooldown was actually cleared. */
     synchronized int clearIfPositive() throws ReflectiveOperationException {
         require(!closed && Thread.currentThread()==owner,

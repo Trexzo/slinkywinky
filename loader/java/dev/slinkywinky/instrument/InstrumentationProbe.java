@@ -57,6 +57,24 @@ public final class InstrumentationProbe {
     private static native long[] nativeReadOriginalSprintOwner(long handle);
     private static native long[] nativeReadOriginalSprintOwnerWithGui(long handle);
     private static native int nativeCloseObservation(long handle);
+    // R1270 original source -> real R211 C++ module owner, source-thread only.
+    private static native long nativeR1270OriginalOwnerOpen();
+    private static native long[] nativeR1270OriginalOwnerTick(
+        long handle,long tick,int requestedMask,int jumpTicks,
+        float forward,boolean usingItem,boolean observedSprinting);
+    private static native int nativeR1270OriginalOwnerClose(long handle);
+    static long r1270OriginalOwnerOpen(){
+        return nativeR1270OriginalOwnerOpen();
+    }
+    static long[] r1270OriginalOwnerTick(
+        long handle,long tick,int requestedMask,int jumpTicks,
+        float forward,boolean usingItem,boolean observedSprinting){
+        return nativeR1270OriginalOwnerTick(handle,tick,requestedMask,
+            jumpTicks,forward,usingItem,observedSprinting);
+    }
+    static boolean r1270OriginalOwnerClose(long handle){
+        return nativeR1270OriginalOwnerClose(handle)==1;
+    }
     // R1130: five thin symbol bridges into the exact SAME first-party
     // C++ R536 JNI NoHitDelayController. Proposals only: no game write,
     // input replay, field action or actual Minecraft module activation.
@@ -1042,6 +1060,30 @@ public final class InstrumentationProbe {
                 throw new IllegalStateException("R1230 no admitted original render action");
             System.out.println("R1230_ORIGINAL_RENDER_STOP_REQUESTED "+
                 "oldPlayerRestore=PENDING_OWNER_RENDER_CALLBACK");
+            return;
+        }
+        // R1271: separate opt-in original game thread + real native R211 ACK.
+        final String nativeControllerPrefix=
+            "minecraft-original-module-hotkeys-native-r1271|";
+        if(options!=null && options.startsWith(nativeControllerPrefix)){
+            if(!"1".equals(System.getenv(
+                    "SLINKYWINKY_ORIGINAL_CONTROLLER_NATIVE")))
+                throw new IllegalStateException("R1271 native consent absent");
+            final String dll=options.substring(nativeControllerPrefix.length());
+            if(!dll.endsWith("slinkywinky_jni.dll") ||
+               !new java.io.File(dll).isAbsolute() ||
+               !new java.io.File(dll).isFile())
+                throw new IllegalArgumentException("R1271 native path invalid");
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("R1271 instrumentation busy");
+            try{
+                System.load(dll);
+                OriginalVanillaNoJumpDelay189Trial.start(
+                    instrumentation,true,true,true);
+            }catch(Throwable failure){
+                throw new IllegalStateException(
+                    "R1271 original native module owner refused",failure);
+            }
             return;
         }
         // R1260: original game-thread hotkey controller, both modules

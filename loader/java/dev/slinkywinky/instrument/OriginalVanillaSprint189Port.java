@@ -175,6 +175,18 @@ final class OriginalVanillaSprint189Port {
         }
     }
 
+    /** R1271 source-only primitive observation for native owner. */
+    synchronized float[] nativeSource() throws ReflectiveOperationException{
+        verifyEpoch();
+        final Object input=inputField.get(player);
+        final Object using=usingItem.invoke(player);
+        final Object current=isSprinting.invoke(player);
+        if(!(using instanceof Boolean) || !(current instanceof Boolean))
+            throw new IllegalStateException("R1271 invalid Sprint source");
+        return new float[]{forwardField.getFloat(input),
+            Boolean.TRUE.equals(using)?1.0F:0.0F,
+            Boolean.TRUE.equals(current)?1.0F:0.0F};
+    }
     /** Source-thread action only. Returns 1 on confirmed state transition. */
     synchronized int sprintIfForwardAndFree()throws ReflectiveOperationException{
         require(!closed && Thread.currentThread()==owner,

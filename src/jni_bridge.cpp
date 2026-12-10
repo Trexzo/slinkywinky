@@ -445,7 +445,11 @@ Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeR1270OriginalOwnerClo
     std::lock_guard<std::mutex> guard(originalControlMutex);
     const auto it=originalControlOwners.find(handle);
     if(it==originalControlOwners.end())return 0;
-    if(!it->second->retire_on_owner())return 0;
+    if(!it->second->on_owner_thread())return 0;
+    if(!it->second->retired() && !it->second->retire_on_owner())
+        return 0;
+    // A fail-closed native tick already retired its R211 manager.
+    // The true owner may still release its opaque JNI registry slot.
     originalControlOwners.erase(it);
     return 1;
 }

@@ -30,6 +30,9 @@ public:
     }
     OriginalTwoModuleOwnerGate(const OriginalTwoModuleOwnerGate&)=delete;
     OriginalTwoModuleOwnerGate& operator=(const OriginalTwoModuleOwnerGate&)=delete;
+    bool on_owner_thread()const noexcept{
+        return std::this_thread::get_id()==owner_;
+    }
     bool ready()const noexcept{return ready_&&!retired_;}
     bool retired()const noexcept{return retired_;}
     std::optional<OriginalTwoModuleReceipt> tick(

@@ -27,7 +27,11 @@ public final class OriginalVanillaNoJumpDelay189Trial {
         final StopKey key;
         final boolean withSprint;
         final boolean controllerMode;
+        final boolean nativeOwnerMode;
         final StopKey jumpToggleKey,sprintToggleKey;
+        long nativeHandle;
+        int nativeAcceptedTicks;
+        boolean nativeClosed=true;
         boolean jumpEnabled,sprintEnabled;
         boolean jumpKeyReleased,sprintKeyReleased,previousJumpKey,previousSprintKey;
         int jumpToggles,sprintToggles;
@@ -44,19 +48,27 @@ public final class OriginalVanillaNoJumpDelay189Trial {
         }
         Session(Class<?> game,ClassLoader loader,StopKey key,
                 boolean withSprint) {
-            this(game,loader,key,withSprint,false,null,null);
+            this(game,loader,key,withSprint,false,null,null,false);
         }
         Session(Class<?> game,ClassLoader loader,StopKey key,
                 boolean withSprint,boolean controller,
                 StopKey jumpToggle,StopKey sprintToggle) {
+            this(game,loader,key,withSprint,controller,
+                 jumpToggle,sprintToggle,false);
+        }
+        Session(Class<?> game,ClassLoader loader,StopKey key,
+                boolean withSprint,boolean controller,
+                StopKey jumpToggle,StopKey sprintToggle,boolean nativeMode) {
             if(game==null || loader==null || game.getClassLoader()!=loader ||
                !"ave".equals(game.getName()) || key==null ||
                (controller && (!withSprint || jumpToggle==null ||
-                                sprintToggle==null)))
+                                sprintToggle==null)) ||
+               (nativeMode && !controller))
                 throw new IllegalArgumentException("R1241 unadmitted original tick");
             this.game=game;this.loader=loader;this.key=key;
             this.withSprint=withSprint;
             controllerMode=controller;
+            nativeOwnerMode=nativeMode;
             jumpToggleKey=jumpToggle;
             sprintToggleKey=sprintToggle;
             jumpEnabled=!controller;
@@ -94,10 +106,45 @@ public final class OriginalVanillaNoJumpDelay189Trial {
                 final boolean nextSprintEnabled=controllerMode ?
                     (sprintEnabled ^ (sprintDown && sprintKeyReleased &&
                         !previousSprintKey)) : sprintEnabled;
+                final boolean nextJumpEnabled=controllerMode ?
+                    (jumpEnabled ^ (jumpDown && jumpKeyReleased &&
+                        !previousJumpKey)) : jumpEnabled;
                 if(nextSprintEnabled){
                     if(sprintPort==null)
                         sprintPort=OriginalVanillaSprint189Port.bind(game,loader);
                     sprintPort.verifyEpoch();
+                }
+                // R1271: only an actual same-source native R211 receipt
+                // can authorize either Java gameplay action in this mode.
+                if(nativeOwnerMode){
+                    final int observedJump=port.nativeCooldown();
+                    float forward=0.0F;
+                    boolean usingItem=false,alreadySprinting=false;
+                    if(nextSprintEnabled){
+                        final float[] sample=sprintPort.nativeSource();
+                        forward=sample[0];
+                        usingItem=sample[1]==1.0F;
+                        alreadySprinting=sample[2]==1.0F;
+                    }
+                    if(nativeHandle==0L){
+                        nativeHandle=InstrumentationProbe.r1270OriginalOwnerOpen();
+                        if(nativeHandle<=0L)
+                            throw new IllegalStateException(
+                                "R1271 original native owner unavailable");
+                        nativeClosed=false;
+                    }
+                    final int expected=(nextJumpEnabled?1:0)|
+                                       (nextSprintEnabled?2:0);
+                    final long[] ack=InstrumentationProbe.r1270OriginalOwnerTick(
+                        nativeHandle,(long)ticks+1L,expected,observedJump,
+                        forward,usingItem,alreadySprinting);
+                    if(ack==null || ack.length!=5 ||
+                       ack[0]!=(long)ticks+1L ||
+                       ack[1]!=expected || ack[2]!=expected ||
+                       ack[3]!=expected || ack[4]!=1L)
+                        throw new IllegalStateException(
+                            "R1271 native module owner ACK missing or stale");
+                    ++nativeAcceptedTicks;
                 }
                 previousDown=down;
                 boolean changed=false;
@@ -148,8 +195,19 @@ public final class OriginalVanillaNoJumpDelay189Trial {
         }
         synchronized void fail(){failed=true;stop();}
         synchronized void stop(){
-            // R1264: retirement clears the requested module states too;
-            // pending cleanup can never expose a phantom enabled toggle.
+            if(stopped)return;
+            // Native C++ context MUST be closed by the original owner
+            // thread. Worker-thread cleanup is never an acknowledgement.
+            if(nativeOwnerMode && nativeHandle!=0L && !nativeClosed){
+                if(Thread.currentThread()==owner){
+                    try{
+                        nativeClosed=InstrumentationProbe.r1270OriginalOwnerClose(
+                            nativeHandle);
+                    }catch(Throwable failure){nativeClosed=false;}
+                    if(nativeClosed)nativeHandle=0L;
+                    else failed=true;
+                }else{failed=true;}
+            }
             stopped=true;
             if(controllerMode){jumpEnabled=false;sprintEnabled=false;}
             done.countDown();
@@ -159,7 +217,8 @@ public final class OriginalVanillaNoJumpDelay189Trial {
                 released?1:0,port==null?0:port.ticks(),
                 sprintWrites,sprintPort==null?0:sprintPort.ticks(),
                 jumpToggles,sprintToggles,controllerMode?1:0,
-                jumpEnabled?1:0,sprintEnabled?1:0};
+                jumpEnabled?1:0,sprintEnabled?1:0,
+                nativeAcceptedTicks,nativeClosed?1:0,nativeOwnerMode?1:0};
         }
     }
 
@@ -174,6 +233,10 @@ public final class OriginalVanillaNoJumpDelay189Trial {
     static Session testHotkeyControllerSession(Class<?> game,
             ClassLoader loader,StopKey stop,StopKey jump,StopKey sprint){
         return new Session(game,loader,stop,true,true,jump,sprint);
+    }
+    static Session testNativeControllerSession(Class<?> game,
+            ClassLoader loader,StopKey stop,StopKey jump,StopKey sprint){
+        return new Session(game,loader,stop,true,true,jump,sprint,true);
     }
     /** Disposable source-shaped JVM fixture; no Instrumentation capability. */
     static synchronized void beginSyntheticTest(Session s){
@@ -308,8 +371,15 @@ public final class OriginalVanillaNoJumpDelay189Trial {
     }
     public static void start(final Instrumentation inst,
             final boolean withSprint,final boolean controllerMode)throws Exception {
+        start(inst,withSprint,controllerMode,false);
+    }
+    public static void start(final Instrumentation inst,
+            final boolean withSprint,final boolean controllerMode,
+            final boolean nativeOwnerMode)throws Exception {
         if(controllerMode && !withSprint)
             throw new IllegalArgumentException("R1260 Sprint capability required");
+        if(nativeOwnerMode && !controllerMode)
+            throw new IllegalArgumentException("R1271 native requires controller");
         if(inst==null||!inst.isRetransformClassesSupported()||
            active!=null)
             throw new IllegalStateException("R1241 original attach refused");
@@ -324,7 +394,7 @@ public final class OriginalVanillaNoJumpDelay189Trial {
         final StopKey sprintToggle=controllerMode ?
             bindOriginalToggle(game.getClassLoader(),"KEY_F9") : null;
         final Session session=new Session(game,game.getClassLoader(),keyboard,
-            withSprint,controllerMode,jumpToggle,sprintToggle);
+            withSprint,controllerMode,jumpToggle,sprintToggle,nativeOwnerMode);
         final AtomicInteger seen=new AtomicInteger(),faults=new AtomicInteger();
         final ClassFileTransformer weave=new ClassFileTransformer(){
             @Override public byte[] transform(ClassLoader owner,String name,
@@ -380,7 +450,11 @@ public final class OriginalVanillaNoJumpDelay189Trial {
                     // No more gameplay callbacks after this flag, even
                     // while the JVM restores the exact original ave.s.
                     int[] result=session.snapshot();
-                    final boolean restored=restore(inst,game);
+                    // A foreign-thread timeout cannot falsely restore a
+                    // native controller whose close was never acknowledged.
+                    final boolean nativeSafe=!nativeOwnerMode ||
+                        session.nativeClosed;
+                    final boolean restored=nativeSafe && restore(inst,game);
                     if(restored)active=null;
                     InstrumentationProbe.finishRenderDiagnostic(restored);
                     System.out.println("R1241_ORIGINAL_NO_JUMP_ACTION_SUMMARY "+
@@ -392,13 +466,19 @@ public final class OriginalVanillaNoJumpDelay189Trial {
                         " sprintToggles="+result[9]+
                         " failed="+result[2]+" F8Stop="+result[3]+
                         " originalRestored="+(restored?1:0)+
+                        " nativeOwnerMode="+(nativeOwnerMode?1:0)+
+                        " nativeTicks="+result[13]+
+                        " nativeClosed="+result[14]+
                         " java8Source=ave.s/pr.bn "+
-                        "nativeEvent17=NOT_YET_INTEGRATED "+
-                        "originalSprintNativeOwner=NOT_YET_INTEGRATED "+
+                        "nativeEvent17=PRIVATE_ORIGINAL_DISPATCH_UNVERIFIED "+
+                        "originalSprintNativeOwner="+
+                        (nativeOwnerMode?"R211_SOURCE_LINKED":"NOT_YET_INTEGRATED")+" "+
                         "originalInGame=REQUIRES_EXTERNAL_RECEIPT");
                     // R1262: idle or Sprint-only controller sessions
                     // need not clear a single jump cooldown.
                     if(!restored || result[2]!=0 || result[0]<1 ||
+                       (nativeOwnerMode && (result[13]!=result[0] ||
+                                            result[14]!=1)) ||
                        (!controllerMode && (result[1]<1 ||
                         (withSprint && result[7]<1))))
                         System.err.println("R1241_NO_JUMP_ACCEPTANCE_NOT_ESTABLISHED");
