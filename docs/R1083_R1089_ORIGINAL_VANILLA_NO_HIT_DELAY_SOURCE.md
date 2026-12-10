@@ -255,3 +255,43 @@ synthetic trial. It is not safe to activate until authenticated
 actual original physical input, native R536 event14 ACK,
 user-authorized game session and full rollback/teardown are
 independently proven and connected.
+
+## R1123–R1126: REAL native C++ JNI decision → fake obfuscated game field
+
+The new `R1123NativeOriginalNoHitDelayRoundTripSmoke` connects the
+existing first-party, independently compiled C++
+`NoHitDelayController` via **actual**
+`R536NoHitDelayNative` JNI to the newly implemented Java8
+`OriginalVanillaNoHitDelay189FieldTrial` original-name
+`ave.ag:I` action. It runs in a wholly disposable test JVM with
+fake `ave/bdb/bew/axu` classes, no Mojang game process or
+original client JAR. The fake source event claims a left click;
+this does **not** authenticate hardware input.
+
+The positive fixture requires the real C++ JNI owner to start OFF,
+independently ACK its enable request, return an admitted mode0
+clear-counter proposal, and then checks a real `setInt(0)`
+plus exact zero readback on the synthetic obfuscated game object.
+It separately tests a no-click decision, selective-mode miss/swing
+decision, native disable, new-native-world/old-field mismatch,
+replayed native input and native-handle closure. C++ decisions,
+not a new Java policy mirror, produce every allow/deny proposal.
+
+The exact Windows x64 standalone CTest
+`r1124_java8_real_cpp_jni_fake_original_nohit_field`
+uses the built `slinkywinky_jni` DLL and Java 8 source classes.
+The isolated Linux workflow additionally compiles the same actual
+Java JNI wrapper and synthetic test, but **does not execute C++
+JNI**, which requires the Windows CTest. R1125 mutation tests pin
+the real C++ exported function and the CMake JNI library path.
+Nothing changes the user’s installation or the native owner’s
+source-event ABI.
+
+This proves no original client input or source-current state.
+**Current hard block:** the genuine standalone `ave.aw()V`
+return and verified original mouse `Mouse.next` chain are not
+yet authenticated together as a pressed primary input gesture
+with the R536 event14 decision; original game-world field
+mutation, user-controlled native GUI activation and historical
+commercial parity remain unverified. The new field writer
+remains unreachable in production and remains disabled.
