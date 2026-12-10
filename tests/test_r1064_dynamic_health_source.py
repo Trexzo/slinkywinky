@@ -56,12 +56,14 @@ class R1064SourceContract(unittest.TestCase):
         cls.good={k:(ROOT/path).read_text(encoding="utf-8") for k,path in P.items()}
     def test_contract(self):
         self.assertEqual(audit(self.good),[])
-    def mutate(self,k,old,new):
+    def mutate(self,k,old,new,scope=None):
         s=self.good[k]
-        self.assertIn(old,s)
+        start=s.index(scope) if scope is not None else 0
+        at=s.find(old,start)
+        self.assertGreaterEqual(at,0,(k,old,scope))
         a=dict(self.good)
-        a[k]=s.replace(old,new,1)
-        self.assertTrue(audit(a),(k,old))
+        a[k]=s[:at]+new+s[at+len(old):]
+        self.assertTrue(audit(a),(k,old,scope))
     def test_real_field_write(self):
         self.mutate("f","fixture.setHealth(8.0f);","/* no real write */")
     def test_correct_second_world(self):
@@ -69,7 +71,10 @@ class R1064SourceContract(unittest.TestCase):
     def test_exact_native_source(self):
         self.mutate("f","mc.theWorld.getEntityByID(ENTITY_ID)!=fixture","false")
     def test_owner_thread(self):
-        self.mutate("f","!mc.isCallingFromMinecraftThread()","false")
+        # The same guard also exists in the older R1027 tick handler:
+        # only mutate the new R1064 health-source owner method.
+        self.mutate("f","!mc.isCallingFromMinecraftThread()","false",
+                    scope="public void r1064MutateHealth()")
     def test_native_fresh_tick(self):
         self.mutate("p","source.tick<=r1064PreviousTick","false")
     def test_health_must_be_native_result(self):
