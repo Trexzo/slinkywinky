@@ -592,6 +592,31 @@ public final class InstrumentationProbe {
                     System.err.println(PREFIX+"R366_PACKET_PRIMITIVE_CLOSE_FAIL "+failure);
                 } finally{r366Outbound=null;r366WorldGeneration=0;}
             }
+            if(r1130NoHitShadowReadOnly) {
+                final long h=r1130NoHitShadowHandle;
+                r1130NoHitShadowHandle=0;
+                if(h<=0) {
+                    sourceClosed=false;
+                    System.err.println(PREFIX+
+                        "R1135_ORIGINAL_CPP_SHADOW_UNOPENED");
+                } else {
+                    try {
+                        nativeR1130NoHitClose(h);
+                        r1130NoHitShadowClosed=true;
+                    } catch(Throwable failure) {
+                        sourceClosed=false;
+                        System.err.println(PREFIX+
+                            "R1135_ORIGINAL_CPP_SHADOW_CLOSE_FAILED "+failure);
+                    }
+                }
+                System.out.println(PREFIX+
+                    "R1135_ORIGINAL_CPP_SHADOW_SUMMARY nativeEvents="+
+                    r1130NoHitShadowEvents+
+                    " nativeClearProposals="+r1130NoHitShadowProposals+
+                    " closed="+(r1130NoHitShadowClosed?1:0)+
+                    " originalHardwareInput=UNVERIFIED "+
+                    "gameplayEnabled=0 fieldWrites=0");
+            }
             if(r1090CounterSource!=null){
                 try { r1090CounterSource.retire(); }
                 catch(Throwable failure) {
@@ -677,6 +702,9 @@ public final class InstrumentationProbe {
             final long r1105CapturedClicks=r1090ClickCounterReads;
             final long r1105CapturedTicks=r1090CounterTickReads;
             final long r1105CapturedE15=r362AcceptedClicks;
+            final boolean r1135ShadowMode=r1130NoHitShadowReadOnly;
+            final long r1135CapturedShadowEvents=r1130NoHitShadowEvents;
+            final long r1135CapturedShadowProposals=r1130NoHitShadowProposals;
             final boolean r1105Candidate=
                 r1090OriginalCounterReadOnly &&
                 r1090CounterSource==null &&
@@ -689,6 +717,12 @@ public final class InstrumentationProbe {
                 closed && nativeSessionCloseOk &&
                 n==DEFAULT_TICK_LIMIT &&
                 tickLimit==DEFAULT_TICK_LIMIT && r358Executed==n;
+            final boolean r1135ShadowCandidate=
+                r1105Candidate && r1135ShadowMode &&
+                r1130NoHitShadowClosed &&
+                r1135CapturedShadowEvents>=1 &&
+                r1135CapturedShadowEvents==r1105CapturedClicks &&
+                r1135CapturedShadowProposals<=r1135CapturedShadowEvents;
             // Drop Java world, player and reflection references on the exact client
             // thread before the asynchronous class restoration worker begins.
             ObservedState.release();
@@ -773,6 +807,13 @@ public final class InstrumentationProbe {
                                 " nativeClickE15="+r1105CapturedE15+
                                 " fieldWrites=0 originalPhysicalMouse=UNVERIFIED "+
                                 "moduleEnabled=0");
+                        if(r1135ShadowCandidate)
+                            System.out.println(PREFIX+
+                                "R1135_ORIGINAL_REAL_CPP_EVENT14_SHADOW_RESTORED_PASS "+
+                                "ticks=20 events="+r1135CapturedShadowEvents+
+                                " clearProposals="+r1135CapturedShadowProposals+
+                                " nativeController=R536 originalHardware=UNVERIFIED "+
+                                "gameplayEnabled=0 fieldWrites=0");
                     } catch (Throwable problem) {
                         System.err.println(PREFIX + "GAME_THREAD_HOOK_CLEANUP_FAIL " + problem);
                     } finally {
