@@ -4,6 +4,7 @@ Source contracts + negative mutation do not validate native decision
 provenance or a live original Minecraft JVM. The field writer is dormant.
 """
 from pathlib import Path
+import re
 import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -84,6 +85,10 @@ def audit(src):
     for term in WRITER_REQUIRED:
         if term not in w:
             failures.append("field action missing "+term)
+    # Substring scans alone consider MAX_WRITES=8000 equal to 8. Keep
+    # the exact eight-write cap: longer decimal digits must not pass.
+    if not re.search(r"\bMAX_WRITES=8\b", w):
+        failures.append("original field action exceeded exact eight-write cap")
     for term in SMOKE_REQUIRED:
         if term not in src.get("smoke",""):
             failures.append("executable Java8 negative missing "+term)

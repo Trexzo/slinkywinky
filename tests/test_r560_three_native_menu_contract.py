@@ -22,7 +22,7 @@ class CombinedMenuContract(unittest.TestCase):
     def altered(self,name,old,new):
         contents=self.original.copy()
         self.assertIn(old,contents[name])
-        contents[name]=contents[name].replace(old,new,1)
+        contents[name]=contents[name].replace(old,new)
         result=mod.audit(contents)
         self.assertEqual(result["status"],"FAIL",result)
 
