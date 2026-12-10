@@ -26,10 +26,10 @@ REQUIRED={
     "onOriginalMouseNext(boolean available)",
     "onOriginalMouseButton(int button)",
     "onOriginalMouseButtonState(boolean pressed)",
-    "r1151MouseCandidate.next(available)",
+    "source.next(available)",
     "source.button(button)",
     "source.state(pressed)",
-    "source.correlateClick(ticks.get())",
+    "queued.correlateClick(ticks.get())",
     "r1151MouseMatchedClickReturns",
     "r1151MouseCandidate.beginTick(n,true,true)",
     "r1151MouseCandidate.retire();",
@@ -137,10 +137,10 @@ def audit(src):
     callback=a.split("public static void onOriginalClickReturn(){",1)
     callback=callback[1].split("public static void onOriginalMouseNext(",1)[0] if len(callback)==2 else ""
     if not callback or (
-            "source.correlateClick(ticks.get())" not in callback) or (
+            "queued.correlateClick(ticks.get())" not in callback) or (
             "nativeR1130NoHitEvaluate(" not in callback):
         failures.append("original mouse candidate was not correlated with true native event14 callback")
-    elif callback.index("source.correlateClick(ticks.get())")<(
+    elif callback.index("queued.correlateClick(ticks.get())")<(
             callback.index("nativeR1130NoHitEvaluate(")):
         failures.append("unverified mouse candidate bypassed C++ JNI proposal")
     if "pressSequence=usedSequence;" not in lease or (
@@ -210,7 +210,7 @@ class R1151OriginalMouseQueueSource(unittest.TestCase):
                     "MAX_TICKS=20,MAX_EVENTS=999999")
     def test_cpp_must_evaluate_first(self):
         self.mutate("agent",
-                    "source.correlateClick(ticks.get())",
+                    "queued.correlateClick(ticks.get())",
                     "source.fakeClick(ticks.get())")
     def test_no_mouse_owner_lifetime_leak(self):
         self.mutate("agent",
