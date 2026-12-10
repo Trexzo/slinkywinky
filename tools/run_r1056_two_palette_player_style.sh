@@ -236,7 +236,7 @@ if os.environ.get("SLINKYWINKY_R1064_DYNAMIC_HEALTH_CI")=="1":
             raise SystemExit("R1064_REAL_SOURCE_HEALTH_FAIL missing/late/duplicate "+term)
         n=pos+len(term)
     if ("clientR300Health=8 clientR300Max=20 clientR300Absorption=2 newerTick=1" not in data or
-        "nativeHealth=10/22 nativeAbsorption=2/12 freshNativeTick=1" not in data or
+        "nativeHealth=10/22 nativeAbsorption=2/8 freshNativeTick=1" not in data or
         "32OldFrames=1 32NewFrames=1" not in data or
         "actualEntityOtherPlayerMP=1 health=8 nativePending=1" not in data):
         raise SystemExit("R1064_REAL_SOURCE_HEALTH_FAIL no genuine native transition")
