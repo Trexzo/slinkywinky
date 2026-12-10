@@ -205,7 +205,9 @@ class R1151OriginalMouseQueueSource(unittest.TestCase):
         text=self.good[key]
         self.assertIn(old,text)
         item=dict(self.good)
-        item[key]=text.replace(old,new,1)
+        # Replace ALL repeated source expressions. In particular CMake
+        # mentions a test name in both add_test and set_tests_properties.
+        item[key]=text.replace(old,new)
         self.assertTrue(audit(item),(key,old,new))
     def test_no_second_lwjgl_mouse_poll(self):
         self.mutate("weaver",
