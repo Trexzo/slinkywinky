@@ -68,3 +68,45 @@ No Hit Delay module. No previously green Forge profile changes.
 original modules, authoritative original ClickGUI and native event
 dispatcher, persistent runtime configuration, original-input parity
 and integrated original-client end-to-end acceptance remain open.
+
+## R1090–R1093: original click return callback readback (explicit source mode)
+
+The existing SHA-pinned vanilla `ave.aw()V` normal-return ASM
+callback and R362 native event-15 source observation are now the
+single original click source for an **additional opted-in read-only
+cooldown diagnostic**. No second hook is invented. A new exact
+operator-only Attach option,
+`--original-click-counter-readonly-r1090`, maps to
+`minecraft-original-click-counter-readonly-r1090` and *additionally*
+requires `SLINKYWINKY_ORIGINAL_CLICK_COUNTER_READONLY=1`, along with
+existing independent experimental-hook, original source, and
+original-click consents. Synthetic Attach targets remain denied.
+
+The same original-client game tick binds
+`OriginalVanillaClickCounter189Port` after existing R362 C++ JNI
+source observation accepts the owner, with valid world/player and
+no GUI. An admitted R362 normal click return invokes the existing
+source event-15 JNI receipt and then performs a read of real
+`ave.ag:I` on that game thread, emitting a primitive-only
+first-read witness. Changing the original world/player or opening a
+GUI refuses further source reads. The reader retires before source
+release and old-class bytecode restoration. This optional diagnostic
+is bounded to the existing **20-tick** window; extended/continuous
+trials are rejected. The ordinary R362/R366 and Forge modes are
+unchanged.
+
+`tests/test_r1090_original_click_callback_source.py` and the
+separate `r1090-original-click-return-cooldown-jni.yml` workflow
+reject missing operator consent, synthetic source mode, wrong hook,
+missing field read, nonmatching source epoch, owner-thread bypass,
+field writes, missing teardown and fabricated input-parity claims.
+
+**Acceptance distinction:** GitHub Python source gates and Java
+instrument compilation are not a target-JVM runtime receipt. Until a
+separate authorized original vanilla JVM produces a genuine
+`R1091_ORIGINAL_AVE_AW_COOLDOWN_RETURN_READONLY_PASS` followed by
+clean JNI owner release and original bytecode restoration, the
+new integration must remain **ORIGINAL_RUNTIME_UNVERIFIED**. A
+normal-return call to `ave.aw` does not independently prove a
+physical mouse press or original Slinky event14 behavior. No C++
+NoHitDelay action JNI has been enabled; gameplay writes remain ZERO.
