@@ -30,6 +30,7 @@ STAGES=(
  ("bounded",r"GAME_THREAD_TICK_20_PASS ticks=20"),
  ("restore",r"CLASS_BYTECODE_RESTORE_PASS sha256="+ORIGINAL_AVE_SHA256),
  ("cleanup",r"GAME_THREAD_HOOK_CLEANUP_PASS"),
+ ("witness",r"R1105_ORIGINAL_CLICK_DIAGNOSTIC_SOURCE_NATIVE_RESTORED_PASS ticks=20 sourceReads=(\d{1,3}) ownerTicks=(\d{1,3}) nativeClickE15=(\d{1,3}) fieldWrites=0 originalPhysicalMouse=UNVERIFIED moduleEnabled=0"),
 )
 PATTERNS={name:re.compile(r"^"+re.escape(PREFIX)+expression+r"$") for name,expression in STAGES}
 NEGATIVE=("NATIVE_GAME_THREAD_PROBE_FAIL","GAME_THREAD_HOOK_ABORT",
@@ -60,7 +61,8 @@ def verify(appended):
             ("click","R1091_ORIGINAL_AVE_AW_COOLDOWN_RETURN_READONLY_PASS"),
             ("summary","R1091_ORIGINAL_COUNTER_READONLY_SUMMARY"),
             ("restore","CLASS_BYTECODE_RESTORE_PASS"),
-            ("native_summary","R358_NATIVE_SOURCE_SUMMARY")):
+            ("native_summary","R358_NATIVE_SOURCE_SUMMARY"),
+            ("witness","R1105_ORIGINAL_CLICK_DIAGNOSTIC_SOURCE_NATIVE_RESTORED_PASS")):
             if source in line and not PATTERNS[label].fullmatch(line):
                 raise VerificationError("R1100 malformed "+label)
     if set(admitted)!=set(PATTERNS):
@@ -80,6 +82,10 @@ def verify(appended):
         raise VerificationError("R1100 source/native tick counts outside bounds")
     if reads>clicks or native!=clicks or reads!=native:
         raise VerificationError("R1100 original tick/click/native counts diverged")
+    witness_reads,witness_ticks,witness_e15=map(
+        int,admitted["witness"][1].groups())
+    if (witness_reads,witness_ticks,witness_e15)!=(reads,ticks,native):
+        raise VerificationError("R1106 post-restoration target counts diverged")
     # These are *reported* receipts, not an independent hardware input witness.
     return dict(reported_source_reads=reads,reported_owner_ticks=ticks,
                 reported_click_e15=native,cooldown_on_first_click=cooldown,
