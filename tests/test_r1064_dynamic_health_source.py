@@ -1,0 +1,81 @@
+"""R1064 second-world actual client fixture health -> C++ JNI -> real GL.
+Source/mutation tests do not alone demonstrate original standalone parity.
+"""
+from pathlib import Path
+import unittest
+ROOT=Path(__file__).resolve().parents[1]
+P={
+"p":"experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java",
+"f":"experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR1027RealPlayerScreenFixture.java",
+"d":"tools/run_r1056_two_palette_player_style.sh",
+"w":".github/workflows/r1064-real-player-dynamic-health-jni.yml"}
+REQUIRED={
+"p":("R1064_REAL_DYNAMIC_HEALTH_CI_SOURCE_GATE_PASS",
+     "r1064Fixture.r1064MutateHealth();","r1064PreviousTick=source.tick;",
+     "source.tick<=r1064PreviousTick","source.generation<=r1050FirstGeneration",
+     "?10.0f/22.0f:14.0f/22.0f","R1064_REAL_CPP_PLAYER_EVENT7_HEALTH_UPDATED",
+     "R1064_REAL_NATIVE_DYNAMIC_HEALTH_GL_PASS"),
+"f":("public void r1064MutateHealth()","r1050UnloadedWorlds!=1",
+     "mc.theWorld.getEntityByID(ENTITY_ID)!=fixture",
+     "!mc.theWorld.playerEntities.contains(fixture)",
+     "!mc.isCallingFromMinecraftThread()","fixture.setHealth(8.0f);",
+     "Math.abs(fixture.getHealth()-8.0f)>.001f",
+     "R1064_REAL_CLIENT_FIXTURE_HEALTH_CHANGED"),
+"d":('await_marker "R1064_REAL_CPP_PLAYER_EVENT7_HEALTH_UPDATED"',
+     'await_marker "R1064_REAL_NATIVE_DYNAMIC_HEALTH_GL_PASS"',
+     "R1064_REAL_MINECRAFT_HEALTH_TRANSITION_PASS",
+     "nativeHealth=10/22 nativeAbsorption=2/12 freshNativeTick=1"),
+"w":("name: R1064 real Minecraft dynamic Player ESP JNI health across WorldClients",
+     "test_r1064_dynamic_health_source.py",
+     'SLINKYWINKY_R1064_DYNAMIC_HEALTH_CI: "1"',
+     "xvfb-run -a")}
+def audit(src):
+    failures=[]
+    for k,terms in REQUIRED.items():
+        for term in terms:
+            if term not in src.get(k,""):
+                failures.append(k+" missing "+term)
+    if src.get("p","").count("r1064Fixture.r1064MutateHealth();")!=1:
+        failures.append("must mutate exactly once in second WorldClient")
+    if src.get("f","").count("fixture.setHealth(8.0f);")!=1:
+        failures.append("must change only one actual source field")
+    if "originalStandaloneParity=VERIFIED" in src.get("p",""):
+        failures.append("fabricated parity")
+    return failures
+class R1064SourceContract(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.good={k:(ROOT/path).read_text(encoding="utf-8") for k,path in P.items()}
+    def test_contract(self):
+        self.assertEqual(audit(self.good),[])
+    def mutate(self,k,old,new):
+        s=self.good[k]
+        self.assertIn(old,s)
+        a=dict(self.good)
+        a[k]=s.replace(old,new,1)
+        self.assertTrue(audit(a),(k,old))
+    def test_real_field_write(self):
+        self.mutate("f","fixture.setHealth(8.0f);","/* no real write */")
+    def test_correct_second_world(self):
+        self.mutate("f","r1050UnloadedWorlds!=1","false")
+    def test_exact_native_source(self):
+        self.mutate("f","mc.theWorld.getEntityByID(ENTITY_ID)!=fixture","false")
+    def test_owner_thread(self):
+        self.mutate("f","!mc.isCallingFromMinecraftThread()","false")
+    def test_native_fresh_tick(self):
+        self.mutate("p","source.tick<=r1064PreviousTick","false")
+    def test_health_must_be_native_result(self):
+        self.mutate("p","?10.0f/22.0f:14.0f/22.0f","?14.0f/22.0f:14.0f/22.0f")
+    def test_real_gl_must_finish(self):
+        self.mutate("p","R1064_REAL_NATIVE_DYNAMIC_HEALTH_GL_PASS","R1064_FAKE_GL")
+    def test_evidence_runner(self):
+        self.mutate("d",'await_marker "R1064_REAL_CPP_PLAYER_EVENT7_HEALTH_UPDATED"',
+                         'await_marker "FAKE_R1064"')
+    def test_real_minecraft(self):
+        self.mutate("w","xvfb-run -a","echo fake-game")
+    def test_no_original_parity(self):
+        a=dict(self.good)
+        a["p"]+="\noriginalStandaloneParity=VERIFIED\n"
+        self.assertTrue(audit(a))
+if __name__=="__main__":
+    unittest.main()
