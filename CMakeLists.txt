@@ -150,18 +150,7 @@ if(BUILD_TESTING)
   target_compile_features(slinkywinky_r327_policy_tests PRIVATE cxx_std_17)
   add_test(NAME r327_four_source_policy_models COMMAND slinkywinky_r327_policy_tests)
   slinkywinky_presentation_text_and_glyph_tests()
-  add_executable(slinkywinky_r324_preview_document_tests tests/test_r324_preview_document.cpp)
-  target_link_libraries(slinkywinky_r324_preview_document_tests PRIVATE slinkywinky_core)
-  add_test(NAME r324_offline_preview_document COMMAND slinkywinky_r324_preview_document_tests)
-  add_test(NAME r324_preview_document_cli
-    COMMAND ${CMAKE_COMMAND}
-      -DTOOL=$<TARGET_FILE:slinkywinky_preview_document>
-      -DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}
-      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r324_preview_document_cli.cmake)
-  # R317: GUI-only preferences, bounded reads and atomic replacement.
-  add_executable(slinkywinky_r317_preferences_tests tests/test_r317_preferences_persistence.cpp)
-  target_link_libraries(slinkywinky_r317_preferences_tests PRIVATE slinkywinky_core)
-  add_test(NAME r317_gui_preferences_persistence COMMAND slinkywinky_r317_preferences_tests)
+  slinkywinky_presentation_persistence_regressions()
   # R316: independent translation unit per controller; no runtime linkage.
   file(GLOB R316_CONTROLLER_HEADERS CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include/slinkywinky/*_controller.hpp")
@@ -580,47 +569,11 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/r218_forge_focus_cancel_receipt.py"
         --selftest)
   endif()
-  add_executable(slinkywinky_piercing_preview_tests tests/test_piercing_preview.cpp)
-  target_link_libraries(slinkywinky_piercing_preview_tests PRIVATE slinkywinky_core)
-  add_test(NAME native_piercing_preview_persistence COMMAND slinkywinky_piercing_preview_tests)
+  slinkywinky_presentation_local_appearance_regressions()
   slinkywinky_presentation_local_control_tests()
-  add_executable(slinkywinky_recovered_aim_speed_alias_tests
-    tests/test_recovered_aim_speed_alias.cpp)
-  target_link_libraries(slinkywinky_recovered_aim_speed_alias_tests
-    PRIVATE slinkywinky_core)
-  add_test(NAME native_recovered_aim_speed_shared_settings
-    COMMAND slinkywinky_recovered_aim_speed_alias_tests)
+  slinkywinky_presentation_appearance_alias_regression()
   slinkywinky_presentation_layout_and_motion_tests()
-  add_executable(slinkywinky_sprint_model_tests
-    tests/test_sprint_module.cpp)
-  target_link_libraries(slinkywinky_sprint_model_tests PRIVATE slinkywinky_core)
-  add_test(NAME native_sprint_intent_model_and_gui_profile
-    COMMAND slinkywinky_sprint_model_tests)
-  add_executable(slinkywinky_menu_source_boolean_tests
-    tests/test_menu_source_boolean_binding.cpp)
-  target_link_libraries(slinkywinky_menu_source_boolean_tests
-    PRIVATE slinkywinky_core)
-  add_test(NAME native_recovered_gui_boolean_to_profile
-    COMMAND slinkywinky_menu_source_boolean_tests)
-  add_executable(slinkywinky_menu_source_binding_tests
-    tests/test_menu_source_profile_binding.cpp)
-  target_link_libraries(slinkywinky_menu_source_binding_tests
-    PRIVATE slinkywinky_core)
-  add_test(NAME native_recovered_gui_to_native_profile
-    COMMAND slinkywinky_menu_source_binding_tests)
-  add_executable(slinkywinky_menu_profile_tests tests/test_menu_profile.cpp)
-  target_link_libraries(slinkywinky_menu_profile_tests PRIVATE slinkywinky_core)
-  add_test(NAME native_menu_profile_binding COMMAND slinkywinky_menu_profile_tests)
-  add_executable(slinkywinky_hud_tests tests/test_hud.cpp)
-  target_link_libraries(slinkywinky_hud_tests PRIVATE slinkywinky_core)
-  add_test(NAME native_hud_model COMMAND slinkywinky_hud_tests)
-  # R207: genuine runtime-active status only, never GUI preview toggles.
-  add_executable(slinkywinky_module_arraylist_tests
-    tests/test_module_arraylist.cpp)
-  target_link_libraries(slinkywinky_module_arraylist_tests
-    PRIVATE slinkywinky_core)
-  add_test(NAME r207_module_arraylist_runtime_state_only
-    COMMAND slinkywinky_module_arraylist_tests)
+  slinkywinky_presentation_local_model_and_hud_regressions()
   # R210: source-focused GUI request -> owner acknowledgement, never preview state.
   add_executable(slinkywinky_gui_module_control_tests
     tests/test_gui_module_control_handoff.cpp)
@@ -928,17 +881,7 @@ if(BUILD_TESTING)
   target_compile_features(slinkywinky_r258_readonly_event8_probe PRIVATE cxx_std_17)
   add_test(NAME r258_event8_readonly_observation_native_replay_fence
     COMMAND slinkywinky_r258_readonly_event8_probe)
-  add_executable(slinkywinky_observation_tests tests/test_observation.cpp)
-  target_link_libraries(slinkywinky_observation_tests PRIVATE slinkywinky_core)
-  add_test(NAME observation_ledger COMMAND slinkywinky_observation_tests)
-  add_executable(slinkywinky_core_tests tests/test_core.cpp)
-  target_link_libraries(slinkywinky_core_tests PRIVATE slinkywinky_core)
-  add_test(NAME core_state_models COMMAND slinkywinky_core_tests)
-  foreach(unit runtime combat settings session stress)
-    add_executable(slinkywinky_${unit}_tests tests/test_${unit}.cpp)
-    target_link_libraries(slinkywinky_${unit}_tests PRIVATE slinkywinky_core)
-    add_test(NAME ${unit}_models COMMAND slinkywinky_${unit}_tests)
-  endforeach()
+  slinkywinky_presentation_core_model_regressions()
 endif()
 
 option(SLINKYWINKY_BUILD_JNI "Build optional JVM integration smoke bridge" OFF)

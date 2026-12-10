@@ -3,7 +3,11 @@ name: R71-R75 original vanilla 1.8.9 render audit
 # Independent from release CI. Original Mojang game bytes are downloaded to
 # runner temp storage, validated, inspected read-only and NEVER uploaded.
 on:
+  # Avoid duplicate feature-branch push and pull-request runs.
+  # Keep the independent audit on main-branch integration pushes.
   push:
+    branches:
+      - main
     paths:
       - '.github/workflows/original-189-audit.yml'
       - 'tests/official_189_render_audit.py'

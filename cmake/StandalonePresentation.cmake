@@ -113,3 +113,59 @@ function(slinkywinky_presentation_desktop_targets)
       ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_compile_features(slinkywinky_gl11_menu_preview PRIVATE cxx_std_17)
 endfunction()
+
+# Historical registrations preserved in their original root call position.
+function(slinkywinky_presentation_persistence_regressions)
+  slinkywinky_add_presentation_test(slinkywinky_r324_preview_document_tests
+    tests/test_r324_preview_document.cpp r324_offline_preview_document)
+  add_test(NAME r324_preview_document_cli
+    COMMAND ${CMAKE_COMMAND}
+      -DTOOL=$<TARGET_FILE:slinkywinky_preview_document>
+      -DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_r324_preview_document_cli.cmake)
+  # R317: GUI-only preferences, bounded reads and atomic replacement.
+  slinkywinky_add_presentation_test(slinkywinky_r317_preferences_tests
+    tests/test_r317_preferences_persistence.cpp r317_gui_preferences_persistence)
+endfunction()
+
+# Historical registrations preserved in their original root call position.
+function(slinkywinky_presentation_local_appearance_regressions)
+  slinkywinky_add_presentation_test(slinkywinky_piercing_preview_tests
+    tests/test_piercing_preview.cpp native_piercing_preview_persistence)
+endfunction()
+
+# Historical registrations preserved in their original root call position.
+function(slinkywinky_presentation_appearance_alias_regression)
+  slinkywinky_add_presentation_test(slinkywinky_recovered_aim_speed_alias_tests
+    tests/test_recovered_aim_speed_alias.cpp native_recovered_aim_speed_shared_settings)
+endfunction()
+
+# Historical registrations preserved in their original root call position.
+function(slinkywinky_presentation_local_model_and_hud_regressions)
+  slinkywinky_add_presentation_test(slinkywinky_sprint_model_tests
+    tests/test_sprint_module.cpp native_sprint_intent_model_and_gui_profile)
+  slinkywinky_add_presentation_test(slinkywinky_menu_source_boolean_tests
+    tests/test_menu_source_boolean_binding.cpp native_recovered_gui_boolean_to_profile)
+  slinkywinky_add_presentation_test(slinkywinky_menu_source_binding_tests
+    tests/test_menu_source_profile_binding.cpp native_recovered_gui_to_native_profile)
+  slinkywinky_add_presentation_test(slinkywinky_menu_profile_tests
+    tests/test_menu_profile.cpp native_menu_profile_binding)
+  slinkywinky_add_presentation_test(slinkywinky_hud_tests
+    tests/test_hud.cpp native_hud_model)
+  # R207: genuine runtime-active status only, never GUI preview toggles.
+  slinkywinky_add_presentation_test(slinkywinky_module_arraylist_tests
+    tests/test_module_arraylist.cpp r207_module_arraylist_runtime_state_only)
+endfunction()
+
+# Historical registrations preserved in their original root call position.
+function(slinkywinky_presentation_core_model_regressions)
+  slinkywinky_add_presentation_test(slinkywinky_observation_tests
+    tests/test_observation.cpp observation_ledger)
+  slinkywinky_add_presentation_test(slinkywinky_core_tests
+    tests/test_core.cpp core_state_models)
+  foreach(unit runtime combat settings session stress)
+    add_executable(slinkywinky_${unit}_tests tests/test_${unit}.cpp)
+    target_link_libraries(slinkywinky_${unit}_tests PRIVATE slinkywinky_core)
+    add_test(NAME ${unit}_models COMMAND slinkywinky_${unit}_tests)
+  endforeach()
+endfunction()

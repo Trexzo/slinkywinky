@@ -1,8 +1,9 @@
 name: R1205 original two-class source transaction
 on:
+  # Same-source PR checks cover feature branch; main retains push check.
   push:
     branches:
-      - reconstruction/r423-candidate-dispatch-static
+      - main
     paths:
       - 'loader/java/dev/slinkywinky/instrument/OriginalTwoClassMouseTrial.java'
       - 'loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java'
@@ -62,7 +63,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build-r1211/lib build-r1211/classes build-r1211/stubs/dev/slinkywinky/instrument
+          # Transient 429/5xx/network errors are retried with bounded time;
+          # the pinned SHA-256 below still gates every result, including cache.
           curl --fail --location --silent --show-error \
+            --retry 4 --retry-all-errors --retry-delay 2 \
+            --retry-max-time 120 --connect-timeout 20 --max-time 45 \
             https://repo.maven.apache.org/maven2/org/ow2/asm/asm/5.2/asm-5.2.jar \
             --output build-r1211/lib/asm-5.2.jar
           echo "3e5ea0d7da2c5155ef4f470d9092d42de34e3f53db6589c7c07d6721adf4ba3e  build-r1211/lib/asm-5.2.jar" | sha256sum --check --

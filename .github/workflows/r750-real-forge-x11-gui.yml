@@ -1,9 +1,11 @@
 name: R750 actual Minecraft Forge X11 keyboard/mouse GUI-render acceptance
 
 on:
+  # Feature branches already receive the same test under pull_request;
+  # reserve push verification for integration on main.
   push:
     branches:
-      - reconstruction/r423-candidate-dispatch-static
+      - main
     paths:
       - 'experimental/forge189/build.gradle'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR717NoHurtCamGuiTrial.java'

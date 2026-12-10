@@ -1,9 +1,11 @@
 name: R875 real Minecraft Item ESP dropped entity via first-party C++ JNI GL
 
 on:
+  # Feature branches already receive the same test under pull_request;
+  # reserve push verification for integration on main.
   push:
     branches:
-      - reconstruction/r423-candidate-dispatch-static
+      - main
     paths:
       - 'java/dev/slinkywinky/R880R300ItemCiAdmission.java'
       - 'tests/java/dev/slinkywinky/R884R300ItemCiAdmissionSmoke.java'
