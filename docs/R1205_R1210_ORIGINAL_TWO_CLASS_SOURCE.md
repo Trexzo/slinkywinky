@@ -34,3 +34,23 @@ If removal is uncertain, it remains locked. R1208 now checks original
 LWJGL call counts, inserted callback/DUP counts, and wrong-owner
 rejection in the executable ASM5 fixture. These are source-shaped tests,
 not an original Minecraft runtime PASS.
+
+## R1211–R1218 two-class admission handoff and independent Java8 execution
+
+A Java instrumentation retransformation is not an instantaneous
+application-level event transaction: one original class may already
+have emitted callbacks while the other class is still changing.
+The session is therefore **unarmed** until both exact-class weaving
+receipts are admitted and the temporary transformer is confirmed
+removed. Pre-arm observations are discarded. An unmatched tail from a
+game tick that started before admission cannot seed a false input owner.
+After admission only the **next complete** original tick may own
+queued events. A session with no paired GUI source events does not
+claim acceptance, even if all 20 ticks and class restores complete.
+
+The R1205 CI suite now also compiles actual production Java8 ASM5
+weavers with isolated offline stubs for unrelated original-client
+admission dependencies, then executes the R1208 synthetic bytecode
+and 256-session test. Stubbed original admission **cannot establish
+live runtime parity**. Windows continues to compile the unmodified
+production dependency graph. No original field writer enabled.

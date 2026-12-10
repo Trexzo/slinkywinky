@@ -68,8 +68,44 @@ public final class R1208OriginalTwoClassSourceSmoke implements Opcodes {
         try{OriginalTwoClassMouseTrial.weaveGui(make("ave"));}
         catch(IllegalArgumentException right){wrongGui=true;}
         must(wrongGame && wrongGui,"wrong original class admitted");
+        // A source callback during the first partial retransform is
+        // not an owner receipt. A mid-tick ending after arm is ignored.
+        OriginalTwoClassMouseTrial.Session admission=
+            OriginalTwoClassMouseTrial.testSession();
+        admission.tickStart();
+        admission.next(true);
+        admission.button(0);
+        admission.state(true);
+        admission.tickEnd();
+        must(admission.snapshot()[0]==0&&admission.snapshot()[5]==0&&
+             admission.snapshot()[6]==0,
+             "pre-arm game/GUI callbacks invented a complete source");
+        admission.arm();
+        admission.tickEnd();
+        admission.next(true);
+        admission.button(0);
+        admission.state(true);
+        must(admission.snapshot()[0]==0&&admission.snapshot()[5]==0&&
+             admission.snapshot()[6]==0,
+             "mid-tick callbacks after admission invented input ownership");
+        admission.tickStart();
+        admission.next(true);
+        admission.button(0);
+        admission.state(true);
+        admission.tickEnd();
+        must(admission.snapshot()[0]==1&&admission.snapshot()[1]==1&&
+             admission.snapshot()[5]==1&&admission.snapshot()[6]==0,
+             "first fully admitted tick/GUI read failed");
+        admission.stop();
+
+        boolean duplicateArmRejected=false;
+        try{admission.arm();}
+        catch(IllegalStateException right){duplicateArmRejected=true;}
+        must(duplicateArmRejected,"stopped source was rearmed");
+
         for(int i=0;i<256;i++){
             OriginalTwoClassMouseTrial.Session s=OriginalTwoClassMouseTrial.testSession();
+            s.arm();
             for(int t=0;t<20;t++){
                 s.tickStart();
                 if(t==1){s.next(true);s.button(0);s.state(true);}
@@ -83,6 +119,7 @@ public final class R1208OriginalTwoClassSourceSmoke implements Opcodes {
         }
         OriginalTwoClassMouseTrial.Session wrong=
             OriginalTwoClassMouseTrial.testSession();
+        wrong.arm();
         wrong.tickStart();
         Thread foreign=new Thread(new Runnable(){
             @Override public void run(){wrong.button(0);}
@@ -91,7 +128,8 @@ public final class R1208OriginalTwoClassSourceSmoke implements Opcodes {
         must(!foreign.isAlive()&&wrong.snapshot()[6]==1,
              "foreign original GUI callback accepted");
         System.out.println("R1208_ORIGINAL_TWO_CLASS_SOURCE_JAVA8_PASS "+
-            "sessions=256 sources=2 restored=NOT_TESTED_IN_FIXTURE "+
+            "sessions=256 sources=2 preArmIgnored=1 midTickIgnored=1 "+
+            "duplicateArmDenied=1 restored=NOT_TESTED_IN_FIXTURE "+
             "originalMinecraft=UNVERIFIED physicalInput=UNVERIFIED "+
             "moduleEnabled=0 gameWrites=0");
     }

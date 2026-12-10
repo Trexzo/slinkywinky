@@ -21,33 +21,49 @@ public final class OriginalTwoClassMouseTrial {
         final CountDownLatch done=new CountDownLatch(1);
         Thread owner;
         int entered,exited,polls,buttons,states,paired;
-        boolean inTick,activeEvent,buttonKnown,stateKnown,pairedEvent,down;
+        boolean ready,inTick,activeEvent,buttonKnown,stateKnown,pairedEvent,down;
         int button=-2;
         volatile boolean faulted,stopped;
+        /** Ignore callbacks during a partially applied two-class weave.
+         * Arm only after both original bytecode transformations are
+         * accepted and the weaving transformer was removed.
+         */
+        synchronized void arm(){
+            if(stopped || ready || entered!=0 || owner!=null)
+                throw new IllegalStateException("R1211 two-class source arm denied");
+            ready=true;
+        }
         synchronized void tickStart() {
-            if(stopped)return;
+            if(!ready || stopped)return;
             if(owner==null)owner=Thread.currentThread();
             if(Thread.currentThread()!=owner || inTick || entered>=20){fail();return;}
             ++entered;inTick=true;activeEvent=false;buttonKnown=false;
             stateKnown=false;pairedEvent=false;button=-2;
         }
         synchronized void tickEnd() {
+            // A game tick may have entered before the atomic two-class
+            // admission completed. Discard its unmatched tail; only
+            // the next fully observed tick can seed a source owner.
+            if(!ready || owner==null)return;
             if(!owned())return;
             inTick=false;++exited;
             if(exited==20)done.countDown();
         }
         synchronized void next(boolean available) {
+            if(!ready || owner==null)return;
             if(!owned())return;
             activeEvent=available;buttonKnown=false;stateKnown=false;
             pairedEvent=false;button=-2;
             if(available && ++polls>5120)fail();
         }
         synchronized void button(int value) {
+            if(!ready || owner==null)return;
             if(!owned()||!activeEvent)return;
             if(value< -1||value>16||(buttonKnown&&button!=value)){fail();return;}
             button=value;buttonKnown=true;++buttons;pair();
         }
         synchronized void state(boolean value) {
+            if(!ready || owner==null)return;
             if(!owned()||!activeEvent)return;
             if(stateKnown&&down!=value){fail();return;}
             down=value;stateKnown=true;++states;pair();
@@ -253,6 +269,16 @@ public final class OriginalTwoClassMouseTrial {
             InstrumentationProbe.finishRenderDiagnostic(restored);
             throw new IllegalStateException("R1205 source pair weaving denied");
         }
+        // Only NOW can a new original ave.s tick and axu.k mouse event
+        // jointly contribute to this source-only diagnostic.
+        // On any admission error, perform a two-class source restore.
+        try{s.arm();}
+        catch(Throwable failure){
+            s.stop();current=null;
+            boolean restored=restore(inst,game,gui);
+            InstrumentationProbe.finishRenderDiagnostic(restored);
+            throw new IllegalStateException("R1211 source arm or dual restore failed",failure);
+        }
         Thread supervisor=new Thread(new Runnable(){
             @Override public void run(){
                 try{s.done.await(8000L,TimeUnit.MILLISECONDS);}
@@ -267,9 +293,10 @@ public final class OriginalTwoClassMouseTrial {
                         " buttonReads="+n[3]+" stateReads="+n[4]+
                         " pairedGuiEvents="+n[5]+" faults="+n[6]+
                         " bothRestored="+(restored?1:0)+
+                        " sourceEventPresent="+(n[5]>0?1:0)+
                         " originalRuntime=REQUIRES_EXTERNAL_RECEIPT "+
                         "physicalInput=UNVERIFIED moduleEnabled=0 gameWrites=0");
-                    if(!restored||n[6]!=0||n[1]!=20)
+                    if(!restored||n[6]!=0||n[1]!=20||n[5]<1)
                         System.err.println("R1205_TWO_CLASS_ACCEPTANCE_NOT_ESTABLISHED");
                 }
             }
