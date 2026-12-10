@@ -1647,6 +1647,9 @@ public final class InstrumentationProbe {
                 final AtomicInteger exact = new AtomicInteger();
                 final AtomicInteger clickMethods = new AtomicInteger();
                 final AtomicInteger clickReturns = new AtomicInteger();
+                final AtomicInteger r1156PollNext=new AtomicInteger();
+                final AtomicInteger r1156PollButton=new AtomicInteger();
+                final AtomicInteger r1156PollState=new AtomicInteger();
                 ClassVisitor visitor = new ClassVisitor(Opcodes.ASM5, writer) {
                     @Override public MethodVisitor visitMethod(int access, String method,
                             String descriptor, String signature, String[] exceptions) {
@@ -1660,7 +1663,8 @@ public final class InstrumentationProbe {
                         if (isTickMethod(method,test,"ave".equals(type.getName())) && "()V".equals(descriptor) &&
                             (access & (Opcodes.ACC_STATIC | Opcodes.ACC_ABSTRACT)) == 0) {
                             exact.incrementAndGet();
-                            return new MethodVisitor(Opcodes.ASM5, downstream) {
+                            MethodVisitor tickEntry=new MethodVisitor(
+                                    Opcodes.ASM5, downstream) {
                                 @Override public void visitCode() {
                                     super.visitCode();
                                     super.visitMethodInsn(Opcodes.INVOKESTATIC,
@@ -1668,6 +1672,13 @@ public final class InstrumentationProbe {
                                         "onGameTick", "()V", false);
                                 }
                             };
+                            if(r1130NoHitShadowReadOnly &&
+                               Vanilla189MousePollValueWeaver.matches(
+                                   method,descriptor,access))
+                                return Vanilla189MousePollValueWeaver.wrap(
+                                    tickEntry,r1156PollNext,
+                                    r1156PollButton,r1156PollState);
+                            return tickEntry;
                         }
                         return downstream;
                     }
@@ -1679,6 +1690,12 @@ public final class InstrumentationProbe {
                     (clickMethods.get()!=1||clickReturns.get()<1))
                     throw new IllegalStateException(
                         "R362 exact original ave.aw()V click return mapping unavailable");
+                if(r1130NoHitShadowReadOnly &&
+                   (r1156PollNext.get()!=1 || r1156PollButton.get()<1 ||
+                    r1156PollState.get()<1 ||
+                    r1156PollButton.get()>64 || r1156PollState.get()>64))
+                    throw new IllegalStateException(
+                        "R1156 original ave.s()V LWJGL mouse poll value callsites unavailable");
                 modified.incrementAndGet();
                 return writer.toByteArray();
             }
