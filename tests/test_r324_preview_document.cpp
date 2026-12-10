@@ -8,6 +8,7 @@
 #include <limits>
 #include <random>
 #include <stdexcept>
+#include <thread>
 #include <utility>
 using namespace slinkywinky;
 namespace fs=std::filesystem;
@@ -207,8 +208,20 @@ int main(){
              <<" REJECTED="<<rejected<<'\n';
     Scratch scratch;
     const auto file=scratch.path/fs::u8path(u8"preview-\u00e5.swp");
-    CHECK(save_menu_preview_document(file,*parsed));
+    CHECK(create_menu_preview_document(file,*parsed));
+    CHECK(!create_menu_preview_document(file,MenuPreviewDocument{}));
     CHECK(load_menu_preview_document(file));
+    CHECK(encode_menu_preview_document(*load_menu_preview_document(file))==encoded);
+    // Competing create-new calls cannot both publish, even if both start
+    // before either destination exists. Retain the winning complete file.
+    const auto race=scratch.path/"concurrent.swp";
+    bool first=false,second=false;
+    std::thread a([&]{first=create_menu_preview_document(race,*parsed);});
+    std::thread b([&]{second=create_menu_preview_document(race,MenuPreviewDocument{});});
+    a.join();b.join();
+    CHECK(first!=second);
+    const auto winner=load_menu_preview_document(race);
+    CHECK(winner && encode_menu_preview_document(*winner)==(first?encoded:initial));
     auto bad=*parsed;bad.scale=0;
     CHECK(!save_menu_preview_document(file,bad));
     const auto still=load_menu_preview_document(file);

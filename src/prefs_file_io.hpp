@@ -70,8 +70,8 @@ public:
 // Same-filesystem replacement. A failed write/close/rename leaves the
 // existing destination in place. No crash-durability or hostile-directory
 // guarantee; the destination directory must be trusted by the caller.
-inline bool replace(const std::filesystem::path& path,
-                    const std::string& contents) {
+inline bool publish(const std::filesystem::path& path,
+                    const std::string& contents,bool overwrite) {
     if (path.empty() || contents.empty()) return false;
     const auto parent = path.parent_path().empty()
         ? std::filesystem::path(".") : path.parent_path();
@@ -89,12 +89,30 @@ inline bool replace(const std::filesystem::path& path,
         if (!output) return false;
     }
 #ifdef _WIN32
-    return MoveFileExW(temp.c_str(), path.c_str(),
-        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    const DWORD flags=MOVEFILE_WRITE_THROUGH |
+        (overwrite?MOVEFILE_REPLACE_EXISTING:0);
+    return MoveFileExW(temp.c_str(), path.c_str(), flags) != 0;
 #else
-    std::filesystem::rename(temp, path);
-    return true;
+    if(overwrite) {
+        std::filesystem::rename(temp, path);
+        return true;
+    }
+    // A hard link publishes the already closed file atomically and fails
+    // if the destination exists. The scratch owner removes its own link.
+    // On filesystems without hard-link support, fail closed; never fall
+    // back to a check-then-overwrite sequence.
+    std::error_code error;
+    std::filesystem::create_hard_link(temp,path,error);
+    return !error;
 #endif
+}
+inline bool replace(const std::filesystem::path& path,
+                    const std::string& contents) {
+    return publish(path,contents,true);
+}
+inline bool create_new(const std::filesystem::path& path,
+                       const std::string& contents) {
+    return publish(path,contents,false);
 }
 
 } // namespace slinkywinky::prefs_file_io

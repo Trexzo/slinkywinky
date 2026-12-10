@@ -450,13 +450,19 @@
       "original_parity_verified": false,
       "independent_architecture_delta": "Persisted GUI profile can be value-copied to a validating owner-thread HostSession; schema serialization now preserves actual version rather than rewriting version=1.",
       "independent_acceptance_gate": {
-        "status": "PENDING_NEXT_EXACT_COMMIT_TESTS",
+        "status": "TESTED_AT_PRIOR_EXACT_HEAD",
         "existing_tests": [
           "settings",
           "menu_profile",
           "session_models"
         ],
-        "original_reference_parity_proven": false
+        "original_reference_parity_proven": false,
+        "commit": "2f42801317d49342c1470752531328a0688e0bf2",
+        "evidence_runs": [
+          48642386217,
+          48642385827,
+          48642385835
+        ]
       }
     },
     {
@@ -491,11 +497,17 @@
       "original_parity_verified": false,
       "independent_architecture_delta": "Changed owner profile requires release_all of old generation, clears held notices and pending producer commands, and explicitly starts the next world epoch.",
       "independent_acceptance_gate": {
-        "status": "PENDING_NEXT_EXACT_COMMIT_TESTS",
+        "status": "TESTED_AT_PRIOR_EXACT_HEAD",
         "existing_tests": [
           "session_models"
         ],
-        "original_reference_parity_proven": false
+        "original_reference_parity_proven": false,
+        "commit": "2f42801317d49342c1470752531328a0688e0bf2",
+        "evidence_runs": [
+          48642386217,
+          48642385827,
+          48642385835
+        ]
       }
     },
     {
@@ -529,11 +541,17 @@
       "original_parity_verified": false,
       "independent_architecture_delta": "HostSession shutdown invalidates configured profile; fresh attach cannot inherit old profile or pending queue.",
       "independent_acceptance_gate": {
-        "status": "PENDING_NEXT_EXACT_COMMIT_TESTS",
+        "status": "TESTED_AT_PRIOR_EXACT_HEAD",
         "existing_tests": [
           "session_models"
         ],
-        "original_reference_parity_proven": false
+        "original_reference_parity_proven": false,
+        "commit": "2f42801317d49342c1470752531328a0688e0bf2",
+        "evidence_runs": [
+          48642386217,
+          48642385827,
+          48642385835
+        ]
       }
     },
     {
@@ -661,13 +679,19 @@
       "original_parity_verified": false,
       "independent_architecture_delta": "Prior exact commit 63b2cfe7 passed all 15/15 workflows; new profile transaction is awaiting its own exact-head CI evidence.",
       "independent_acceptance_gate": {
-        "status": "PENDING_NEXT_EXACT_COMMIT_TESTS",
+        "status": "TESTED_AT_PRIOR_EXACT_HEAD",
         "existing_tests": [
           "Offline C++ core",
           "Windows JNI preview artifact",
           "Injectable Windows Java 8 agent"
         ],
-        "original_reference_parity_proven": false
+        "original_reference_parity_proven": false,
+        "commit": "2f42801317d49342c1470752531328a0688e0bf2",
+        "evidence_runs": [
+          48642386217,
+          48642385827,
+          48642385835
+        ]
       }
     },
     {
@@ -4764,11 +4788,18 @@
       "scope": "Pull-request + relevant push workflows, C++ Debug/Release, Windows JNI, standalone injector, real isolated Forge, source tests",
       "originalParity": false,
       "url": "https://github.com/Trexzo/slinkywinky/commit/63b2cfe766e6988b51067bff3e977a6928a5a42a"
+    },
+    {
+      "head": "2f42801317d49342c1470752531328a0688e0bf2",
+      "result": "ALL 14/14 WORKFLOWS SUCCESS",
+      "scope": "Offline C++ Linux and Windows Debug/Release, sanitizers, JNI smoke; Windows JNI 184/184; standalone Java 8 loader/Attach API; isolated Forge tests",
+      "originalParity": false,
+      "url": "https://github.com/Trexzo/slinkywinky/commit/2f42801317d49342c1470752531328a0688e0bf2"
     }
   ],
   "independent_architecture_progress": {
     "workstream": "Persisted GUI ClientSettings -> owner-thread immutable HostSession profile -> existing runtime mailbox -> explicit release / world-epoch restart -> shutdown",
-    "status": "IMPLEMENTED_IN_PENDING_COMMIT; NOT ACCEPTED UNTIL EXACT-HEAD CORE TEST",
+    "status": "TESTED",
     "code_paths": [
       "src/menu_profile.cpp",
       "src/settings.cpp",
@@ -4785,6 +4816,39 @@
       "No authenticated original UI behavior/source dispatch",
       "No demonstrated complete original standalone gameplay JNI owner"
     ],
-    "scope_note": "Existing first-party offline HostSession only; GUI preview never implies a live Minecraft action"
+    "scope_note": "Existing first-party offline HostSession only; GUI preview never implies a live Minecraft action",
+    "accepted_evidence": {
+      "commit": "2f42801317d49342c1470752531328a0688e0bf2",
+      "core_run": 48642386217,
+      "windows_jni_run": 48642385827,
+      "standalone_build_run": 48642385835,
+      "scope": "Offline C++ profile/session integration; not a joined original GUI/Java/JNI gameplay path"
+    }
+  },
+  "independent_preview_application": {
+    "status": "IMPLEMENTED_PENDING_CI",
+    "scope": "Standalone non-game GUI appearance document and portable CLI; configuration only, no game input, process access, or runtime profile activation",
+    "requirements": [
+      "Canonical document edit through existing appearance validator",
+      "Atomic create-new publication without overwriting existing files",
+      "Complete round-trip and concurrent creator rejection",
+      "Desktop GL context startup failure cleanup, dialog input cancellation and explicit persistence error reporting"
+    ],
+    "paths": [
+      "src/prefs_file_io.hpp",
+      "src/menu_preview_document.cpp",
+      "examples/preview_document_cli.cpp",
+      "examples/windows_gl11_menu_preview.cpp"
+    ],
+    "acceptance": [
+      "r324_offline_preview_document",
+      "r324_preview_document_cli",
+      "Windows desktop preview build"
+    ],
+    "limitations": [
+      "No interactive Windows desktop session observed; compile and portable document tests do not establish GUI operator acceptance",
+      "Filesystems without hard-link support reject create-new publication on POSIX rather than weakening the guarantee",
+      "Original-reference parity unchanged"
+    ]
   }
 }

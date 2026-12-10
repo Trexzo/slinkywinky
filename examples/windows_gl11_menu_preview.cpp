@@ -254,6 +254,10 @@ void adjust_client(HWND hwnd) {
 // automatic import, client discovery, or native profile mutation.
 void preview_document_dialog(HWND hwnd,bool saving) {
     try {
+        // The native dialog owns input until it closes. No preview drag or
+        // pending UTF-16 character may survive entry into either dialog.
+        cancel_mouse(hwnd);
+        pendingTextHigh=0;
         wchar_t file[32768]{};
         OPENFILENAMEW dialog{};
         dialog.lStructSize=sizeof(dialog);
@@ -309,7 +313,12 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
         case WM_CREATE: {
             // Match Windows actual double-click timeout for this preview.
             mouseGesture.set_double_click_window(GetDoubleClickTime());
-            if(!create_context(hwnd))return -1;
+            if(!create_context(hwnd)) {
+                // Release partial DC/GL ownership while the actual window
+                // still exists, not later with a null CreateWindow result.
+                close_context(hwnd);
+                return -1;
+            }
             visualMotion.reset();
             controlMotion.reset();
             visualLastTick=GetTickCount64();
@@ -1215,10 +1224,15 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                 navigation.apply(slinkywinky::MenuNavAction::DecreaseSetting);
             // The only effect of P/L is saving/loading a local native
             // configuration document. No module action is dispatched to MC.
-            if(wp==L'P' && !profilePreferences.empty())
-                profile.save(profilePreferences);
-            if(wp==L'L' && !profilePreferences.empty())
-                profile.load(profilePreferences);
+            if(wp==L'P') {
+                if(profilePreferences.empty() || !profile.save(profilePreferences))
+                    MessageBoxW(hwnd,L"Local profile save failed.",title,MB_OK|MB_ICONERROR);
+            }
+            if(wp==L'L') {
+                if(profilePreferences.empty() || !profile.load(profilePreferences))
+                    MessageBoxW(hwnd,L"Local profile load failed. Current settings were retained.",
+                                title,MB_OK|MB_ICONERROR);
+            }
             if(wp==L'K'){
                 // Switch bounded/compact only within this inert preview.
                 overlayMode=(overlayMode==slinkywinky::MenuGL11Mode::CompactOverlay)?
@@ -1297,17 +1311,19 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR arguments,int show) {
          140,100,rect.right-rect.left,rect.bottom-rect.top,
          nullptr,nullptr,instance,nullptr);
     if(!window) {
-        if(graphics || device)close_context(window);
+        // WM_CREATE unwinds partial context ownership using its real HWND.
         UnregisterClassW(className,instance);
         return 2;
     }
     ShowWindow(window,show==SW_HIDE?SW_SHOWNORMAL:show);
     UpdateWindow(window);
     MSG message{};
-    while(GetMessageW(&message,nullptr,0,0)>0){
+    BOOL result=0;
+    while((result=GetMessageW(&message,nullptr,0,0))>0){
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
+    if(result<0 && IsWindow(window))DestroyWindow(window);
     UnregisterClassW(className,instance);
-    return static_cast<int>(message.wParam);
+    return result<0?4:static_cast<int>(message.wParam);
 }

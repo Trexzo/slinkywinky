@@ -289,6 +289,13 @@ bool save_menu_preview_document(const std::filesystem::path& path,
         return data && prefs_file_io::replace(path,*data);
     }catch(...){return false;}
 }
+bool create_menu_preview_document(const std::filesystem::path& path,
+                                  const MenuPreviewDocument& doc) noexcept {
+    try {
+        const auto data=encode_menu_preview_document(doc);
+        return data && prefs_file_io::create_new(path,*data);
+    }catch(...){return false;}
+}
 std::optional<MenuPreviewDocument> load_menu_preview_document(
     const std::filesystem::path& path) noexcept {
     try {
