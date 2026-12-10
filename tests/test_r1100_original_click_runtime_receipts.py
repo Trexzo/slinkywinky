@@ -7,7 +7,7 @@ from r1100_original_click_runtime_receipts import (
 def fixture():
     return [
         PREFIX+"NATIVE_CXX_PREFLIGHT_PASS",
-        PREFIX+"INSTRUMENT_RETRANSFORM_PASS",
+        PREFIX+"GAME_THREAD_HOOK_INSTALLED class=ave",
         PREFIX+"NATIVE_SESSION_OPEN_PASS",
         PREFIX+"R1091_ORIGINAL_COOLDOWN_READONLY_SOURCE_BOUND owner=ave.ag fieldWrites=0 originalModule=OFF",
         PREFIX+("R1091_ORIGINAL_AVE_AW_COOLDOWN_RETURN_READONLY_PASS "+
@@ -48,6 +48,14 @@ class SourceOnlyR1100Test(unittest.TestCase):
                 f=fixture()
                 del f[i]
                 self.assert_rejected(f)
+    def test_generic_transform_is_not_original_tick_hook(self):
+        f=fixture()
+        f[1]=PREFIX+"INSTRUMENT_RETRANSFORM_PASS class=ave"
+        self.assert_rejected(f)
+    def test_wrong_hook_identity_is_refused(self):
+        f=fixture()
+        f[1]=PREFIX+"GAME_THREAD_HOOK_INSTALLED class=not_ave"
+        self.assert_rejected(f)
     def test_no_reordered_stage(self):
         f=fixture()
         f[7],f[10]=f[10],f[7]
