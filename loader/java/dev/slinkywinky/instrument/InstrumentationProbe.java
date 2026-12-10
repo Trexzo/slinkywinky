@@ -120,6 +120,11 @@ public final class InstrumentationProbe {
     private static long r1130NoHitShadowHandle,r1130NoHitShadowProposals,
                         r1130NoHitShadowEvents,r1130NoHitShadowLastSequence;
     private static boolean r1130NoHitShadowClosed;
+    // R1155: original ave.s()V LWJGL2 Mouse queue primitive-only
+    // correlation. Not an authenticated hardware mouse press and never
+    // an authorization to write the original cooldown field.
+    private static OriginalVanillaMousePressCandidate189 r1151MouseCandidate;
+    private static int r1151MouseMatchedClickReturns;
     private static Thread r362OwnerThread;
     private static int r358Executed,r358CandidateTargets,r360AttackCallbacks;
     private static long r362ClickReturns,r362AcceptedClicks;
@@ -265,6 +270,19 @@ public final class InstrumentationProbe {
                         r1130NoHitShadowLastSequence=sample.sequence;
                         ++r1130NoHitShadowEvents;
                         if(expectedClear==1)++r1130NoHitShadowProposals;
+                        final OriginalVanillaMousePressCandidate189 queued=
+                            r1151MouseCandidate;
+                        final boolean correlated=queued!=null &&
+                            queued.correlateClick(ticks.get());
+                        if(correlated) {
+                            ++r1151MouseMatchedClickReturns;
+                            if(r1151MouseMatchedClickReturns==1)
+                                System.out.println(PREFIX+
+                                    "R1155_ORIGINAL_LWJGL_PRIMARY_CANDIDATE_CORRELATED "+
+                                    "sameClientTick=1 priorMouseQueuePress=1 "+
+                                    "hardwareInput=UNVERIFIED nativeAction=0 "+
+                                    "gameWrites=0");
+                        }
                         if(r1130NoHitShadowEvents==1)
                             System.out.println(PREFIX+
                                 "R1134_ORIGINAL_AVE_AW_CPP_EVENT14_SHADOW_PASS "+
@@ -290,6 +308,46 @@ public final class InstrumentationProbe {
         }catch(Throwable failure){
             r362CallbackFault=true;
             System.err.println(PREFIX+"R362_CLICK_CALLBACK_ABORT "+failure);
+        }
+    }
+
+    /** R1155: after original Mouse.next()Z; copies a Boolean result only. */
+    public static void onOriginalMouseNext(boolean available) {
+        if(!active || !r1130NoHitShadowReadOnly || r362CallbackFault)return;
+        try {
+            if(Thread.currentThread()!=r362OwnerThread)
+                throw new IllegalStateException("R1155 original queued mouse poll on foreign thread");
+            final OriginalVanillaMousePressCandidate189 source=r1151MouseCandidate;
+            if(source!=null)source.next(available);
+        }catch(Throwable failure) {
+            r362CallbackFault=true;
+            System.err.println(PREFIX+"R1155_ORIGINAL_MOUSE_POLL_ABORT "+failure);
+        }
+    }
+    /** R1155: after original Mouse.getEventButton()I; no new poll. */
+    public static void onOriginalMouseButton(int button) {
+        if(!active || !r1130NoHitShadowReadOnly || r362CallbackFault)return;
+        try {
+            if(Thread.currentThread()!=r362OwnerThread)
+                throw new IllegalStateException("R1155 original mouse button on foreign thread");
+            final OriginalVanillaMousePressCandidate189 source=r1151MouseCandidate;
+            if(source!=null)source.button(button);
+        }catch(Throwable failure) {
+            r362CallbackFault=true;
+            System.err.println(PREFIX+"R1155_ORIGINAL_MOUSE_BUTTON_ABORT "+failure);
+        }
+    }
+    /** R1155: after original Mouse.getEventButtonState()Z; no new poll. */
+    public static void onOriginalMouseButtonState(boolean pressed) {
+        if(!active || !r1130NoHitShadowReadOnly || r362CallbackFault)return;
+        try {
+            if(Thread.currentThread()!=r362OwnerThread)
+                throw new IllegalStateException("R1155 original mouse state on foreign thread");
+            final OriginalVanillaMousePressCandidate189 source=r1151MouseCandidate;
+            if(source!=null)source.state(pressed);
+        }catch(Throwable failure) {
+            r362CallbackFault=true;
+            System.err.println(PREFIX+"R1155_ORIGINAL_MOUSE_STATE_ABORT "+failure);
         }
     }
 
@@ -331,6 +389,17 @@ public final class InstrumentationProbe {
                 observed.timeMs,observed.generation,observed.flags,
                 observed.xyz,observed.angles,
                 observed.sprintKnown,observed.sprinting,guiState)==1;
+            if(nativeOk && r1130NoHitShadowReadOnly) {
+                if((observed.flags&3)==3 && guiState==0) {
+                    if(r1151MouseCandidate==null)
+                        r1151MouseCandidate=new OriginalVanillaMousePressCandidate189();
+                    r1151MouseCandidate.beginTick(n,true,true);
+                } else if(r1151MouseCandidate!=null) {
+                    // Once source-bound, GUI/world loss retires original
+                    // queued-input provenance rather than replaying a press.
+                    r1151MouseCandidate.beginTick(n,false,false);
+                }
+            }
             // Bind the new read-only port on the already admitted EXACT
             // original game thread and same JNI-observed world. Never
             // turn a GUI/menu callback into a cooldown source.
