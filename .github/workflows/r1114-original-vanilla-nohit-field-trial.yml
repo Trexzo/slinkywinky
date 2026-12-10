@@ -1,0 +1,84 @@
+name: R1114 original standalone No Hit Delay dormant field trial (Java8)
+
+on:
+  push:
+    branches:
+      - reconstruction/r423-candidate-dispatch-static
+    paths:
+      - '.github/workflows/r1114-original-vanilla-nohit-field-trial.yml'
+      - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaNoHitDelay189FieldTrial.java'
+      - 'tests/java/dev/slinkywinky/instrument/R1114OriginalVanillaNoHitDelayTrialSmoke.java'
+      - 'tests/java/r1083_original_cooldown/**'
+      - 'tests/test_r1114_original_nohit_field_trial.py'
+      - 'loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java'
+      - 'loader/java/dev/slinkywinky/attach/AttachMain.java'
+      - 'src/windows_loader.cpp'
+      - 'CMakeLists.txt'
+  pull_request:
+    paths:
+      - '.github/workflows/r1114-original-vanilla-nohit-field-trial.yml'
+      - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaNoHitDelay189FieldTrial.java'
+      - 'tests/java/dev/slinkywinky/instrument/R1114OriginalVanillaNoHitDelayTrialSmoke.java'
+      - 'tests/java/r1083_original_cooldown/**'
+      - 'tests/test_r1114_original_nohit_field_trial.py'
+      - 'loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java'
+      - 'loader/java/dev/slinkywinky/attach/AttachMain.java'
+      - 'src/windows_loader.cpp'
+      - 'CMakeLists.txt'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  original-java8-dormant-field-transaction:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: R1114 scoped source/negative controls and strict no-autostart
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p test_r1114_original_nohit_field_trial.py -v
+      - name: R1115 compile actual production writer and fake original Minecraft classes
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build-r1114/classes
+          javac -source 8 -target 8 -d build-r1114/classes \
+            tests/java/r1083_original_cooldown/ave.java \
+            tests/java/r1083_original_cooldown/bdb.java \
+            tests/java/r1083_original_cooldown/bew.java \
+            tests/java/r1083_original_cooldown/axu.java \
+            loader/java/dev/slinkywinky/instrument/OriginalVanillaNoHitDelay189FieldTrial.java \
+            tests/java/dev/slinkywinky/instrument/R1114OriginalVanillaNoHitDelayTrialSmoke.java
+          java -cp build-r1114/classes \
+            dev.slinkywinky.instrument.R1114OriginalVanillaNoHitDelayTrialSmoke
+      - name: R1116 original standalone Java8 build dependency and no-game check
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          cmake=Path("CMakeLists.txt").read_text()
+          agent=Path("loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java").read_text()
+          writer=Path("loader/java/dev/slinkywinky/instrument/OriginalVanillaNoHitDelay189FieldTrial.java").read_text()
+          assert cmake.count("loader/java/dev/slinkywinky/instrument/OriginalVanillaNoHitDelay189FieldTrial.java")==2
+          assert "OriginalVanillaNoHitDelay189FieldTrial" not in agent
+          assert writer.count("counterField.setInt(game,0)")==1
+          print("R1116_VANILLA_NOHIT_DORMANT_SOURCE_READY "+
+                "java8Synthetic=1 fieldWriter=ISOLATED_ONLY "+
+                "source14Native=NOT_CONNECTED inGame=UNVERIFIED "+
+                "originalClientWrites=0 moduleEnabled=0")
+          PY
