@@ -3497,8 +3497,15 @@ public final class ForgePreview {
                             }
                             final float expected=(dynamicWorldTwo && r1064Requested)
                                 ?10.0f/22.0f:14.0f/22.0f;
+                            // The source C++ PlayerEspController normalizes
+                            // absorption as extra / CURRENT health. Changing
+                            // raw health 12 -> 8 keeps raw absorption=2 but
+                            // changes its native screen value 2/12 -> 2/8.
                             if(Math.abs(player.health-expected)>.01f ||
-                               Math.abs(player.absorption-(2.0f/12.0f))>.01f)
+                               ((!dynamicWorldTwo || !r1064Requested) &&
+                                Math.abs(player.absorption-(2.0f/12.0f))>.01f) ||
+                               (dynamicWorldTwo && r1064Requested &&
+                                Math.abs(player.absorption-(2.0f/8.0f))>.01f))
                                 throw new IllegalStateException(
                                     "R1028 source event7 native Player ESP health mismatch"+
                                     " observedHealth="+player.health+
@@ -3510,7 +3517,7 @@ public final class ForgePreview {
                                 r1064NativeConfirmed=true;
                                 System.out.println("[SlinkyWinkyPreview] "+
                                     "R1064_REAL_CPP_PLAYER_EVENT7_HEALTH_UPDATED "+
-                                    "world=2 nativeHealth=10/22 nativeAbsorption=2/12 "+
+                                    "world=2 nativeHealth=10/22 nativeAbsorption=2/8 "+
                                     "freshNativeTick=1 sameJNISession=1 "+
                                     "originalStandaloneParity=UNVERIFIED");
                             }
