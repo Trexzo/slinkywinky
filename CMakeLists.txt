@@ -1831,6 +1831,11 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalNoHurtCam189Port.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaClickCounter189Port.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaNoHitDelay189FieldTrial.java"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R1114OriginalVanillaNoHitDelayTrialSmoke.java"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/r1083_original_cooldown/ave.java"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/r1083_original_cooldown/bdb.java"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/r1083_original_cooldown/bew.java"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/r1083_original_cooldown/axu.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalNoHurtCam189RenderTransaction.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalNoHurtCam189RendererWeaver.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalNoHurtCam189RenderHooks.java"
@@ -1959,6 +1964,20 @@ if(SLINKYWINKY_BUILD_ATTACH)
       -d "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R534JumpGuiRequestGate.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R534JumpGuiRequestGateSmoke.java"
+    # R1119: isolated obfuscated-name ORIGINAL source-shaped No Hit Delay
+    # transaction. Test classes are NEVER added to the released instrument
+    # or attach helper JAR. A new dedicated directory prevents fixture ave
+    # from shadowing any other source-shaped Minecraft test class.
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+      "$<TARGET_FILE_DIR:slinkywinky_loader>/r1114-original-nohit-fixture"
+    COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
+      -d "$<TARGET_FILE_DIR:slinkywinky_loader>/r1114-original-nohit-fixture"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/r1083_original_cooldown/ave.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/r1083_original_cooldown/bdb.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/r1083_original_cooldown/bew.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/r1083_original_cooldown/axu.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaNoHitDelay189FieldTrial.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R1114OriginalVanillaNoHitDelayTrialSmoke.java"
     # R536: compile independent native No Hit Delay owner and JNI smoke.
     COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
       -d "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
@@ -2330,6 +2349,14 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_agent.dll"
     VERBATIM)
   if(BUILD_TESTING)
+    # R1119 executes the actual standalone-agent Java 8 source class in an
+    # isolated fake-obfuscated JVM. Never attaches to or launches Minecraft.
+    add_test(NAME r1119_original_vanilla_nohit_dormant_field_trial
+      COMMAND "${Java_JAVA_EXECUTABLE}" -cp
+        "$<TARGET_FILE_DIR:slinkywinky_loader>/r1114-original-nohit-fixture"
+        dev.slinkywinky.instrument.R1114OriginalVanillaNoHitDelayTrialSmoke)
+    set_tests_properties(r1119_original_vanilla_nohit_dormant_field_trial
+      PROPERTIES TIMEOUT 20)
     find_package(Python3 COMPONENTS Interpreter)
     if(Python3_Interpreter_FOUND)
       add_test(NAME native_agent_attach
