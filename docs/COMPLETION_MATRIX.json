@@ -79,13 +79,14 @@
       "integration_test_coverage": "Candidate privately supplied native archive is not an authenticated original release; rights/traces unverified",
       "authorized_isolated_runtime_evidence": "Candidate privately supplied native archive is not an authenticated original release; rights/traces unverified",
       "known_discrepancies": [
-        "Candidate privately supplied native archive is not an authenticated original release; rights/traces unverified"
+        "All three exact Library archive hashes match the historical forensic reports; candidate lineage is supported but commercial origin and source reuse rights are unestablished."
       ],
       "outstanding_blockers": [
-        "Original standalone/behavior evidence remains incomplete"
+        "Official reference authentication and applicable rights remain unestablished; no original equivalence signoff."
       ],
       "acceptance_status": "NOT ACCEPTED",
-      "original_parity_verified": false
+      "original_parity_verified": false,
+      "provenance_evidence": "completion_dimensions.reference_provenance"
     },
     {
       "id": "source_dispatch",
@@ -790,7 +791,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "block_in",
@@ -853,7 +859,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "bridge_assist",
@@ -915,7 +926,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "clutch",
@@ -980,7 +996,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "fast_mine",
@@ -1042,7 +1063,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "fast_place",
@@ -1104,7 +1130,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "ghost_hand",
@@ -1167,7 +1198,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "aim_assist",
@@ -1227,7 +1263,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "auto_block",
@@ -1287,7 +1328,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "auto_clicker",
@@ -1347,7 +1393,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "auto_weapon",
@@ -1411,7 +1462,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "backtrack",
@@ -1471,7 +1527,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "criticals",
@@ -1531,7 +1592,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "hit_select",
@@ -1591,7 +1657,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "hitboxes",
@@ -1654,7 +1725,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "knockback_delay",
@@ -1714,7 +1790,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "knockback_displace",
@@ -1774,7 +1855,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "lag_range",
@@ -1834,7 +1920,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "piercing",
@@ -1898,7 +1989,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "reach",
@@ -1958,7 +2054,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "sprint_reset",
@@ -2018,7 +2119,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "timer_range",
@@ -2078,7 +2184,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "velocity",
@@ -2138,7 +2249,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "weapons",
@@ -2201,7 +2317,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "fast_accel",
@@ -2263,7 +2384,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "instant_stop",
@@ -2325,7 +2451,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "inv_walk",
@@ -2385,7 +2516,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "keep_sprint",
@@ -2447,7 +2583,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "no_jump_delay",
@@ -2509,7 +2650,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "no_slow",
@@ -2571,7 +2717,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "null_move",
@@ -2633,7 +2784,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "safe_walk",
@@ -2695,7 +2851,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "sprint",
@@ -2759,7 +2920,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "strafe",
@@ -2821,7 +2987,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "anti_bot",
@@ -2883,7 +3054,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "auto_pot",
@@ -2942,7 +3118,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "auto_rod",
@@ -3001,7 +3182,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "auto_soup",
@@ -3060,7 +3246,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "blink",
@@ -3119,7 +3310,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "debug",
@@ -3178,7 +3374,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "fake_lag",
@@ -3237,7 +3438,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "friends",
@@ -3296,7 +3502,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "inv_manager",
@@ -3355,7 +3566,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "item_use_fix",
@@ -3416,7 +3632,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "no_hit_delay",
@@ -3477,7 +3698,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "no_item_release",
@@ -3538,7 +3764,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "no_use_delay",
@@ -3599,7 +3830,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "ping_fix",
@@ -3660,7 +3896,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "refill",
@@ -3719,7 +3960,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "teams",
@@ -3781,7 +4027,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "timer",
@@ -3842,7 +4093,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "anti_debuff",
@@ -3908,7 +4164,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "block_esp",
@@ -3968,7 +4229,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "chams",
@@ -4030,7 +4296,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "chest_esp",
@@ -4096,7 +4367,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "free_look",
@@ -4159,7 +4435,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "gui",
@@ -4222,7 +4503,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "indicators",
@@ -4282,7 +4568,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "item_esp",
@@ -4344,7 +4635,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "mod_overlay",
@@ -4404,7 +4700,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "name_tags",
@@ -4464,7 +4765,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "no_hurt_cam",
@@ -4530,7 +4836,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": false,
+        "exact_older_logic_blob_match": null,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "notifications",
@@ -4592,7 +4903,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "player_esp",
@@ -4658,7 +4974,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "pointers",
@@ -4718,7 +5039,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     },
     {
       "id": "trajectories",
@@ -4778,7 +5104,12 @@
         "Reference provenance and original behavior evidence insufficient for parity",
         "No exact-head original standalone acceptance"
       ],
-      "acceptance_status": "NOT ACCEPTED"
+      "acceptance_status": "NOT ACCEPTED",
+      "static_source_correspondence": {
+        "older_candidate_named_logic_file_present": true,
+        "exact_older_logic_blob_match": false,
+        "current_semantic_fidelity": "UNQUANTIFIED"
+      }
     }
   ],
   "exact_head_ci_history": [
@@ -4798,10 +5129,17 @@
     },
     {
       "head": "cb374c6cfe94a0a62891919b9d576ee49a21daea",
-      "result": "13/14 SUCCESS; one Windows standalone build in progress at checkpoint",
-      "scope": "Offline C++ core completed successfully; Windows JNI completed successfully; other completed workflows successful",
+      "result": "13/14 SUCCESS, 1 CANCELLED after later push",
+      "scope": "Completed core and Windows JNI accepted; standalone workflow cancelled, not a full green head.",
       "originalParity": false,
       "url": "https://github.com/Trexzo/slinkywinky/commit/cb374c6cfe94a0a62891919b9d576ee49a21daea"
+    },
+    {
+      "head": "585c6eb94b5a59369f2b1e346afdb81f9010f139",
+      "result": "13 SUCCESS, 1 FAILURE; all 14 workflows complete",
+      "scope": "Core, Windows JNI and standalone build passed; isolated R1050 failed because the second-world retirement receipt was not observed.",
+      "originalParity": false,
+      "url": "https://github.com/Trexzo/slinkywinky/commit/585c6eb94b5a59369f2b1e346afdb81f9010f139"
     }
   ],
   "independent_architecture_progress": {
@@ -4867,7 +5205,7 @@
     }
   },
   "independent_persistence": {
-    "status": "IMPLEMENTED_PENDING_CI",
+    "status": "TESTED_BOUNDED_LOCAL_PERSISTENCE",
     "scope": "Local standalone settings files only; no new module behavior or gameplay authority",
     "requirements": [
       "Bound file and direct-document reads to 64 KiB",
@@ -4890,6 +5228,172 @@
       "One trusted directory and exclusive external application owner required; two-file backup/primary operation is not crash-durable or cross-process atomic",
       "Existing malformed profiles require a different save path or explicit external recovery",
       "No original behavior evidence added"
-    ]
+    ],
+    "accepted_evidence": {
+      "commit": "585c6eb94b5a59369f2b1e346afdb81f9010f139",
+      "core_run": 48646047981,
+      "linux_release_job": 149508359454,
+      "windows_jni_run": 48646047969,
+      "windows_jni_job": 149508359054,
+      "results": "Linux Release 133/133, Windows JNI 184/184; settings_models, session_models, native_menu_profile_binding passed. All six core jobs passed.",
+      "limitations": "This acceptance is scoped to the independently implemented local persistence requirements. Whole exact-head CI is not green; isolated R1050 failed."
+    }
+  },
+  "completion_dimensions": {
+    "assessment_scope": "2026-12-10 independent archive hash and exact Git-tree inventory review; this section separates four dimensions without replacing the existing 66-target/20-foundation ledger or its pinned runtime assessment.",
+    "static_source_coverage": {
+      "status": "INVENTORY_CONFIRMED; CURRENT_SEMANTIC_CORRESPONDENCE_UNQUANTIFIED",
+      "source_basis": {
+        "archive": "slinky-main.zip",
+        "sha256": "486cc71ac643c1db900d8ea0766164777c9e3b4bedccbe756dde4479384eff04",
+        "counts": {
+          "cpp": 211,
+          "c_cpp_headers": 27,
+          "assembly": 4,
+          "logic_cpp": 66
+        },
+        "counting_rule": "Non-directory ZIP members excluding .git path components; .cpp; .h/.hpp/.hh/.hxx; .s/.asm; src/logic/*.cpp recursively."
+      },
+      "repository_snapshots": [
+        {
+          "commit": "cb374c6cfe94a0a62891919b9d576ee49a21daea",
+          "tracked_blobs": 1956,
+          "cpp": 226,
+          "c_cpp_headers": 172,
+          "assembly": 0,
+          "historical_logic_files_compared": 66,
+          "exact_git_blob_matches": 0
+        },
+        {
+          "commit": "585c6eb94b5a59369f2b1e346afdb81f9010f139",
+          "tracked_blobs": 1956,
+          "cpp": 226,
+          "c_cpp_headers": 172,
+          "assembly": 0,
+          "historical_logic_files_compared": 66,
+          "exact_git_blob_matches": 0
+        }
+      ],
+      "comparison_method": "Compute standard Git blob SHA-1 over each historical logic file's bytes and check membership in all tracked blob object IDs from the complete, non-truncated exact-commit tree. No reference source was copied into the repository or executed.",
+      "ledger_targets": 66,
+      "archive_logic_filenames_matching_target_ids": 65,
+      "archive_only_logic_filename": "chest_stealer",
+      "target_without_separate_archive_logic_file": "no_hurt_cam",
+      "current_original_semantic_source_equivalence_percent": null,
+      "current_original_function_equivalence_count": null,
+      "interpretation": "0/66 exact-file identity is not 0% semantic equivalence; names, file counts, assembly absence, independently implemented substitutes, and CI cannot establish recovered source-body fidelity. No fresh function-by-function current-source comparison was performed.",
+      "per_target_scope": "Each existing module row has inventory-only source-correspondence metadata. Current semantic source fidelity remains UNQUANTIFIED for every target; the absence of a match is not a functional gap finding."
+    },
+    "independent_architecture": {
+      "status": "PARTIAL_OVERALL; SPECIFIC_INDEPENDENT_REQUIREMENTS_TESTED",
+      "implementation_inventory": {
+        "offline_policy_or_partial_integration": 60,
+        "offline_experimental_policy": 6,
+        "basis": "Existing module rows, not coverage of historical bodies or live functionality."
+      },
+      "accepted_workstreams": [
+        "independent_architecture_progress",
+        "independent_preview_application",
+        "independent_persistence"
+      ],
+      "limitations": [
+        "Desktop interactive acceptance remains partial.",
+        "Full independently controlled standalone application is not accepted.",
+        "No engineering milestone or test promotes static original-source fidelity."
+      ]
+    },
+    "reference_provenance": {
+      "status": "THREE_EXACT_ARCHIVES_IDENTIFIED; CANDIDATE_LINEAGE_SUPPORTED; OFFICIAL_AUTHENTICATION_AND_REUSE_RIGHTS_UNESTABLISHED",
+      "sources": [
+        {
+          "archive": "decrypted files.zip",
+          "sha256": "326efa346905370ed1815aba2247d35666008346dd6858262c38070d0f42aea4",
+          "bytes": 130199032,
+          "identity": "Fresh archive SHA-256 matches 2026-10-31/11-08 report",
+          "role": "Candidate recovered binary/data and inventory; historical read-only integrity evidence only.",
+          "permitted_review_scope": "User-authorized read-only metadata, aggregate comparisons and provenance review. Not authorization to reproduce protected or proprietary implementation."
+        },
+        {
+          "archive": "slinky-main.zip",
+          "sha256": "486cc71ac643c1db900d8ea0766164777c9e3b4bedccbe756dde4479384eff04",
+          "bytes": 4911978,
+          "identity": "Fresh archive SHA-256 matches 2026-10-31/11-08 report",
+          "role": "Older recovered native C++ candidate, not authenticated developer source.",
+          "permitted_review_scope": "Read-only inventory and non-operational aggregate comparison. Third-party dependency license entry is not blanket source reuse permission."
+        },
+        {
+          "archive": "OpenSlinky-main.zip",
+          "sha256": "08b989e1d3f6ba82b9ec27e43faa3de134da3ab163bcd9171df427342eb4ecc6",
+          "bytes": 10456900,
+          "identity": "Fresh archive SHA-256 matches 2026-10-31/11-08 report",
+          "role": "Older Java translation, historically corroborated data lineage; not native executable-source equivalence.",
+          "permitted_review_scope": "Read-only provenance and aggregate historical report review, no copying implementation."
+        },
+        {
+          "archive": "November 8 Skid-Technology/OpenSlinky C++ snapshot",
+          "sha256": "c06b4c6033e2d19de86bad8f19127b0a3a68cfc496130233ebc9ff29f4540915",
+          "git_commit": "fd9c5922da34dd59c5145bf4c897b79ff1bbd5a4",
+          "identity": "Historical report pin only; not freshly materialized in this review",
+          "role": "Later related candidate source, not a second authenticated original.",
+          "permitted_review_scope": "Historical report evidence; public accessibility alone does not establish reuse rights."
+        }
+      ],
+      "evidence": [
+        {
+          "report": "Slinky-Decrypted-Reference-Comparison-2026-10-31.md",
+          "finding": "Bundled code/data sections agreed internally with supplied candidate binary; historical report records exact section comparisons. Internal consistency is not official origin authentication."
+        },
+        {
+          "report": "OpenSlinky-Forensic-Audit-2026-11-08.md",
+          "finding": "Java sampled resources: 17,972/18,100 raw bytes matched candidate; 18,100/18,100 after normalization of 32 pointer relocations. 424 settings address set correspondence; a 240-byte sample matched older Java/native candidate data. These are sampled data and metadata, not current C++ function-body equivalence."
+        },
+        {
+          "report": "Slinky-Logic-Comparison-2026-10-31.md",
+          "finding": "Selected earlier Java/C++ logic correspondences and actual branch divergence were documented; 66 logic filenames had Java counterparts. Neither version's commercial runtime equivalence was established."
+        },
+        {
+          "report": "Slinky-Fidelity-R2-2026-11-01.md",
+          "finding": "17/17 selected older C++ sources compiled to COFF. 42/61 routines matched a separately supplied rebuilt DLL after relocation masking; 19 did not, four near matches and 15 other unresolved comparisons. This was not a comparison to original commercial code or current GitHub source."
+        },
+        {
+          "report": "OpenSlinky-Forensic-Audit-2026-11-08.md",
+          "finding": "84/208 same-path files were byte-identical across the two historical native C++ snapshots; historical symbol maps agreed (1,338 function names and 7,788 global mappings reported, inferred labels). Later candidate added an extra manager entry. No blanket semantic fidelity follows."
+        },
+        {
+          "report": "docs/R311_CONSOLIDATED_REFERENCE_INVENTORY.md",
+          "finding": "Existing candidate inventory records 67 descriptors, 66 pointer-table members, 171 non-null callback slots across 27 slots and 60 GUI callbacks; 419 settings and 199 functions for the active roster are reference-report counts, not independently verified implementations. The 200 functions/92,400 bytes claim from candidate documentation was not independently reproduced."
+        }
+      ],
+      "limit": "Historical findings are reviewed reports tied to matching input hashes, not fresh execution or re-verification of each historical experiment. No official signed release or developer attestation, authenticated source origin, or applicable blanket reuse authorization established. Use public documentation for documented features and genuinely authorized/appropriately licensed inputs for independent software; availability alone is not rights clearance."
+    },
+    "runtime_acceptance": {
+      "status": "BOUNDED_INDEPENDENT_TESTS; CURRENT_ISOLATED_RUNTIME_FAILURE; ORIGINAL_PARITY_BLOCKED",
+      "pinned_module_snapshot": {
+        "commit": "b1b460c12625dcc1e1ecbe38a964bfa99a586a70",
+        "counts": {
+          "PARTIAL": 62,
+          "TESTED": 4,
+          "VERIFIED": 0,
+          "original_parity_accepted": 0
+        },
+        "interpretation": "Historical assessment, not current exact-head summary. TESTED denotes specific isolated Forge evidence; no original commercial parity."
+      },
+      "recent_commit": "585c6eb94b5a59369f2b1e346afdb81f9010f139",
+      "ci_at_review": {
+        "success": 13,
+        "failure": 1,
+        "in_progress": 0,
+        "core_run": 48646047981,
+        "windows_jni_run": 48646047969,
+        "failed_run": 48646048043,
+        "standalone_build_run": 48646047998
+      },
+      "new_independent_acceptance": "Settings persistence TESTED in existing core suite and Windows JNI build/test; Linux Release 133/133 and Windows JNI 184/184. This is not a full exact-head green claim.",
+      "current_failure": "Isolated two-world runtime reached second-world rendering and requested disconnect, then timed out waiting for second-world retirement receipt; cause not established, do not assume same earlier network crash.",
+      "original_reference_parity_accepted": 0,
+      "original_reference_targets": 66,
+      "original_source_semantic_equivalence_percent": null,
+      "standalone_build_scope": "Windows Java8 build/Attach API workflow passed; not commercial runtime parity."
+    }
   }
 }
