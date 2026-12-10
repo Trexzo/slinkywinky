@@ -80,7 +80,7 @@ class R1205OriginalTwoClassSource(unittest.TestCase):
     def mutate(self,k,needle):
         self.assertIn(needle,self.good[k])
         changed=dict(self.good)
-        changed[k]=changed[k].replace(needle,'R1205_REMOVED',1)
+        changed[k]=changed[k].replace(needle,'R1205_REMOVED')
         self.assertTrue(audit(changed),(k,needle))
     def test_two_class_restore(self):self.mutate('trial','inst.retransformClasses(game,gui);')
     def test_no_pre_arm_event_admission(self):self.mutate('trial','synchronized void arm(){')

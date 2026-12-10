@@ -104,7 +104,8 @@ REQUIRED={
     "ClassWriter.COMPUTE_MAXS",
     "Vanilla189MousePollValueWeaver.matches(",
     "Vanilla189MousePollValueWeaver.wrap(",
-    "originalCalls.get()==4 && injected.get()==3 && other.get()==0",
+    "originalCalls.get()==4 && injected.get()==3 &&",
+    "copiedStackValues.get()==3 && other.get()==0",
     "sourceCallsPreserved=4 callbacks=3",
     "normalStackDUP=3 noMouseConsume=1",
   ),
@@ -269,6 +270,10 @@ class R1151OriginalMouseQueueSource(unittest.TestCase):
         self.mutate("java_weaver",
                     "sourceCallsPreserved=4 callbacks=3",
                     "sourceCallsUnverified=4 callbacks=3")
+    def test_copied_original_primitive_values_counted(self):
+        self.mutate("java_weaver",
+                    "copiedStackValues.get()==3 && other.get()==0",
+                    "copiedStackValues.get()==99 && other.get()==0")
     def test_no_contradictory_button_getter_after_first_press(self):
         self.mutate("lease","buttonKnown && button!=observedButton",
                     "false")

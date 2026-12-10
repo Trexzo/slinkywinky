@@ -147,7 +147,7 @@ class R1114OriginalNoHitTrialSource(unittest.TestCase):
         text=self.good[k]
         self.assertIn(old,text)
         sample=dict(self.good)
-        sample[k]=text.replace(old,new,1)
+        sample[k]=text.replace(old,new)
         self.assertTrue(audit(sample),(k,old,new))
     def test_no_nonconsented_trial(self):
         self.mutate("writer","!explicitIsolatedTrial","false")

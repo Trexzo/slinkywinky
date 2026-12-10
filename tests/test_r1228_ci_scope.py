@@ -85,8 +85,12 @@ class WorkflowFanout(unittest.TestCase):
         self.assertIn("./tools/build_injector_preview_zip.ps1",body)
         script=(WF.parents[1]/"tools"/"build_injector_preview_zip.ps1").read_text(
             encoding="utf-8")
-        self.assertIn("Expand-Archive -LiteralPath $out",script)
-        self.assertIn("R1229 nested artifact SHA mismatch",script)
-        self.assertIn("R1229_STANDALONE_INJECTOR_PREVIEW_NOT_66_MODULE_PARITY",script)
+        self.assertIn("Expand-Archive -LiteralPath $archive",script)
+        self.assertIn("R1242 nested artifact SHA mismatch",script)
+        self.assertIn("R1242_INJECTOR_PREVIEW_ONLY",script)
+        self.assertEqual(script.count("Compress-Archive -LiteralPath $items"),1)
+        self.assertEqual(script.count("Expand-Archive -LiteralPath $archive"),1)
+        self.assertIn("slinkywinky_no_jump_delay.ps1",script)
+        self.assertIn("slinkywinky_no_hurt_cam.ps1",script)
 if __name__=="__main__":
     unittest.main()
