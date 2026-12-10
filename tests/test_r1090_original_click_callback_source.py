@@ -41,6 +41,9 @@ REQUIRED={
         "OriginalVanillaClickCounter189Port.bind(",
         "gameType,gameType.getClassLoader());",
         "r1090CounterSource",
+        "r1090CounterSource.read();",
+        "r1090CounterTickReads;",
+        "r1090LastCounterSequence=tickSource.sequence;",
         "source.read();",
         "r1090LastCounterSequence=sample.sequence;",
         "R1091_ORIGINAL_AVE_AW_COOLDOWN_RETURN_READONLY_PASS",
@@ -83,6 +86,10 @@ def audit(sources):
         issues.append("unexpected original counter binding count")
     if a.count("source.read();")!=1:
         issues.append("unexpected click return read count")
+    if a.count("r1090CounterSource.read();")!=1:
+        issues.append("original source drift not checked on each game tick")
+    if a.find("r1090CounterSource.read();")<a.find("public static void onGameTick()"):
+        issues.append("tick source proof not on real original game tick")
     if "counterField.setInt(" in reader or "gameWrites=1" in reader:
         issues.append("original source reader wrote game field")
     scope=reader.split("Sample read() {",1)
@@ -136,6 +143,12 @@ class R1090OriginalCallbackSource(unittest.TestCase):
     def test_real_game_tick_bound_source_required(self):
         self.mutate("agent","OriginalVanillaClickCounter189Port.bind(",
                     "UnverifiedClientCounter.bind(")
+    def test_tick_lifecycle_must_be_rechecked_without_clicks(self):
+        self.mutate("agent","r1090CounterSource.read();",
+                    "r1090CounterSource.skipRead();")
+    def test_tick_proof_sequence_cannot_be_forged(self):
+        self.mutate("agent","r1090LastCounterSequence=tickSource.sequence;",
+                    "r1090LastCounterSequence=0;")
     def test_source_has_to_be_read_at_accepted_click(self):
         self.mutate("agent","source.read();","source.fakeRead();")
     def test_20_tick_cap_cannot_be_removed(self):
