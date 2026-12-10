@@ -1832,6 +1832,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaClickCounter189Port.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaNoHitDelay189FieldTrial.java"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R1114OriginalVanillaNoHitDelayTrialSmoke.java"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R1123NativeOriginalNoHitDelayRoundTripSmoke.java"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/r1083_original_cooldown/ave.java"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/r1083_original_cooldown/bdb.java"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/r1083_original_cooldown/bew.java"
@@ -1983,6 +1984,13 @@ if(SLINKYWINKY_BUILD_ATTACH)
       -d "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
       "${CMAKE_CURRENT_SOURCE_DIR}/java/dev/slinkywinky/R536NoHitDelayNative.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/R536NoHitDelayNativeSmoke.java"
+    # R1124: compile a disposable fake obfuscated ave in a SEPARATE
+    # class directory, but run the genuine independently linked R536
+    # C++ JNI NoHitDelayController through the same actual Java8 JVM.
+    COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
+      -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/r1114-original-nohit-fixture;$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+      -d "$<TARGET_FILE_DIR:slinkywinky_loader>/r1114-original-nohit-fixture"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R1123NativeOriginalNoHitDelayRoundTripSmoke.java"
     # R537: compile a pure real-mouse source and native ACK game-field
     # transaction fence (Minecraft runtime remains outside CTest).
     COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8
@@ -3563,6 +3571,16 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
           dev.slinkywinky.R536NoHitDelayNativeSmoke)
       set_tests_properties(r536_java8_native_no_hit_delay_source_policy
+        PROPERTIES TIMEOUT 35)
+      # R1124: genuine C++ JNI owner + original obfuscated field Java8
+      # transaction. The original ave/world/player and mouse are synthetic.
+      # Never launches game, attaches to any PID, or changes game files.
+      add_test(NAME r1124_java8_real_cpp_jni_fake_original_nohit_field
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          "-Djava.library.path=$<TARGET_FILE_DIR:slinkywinky_jni>"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/r1114-original-nohit-fixture;$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
+          dev.slinkywinky.instrument.R1123NativeOriginalNoHitDelayRoundTripSmoke)
+      set_tests_properties(r1124_java8_real_cpp_jni_fake_original_nohit_field
         PROPERTIES TIMEOUT 35)
       # R534: real vanilla GuiScreen callback -> same JNI owner ACK
       # fencing; refuses synthetic/out-of-order/foreign GUI input.
