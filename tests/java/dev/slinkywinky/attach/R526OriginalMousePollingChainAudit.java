@@ -312,7 +312,51 @@ public final class R526OriginalMousePollingChainAudit implements Opcodes {
         return writer.toByteArray();
     }
 
+    /** R1168 counts direct original-client ave.s()V LWJGL value-call
+     * sites, not the axu.k()V GUI input methods. Synthetic fixtures
+     * and actual Mojang source are never linked into the loaded agent.
+     */
+    static int[] originalGameMouseValueSites(byte[] minecraft) {
+        final int[] counts={0,0,0,0};
+        new ClassReader(minecraft).accept(new ClassVisitor(ASM5) {
+            @Override public MethodVisitor visitMethod(int access,String name,
+                    String descriptor,String sig,String[] ex) {
+                if(!"s".equals(name)||!"()V".equals(descriptor)||
+                   (access&(ACC_STATIC|ACC_ABSTRACT|ACC_NATIVE))!=0)
+                    return null;
+                ++counts[0];
+                return new MethodVisitor(ASM5) {
+                    @Override public void visitMethodInsn(int op,
+                            String owner,String method,String desc,
+                            boolean itf) {
+                        if(op!=INVOKESTATIC || itf ||
+                           !"org/lwjgl/input/Mouse".equals(owner))return;
+                        if("next".equals(method)&&"()Z".equals(desc))
+                            ++counts[1];
+                        if("getEventButton".equals(method)&&
+                           "()I".equals(desc))++counts[2];
+                        if("getEventButtonState".equals(method)&&
+                           "()Z".equals(desc))++counts[3];
+                    }
+                };
+            }
+        },ClassReader.SKIP_DEBUG|ClassReader.SKIP_FRAMES);
+        return counts;
+    }
+    static boolean originalGameMouseValueSourceEligible(int[] counts) {
+        return counts!=null && counts.length==4 &&
+            counts[0]==1 && counts[1]==1 &&
+            counts[2]>=1 && counts[2]<=64 &&
+            counts[3]>=1 && counts[3]<=64;
+    }
+
     static void syntheticSmoke() {
+        final int[] onlyNext=originalGameMouseValueSites(
+            testMinecraft(true,true,true,false,false));
+        require(onlyNext[0]==1 && onlyNext[1]==1 &&
+                onlyNext[2]==0 && onlyNext[3]==0 &&
+                !originalGameMouseValueSourceEligible(onlyNext),
+            "R1168 Mouse.next alone was mistaken for a button-state source");
         final byte[] gui=testGui(false,false,false);
         PollPath okay=inspect(
             testMinecraft(true,true,true,false,false),gui);
@@ -370,6 +414,22 @@ public final class R526OriginalMousePollingChainAudit implements Opcodes {
                 "R500 original press/release event-state fork changed");
             require(source.exactPollingToGui(),
                 "Mojang original Mouse.next() polling ownership changed");
+            // R1168 read-only compatibility signal: the latest original
+            // shadow uses precisely these *game-tick* button/state sites,
+            // not the already proven GUI axu.k()V sites. A missing site
+            // remains BLOCKED until a separately grounded mapping exists.
+            final int[] mouseSites=originalGameMouseValueSites(minecraft);
+            final boolean queuedCompatible=
+                originalGameMouseValueSourceEligible(mouseSites);
+            System.out.println(
+                "R1168_PINNED_MOJANG_AVE_S_MOUSE_VALUE_SOURCE_AUDITED "+
+                "method="+mouseSites[0]+" next="+mouseSites[1]+
+                " button="+mouseSites[2]+" state="+mouseSites[3]+
+                " queuedShadowEligible="+(queuedCompatible?1:0)+
+                " originalPhysicalMouse=UNVERIFIED gameWrites=0");
+            System.out.println(queuedCompatible?
+                "R1168_ORIGINAL_MOUSE_QUEUED_SHADOW_STATIC_SOURCE_ELIGIBLE":
+                "R1168_ORIGINAL_MOUSE_QUEUED_SHADOW_STATIC_SOURCE_BLOCKED");
             System.out.println(
                 "R526_PINNED_MOJANG_189_MOUSE_POLL_CHAIN_PASS "+
                 "tick=ave.s()V poll=Mouse.next()Z handler=axu.k()V "+
