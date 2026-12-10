@@ -33,6 +33,26 @@ public final class ForgeR1027RealPlayerScreenFixture {
     // R1050 exact CI-only second world: client dummy belongs to the
     // WorldClient and must not survive its first unload.
     private int r1050UnloadedWorlds;
+    /** CI-only real WorldClient change, never a network player's health. */
+    public void r1064MutateHealth() {
+        if(finished||!inserted||fixture==null||r1050UnloadedWorlds!=1||
+           Thread.currentThread()!=owner||!mc.isCallingFromMinecraftThread()||
+           mc.theWorld==null||mc.thePlayer==null||
+           mc.theWorld!=sourceWorld||mc.thePlayer!=sourcePlayer||
+           mc.theWorld.getEntityByID(ENTITY_ID)!=fixture||
+           !mc.theWorld.playerEntities.contains(fixture)||
+           !"true".equals(System.getenv("GITHUB_ACTIONS"))||
+           !"1".equals(System.getenv("SLINKYWINKY_R1064_DYNAMIC_HEALTH_CI"))||
+           !Boolean.getBoolean("slinkywinky.r1056TwoPaletteCi")||
+           Math.abs(fixture.getHealth()-12.0f)>.001f)
+            throw new IllegalStateException("R1064 wrong source/owner/health state");
+        fixture.setHealth(8.0f);
+        if(Math.abs(fixture.getHealth()-8.0f)>.001f)
+            throw new IllegalStateException("R1064 real dummy health write failed");
+        System.out.println("R1064_REAL_CLIENT_FIXTURE_HEALTH_CHANGED "+
+            "world=2 actualEntityOtherPlayerMP=1 health=8 nativePending=1 "+
+            "originalNetworkPlayer=UNVERIFIED");
+    }
 
     public ForgeR1027RealPlayerScreenFixture(Minecraft client) {
         if(client==null || client.getSession()==null ||
