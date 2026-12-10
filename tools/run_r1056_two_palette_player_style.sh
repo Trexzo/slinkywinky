@@ -78,6 +78,7 @@ await_marker "R1056_REAL_SECOND_WORLD_CPP_NATIVE_STYLE_GL_CONFIRMED" 180
 if [[ "${SLINKYWINKY_R1064_DYNAMIC_HEALTH_CI:-0}" == "1" ]]; then
     await_marker "R1064_REAL_CLIENT_FIXTURE_HEALTH_CHANGED" 180
     await_marker "R1064_REAL_WORLD_TWO_HEALTH_CHANGE_REQUESTED" 180
+    await_marker "R1075_REAL_SOURCE_PLAYER_HEALTH_SAMPLED" 180
     await_marker "R1064_REAL_CPP_PLAYER_EVENT7_HEALTH_UPDATED" 180
 fi
 await_marker "R1050_REAL_SECOND_WORLD_R308_STYLED_JNI_GL_PASS" 180
@@ -223,6 +224,7 @@ if os.environ.get("SLINKYWINKY_R1064_DYNAMIC_HEALTH_CI")=="1":
       "R1050_REAL_CLIENT_PLAYER_FIXTURE_INSERTED world=2",
       "R1064_REAL_CLIENT_FIXTURE_HEALTH_CHANGED",
       "R1064_REAL_WORLD_TWO_HEALTH_CHANGE_REQUESTED",
+      "R1075_REAL_SOURCE_PLAYER_HEALTH_SAMPLED",
       "R1064_REAL_CPP_PLAYER_EVENT7_HEALTH_UPDATED",
       "R1050_REAL_SECOND_WORLD_R308_STYLED_JNI_GL_PASS",
       "R1064_REAL_NATIVE_DYNAMIC_HEALTH_GL_PASS",
@@ -233,7 +235,8 @@ if os.environ.get("SLINKYWINKY_R1064_DYNAMIC_HEALTH_CI")=="1":
         if pos<0 or data.count(term)!=1:
             raise SystemExit("R1064_REAL_SOURCE_HEALTH_FAIL missing/late/duplicate "+term)
         n=pos+len(term)
-    if ("nativeHealth=10/22 nativeAbsorption=2/12 freshNativeTick=1" not in data or
+    if ("clientR300Health=8 clientR300Max=20 clientR300Absorption=2 newerTick=1" not in data or
+        "nativeHealth=10/22 nativeAbsorption=2/12 freshNativeTick=1" not in data or
         "32OldFrames=1 32NewFrames=1" not in data or
         "actualEntityOtherPlayerMP=1 health=8 nativePending=1" not in data):
         raise SystemExit("R1064_REAL_SOURCE_HEALTH_FAIL no genuine native transition")
