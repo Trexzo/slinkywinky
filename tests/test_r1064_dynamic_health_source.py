@@ -41,6 +41,14 @@ def audit(src):
         failures.append("must change only one actual source field")
     if "originalStandaloneParity=VERIFIED" in src.get("p",""):
         failures.append("fabricated parity")
+    w=src.get("w","")
+    section=w.split("R1069 real dynamic Player ESP health in two WorldClients",1)
+    if len(section)!=2 or 'SLINKYWINKY_R1064_DYNAMIC_HEALTH_CI: "1"' not in section[1].split("      - name:",1)[0]:
+        failures.append("real Minecraft game process must enable R1064, not only prefetch")
+    d=src.get("d","")
+    final=d.split("terms=[",1)
+    if len(final)!=2 or final[1].find('"R1050_REAL_SECOND_WORLD_R308_STYLED_JNI_GL_PASS"')>final[1].find('"R1064_REAL_NATIVE_DYNAMIC_HEALTH_GL_PASS"'):
+        failures.append("real log source must verify terminal event order")
     return failures
 class R1064SourceContract(unittest.TestCase):
     @classmethod
@@ -73,6 +81,8 @@ class R1064SourceContract(unittest.TestCase):
                          'await_marker "FAKE_R1064"')
     def test_real_minecraft(self):
         self.mutate("w","xvfb-run -a","echo fake-game")
+    def test_actual_game_process_is_opted_in(self):
+        self.mutate("w","R1069 real dynamic Player ESP health in two WorldClients","fake detached fixture trial")
     def test_no_original_parity(self):
         a=dict(self.good)
         a["p"]+="\noriginalStandaloneParity=VERIFIED\n"
