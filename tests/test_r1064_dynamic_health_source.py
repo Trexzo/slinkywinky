@@ -20,7 +20,7 @@ REQUIRED={
      "r1075SourceHealthTick=receipt.tick;",
      "r1075SourceHealthConfirmed=true;",
      "source.tick!=r1075SourceHealthTick",
-     "r1075DeferredNativeTicks>12",
+     "r1075DeferredNativeTicks>12)",
      "Math.abs(player.absorption-(2.0f/8.0f))>.01f"),
 "f":("public void r1064MutateHealth()","r1050UnloadedWorlds!=1",
      "mc.theWorld.getEntityByID(ENTITY_ID)!=fixture",
@@ -70,8 +70,8 @@ def audit(src):
         "Math.abs(sourceDummy.health-8.0f)>.001f" not in r300):
         failures.append("real R300 source health proof must occur in genuine client sampler")
     overlay=p.find("final boolean dynamicWorldTwo=")
-    if overlay<0 or p.find("r1075DeferredNativeTicks>12",overlay)<0:
-        failures.append("post-write stale JNI rows must be bounded in real GL path")
+    if overlay<0 or "if(++r1075DeferredNativeTicks>12)" not in p[overlay:]:
+        failures.append("post-write stale JNI rows must be bounded to exactly 12 in GL path")
     w=src.get("w","")
     section=w.split("R1069 real dynamic Player ESP health in two WorldClients",1)
     if len(section)!=2 or 'SLINKYWINKY_R1064_DYNAMIC_HEALTH_CI: "1"' not in section[1].split("      - name:",1)[0]:
@@ -131,8 +131,11 @@ class R1064SourceContract(unittest.TestCase):
         self.mutate("p","Math.abs(player.absorption-(2.0f/8.0f))>.01f",
                     "Math.abs(player.absorption-(2.0f/12.0f))>.01f")
     def test_native_stale_catchup_is_bounded(self):
-        self.mutate("p","r1075DeferredNativeTicks>12",
-                    "r1075DeferredNativeTicks>120000")
+        self.mutate("p","r1075DeferredNativeTicks>12)",
+                    "r1075DeferredNativeTicks>120000)")
+    def test_native_stale_catchup_cannot_relax_to_thirteen(self):
+        self.mutate("p","r1075DeferredNativeTicks>12)",
+                    "r1075DeferredNativeTicks>13)")
     def test_real_log_requires_source_before_jni(self):
         self.mutate("d",'await_marker "R1075_REAL_SOURCE_PLAYER_HEALTH_SAMPLED"',
                     'await_marker "FAKE_R1075_SOURCE"')
