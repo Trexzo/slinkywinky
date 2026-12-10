@@ -124,7 +124,9 @@ public final class InstrumentationProbe {
     // correlation. Not an authenticated hardware mouse press and never
     // an authorization to write the original cooldown field.
     private static OriginalVanillaMousePressCandidate189 r1151MouseCandidate;
-    private static int r1151MouseMatchedClickReturns;
+    private static int r1151MouseMatchedClickReturns,
+                       r1151TotalPolls,r1151PressCandidates;
+    private static boolean r1151MouseRetired;
     private static Thread r362OwnerThread;
     private static int r358Executed,r358CandidateTargets,r360AttackCallbacks;
     private static long r362ClickReturns,r362AcceptedClicks;
@@ -671,6 +673,31 @@ public final class InstrumentationProbe {
                     System.err.println(PREFIX+"R366_PACKET_PRIMITIVE_CLOSE_FAIL "+failure);
                 } finally{r366Outbound=null;r366WorldGeneration=0;}
             }
+            if(r1151MouseCandidate!=null) {
+                try {
+                    r1151TotalPolls=r1151MouseCandidate.polls();
+                    r1151PressCandidates=r1151MouseCandidate.candidates();
+                    if(r1151MouseCandidate.correlations()!=
+                       r1151MouseMatchedClickReturns)
+                        throw new IllegalStateException(
+                            "R1157 original mouse candidate/callback counts diverged");
+                    r1151MouseCandidate.retire();
+                    r1151MouseRetired=true;
+                    System.out.println(PREFIX+
+                        "R1157_ORIGINAL_MOUSE_QUEUE_CORRELATION_SUMMARY "+
+                        "polls="+r1151TotalPolls+
+                        " primaryCandidates="+r1151PressCandidates+
+                        " correlatedClicks="+r1151MouseMatchedClickReturns+
+                        " retired=1 hardwareInput=UNVERIFIED "+
+                        "gameplayEnabled=0 fieldWrites=0");
+                } catch(Throwable failure) {
+                    sourceClosed=false;
+                    System.err.println(PREFIX+
+                        "R1157_ORIGINAL_MOUSE_QUEUE_RETIRE_FAILED "+failure);
+                } finally {
+                    r1151MouseCandidate=null;
+                }
+            }
             if(r1130NoHitShadowReadOnly) {
                 final long h=r1130NoHitShadowHandle;
                 r1130NoHitShadowHandle=0;
@@ -798,6 +825,8 @@ public final class InstrumentationProbe {
             final boolean r1135ShadowMode=r1130NoHitShadowReadOnly;
             final long r1135CapturedShadowEvents=r1130NoHitShadowEvents;
             final long r1135CapturedShadowProposals=r1130NoHitShadowProposals;
+            final int r1157CapturedMouseMatches=r1151MouseMatchedClickReturns;
+            final int r1157CapturedMousePolls=r1151TotalPolls;
             final boolean r1105Candidate=
                 r1090OriginalCounterReadOnly &&
                 r1090CounterSource==null &&
@@ -816,6 +845,11 @@ public final class InstrumentationProbe {
                 r1135CapturedShadowEvents>=1 &&
                 r1135CapturedShadowEvents==r1105CapturedClicks &&
                 r1135CapturedShadowProposals<=r1135CapturedShadowEvents;
+            final boolean r1157Candidate=r1135ShadowCandidate &&
+                r1151MouseRetired &&
+                r1157CapturedMouseMatches>=1 &&
+                r1157CapturedMouseMatches<=r1135CapturedShadowEvents &&
+                r1157CapturedMousePolls>=r1157CapturedMouseMatches;
             // Drop Java world, player and reflection references on the exact client
             // thread before the asynchronous class restoration worker begins.
             ObservedState.release();
@@ -907,6 +941,14 @@ public final class InstrumentationProbe {
                                 " clearProposals="+r1135CapturedShadowProposals+
                                 " nativeController=R536 postCloseStateDenied=1 "+
                                 "originalHardware=UNVERIFIED "+
+                                "gameplayEnabled=0 fieldWrites=0");
+                        if(r1157Candidate)
+                            System.out.println(PREFIX+
+                                "R1157_ORIGINAL_MOUSE_QUEUE_CPP_SHADOW_RESTORED_PASS "+
+                                "ticks=20 mouseCorrelations="+r1157CapturedMouseMatches+
+                                " mousePolls="+r1157CapturedMousePolls+
+                                " cppEvent14="+r1135CapturedShadowEvents+
+                                " hardwareInput=UNVERIFIED "+
                                 "gameplayEnabled=0 fieldWrites=0");
                     } catch (Throwable problem) {
                         System.err.println(PREFIX + "GAME_THREAD_HOOK_CLEANUP_FAIL " + problem);
@@ -1827,6 +1869,9 @@ public final class InstrumentationProbe {
             r1130NoHitShadowHandle=r1130NoHitShadowEvents=0;
             r1130NoHitShadowProposals=r1130NoHitShadowLastSequence=0;
             r1130NoHitShadowClosed=false;
+            r1151MouseCandidate=null;
+            r1151MouseMatchedClickReturns=r1151TotalPolls=r1151PressCandidates=0;
+            r1151MouseRetired=false;
             r366Outbound=null;r366PacketFault=false;r366WorldGeneration=0;
             r368ActiveNetworkManager=null;
             r366Packets=r366NativeEvent3=r366HoldProposals=0;
