@@ -145,6 +145,15 @@ def audit(files):
   errors.append("fifth effects requires exactly one original GUI callback")
  if files.get("gui","").count("lease.admitDormantRows(")!=1:
   errors.append("default three native GUI OFF-only gate lost")
+ # The original combined-GUI lease applies epoch ownership in three
+ # independently gated modes: dormant OFF rows, optional Sprint,
+ # and explicitly consented Anti Debuff. Missing ANY one epoch check
+ # must not be hidden by the two remaining identical source strings.
+ lease=files.get("lease","")
+ if lease.count("antiNativeGeneration!=generation")!=3:
+  errors.append("missing or duplicate Anti Debuff JNI epoch ownership guard")
+ if lease.count("sprintNativeGeneration!=generation")!=3:
+  errors.append("missing or duplicate Sprint JNI epoch ownership guard")
  for name in (
   "r666_java8_fifth_native_effects_field_owner",
   "r674_java8_fifth_native_effects_gui_lease",

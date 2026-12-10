@@ -47,6 +47,10 @@ class FifthEffectsSourceContract(unittest.TestCase):
   self.deny("lease",
    'antiNativeGeneration!=generation',
    'antiNativeGeneration<0')
+ def test_duplicate_effects_epoch_guard_is_not_validated(self):
+  self.deny("lease",
+   'antiNativeGeneration!=generation',
+   'antiNativeGeneration!=generation || antiNativeGeneration!=generation')
  def test_effects_native_separate_gui_consent(self):
   self.deny("lease",
    '!effectsSeparatelyConsented','false')
