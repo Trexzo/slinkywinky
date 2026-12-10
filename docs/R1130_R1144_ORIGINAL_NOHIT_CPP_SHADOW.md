@@ -105,3 +105,68 @@ field write/readback and cleanup remain untested, and
 all 66 modules are **not yet reconstructed**.
 
 The R1130 path is opt-in and returns **proposals only**.
+
+## R1146–R1165: original queued mouse values and stronger C++ owner closure
+
+Source contracts now independently validate original source binding
+**and** read-time world/player/GUI ownership. The original C++
+shadow state is independently read after every accepted event14
+proposal; the JNI shadow close has to reject a same-thread
+`nativeR1130NoHitState(closedHandle)` reuse before the close flag
+can be included in the eventual restoration witness.
+
+R1151 adds `OriginalVanillaMousePressCandidate189`, a first-party
+Java8 game-thread-only, primitive-only bounded source correlator.
+It accepts *observed* queued values from the original client:
+`Mouse.next()Z`, `Mouse.getEventButton()I` and
+`Mouse.getEventButtonState()Z`, and can mark a **same-tick
+primary-button queued-event candidate**, never an authenticated
+physical hardware press or authority to write the game.
+Every tick revokes prior unused candidates, each press may be
+correlated only once, an unexpected world/GUI/thread/epoch
+retires the source, and 20 ticks/256 queued events are enforced.
+
+R1152's ASM5 value-copy weaver is **only installed by the
+explicit original C++ shadow mode** in SHA-pinned `ave.s()V`.
+The original mouse calls execute **once**. Immediately after each
+call the existing primitive result is duplicated with JVM `DUP`,
+one copy goes to a fault-contained diagnostic callback and the
+original result remains on the original bytecode stack. It never
+invokes another LWJGL polling operation, consumes a button event
+or changes the original mouse result. The original `ave.aw()V`
+normal-return callback still evaluates actual C++ event14;
+now it independently notes whether an unused queued primary
+candidate was present **within that same source tick**.
+Such correlation is intentionally not an eligibility gate for
+the native policy, because one can see `ave.aw` from keyboard
+or another game input source without a mouse-queue event.
+
+The game-thread shutdown retires this queued-source fence
+before closing the shadow C++ handle. A distinct optional
+`R1157_ORIGINAL_MOUSE_QUEUE_CPP_SHADOW_RESTORED_PASS` log is
+emitted *only if* a positive queue-to-click candidate occurred,
+source counts match the C++ native event14 session, all source
+owners have retired, and the original `ave` bytes have been
+restored. Every log explicitly retains `hardwareInput=UNVERIFIED`,
+`gameplayEnabled=0` and `fieldWrites=0`.
+
+R1153–R1154 independently exercise the actual Java8 queued
+source and real ASM5 method transformer against disposable
+source shapes, including original stack-result preservation
+and wrong-class/method refusal. R1159 adds source mutation
+tests; R1161–R1162 validate bounded, exact ordered original
+mouse-source, real C++ JNI shadow, teardown and restore
+transcripts with **synthetic test strings**, never real-game
+success. R1165 runs the actual Java8 source/ASM5 tests on
+GitHub Linux runners against SHA256-pinned ASM5. The existing
+Windows standalone build independently compiles and executes
+both CTests. These are build/test provisions; whether CI jobs
+have passed must be verified separately.
+
+**Unresolved:** a trusted live original-JVM transcript,
+physical primary-mouse provenance, genuine causal exclusivity
+between a `Mouse.next` event and `ave.aw`, native event14
+gameplay-activation authority, original ClickGUI control,
+in-world `ave.ag` mutation, rollback and module parity.
+The original field writer remains unreachable in the
+production Attach callback and module OFF.
