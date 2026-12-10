@@ -38,6 +38,7 @@ public final class OriginalVanillaNoJumpDelay189Trial {
         OriginalVanillaJumpTicks189Port port;
         int ticks,writes;
         boolean armed,released,previousDown,stopped,failed,hotkeyStop;
+        String failureType="NONE";
         Session(Class<?> game,ClassLoader loader,StopKey key) {
             this(game,loader,key,false);
         }
@@ -70,21 +71,28 @@ public final class OriginalVanillaNoJumpDelay189Trial {
             // Callbacks during retransformation are never a game action.
             if(!armed||stopped)return;
             if(owner==null)owner=Thread.currentThread();
-            if(Thread.currentThread()!=owner){fail();return;}
+            if(Thread.currentThread()!=owner){
+                fail(new IllegalStateException("sourceOwnerThreadChanged"));return;
+            }
             try {
                 final boolean down=key.down();
                 if(!down)released=true;
                 if(down && released && !previousDown) {
                     hotkeyStop=true;stop();return;
                 }
+                // R1261: sample every key before mutating module state.
+                // Keep F8's emergency stop ahead of other key reads.
+                final boolean jumpDown=controllerMode && jumpToggleKey.down();
+                final boolean sprintDown=controllerMode && sprintToggleKey.down();
+                if(port==null)port=OriginalVanillaJumpTicks189Port.bind(game,loader);
+                // R1261: validate world/player/GUI on the game thread
+                // BEFORE committing a toggle, even when both actions are OFF.
+                if(controllerMode)port.verifyEpoch();
                 previousDown=down;
                 boolean changed=false;
                 if(controllerMode) {
-                    // R1260: these are READS of the original key states,
-                    // performed on Minecraft's authenticated game tick.
-                    // Neither the launcher nor GUI owns a game field.
-                    final boolean jumpDown=jumpToggleKey.down();
-                    final boolean sprintDown=sprintToggleKey.down();
+                    // Never admit a partial F7 transition when F9 read
+                    // fails; the entire input observation is atomic.
                     if(!jumpDown)jumpKeyReleased=true;
                     if(!sprintDown)sprintKeyReleased=true;
                     if(jumpDown && jumpKeyReleased && !previousJumpKey) {
@@ -98,12 +106,7 @@ public final class OriginalVanillaNoJumpDelay189Trial {
                     previousJumpKey=jumpDown;
                     previousSprintKey=sprintDown;
                 }
-                if(port==null)port=OriginalVanillaJumpTicks189Port.bind(game,loader);
-                // Even while disabled, authenticate original world,
-                // GUI, player and inherited source before acknowledging
-                // any state transition. No field writes if both OFF.
                 if(jumpEnabled)writes+=port.clearIfPositive();
-                else port.verifyEpoch();
                 if(sprintEnabled) {
                     if(sprintPort==null)
                         sprintPort=OriginalVanillaSprint189Port.bind(game,loader);
@@ -119,8 +122,18 @@ public final class OriginalVanillaNoJumpDelay189Trial {
                         " realGameAcceptance=UNVERIFIED");
                 if(++ticks>=CAP)stop();
             }catch(Throwable sourceFailure) {
-                fail();
+                fail(sourceFailure);
             }
+        }
+        synchronized void fail(Throwable reason){
+            if(!stopped && controllerMode){
+                failureType=reason==null ? "Unknown" :
+                    reason.getClass().getSimpleName();
+                System.err.println("R1262_CONTROLLER_SOURCE_QUARANTINED "+
+                    "failureType="+failureType+" sourceTick="+ticks+
+                    " originalGameplayParity=UNVERIFIED");
+            }
+            fail();
         }
         synchronized void fail(){failed=true;stop();}
         synchronized void stop(){stopped=true;done.countDown();}
@@ -160,7 +173,7 @@ public final class OriginalVanillaNoJumpDelay189Trial {
     public static void onOriginalTick(){
         final Session session=active;
         if(session!=null)try{session.tick();}
-        catch(Throwable ignored){session.fail();}
+        catch(Throwable ignored){session.fail(ignored);}
     }
     static byte[] weaveGame(byte[] bytes) {
         final ClassReader reader=new ClassReader(bytes);
@@ -366,10 +379,20 @@ public final class OriginalVanillaNoJumpDelay189Trial {
                         "nativeEvent17=NOT_YET_INTEGRATED "+
                         "originalSprintNativeOwner=NOT_YET_INTEGRATED "+
                         "originalInGame=REQUIRES_EXTERNAL_RECEIPT");
+                    // R1262: idle or Sprint-only controller sessions
+                    // need not clear a single jump cooldown.
                     if(!restored || result[2]!=0 || result[0]<1 ||
-                       result[1]<1 ||
-                       (withSprint && !controllerMode && result[7]<1))
+                       (!controllerMode && (result[1]<1 ||
+                        (withSprint && result[7]<1))))
                         System.err.println("R1241_NO_JUMP_ACCEPTANCE_NOT_ESTABLISHED");
+                    else if(controllerMode && result[8]+result[9]==0)
+                        System.out.println(
+                            "R1262_CONTROLLER_IDLE_NO_ACTIONS "+
+                            "sourceRestored=1 originalGameplayParity=UNVERIFIED");
+                    else if(controllerMode)
+                        System.out.println(
+                            "R1262_CONTROLLER_TOGGLED_EXTERNAL_PROOF_REQUIRED "+
+                            "sourceRestored=1 originalGameplayParity=UNVERIFIED");
                 }
             }
         },"SlinkyWinky-R1241-OriginalJump-Restore");

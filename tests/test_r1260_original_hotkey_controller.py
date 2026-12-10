@@ -32,7 +32,11 @@ REQUIRED={
     'sprintDown && sprintKeyReleased && !previousSprintKey',
     'jumpEnabled=!jumpEnabled;',
     'sprintEnabled=!sprintEnabled;',
-    'else port.verifyEpoch();',
+    'if(controllerMode)port.verifyEpoch();',
+    'final boolean jumpDown=controllerMode && jumpToggleKey.down();',
+    'final boolean sprintDown=controllerMode && sprintToggleKey.down();',
+    'R1262_CONTROLLER_SOURCE_QUARANTINED',
+    'R1262_CONTROLLER_IDLE_NO_ACTIONS',
     'if(jumpEnabled)writes+=port.clearIfPositive();',
     'if(sprintEnabled)',
     'R1260_ORIGINAL_MODULE_CONTROLLER_APPLIED',
@@ -75,6 +79,9 @@ REQUIRED={
     'disabled controller still wrote game state',
     'original world changed while both modules disabled',
     'keyboard observation failure left gameplay module enabled',
+    'invalid world admitted F7 before epoch preflight',
+    'partial keyboard read mutated controller state',
+    'F8 emergency stop lost priority to other key failure',
 ),
 "cmake":(
     'R1260OriginalHotkeyControllerSmoke.java',
@@ -119,7 +126,22 @@ class R1260OriginalModuleController(unittest.TestCase):
     def test_only_real_owner_writes(self):
         self.mutate("port","Thread.currentThread()==owner")
     def test_idle_controller_checks_world(self):
-        self.mutate("trial","else port.verifyEpoch();")
+        self.mutate("trial","if(controllerMode)port.verifyEpoch();")
+    def test_epoch_before_any_toggle(self):
+        s=self.good["trial"]
+        self.assertLess(s.index("if(controllerMode)port.verifyEpoch();"),
+                        s.index("jumpEnabled=!jumpEnabled;"))
+        self.assertLess(s.index("if(controllerMode)port.verifyEpoch();"),
+                        s.index("sprintEnabled=!sprintEnabled;"))
+        self.mutate("trial","if(controllerMode)port.verifyEpoch();")
+    def test_no_partial_controller_toggle_on_key_failure(self):
+        self.mutate("fixture",
+                    "partial keyboard read mutated controller state")
+    def test_f8_stop_precedes_other_key_reads(self):
+        s=self.good["trial"]
+        self.assertLess(s.index("hotkeyStop=true;stop();return;"),
+                        s.index("final boolean jumpDown=controllerMode"))
+        self.mutate("fixture","F8 emergency stop lost priority to other key failure")
     def test_independent_sprint_on_off(self):
         self.mutate("trial","sprintEnabled=!sprintEnabled;")
     def test_fresh_rising_only_jump(self):

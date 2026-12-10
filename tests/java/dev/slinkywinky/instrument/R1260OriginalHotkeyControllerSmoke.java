@@ -124,6 +124,68 @@ public final class R1260OriginalHotkeyControllerSmoke {
              s.writes==0 && s.sprintWrites==0,
              "keyboard observation failure left gameplay module enabled");
         OriginalVanillaNoJumpDelay189Trial.finishSyntheticTest(s);
+
+        // R1261: a fresh F7 edge is NOT permitted to change even the
+        // internal module state after the original world has changed.
+        f=new R1241OriginalNoJumpDelaySourceSmoke.Fixture(false);
+        stop=new AtomicBoolean(false);
+        jump=new AtomicBoolean(false);
+        sprint=new AtomicBoolean(false);
+        f.set(8);
+        s=f.armController(read(stop),read(jump),read(sprint));
+        f.tick(); // arm release edge
+        jump.set(true);
+        f.world.set(f.game,Class.forName("bdb",true,f.loader).newInstance());
+        f.tick();
+        must(s.failed && s.stopped && !s.jumpEnabled &&
+             !s.sprintEnabled && s.jumpToggles==0 &&
+             s.sprintToggles==0 && f.get()==8,
+             "invalid world admitted F7 before epoch preflight");
+        OriginalVanillaNoJumpDelay189Trial.finishSyntheticTest(s);
+
+        // R1261: F9 read fails while F7 has a valid new rising edge.
+        // Neither action may toggle, and neither field may be written.
+        f=new R1241OriginalNoJumpDelaySourceSmoke.Fixture(false);
+        stop=new AtomicBoolean(false);
+        jump=new AtomicBoolean(false);
+        final AtomicBoolean badSprintRead=new AtomicBoolean(false);
+        s=f.armController(read(stop),read(jump),
+            new OriginalVanillaNoJumpDelay189Trial.StopKey(){
+                @Override public boolean down(){
+                    if(badSprintRead.get())
+                        throw new IllegalStateException("F9 read unavailable");
+                    return false;
+                }
+            });
+        f.set(8);f.tick();
+        jump.set(true);badSprintRead.set(true);f.tick();
+        must(s.failed && s.stopped && !s.jumpEnabled &&
+             !s.sprintEnabled && s.jumpToggles==0 &&
+             s.sprintToggles==0 && f.get()==8 &&
+             "IllegalStateException".equals(s.failureType),
+             "partial keyboard read mutated controller state");
+        OriginalVanillaNoJumpDelay189Trial.finishSyntheticTest(s);
+
+        // R1262: emergency F8 STOP remains usable even if an F9
+        // reader would throw. It must not depend on other key polling.
+        f=new R1241OriginalNoJumpDelaySourceSmoke.Fixture(false);
+        stop=new AtomicBoolean(false);
+        jump=new AtomicBoolean(false);
+        final AtomicBoolean failF9=new AtomicBoolean(false);
+        s=f.armController(read(stop),read(jump),
+            new OriginalVanillaNoJumpDelay189Trial.StopKey(){
+                @Override public boolean down(){
+                    if(failF9.get())
+                        throw new IllegalStateException("F9 unavailable");
+                    return false;
+                }
+            });
+        f.set(8);f.tick();
+        stop.set(true);failF9.set(true);f.tick();
+        must(s.stopped && s.hotkeyStop && !s.failed &&
+             s.writes==0 && s.sprintWrites==0 && f.get()==8,
+             "F8 emergency stop lost priority to other key failure");
+        OriginalVanillaNoJumpDelay189Trial.finishSyntheticTest(s);
         must(!OriginalVanillaNoJumpDelay189Trial.observing(),
              "R1260 original source lease leaked");
         System.out.println("R1260_ORIGINAL_HOTKEY_CONTROLLER_JAVA8_PASS "+
@@ -131,6 +193,8 @@ public final class R1260OriginalHotkeyControllerSmoke {
             "preheldKeyIgnored=1 F7JumpEnableDisable=1 "+
             "F9SprintEnableDisable=1 F8Stop=1 "+
             "idleReadOnlyEpoch=1 failedKeyboardClosed=1 "+
+            "worldPreflightBeforeToggle=1 atomicInputFailure=1 "+
+            "emergencyStopPriority=1 "+
             "originalMinecraft=NOT_LAUNCHED nativeGUI=NOT_INTEGRATED");
     }
 }

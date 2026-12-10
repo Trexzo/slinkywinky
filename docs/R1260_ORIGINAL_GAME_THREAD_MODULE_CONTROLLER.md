@@ -45,3 +45,24 @@ module controller are not yet wired to these authenticated Java
 source actions; No Hurt Cam has a separate renderer-owner hook.
 The global instrumentation exclusion intentionally prevents running
 competing hooks simultaneously. This is not a 66-module client.
+
+## R1261–R1262 source-state integrity and diagnostic correction
+
+The controller now reads both F7/F9 key states and verifies the exact
+original world, player, GUI and inherited jump-cooldown epoch **before**
+it commits either module toggle. A failed key read or world transition
+cannot leave a phantom ON state in the retired source owner. The
+read-only preflight also runs when both modules are OFF. The F8 emergency
+stop remains first-priority and is not dependent on the other key reads.
+
+Source quarantine prints a short exception-class receipt; it does not
+publish player identifiers or a stack trace. End-of-session diagnostics
+now distinguish a correctly idle or Sprint-only controller from the
+older forced requirement for at least one jump write. Zero actions do
+not represent a gameplay-parity success, and original runtime acceptance
+still requires independent original-client evidence.
+
+The extended Java 8 ASM fixture covers invalid-world F7, atomic
+keyboard failure and F8 precedence. CI source guards pin the input
+preflight ahead of both module transitions. This remains a limited
+two-module original source candidate, not full 66-module reconstruction.
