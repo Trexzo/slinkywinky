@@ -17,7 +17,8 @@ P={
 "loader":"src/windows_loader.cpp",
 "script":"tools/control_original_no_jump_delay.ps1",
 "cmake":"CMakeLists.txt",
-"workflow":".github/workflows/native-attach.yml",
+"workflow":".github/workflows/r1205-original-two-class.yml",
+"windows_ci":".github/workflows/native-attach.yml",
 }
 REQUIRED={
 "port":(
@@ -89,6 +90,10 @@ REQUIRED={
     'dev.slinkywinky.instrument.R1241OriginalNoJumpDelaySourceSmoke',
     'R1250_JAVA8_ONE_SOURCE_TWO_ACTIONS_CI_PASS',
 ),
+"windows_ci":(
+    'test_r1250_original_combined_action.py',
+    'ctest --test-dir build-inject -C Release --output-on-failure',
+),
 }
 def audit(source):
     errors=[key+" missing "+term
@@ -135,6 +140,9 @@ class OriginalCombinedSource(unittest.TestCase):
         self.mutate("fixture","fresh F8 rising edge did not atomically stop both actions")
     def test_single_zip_control(self):
         self.mutate("script","[switch]$WithSprint")
+    def test_windows_full_ctest_kept(self):
+        self.mutate("windows_ci",
+                    "ctest --test-dir build-inject -C Release --output-on-failure")
     def test_fast_real_java8_asm_execution_mandatory(self):
         self.mutate("workflow",
                     "R1250_JAVA8_ONE_SOURCE_TWO_ACTIONS_CI_PASS")
