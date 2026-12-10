@@ -46,6 +46,11 @@ R={
     "decision[4]!=expectedClear",
     "decision[5]!=0",
     "decision[6]!=evidence.generation",
+    "final long[] after=nativeR1130NoHitState(h);",
+    "after[3]!=evidence.generation",
+    "postCloseRefused=true;",
+    "if(!postCloseRefused)",
+    "postCloseStateDenied=1",
     "r1130NoHitShadowLastSequence=sample.sequence;",
     "nativeR1130NoHitCreate()",
     "nativeR1130NoHitRequest(h,true)",
@@ -219,6 +224,12 @@ class R1130RealCppShadow(unittest.TestCase):
         self.mutate("agent","decision[6]!=evidence.generation","false")
     def test_refuse_cpp_swing_action(self):
         self.mutate("agent","decision[5]!=0","false")
+    def test_native_state_acks_same_world_generation_after_event(self):
+        self.mutate("agent",
+            "after[3]!=evidence.generation",
+            "after[3]<0")
+    def test_native_close_requires_rejected_old_handle(self):
+        self.mutate("agent","if(!postCloseRefused)","if(false)")
     def test_no_native_cpp_handle_leak(self):
         self.mutate("agent","nativeR1130NoHitClose(h)",
                     "nativeR1130NoHitState(h)")
