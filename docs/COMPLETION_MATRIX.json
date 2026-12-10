@@ -5168,6 +5168,13 @@
       "scope": "All 13 pull-request workflows and one push-only workflow passed; all six C++ core jobs passed. Build maintenance and resource instrumentation accepted in their bounded scope. Historical intermittent lifecycle and dependency issues not proven permanently resolved.",
       "originalParity": false,
       "url": "https://github.com/Trexzo/slinkywinky/commit/e4d551671e91a8d71bf762eee8ccf62ff663f1cc"
+    },
+    {
+      "head": "2ff1abedb14f5f8d5cb933421097741e60ce5398",
+      "result": "14/14 SUCCESS; 0 NONSUCCESS; 0 PENDING",
+      "scope": "All 13 pull-request workflows and one push-only workflow passed; generic UTF-8 validation regression accepted in core CI. Historical intermittent lifecycle and dependency issues not proven permanently resolved.",
+      "originalParity": false,
+      "url": "https://github.com/Trexzo/slinkywinky/commit/2ff1abedb14f5f8d5cb933421097741e60ce5398"
     }
   ],
   "independent_architecture_progress": {
@@ -5463,17 +5470,17 @@
         },
         "interpretation": "Historical assessment, not current exact-head summary. TESTED denotes specific isolated Forge evidence; no original commercial parity."
       },
-      "recent_commit": "e4d551671e91a8d71bf762eee8ccf62ff663f1cc",
+      "recent_commit": "2ff1abedb14f5f8d5cb933421097741e60ce5398",
       "ci_at_review": {
         "success": 14,
         "failure": 0,
         "in_progress": 0,
-        "core_run": 48662687961,
-        "windows_jni_run": 48662688079,
-        "standalone_build_run": 48662687960
+        "core_run": 48664484395,
+        "windows_jni_run": 48664484815,
+        "standalone_build_run": 48664484672
       },
-      "new_independent_acceptance": "All 14 workflows passed at the recorded prior head, including bounded offline backup recovery acceptance in the C++ core suite. This does not establish original commercial parity or eliminate historical intermittent failures.",
-      "current_failure": "None at this exact head. Historical R1050 runtime lifecycle and R453 dependency acquisition failures remain unresolved as intermittent risks.",
+      "new_independent_acceptance": "Generic UTF-8 validation regression and existing bounded independent requirements passed exact-head CI. This does not establish original commercial parity.",
+      "current_failure": "None at this exact head. Historical intermittent lifecycle and dependency acquisition failures remain unresolved as risks.",
       "original_reference_parity_accepted": 0,
       "original_reference_targets": 66,
       "original_source_semantic_equivalence_percent": null,
@@ -5507,7 +5514,7 @@
         }
       },
       "isolated_runtime": {
-        "basis": "e4d551671e91a8d71bf762eee8ccf62ff663f1cc",
+        "basis": "2ff1abedb14f5f8d5cb933421097741e60ce5398",
         "workflows": {
           "success": 14,
           "failure": 0,
@@ -5575,7 +5582,7 @@
         "interpretation": "Process startup and fixture effects; timings near measurement granularity, not a representative bottleneck."
       },
       "generic_text_validation_candidate": {
-        "status": "IMPLEMENTED_PENDING_CI",
+        "status": "TESTED_BOUNDED_CORE_CI",
         "paths": [
           "include/slinkywinky/menu_utf8.hpp",
           "tests/test_menu_utf8.cpp"
@@ -5603,6 +5610,30 @@
         "limitations": [
           "Microbenchmark only, not a full app speedup or allocation/GPU measurement",
           "Exact-head regression tests pending"
+        ],
+        "accepted_evidence": {
+          "commit": "2ff1abedb14f5f8d5cb933421097741e60ce5398",
+          "core_run": 48664484395,
+          "scope": "Exact-head core CI passed; no whole-application performance claim."
+        }
+      },
+      "sustained_snapshot_baseline": {
+        "status": "IMPLEMENTED_PENDING_CI",
+        "paths": [
+          "tests/test_menu_render.cpp",
+          ".github/workflows/core.yml"
+        ],
+        "scope": "Existing renderer-neutral standalone presentation session, no OpenGL, JNI, game process, active module owner or gameplay change.",
+        "workloads": [
+          "default catalogue snapshot",
+          "default profile-card snapshot",
+          "profile-card snapshot with alternating viewport every 32 iterations",
+          "profile-card snapshot with owner attach/detach every 128 iterations"
+        ],
+        "method": "Separate process per workload; 1024 warmup and 65536 measured snapshot construction/destruction intervals; p50/p95/p99/max nanoseconds, total wall time including warmup, object size, timing-buffer size; GNU time CPU and peak RSS. No speed threshold.",
+        "limits": [
+          "Not GPU, actual draw, allocator trace, or full interactive application performance.",
+          "No results until exact-head CI executes. Peak RSS includes process startup and timing storage. Lifecycle and resize percentiles include scheduled state transitions."
         ]
       }
     },

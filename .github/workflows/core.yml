@@ -96,6 +96,12 @@ jobs:
             echo "STANDALONE_RESOURCE_BASELINE $fixture"
             /usr/bin/time -v "./build/$fixture"
           done
+          # Sustained CPU-only snapshot workloads in the same test executable.
+          # The outer process RSS includes the timing buffer and startup.
+          for mode in catalogue profiles resize lifecycle; do
+            echo "STANDALONE_SNAPSHOT_BASELINE $mode"
+            timeout 60s /usr/bin/time -v ./build/slinkywinky_menu_render_tests "--profile-$mode"
+          done
       - name: Demo smoke test
         shell: bash
         run: |

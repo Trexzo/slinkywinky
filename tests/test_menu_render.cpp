@@ -1,6 +1,11 @@
 #include "slinkywinky/menu_render.hpp"
 #include "slinkywinky/menu_profile.hpp"
+#include <algorithm>
 #include <array>
+#include <chrono>
+#include <iostream>
+#include <string_view>
+#include <vector>
 #include <atomic>
 #include <cstdint>
 #include <limits>
@@ -22,8 +27,74 @@ public:
     }
     ~LocaleScope(){std::locale::global(previous_);}
 };
+
+// Opt-in sustained workload for the existing standalone presentation session.
+// This builds and destroys immutable CPU snapshots; it never draws or connects
+// to a game, calls a native game owner, or changes any runtime module state.
+int profile(std::string_view mode) {
+    const bool catalogue=mode=="--profile-catalogue";
+    const bool stable=mode=="--profile-profiles";
+    const bool resize=mode=="--profile-resize";
+    const bool lifecycle=mode=="--profile-lifecycle";
+    if(!catalogue && !stable && !resize && !lifecycle)return 2;
+    constexpr std::size_t warmup=1024, samples=65536;
+    using Clock=std::chrono::steady_clock;
+    MenuState menu;
+    if(!catalogue)CHECK(menu.select(MenuTab::Profiles));
+    MenuRenderSession session;
+    std::uint64_t epoch=1, expected=0, cycles=0;
+    unsigned width=676, height=620;
+    CHECK(session.attach(epoch,width,height));
+    std::vector<std::uint64_t> elapsed;
+    elapsed.reserve(samples);
+    const auto run_begin=Clock::now();
+    for(std::size_t i=0;i<warmup+samples;++i) {
+        const auto start=Clock::now();
+        if(lifecycle && i && i%128==0) {
+            CHECK(session.detach());
+            CHECK(!session.attached());
+            CHECK(session.attach(++epoch,width,height));
+            expected=0;
+            ++cycles;
+        }
+        if(resize && i%32==0) {
+            width=width==676?844:676;
+            height=height==620?700:620;
+            CHECK(session.resize(width,height));
+        }
+        {
+            const auto frame=session.next(menu);
+            CHECK(frame && frame->epoch==epoch && frame->sequence==++expected);
+            CHECK(frame->viewport_width==width && frame->viewport_height==height);
+            if(catalogue)CHECK(!frame->visible.empty() && frame->profile_cards.empty());
+            else CHECK(frame->is_placeholder && frame->visible.empty() &&
+                       frame->profile_cards.size()==1);
+        } // Include immutable snapshot destruction in the timed interval.
+        const auto end=Clock::now();
+        if(i>=warmup)elapsed.push_back(static_cast<std::uint64_t>(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(end-start).count()));
+    }
+    const auto total=std::chrono::duration<double,std::milli>(Clock::now()-run_begin).count();
+    CHECK(session.detach());
+    CHECK(!session.attached());
+    CHECK(elapsed.size()==samples);
+    std::sort(elapsed.begin(),elapsed.end());
+    const auto percentile=[&](unsigned p){return elapsed[(elapsed.size()-1)*p/100];};
+    std::cout<<"STANDALONE_SNAPSHOT_PROFILE mode="<<mode
+             <<" warmup="<<warmup<<" samples="<<samples
+             <<" p50_ns="<<percentile(50)<<" p95_ns="<<percentile(95)
+             <<" p99_ns="<<percentile(99)<<" max_ns="<<elapsed.back()
+             <<" total_ms_including_warmup="<<total
+             <<" lifecycle_restarts="<<cycles
+             <<" frame_object_bytes="<<sizeof(MenuRenderFrame)
+             <<" timing_buffer_bytes="<<elapsed.capacity()*sizeof(elapsed[0])
+             <<'\n';
+    return 0;
 }
-int main() {
+}
+int main(int argc,char** argv) {
+    if(argc==2)return profile(argv[1]);
+    if(argc!=1)return 2;
     MenuState menu;
     MenuRenderSession render;
     CHECK(!render.attached());
