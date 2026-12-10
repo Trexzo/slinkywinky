@@ -1,4 +1,8 @@
 #include "slinkywinky/menu_preview_document.hpp"
+#include "../src/prefs_file_io.hpp"
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif
 #include "slinkywinky/menu_profile.hpp"
 #include "slinkywinky/recovered_settings.hpp"
 #include <algorithm>
@@ -207,6 +211,34 @@ int main(){
     std::cout<<"R325_RECHECKSUMMED_MUTATIONS_ACCEPTED="<<accepted
              <<" REJECTED="<<rejected<<'\n';
     Scratch scratch;
+    // Shared local-file publisher: verify failure preserves the output and
+    // existing filesystem object. No game state is involved.
+    const auto raw=scratch.path/"local-prefs";
+    std::string raw_read="unchanged";
+    CHECK(prefs_file_io::create_new(raw,"1234"));
+    CHECK(prefs_file_io::read(raw,4,raw_read) && raw_read=="1234");
+    CHECK(!prefs_file_io::read(raw,3,raw_read) && raw_read=="1234");
+    CHECK(!prefs_file_io::read(scratch.path,128,raw_read) && raw_read=="1234");
+    CHECK(!prefs_file_io::replace(scratch.path,"replacement"));
+    CHECK(fs::is_directory(scratch.path));
+    CHECK(!prefs_file_io::replace(raw/"child","replacement"));
+    CHECK(!prefs_file_io::create_new(raw,"replacement"));
+    CHECK(prefs_file_io::read(raw,4,raw_read) && raw_read=="1234");
+#ifndef _WIN32
+    const auto fifo=scratch.path/"fifo";
+    CHECK(::mkfifo(fifo.c_str(),0600)==0);
+    CHECK(!prefs_file_io::read(fifo,128,raw_read) && raw_read=="1234");
+    CHECK(!prefs_file_io::replace(fifo,"replacement"));
+    CHECK(fs::is_fifo(fs::symlink_status(fifo)));
+#endif
+    const auto link=scratch.path/"local-link";
+    std::error_code link_error;
+    fs::create_symlink(raw,link,link_error);
+    if(!link_error) {
+        CHECK(!prefs_file_io::replace(link,"replacement"));
+        CHECK(fs::is_symlink(fs::symlink_status(link)));
+        CHECK(prefs_file_io::read(raw,4,raw_read) && raw_read=="1234");
+    }
     const auto file=scratch.path/fs::u8path(u8"preview-\u00e5.swp");
     CHECK(create_menu_preview_document(file,*parsed));
     CHECK(!create_menu_preview_document(file,MenuPreviewDocument{}));

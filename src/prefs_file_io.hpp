@@ -19,6 +19,12 @@ namespace slinkywinky::prefs_file_io {
 // A bounded read also checks the actual stream length, not a stale file_size.
 inline bool read(const std::filesystem::path& path, std::size_t limit,
                  std::string& output) {
+    // Inspect the object before opening it: reading a FIFO, socket or
+    // device is not a bounded regular-file operation. The caller still
+    // owns the trusted directory; this is not a hostile-path race defense.
+    std::error_code status_error;
+    const auto status = std::filesystem::status(path, status_error);
+    if (status_error || !std::filesystem::is_regular_file(status)) return false;
     std::ifstream input(path, std::ios::binary);
     if (!input) return false;
     std::string contents;
@@ -75,7 +81,18 @@ inline bool publish(const std::filesystem::path& path,
     if (path.empty() || contents.empty()) return false;
     const auto parent = path.parent_path().empty()
         ? std::filesystem::path(".") : path.parent_path();
-    std::filesystem::create_directories(parent);
+    std::error_code directory_error;
+    std::filesystem::create_directories(parent, directory_error);
+    if (directory_error) return false;
+    // Do not silently replace a symlink, FIFO, device, socket or directory.
+    // Atomic create-new still handles a concurrent regular-file creator.
+    std::error_code destination_error;
+    const auto destination = std::filesystem::symlink_status(path, destination_error);
+    if (destination_error &&
+        destination_error != std::errc::no_such_file_or_directory) return false;
+    if (!destination_error &&
+        destination.type() != std::filesystem::file_type::not_found &&
+        (!overwrite || !std::filesystem::is_regular_file(destination))) return false;
     ScratchDirectory scratch;
     if (!scratch.create(parent)) return false;
     const auto temp = scratch.file();
@@ -94,8 +111,9 @@ inline bool publish(const std::filesystem::path& path,
     return MoveFileExW(temp.c_str(), path.c_str(), flags) != 0;
 #else
     if(overwrite) {
-        std::filesystem::rename(temp, path);
-        return true;
+        std::error_code error;
+        std::filesystem::rename(temp, path, error);
+        return !error;
     }
     // A hard link publishes the already closed file atomically and fails
     // if the destination exists. The scratch owner removes its own link.
