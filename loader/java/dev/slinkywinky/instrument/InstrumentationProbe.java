@@ -100,6 +100,12 @@ public final class InstrumentationProbe {
     private static SourceAttackTickFence r360AttackFence;
     private static SourceClickAttackFence r362ClickFence;
     private static volatile boolean r362ExactClickMode,r362CallbackFault;
+    // R1091: ONLY the independently opted-in original click diagnostic
+    // reuses the already SHA-pinned ave.aw()V normal-return callback.
+    // Read-only: never touches a JNI gameplay controller or field writer.
+    private static volatile boolean r1090OriginalCounterReadOnly;
+    private static OriginalVanillaClickCounter189Port r1090CounterSource;
+    private static long r1090ClickCounterReads,r1090LastCounterSequence;
     private static Thread r362OwnerThread;
     private static int r358Executed,r358CandidateTargets,r360AttackCallbacks;
     private static long r362ClickReturns,r362AcceptedClicks;
@@ -195,6 +201,28 @@ public final class InstrumentationProbe {
                     new int[]{1,1},new double[0]);
                 if(attack.sourceEvent!=15||attack.at(2)!=1||attack.at(3)!=1)
                     throw new IllegalStateException("R362 native e15 click receipt denied");
+                if(r1090OriginalCounterReadOnly) {
+                    final OriginalVanillaClickCounter189Port source=
+                        r1090CounterSource;
+                    if(source==null)
+                        throw new IllegalStateException(
+                            "R1091 original click counter not source-bound");
+                    final OriginalVanillaClickCounter189Port.Sample sample=
+                        source.read();
+                    if(sample.sequence<=r1090LastCounterSequence ||
+                       sample.leftClickCounter<0 ||
+                       sample.leftClickCounter>10000)
+                        throw new IllegalStateException(
+                            "R1091 stale/unbounded original cooldown receipt");
+                    r1090LastCounterSequence=sample.sequence;
+                    if(++r1090ClickCounterReads==1)
+                        System.out.println(PREFIX+
+                            "R1091_ORIGINAL_AVE_AW_COOLDOWN_RETURN_READONLY_PASS "+
+                            "source=ave.aw normalReturn=1 "+
+                            "cooldown="+sample.leftClickCounter+" "+
+                            "sameOwner=1 nativeAction=0 gameWrites=0 "+
+                            "originalPhysicalMouse=UNVERIFIED");
+                }
                 ++r362AcceptedClicks;
                 if(r362AcceptedClicks==1)
                     System.out.println(PREFIX+
@@ -245,6 +273,27 @@ public final class InstrumentationProbe {
                 observed.timeMs,observed.generation,observed.flags,
                 observed.xyz,observed.angles,
                 observed.sprintKnown,observed.sprinting,guiState)==1;
+            // Bind the new read-only port on the already admitted EXACT
+            // original game thread and same JNI-observed world. Never
+            // turn a GUI/menu callback into a cooldown source.
+            if(nativeOk && r1090OriginalCounterReadOnly) {
+                if(r1090CounterSource!=null && guiState!=0)
+                    throw new IllegalStateException(
+                        "R1091 original click source GUI epoch closed");
+                if((observed.flags&3)==3 && guiState==0 &&
+                   r1090CounterSource==null) {
+                    final Class<?> gameType=installedClass;
+                    if(gameType==null || !"ave".equals(gameType.getName()))
+                        throw new IllegalStateException(
+                            "R1091 original Minecraft class not installed");
+                    r1090CounterSource=
+                        OriginalVanillaClickCounter189Port.bind(
+                            gameType,gameType.getClassLoader());
+                    System.out.println(PREFIX+
+                        "R1091_ORIGINAL_COOLDOWN_READONLY_SOURCE_BOUND "+
+                        "owner=ave.ag fieldWrites=0 originalModule=OFF");
+                }
+            }
             if(nativeOk&&(n==1 || lastAcceptedGeneration!=observed.generation)){
                 final long[] source=nativeReadOriginalSprintOwnerWithGui(nativeContext);
                 final boolean worldPlayer=(observed.flags&3)==3;
@@ -458,6 +507,20 @@ public final class InstrumentationProbe {
                     System.err.println(PREFIX+"R366_PACKET_PRIMITIVE_CLOSE_FAIL "+failure);
                 } finally{r366Outbound=null;r366WorldGeneration=0;}
             }
+            if(r1090CounterSource!=null){
+                try { r1090CounterSource.retire(); }
+                catch(Throwable failure) {
+                    sourceClosed=false;
+                    System.err.println(PREFIX+
+                        "R1091_ORIGINAL_COUNTER_RETIRE_FAILED "+failure);
+                } finally {r1090CounterSource=null;}
+            }
+            if(r1090OriginalCounterReadOnly)
+                System.out.println(PREFIX+
+                    "R1091_ORIGINAL_COUNTER_READONLY_SUMMARY reads="+
+                    r1090ClickCounterReads+
+                    " fieldWrites=0 nativeActivation=0 "+
+                    "sourceClosed="+(sourceClosed?1:0));
             if(r362ClickFence!=null){
                 try{r362ClickFence.close();}
                 catch(Throwable failure){
@@ -526,6 +589,7 @@ public final class InstrumentationProbe {
             r468GuiScreenProbe=null;
             r366PacketMode=false;r366PacketFault=false;
             r362ExactClickMode=false;r362CallbackFault=false;
+            r1090OriginalCounterReadOnly=false;r1090CounterSource=null;
             r362OwnerThread=null;
             r358SourceReadOnly=false;
             System.out.println(PREFIX+"OBSERVATION_RELEASE_PASS");
@@ -1259,7 +1323,10 @@ public final class InstrumentationProbe {
         final boolean continuous = "hook-continuous".equals(mode) ||
                                    "minecraft-continuous".equals(mode);
         final boolean packetMode="minecraft-network-source-readonly".equals(mode);
-        final boolean clickMode="minecraft-click-source-readonly".equals(mode)||packetMode;
+        final boolean counterMode=
+            "minecraft-original-click-counter-readonly-r1090".equals(mode);
+        final boolean clickMode=
+            "minecraft-click-source-readonly".equals(mode)||packetMode||counterMode;
         final boolean sourceMode="minecraft-source-readonly".equals(mode)||clickMode;
         final boolean test = "probe".equals(mode) || "hook-probe".equals(mode) ||
                              "hook-continuous".equals(mode);
@@ -1373,6 +1440,7 @@ public final class InstrumentationProbe {
             r358SourceReadOnly=sourceMode||
                 Boolean.getBoolean("slinkywinky.r358OriginalSourceTickReadOnly");
             r362ExactClickMode=clickMode;
+            r1090OriginalCounterReadOnly=counterMode;
             r366PacketMode=packetMode;
             try {
                 if (delimiter < 0 || delimiter == options.length() - 1)
@@ -1388,6 +1456,9 @@ public final class InstrumentationProbe {
                 }
                 if (!path.endsWith("slinkywinky_jni.dll"))
                     throw new IllegalArgumentException("Unexpected JNI library path");
+                if(counterMode && requestedLimit!=DEFAULT_TICK_LIMIT)
+                    throw new IllegalArgumentException(
+                        "R1091 original counter bounded to 20 game ticks");
                 System.load(path);
                 tickLimit = requestedLimit;
                 if (nativeZeroActionTick() != 1)
@@ -1448,6 +1519,8 @@ public final class InstrumentationProbe {
                 r468GuiScreenProbe=null;
                 r358SourceReadOnly=false;
                 r362ExactClickMode=false;
+                r1090OriginalCounterReadOnly=false;
+                r1090CounterSource=null;
                 r366PacketMode=false;
                 installedNetworkClass=null;
                 r368ActiveNetworkManager=null;
@@ -1476,6 +1549,8 @@ public final class InstrumentationProbe {
             lastAcceptedGeneration=-1L;
             r358Source=null;r360AttackFence=null;r362ClickFence=null;
             r362OwnerThread=null;r362CallbackFault=false;
+            r1090CounterSource=null;r1090ClickCounterReads=0;
+            r1090LastCounterSequence=0;
             r366Outbound=null;r366PacketFault=false;r366WorldGeneration=0;
             r368ActiveNetworkManager=null;
             r366Packets=r366NativeEvent3=r366HoldProposals=0;
