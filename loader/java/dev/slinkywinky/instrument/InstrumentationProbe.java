@@ -599,6 +599,26 @@ public final class InstrumentationProbe {
                     System.err.println(PREFIX+"R258_EVENT8_CLOSE_FAIL "+failure);
                 } finally {event8Observation=null;}
             }
+            // R1105: only after successful native/source retirement and a
+            // FULL original 20-tick session may the async restore worker
+            // eventually emit its exact source+native+bytecode witness.
+            // These are immutable primitives; no world/player object escapes
+            // the game thread and no module gains input/action authority.
+            final long r1105CapturedClicks=r1090ClickCounterReads;
+            final long r1105CapturedTicks=r1090CounterTickReads;
+            final long r1105CapturedE15=r362AcceptedClicks;
+            final boolean r1105Candidate=
+                r1090OriginalCounterReadOnly &&
+                r1090CounterSource==null &&
+                r1105CapturedClicks>=1 &&
+                r1105CapturedTicks>=1 &&
+                r1105CapturedTicks<=DEFAULT_TICK_LIMIT &&
+                r1105CapturedClicks==r1105CapturedE15 &&
+                r362ClickReturns>=r1105CapturedE15 &&
+                !r362CallbackFault && nativeOk && sourceClosed &&
+                closed && nativeSessionCloseOk &&
+                n==DEFAULT_TICK_LIMIT &&
+                tickLimit==DEFAULT_TICK_LIMIT && r358Executed==n;
             // Drop Java world, player and reflection references on the exact client
             // thread before the asynchronous class restoration worker begins.
             ObservedState.release();
@@ -674,6 +694,14 @@ public final class InstrumentationProbe {
                                 "R366_ORIGINAL_NETWORK_MANAGER_RESTORE_PASS sha256="+
                                 hex(networkExpected));
                         System.out.println(PREFIX + "GAME_THREAD_HOOK_CLEANUP_PASS");
+                        if(r1105Candidate)
+                            System.out.println(PREFIX+
+                                "R1105_ORIGINAL_CLICK_DIAGNOSTIC_SOURCE_NATIVE_RESTORED_PASS "+
+                                "ticks=20 sourceReads="+r1105CapturedClicks+
+                                " ownerTicks="+r1105CapturedTicks+
+                                " nativeClickE15="+r1105CapturedE15+
+                                " fieldWrites=0 originalPhysicalMouse=UNVERIFIED "+
+                                "moduleEnabled=0");
                     } catch (Throwable problem) {
                         System.err.println(PREFIX + "GAME_THREAD_HOOK_CLEANUP_FAIL " + problem);
                     } finally {
