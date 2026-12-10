@@ -121,7 +121,10 @@ jobs:
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4, resolved 2026-12-10
         with:
           distribution: temurin
-          java-version: '17'
+          # Reuse the exact Temurin release observed in the accepted core job.
+          # This pin is scoped to the existing offline core smoke workflow.
+          java-version: '17.0.21+2'
+          check-latest: false
       - name: Configure JNI
         run: cmake -S . -B build-jni -DCMAKE_BUILD_TYPE=Release -DSLINKYWINKY_BUILD_JNI=ON
       - name: Build JNI

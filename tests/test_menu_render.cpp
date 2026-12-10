@@ -116,6 +116,10 @@ int main(int argc,char** argv) {
     CHECK(a->tab==MenuTab::Combat && a->visible.size()==8);
     CHECK(a->visible[0].title=="Aim Assist");
     CHECK(!a->visible[0].preview_enabled);
+    CHECK(a->recovered_text_overrides.empty());
+    // On the supported standard libraries, a default empty vector has
+    // no allocated capacity. Guard against the former unconditional reserve.
+    CHECK(a->recovered_text_overrides.capacity()==0u);
     CHECK(menu.toggle_preview(0));
     auto b=render.next(menu);
     CHECK(b && b->sequence==2 && b->visible[0].preview_enabled);
@@ -131,6 +135,7 @@ int main(int argc,char** argv) {
           profiles->profile_cards[0].is_default &&
           profiles->profile_cards[0].name=="Default");
     CHECK(profiles->profile_cards[0].bind.empty());
+    CHECK(profiles->recovered_text_overrides.capacity()==0u);
     CHECK(profiles->viewport_width==844 && profiles->sequence==3);
     std::atomic<bool> wrongFrame{false},wrongResize{false},wrongDetach{false};
     std::thread wrong([&] {
@@ -202,6 +207,27 @@ int main(int argc,char** argv) {
     CHECK(render.next(editorMenu,&editor)->parameters.empty()); // Hidden row.
     CHECK(editor.select(MenuTab::Move));
     CHECK(render.next(editorMenu,&editor)->parameters.empty()); // Wrong tab.
+    CHECK(render.detach());
+
+    // A fully populated local presentation page still creates a bounded,
+    // independently owned snapshot. Retained earlier frames stay unchanged.
+    MenuState cards;
+    CHECK(cards.select(MenuTab::Profiles));
+    CHECK(render.attach(6,676,620));
+    const auto emptyCards=render.next(cards);
+    CHECK(emptyCards && emptyCards->profile_cards.size()==1u);
+    for(const char name:std::string_view("ABCDE")) {
+        CHECK(cards.focus_profile_name_preview());
+        CHECK(cards.append_profile_name_preview(std::string_view(&name,1)));
+        CHECK(cards.create_profile_preview());
+    }
+    const auto fullCards=render.next(cards);
+    CHECK(fullCards && fullCards->profile_cards.size()==6u);
+    CHECK(fullCards->profile_cards.front().is_default);
+    for(std::size_t i=1;i<6u;++i)
+        CHECK(fullCards->profile_cards[i].name==std::string(1,"ABCDE"[i-1]));
+    CHECK(emptyCards->profile_cards.size()==1u);
+    CHECK(fullCards->recovered_text_overrides.capacity()==0u);
     CHECK(render.detach());
     return 0;
 }

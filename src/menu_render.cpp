@@ -83,14 +83,16 @@ std::optional<MenuRenderFrame> MenuRenderSession::next(
     frame.recovered_choice_overrides=menu.recovered_choice_overrides();
     frame.recovered_multi_overrides=menu.recovered_multi_overrides();
     frame.recovered_color_overrides=menu.recovered_color_overrides();
-    // Avoid a large dense per-frame std::optional<std::string> copy:
-    // the source fixture has six Text callsites among 385 widgets.
-    frame.recovered_text_overrides.reserve(6u);
+    // Preserve sparse immutable text snapshots without reserving heap
+    // storage in the common case of no edited text. Only allocate on the
+    // first actual value, and retain the existing six-record upper bound.
     const auto& sourceTexts=menu.recovered_text_overrides();
     for(std::size_t i=0;i<sourceTexts.size();++i) {
         if(!sourceTexts[i])continue;
         if(frame.recovered_text_overrides.size()>=6u)
             return std::nullopt;
+        if(frame.recovered_text_overrides.empty())
+            frame.recovered_text_overrides.reserve(6u);
         frame.recovered_text_overrides.push_back(
             MenuRenderTextValue{i,*sourceTexts[i]});
     }
@@ -129,8 +131,10 @@ std::optional<MenuRenderFrame> MenuRenderSession::next(
     }
     frame.is_placeholder=frame.tab==MenuTab::Profiles;
     if(frame.is_placeholder) {
-        for(std::size_t i=0;i<menu.local_profiles().size();++i) {
-            const auto& p=menu.local_profiles()[i];
+        const auto& localProfiles=menu.local_profiles();
+        frame.profile_cards.reserve(localProfiles.size());
+        for(std::size_t i=0;i<localProfiles.size();++i) {
+            const auto& p=localProfiles[i];
             frame.profile_cards.push_back({
                 p.name,p.description,p.bind,i==0u
             });
