@@ -173,6 +173,11 @@ public final class ForgePreview {
     private ForgeR1027RealPlayerScreenFixture r1064Fixture;
     private boolean r1064Requested,r1064NativeConfirmed;
     private long r1064PreviousTick=-1;
+    // R1075: independently read source health after the REAL WorldClient
+    // change; never count a stale native event7 row as a new health frame.
+    private boolean r1075SourceHealthConfirmed;
+    private long r1075SourceHealthTick=-1,r1075LastDeferredTick=-1;
+    private int r1075DeferredNativeTicks;
     private int r1027Positive2DFrames,r1027ScreenWatchdog;
     // R895 CI-only: raw LWJGL F4 versus vanilla KeyBinding receipt.
     private int r895ChestInputTicks;
@@ -1035,6 +1040,9 @@ public final class ForgePreview {
             r1056SecondPaletteStaged=r1056SecondPaletteGlSeen=false;
             r1064Requested=r1064NativeConfirmed=false;
             r1064PreviousTick=-1;
+            r1075SourceHealthConfirmed=false;
+            r1075SourceHealthTick=r1075LastDeferredTick=-1;
+            r1075DeferredNativeTicks=0;
         r305WorldFrames=r305ScreenFrames=r305Collections=0;
         r305WorldPhaseGeneration=r305WorldPhaseTick=-1;
         r306Camera=null;r306ScreenFrames=0;r306SawVisible=false;
@@ -1171,6 +1179,11 @@ public final class ForgePreview {
             r1054RetiredWorldOneReceipt=null;
             r1054CrossWorldStyleDenied=false;
             r1056SecondPaletteStaged=r1056SecondPaletteGlSeen=false;
+            r1064Requested=r1064NativeConfirmed=false;
+            r1064PreviousTick=-1;
+            r1075SourceHealthConfirmed=false;
+            r1075SourceHealthTick=r1075LastDeferredTick=-1;
+            r1075DeferredNativeTicks=0;
             r305WorldFrames=r305ScreenFrames=r305Collections=0;
             r305WorldPhaseGeneration=r305WorldPhaseTick=-1;
             r306Camera=null;r306ScreenFrames=0;r306SawVisible=false;
@@ -1485,6 +1498,11 @@ public final class ForgePreview {
                 r306Camera=null;r306ScreenFrames=0;r306SawVisible=false;
                 r1043WorldUnloadRequested=false;r1043PriorScreen=null;
                 r1056SecondPaletteStaged=r1056SecondPaletteGlSeen=false;
+                r1064Requested=r1064NativeConfirmed=false;
+                r1064PreviousTick=-1;
+                r1075SourceHealthConfirmed=false;
+                r1075SourceHealthTick=r1075LastDeferredTick=-1;
+                r1075DeferredNativeTicks=0;
                 if(mc.currentScreen==null ||
                    !(mc.currentScreen instanceof GuiMainMenu))
                     mc.displayGuiScreen(new GuiMainMenu());
@@ -2294,6 +2312,35 @@ public final class ForgePreview {
            receipt.worldToken==receipt.playerToken||receipt.players.isEmpty())
             throw new IllegalStateException("R300 invalid ownership receipt");
         r300World=mc.theWorld;r300Owner=mc.thePlayer;
+        // R1075 independent source proof: the actual R300 PlayerTick
+        // snapshot (NOT a synthetic JNI result) must contain health 8
+        // for exactly one non-self player in the SECOND WorldClient.
+        if(R1064_HEALTH_CI && r1050CompletedWorlds==1 &&
+           r1064Requested && !r1064NativeConfirmed &&
+           receipt.tick>r1064PreviousTick) {
+            if(receipt.tick<=r1075SourceHealthTick)
+                throw new IllegalStateException("R1075 duplicate source health tick");
+            int nonSelf=0;
+            EspWorldSnapshotSampler.Player sourceDummy=null;
+            for(EspWorldSnapshotSampler.Player candidate:receipt.players) {
+                if(!candidate.self) {++nonSelf;sourceDummy=candidate;}
+            }
+            if(nonSelf!=1 || sourceDummy==null ||
+               Math.abs(sourceDummy.health-8.0f)>.001f ||
+               Math.abs(sourceDummy.maxHealth-20.0f)>.001f ||
+               Math.abs(sourceDummy.absorption-2.0f)>.001f)
+                throw new IllegalStateException(
+                    "R1075 actual R300 player source failed to reflect world-two health");
+            r1075SourceHealthTick=receipt.tick;
+            if(!r1075SourceHealthConfirmed) {
+                r1075SourceHealthConfirmed=true;
+                System.out.println("[SlinkyWinkyPreview] "+
+                    "R1075_REAL_SOURCE_PLAYER_HEALTH_SAMPLED "+
+                    "world=2 clientR300Health=8 clientR300Max=20 "+
+                    "clientR300Absorption=2 newerTick=1 "+
+                    "originalNetworkPlayer=UNVERIFIED");
+            }
+        }
         if(R302_LOCAL_WORLD_TEST) {
             if(r302World==null){
                 r302World=mc.theWorld;r302Player=mc.thePlayer;
@@ -3427,15 +3474,35 @@ public final class ForgePreview {
                             final boolean dynamicWorldTwo=
                                 R1064_HEALTH_CI && r1050CompletedWorlds==1;
                             if(dynamicWorldTwo && r1064Requested &&
-                               !r1064NativeConfirmed &&
-                               source.tick<=r1064PreviousTick)
-                                return; // Cannot count an old native tick as a new health read.
+                               !r1064NativeConfirmed) {
+                                if(source.tick<=r1064PreviousTick)
+                                    return; // Never admit the pre-write JNI tick.
+                                if(!r1075SourceHealthConfirmed ||
+                                   source.tick!=r1075SourceHealthTick)
+                                    throw new IllegalStateException(
+                                        "R1075 second-world native tick lacks raw R300 health proof");
+                                if(Math.abs(player.health-(14.0f/22.0f))<=.01f) {
+                                    // Some Forge render callbacks can retain
+                                    // an old native row briefly after the real
+                                    // field write. Bound this to 12 DISTINCT
+                                    // source ticks; old rows are never counted.
+                                    if(r1075LastDeferredTick!=source.tick) {
+                                        r1075LastDeferredTick=source.tick;
+                                        if(++r1075DeferredNativeTicks>12)
+                                            throw new IllegalStateException(
+                                                "R1075 JNI health remained stale for 12 real source ticks");
+                                    }
+                                    return;
+                                }
+                            }
                             final float expected=(dynamicWorldTwo && r1064Requested)
                                 ?10.0f/22.0f:14.0f/22.0f;
                             if(Math.abs(player.health-expected)>.01f ||
                                Math.abs(player.absorption-(2.0f/12.0f))>.01f)
                                 throw new IllegalStateException(
-                                    "R1028 source event7 native Player ESP health mismatch");
+                                    "R1028 source event7 native Player ESP health mismatch"+
+                                    " observedHealth="+player.health+
+                                    " sourceTick="+source.tick);
                             if(dynamicWorldTwo && r1064Requested && !r1064NativeConfirmed) {
                                 if(r301EspNative!=r1050FirstNativeSession ||
                                    source.generation<=r1050FirstGeneration)
@@ -3475,6 +3542,9 @@ public final class ForgePreview {
                                    r1064Fixture==null||r301EspNative!=r1050FirstNativeSession)
                                     throw new IllegalStateException("R1064 absent live second world");
                                 r1064PreviousTick=source.tick;
+                                r1075SourceHealthConfirmed=false;
+                                r1075SourceHealthTick=r1075LastDeferredTick=-1;
+                                r1075DeferredNativeTicks=0;
                                 r1064Fixture.r1064MutateHealth();
                                 r1064Requested=true;
                                 System.out.println("[SlinkyWinkyPreview] "+
