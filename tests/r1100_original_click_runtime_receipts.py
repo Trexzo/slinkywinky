@@ -61,8 +61,7 @@ def verify(appended):
             ("summary","R1091_ORIGINAL_COUNTER_READONLY_SUMMARY"),
             ("restore","CLASS_BYTECODE_RESTORE_PASS"),
             ("native_summary","R358_NATIVE_SOURCE_SUMMARY")):
-            if source in line and label not in admitted and (
-                    not PATTERNS[label].fullmatch(line)):
+            if source in line and not PATTERNS[label].fullmatch(line):
                 raise VerificationError("R1100 malformed "+label)
     if set(admitted)!=set(PATTERNS):
         raise VerificationError(
