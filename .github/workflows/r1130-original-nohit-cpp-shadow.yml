@@ -1,0 +1,74 @@
+name: R1130 original vanilla C++ No Hit Delay event14 shadow (read only)
+
+on:
+  push:
+    branches:
+      - reconstruction/r423-candidate-dispatch-static
+    paths:
+      - '.github/workflows/r1130-original-nohit-cpp-shadow.yml'
+      - 'src/windows_loader.cpp'
+      - 'loader/java/dev/slinkywinky/attach/AttachMain.java'
+      - 'loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java'
+      - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaClickCounter189Port.java'
+      - 'reference_compat/src/r536_no_hit_delay_jni.cpp'
+      - 'reference_compat/include/slinkywinky/no_hit_delay_controller.hpp'
+      - 'tests/test_r1130_original_nohit_cpp_shadow.py'
+      - 'tests/java/dev/slinkywinky/instrument/R1136OriginalNativeNoHitShadowBridgeSmoke.java'
+      - 'CMakeLists.txt'
+  pull_request:
+    paths:
+      - '.github/workflows/r1130-original-nohit-cpp-shadow.yml'
+      - 'src/windows_loader.cpp'
+      - 'loader/java/dev/slinkywinky/attach/AttachMain.java'
+      - 'loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java'
+      - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaClickCounter189Port.java'
+      - 'reference_compat/src/r536_no_hit_delay_jni.cpp'
+      - 'reference_compat/include/slinkywinky/no_hit_delay_controller.hpp'
+      - 'tests/test_r1130_original_nohit_cpp_shadow.py'
+      - 'tests/java/dev/slinkywinky/instrument/R1136OriginalNativeNoHitShadowBridgeSmoke.java'
+      - 'CMakeLists.txt'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  original-real-cpp-shadow-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: R1138 adversarial original Java / C++ / native loader boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p test_r1130_original_nohit_cpp_shadow.py -v
+      - name: Independent R1090 original cooldown source and R1100 receipt gates
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p test_r1090_original_click_callback_source.py -v
+          python3 -m unittest discover -s tests -p test_r1100_original_click_runtime_receipts.py -v
+          echo "R1138_CPP_EVENT14_SOURCE_CONTRACT_ONLY_PASS nativeCppRuntime=WINDOWS_CTEST_REQUIRED originalMinecraft=UNVERIFIED hardware=UNVERIFIED fieldWrites=0"
+      - name: Assert game action writer remains unreachable from original agent
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          agent=Path("loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java").read_text()
+          cpp=Path("reference_compat/src/r536_no_hit_delay_jni.cpp").read_text()
+          assert "OriginalVanillaNoHitDelay189FieldTrial" not in agent
+          assert "counterField.setInt(" not in agent
+          assert cpp.count("NoHitDelayController policy{};")==1
+          assert "nativeR1130NoHitEvaluate(" in agent
+          assert "nativeR1130NoHitClose(h)" in agent
+          print("R1139_ORIGINAL_REAL_CPP_SHADOW_NO_ACTION_PASS "+
+                "CxxPolicy=ONE shadowOnly=1 actionWrites=0 originalInput=UNVERIFIED")
+          PY
