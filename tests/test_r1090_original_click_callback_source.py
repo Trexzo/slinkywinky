@@ -85,6 +85,14 @@ def audit(sources):
         issues.append("unexpected click return read count")
     if "counterField.setInt(" in reader or "gameWrites=1" in reader:
         issues.append("original source reader wrote game field")
+    scope=reader.split("Sample read() {",1)
+    read=scope[1].split("void retire()",1)[0] if len(scope)==2 else ""
+    if not read or "Thread.currentThread()!=owner" not in read:
+        issues.append("original field reads must be owner-thread fenced")
+    if "worldField.get(game)!=world" not in read or (
+        "playerField.get(game)!=player" not in read) or (
+        "screenField.get(game)!=null" not in read):
+        issues.append("original field reads must revoke on source epoch drift")
     if a.count("r1090CounterSource.retire();")!=1:
         issues.append("source did not retire on owner")
     if a.count("r1090CounterSource=null;")<2:
