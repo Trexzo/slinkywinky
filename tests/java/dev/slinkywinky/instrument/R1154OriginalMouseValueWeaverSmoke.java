@@ -61,11 +61,16 @@ public final class R1154OriginalMouseValueWeaverSmoke implements Opcodes {
              button.get()==1 && state.get()==1,
              "wrong original mouse callsite counts");
         final AtomicInteger originalCalls=new AtomicInteger(),
-            injected=new AtomicInteger(),other=new AtomicInteger();
+            injected=new AtomicInteger(),other=new AtomicInteger(),
+            copiedStackValues=new AtomicInteger();
         new ClassReader(writer.toByteArray()).accept(new ClassVisitor(ASM5) {
             @Override public MethodVisitor visitMethod(int access,
                     final String name,String desc,String sig,String[] ex) {
                 return new MethodVisitor(ASM5) {
+                    @Override public void visitInsn(int opcode) {
+                        if("s".equals(name) && opcode==DUP)
+                            copiedStackValues.incrementAndGet();
+                    }
                     @Override public void visitMethodInsn(int op,String owner,
                             String method,String descriptor,boolean itf) {
                         if("org/lwjgl/input/Mouse".equals(owner)) {
@@ -86,7 +91,8 @@ public final class R1154OriginalMouseValueWeaverSmoke implements Opcodes {
                 };
             }
         },0);
-        must(originalCalls.get()==4 && injected.get()==3 && other.get()==0,
+        must(originalCalls.get()==4 && injected.get()==3 &&
+             copiedStackValues.get()==3 && other.get()==0,
              "original Mouse operations modified/duplicated or callback leaked");
         must(!Vanilla189MousePollValueWeaver.matches("aw","()V",ACC_PUBLIC),
              "click return must NOT become mouse poll");
