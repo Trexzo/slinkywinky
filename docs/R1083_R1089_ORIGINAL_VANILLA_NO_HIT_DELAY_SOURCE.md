@@ -110,3 +110,22 @@ new integration must remain **ORIGINAL_RUNTIME_UNVERIFIED**. A
 normal-return call to `ave.aw` does not independently prove a
 physical mouse press or original Slinky event14 behavior. No C++
 NoHitDelay action JNI has been enabled; gameplay writes remain ZERO.
+
+## R1095–R1096: live source-owner continuity even without a click
+
+The optional source-accepted R1090 mode now independently reads the
+same `ave.ag:I` field on **every native-accepted original game tick**,
+not only after positive `ave.aw()V` normal returns. It uses the same
+short-lived R1083 reader; a new game world/player, GUI, changed singleton,
+foreign client thread, negative/unbounded cooldown or exhausted sample
+budget invalidates the diagnostic before another click is counted.
+On every eligible tick and every observed original click return the
+primitive-only source sequence must increase. This prevents a world
+transition without an additional click from carrying the old source
+port into a false clean summary. Both tick and return reads are
+separately counted. The extra source mutation tests require the real
+same-tick read path, not a local fake or test-only observer.
+
+The full original native event14/NoHitDelay action remains **OFF**.
+The new mode has no original in-world runtime receipt until a separate
+opted-in actual vanilla 1.8.9 operator test can be run and verified.
