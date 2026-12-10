@@ -1,0 +1,153 @@
+"""R1090-R1093: independent original click-return read-only source contracts.
+
+These are deliberately *not* full live-game tests. They block accidental
+unconsented use, actions, synthetic hooks and source-owner downgrades.
+"""
+from pathlib import Path
+import unittest
+
+ROOT=Path(__file__).resolve().parents[1]
+P={
+    "launch":"loader/java/dev/slinkywinky/attach/AttachMain.java",
+    "agent":"loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java",
+    "reader":"loader/java/dev/slinkywinky/instrument/OriginalVanillaClickCounter189Port.java",
+    "weaver":"loader/java/dev/slinkywinky/instrument/Vanilla189ClickExitWeaver.java",
+    "cmake":"CMakeLists.txt",
+}
+REQUIRED={
+    "launch":(
+        '"--original-click-counter-readonly-r1090".equals(requestedOption)',
+        "SLINKYWINKY_ORIGINAL_CLICK_COUNTER_READONLY",
+        "SLINKYWINKY_EXPERIMENTAL_HOOK",
+        "SLINKYWINKY_SOURCE_NATIVE_READONLY",
+        "SLINKYWINKY_SOURCE_CLICK_READONLY",
+        "sourceHook||clickHook||networkHook||originalCounterReadOnly",
+        '"minecraft-original-click-counter-readonly-r1090"',
+        "if (sourceDiagnostic && test)",
+    ),
+    "agent":(
+        '"minecraft-original-click-counter-readonly-r1090".equals(mode)',
+        '"minecraft-click-source-readonly".equals(mode)||packetMode||counterMode',
+        "r1090OriginalCounterReadOnly=counterMode;",
+        "if(counterMode && requestedLimit!=DEFAULT_TICK_LIMIT)",
+        "Vanilla189ClickExitWeaver.matches(method,descriptor,access)",
+        "Vanilla189ClickExitWeaver.wrap(downstream,clickReturns)",
+        "public static void onOriginalClickReturn()",
+        "if(Thread.currentThread()!=r362OwnerThread)",
+        "ObservedState.captureOnOriginalClickReturn()",
+        "r362ClickFence.onClick(",
+        "r358Source.observe(",
+        "attack.sourceEvent!=15",
+        "OriginalVanillaClickCounter189Port.bind(",
+        "gameType,gameType.getClassLoader());",
+        "r1090CounterSource",
+        "source.read();",
+        "r1090LastCounterSequence=sample.sequence;",
+        "R1091_ORIGINAL_AVE_AW_COOLDOWN_RETURN_READONLY_PASS",
+        "R1091_ORIGINAL_COUNTER_READONLY_SUMMARY",
+        "r1090CounterSource.retire();",
+        "r1090OriginalCounterReadOnly=false",
+        "r1090CounterSource=null;",
+        "R1091 original counter bounded to 20 game ticks",
+    ),
+    "reader":(
+        'getDeclaredField("ag")',
+        "counterField.getInt(game)",
+        "worldField.get(game)!=world",
+        "playerField.get(game)!=player",
+        "screenField.get(game)!=null",
+        "Thread.currentThread()!=owner",
+        "MAX_SAMPLES=128",
+        "void retire()",
+    ),
+    "weaver":(
+        '"onOriginalClickReturn"',
+        '"()V"',
+    ),
+    "cmake":(
+        "OriginalVanillaClickCounter189Port.java",
+        "InstrumentationProbe.java",
+    ),
+}
+
+def audit(sources):
+    issues=[]
+    for key,words in REQUIRED.items():
+        for word in words:
+            if word not in sources.get(key,""):
+                issues.append(key+" missing "+word)
+    a=sources.get("agent","")
+    launch=sources.get("launch","")
+    reader=sources.get("reader","")
+    if a.count("OriginalVanillaClickCounter189Port.bind(")!=1:
+        issues.append("unexpected original counter binding count")
+    if a.count("source.read();")!=1:
+        issues.append("unexpected click return read count")
+    if "counterField.setInt(" in reader or "gameWrites=1" in reader:
+        issues.append("original source reader wrote game field")
+    if a.count("r1090CounterSource.retire();")!=1:
+        issues.append("source did not retire on owner")
+    if a.count("r1090CounterSource=null;")<2:
+        issues.append("stale source persisted over reattachment")
+    if launch.count('"minecraft-original-click-counter-readonly-r1090"')!=1:
+        issues.append("unbounded/ambiguous agent selection")
+    if "if (sourceDiagnostic && test)" not in launch:
+        issues.append("synthetic attach target was admitted")
+    if a.find("source.read();")<a.find("public static void onOriginalClickReturn()"):
+        issues.append("original source reader not reachable from real callback")
+    if "counterField.setInt(" in a:
+        issues.append("original agent writes left-click counter")
+    if "r1090OriginalCounterReadOnly=counterMode;" not in a:
+        issues.append("separate consent does not reach original agent")
+    # Important distinction: original normal-return != real hardware press.
+    if "originalPhysicalMouse=VERIFIED" in a or "fullOriginalParity=PASS" in a:
+        issues.append("false physical game-client claim")
+    return issues
+
+class R1090OriginalCallbackSource(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.good={k:(ROOT/p).read_text(encoding="utf-8") for k,p in P.items()}
+    def test_exact_repository_sources(self):
+        self.assertEqual(audit(self.good),[])
+    def mutate(self,key,old,new):
+        self.assertIn(old,self.good[key])
+        item=dict(self.good)
+        item[key]=item[key].replace(old,new,1)
+        self.assertTrue(audit(item),(key,old,new))
+    def test_only_exact_option_can_enable(self):
+        self.mutate("launch",
+            '"--original-click-counter-readonly-r1090".equals(requestedOption)',
+            '"--source-click-readonly".equals(requestedOption)')
+    def test_explicit_extra_consent_cannot_disappear(self):
+        self.mutate("launch","SLINKYWINKY_ORIGINAL_CLICK_COUNTER_READONLY",
+                    "SLINKYWINKY_OLD_GENERIC_CONSENT")
+    def test_original_click_hook_required(self):
+        self.mutate("agent","Vanilla189ClickExitWeaver.wrap(downstream,clickReturns)",
+                    "downstream")
+    def test_real_game_tick_bound_source_required(self):
+        self.mutate("agent","OriginalVanillaClickCounter189Port.bind(",
+                    "UnverifiedClientCounter.bind(")
+    def test_source_has_to_be_read_at_accepted_click(self):
+        self.mutate("agent","source.read();","source.fakeRead();")
+    def test_20_tick_cap_cannot_be_removed(self):
+        self.mutate("agent","if(counterMode && requestedLimit!=DEFAULT_TICK_LIMIT)",
+                    "if(false)")
+    def test_source_owner_game_thread_required(self):
+        self.mutate("reader","Thread.currentThread()!=owner","false")
+    def test_gui_revokes_original_source(self):
+        self.mutate("reader","screenField.get(game)!=null","false")
+    def test_world_replacement_revokes_original_source(self):
+        self.mutate("reader","worldField.get(game)!=world","false")
+    def test_game_field_writer_cannot_be_added(self):
+        self.mutate("reader","counterField.getInt(game)",
+                    "counterField.setInt(game,0)")
+    def test_source_closed_before_recovery(self):
+        self.mutate("agent","r1090CounterSource.retire();",
+                    "r1090CounterSource.read();")
+    def test_no_physical_input_claim(self):
+        self.mutate("agent","originalPhysicalMouse=UNVERIFIED",
+                    "originalPhysicalMouse=VERIFIED")
+
+if __name__=="__main__":
+    unittest.main()
