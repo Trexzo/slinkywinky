@@ -24,3 +24,13 @@ This is a lifecycle milestone, not an original attack authorization.
 
 No user's PC installation is required. PR #5 remains DRAFT,
 live original execution is UNVERIFIED, and 66-module parity is INCOMPLETE.
+
+## R1210.1 fail-closed recovery
+
+The paired transformation now catches a VM exception during
+`retransformClasses(game,gui)` and, after confirmed transformer
+removal, attempts **both-class restoration** before returning a refusal.
+If removal is uncertain, it remains locked. R1208 now checks original
+LWJGL call counts, inserted callback/DUP counts, and wrong-owner
+rejection in the executable ASM5 fixture. These are source-shaped tests,
+not an original Minecraft runtime PASS.

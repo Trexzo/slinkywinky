@@ -230,9 +230,14 @@ public final class OriginalTwoClassMouseTrial {
         };
         current=s;
         boolean added=false,removed=false;
+        Throwable transformFailure=null;
         try{
             inst.addTransformer(weave,true);added=true;
             inst.retransformClasses(game,gui);
+        }catch(Throwable failure){
+            // A partial VM retransformation may have modified either
+            // original class; never skip the paired restore attempt.
+            transformFailure=failure;
         }finally{
             if(added)try{removed=inst.removeTransformer(weave);}
             catch(Throwable failure){removed=false;}
@@ -241,7 +246,8 @@ public final class OriginalTwoClassMouseTrial {
             s.stop();current=null;
             throw new IllegalStateException("R1205 uncertain transformer removal");
         }
-        if(faults.get()!=0||seenGame.get()!=1||seenGui.get()!=1){
+        if(transformFailure!=null||faults.get()!=0||
+           seenGame.get()!=1||seenGui.get()!=1){
             s.stop();current=null;
             boolean restored=restore(inst,game,gui);
             InstrumentationProbe.finishRenderDiagnostic(restored);

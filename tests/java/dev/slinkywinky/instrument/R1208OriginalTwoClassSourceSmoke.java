@@ -23,6 +23,30 @@ public final class R1208OriginalTwoClassSourceSmoke implements Opcodes {
         m.visitInsn(RETURN);m.visitMaxs(1,1);m.visitEnd();w.visitEnd();
         return w.toByteArray();
     }
+    private static int[] counts(byte[] bytes){
+        final int[] n=new int[5];
+        new ClassReader(bytes).accept(new ClassVisitor(ASM5){
+            @Override public MethodVisitor visitMethod(int access,String name,
+                    String desc,String sig,String[] ex){
+                return new MethodVisitor(ASM5){
+                    @Override public void visitMethodInsn(int op,String owner,
+                            String name,String desc,boolean itf){
+                        if("org/lwjgl/input/Mouse".equals(owner)){
+                            if("next".equals(name))++n[0];
+                            if("getEventButton".equals(name))++n[1];
+                            if("getEventButtonState".equals(name))++n[2];
+                        }
+                        if("dev/slinkywinky/instrument/InstrumentationProbe".equals(owner))
+                            ++n[3];
+                    }
+                    @Override public void visitInsn(int op){
+                        if(op==DUP)++n[4];
+                    }
+                };
+            }
+        },0);
+        return n;
+    }
     public static void main(String[] args)throws Exception {
         must(args.length==0,"no original client or process arguments");
         byte[] game=OriginalTwoClassMouseTrial.weaveGame(make("ave"));
@@ -30,6 +54,20 @@ public final class R1208OriginalTwoClassSourceSmoke implements Opcodes {
         must(game.length>make("ave").length &&
              gui.length>make("axu").length,
              "expected two original shaped bytecode copies");
+        int[] a=counts(game),g=counts(gui);
+        must(a[0]==1 && a[1]==0 && a[2]==0 && a[3]==3 && a[4]==1,
+             "original game poll changed or tick callbacks missing");
+        must(g[0]==0 && g[1]==1 && g[2]==1 && g[3]==2 && g[4]==2,
+             "original GUI input changed or callback stack copies missing");
+        must(counts(make("ave"))[0]==1 &&
+             counts(make("axu"))[1]==1 && counts(make("axu"))[2]==1,
+             "source originals not preserved");
+        boolean wrongGame=false,wrongGui=false;
+        try{OriginalTwoClassMouseTrial.weaveGame(make("axu"));}
+        catch(IllegalArgumentException right){wrongGame=true;}
+        try{OriginalTwoClassMouseTrial.weaveGui(make("ave"));}
+        catch(IllegalArgumentException right){wrongGui=true;}
+        must(wrongGame && wrongGui,"wrong original class admitted");
         for(int i=0;i<256;i++){
             OriginalTwoClassMouseTrial.Session s=OriginalTwoClassMouseTrial.testSession();
             for(int t=0;t<20;t++){

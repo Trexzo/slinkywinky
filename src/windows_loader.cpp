@@ -247,7 +247,7 @@ int wmain(int argc, wchar_t** argv) {
     const auto instrument = folder / L"slinkywinky_instrument.jar";
     const auto classes = folder / L"attach-classes";
     if (!regular_file_exists(java) || !regular_file_exists(tools) || !regular_file_exists(agent) ||
-        (argc == 5 && (option == L"--instrument-probe" || hook_option || stop_option || render_preflight || render_callback || no_hurt_cam_canary || no_hurt_cam_action || no_hurt_cam_eight || render_context || render_window_audit || render_overlay || render_multiframe || render_retained || render_operator || render_visibility || manual_visibility) &&
+        (argc == 5 && (option == L"--instrument-probe" || two_class_option || hook_option || stop_option || render_preflight || render_callback || no_hurt_cam_canary || no_hurt_cam_action || no_hurt_cam_eight || render_context || render_window_audit || render_overlay || render_multiframe || render_retained || render_operator || render_visibility || manual_visibility) &&
          !regular_file_exists(instrument)) ||
         (argc == 5 && (hook_option || render_context || render_window_audit || render_overlay || render_multiframe || render_retained || render_operator || render_visibility) &&
          !regular_file_exists(folder / L"slinkywinky_jni.dll")) ||

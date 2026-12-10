@@ -18,13 +18,18 @@ R={
          'RendererLivePreflight.checkPinnedRuntimeInput(game,raw)',
          'RendererLivePreflight.checkPinnedRuntimeGuiScreen(gui,raw)',
          'inst.retransformClasses(game,gui);',
+         'Throwable transformFailure=null;',
+         'transformFailure=failure;',
+         'if(transformFailure!=null||faults.get()!=0||',
          'InstrumentationProbe.finishRenderDiagnostic(restored)',
          's.done.await(8000L,TimeUnit.MILLISECONDS)',
          'physicalInput=UNVERIFIED moduleEnabled=0 gameWrites=0'),
 "attach":('SLINKYWINKY_ORIGINAL_TWO_CLASS_READONLY',
           'minecraft-original-two-class-source-r1205'),
 "windows":('--original-two-class-source-r1205',),
-"fixture":('R1208_ORIGINAL_TWO_CLASS_SOURCE_JAVA8_PASS','sessions=256'),
+"fixture":('R1208_ORIGINAL_TWO_CLASS_SOURCE_JAVA8_PASS','sessions=256',
+           'a[0]==1 && a[1]==0 && a[2]==0 && a[3]==3 && a[4]==1',
+           'g[0]==0 && g[1]==1 && g[2]==1 && g[3]==2 && g[4]==2'),
 "cmake":('r1210_java8_original_two_class_source',)
 }
 def audit(src):
@@ -47,6 +52,8 @@ class R1205OriginalTwoClassSource(unittest.TestCase):
         changed[k]=changed[k].replace(needle,'R1205_REMOVED',1)
         self.assertTrue(audit(changed),(k,needle))
     def test_two_class_restore(self):self.mutate('trial','inst.retransformClasses(game,gui);')
+    def test_partial_retransform_exception_requires_restore(self):
+        self.mutate('trial','if(transformFailure!=null||faults.get()!=0||')
     def test_original_gui_sha(self):self.mutate('trial','RendererLivePreflight.checkPinnedRuntimeGuiScreen(gui,raw)')
     def test_original_game_sha(self):self.mutate('trial','RendererLivePreflight.checkPinnedRuntimeInput(game,raw)')
     def test_finite_20_ticks(self):self.mutate('trial','s.done.await(8000L,TimeUnit.MILLISECONDS)')
