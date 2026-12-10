@@ -4,6 +4,9 @@ import dev.slinkywinky.NoHurtCamFieldActions;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
 import java.security.ProtectionDomain;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -17,10 +20,43 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Production start() requires the exact original preflight before arming.
  */
 public final class OriginalNoHurtCam189RenderTrial {
+    /** This callback only READS the original LWJGL key state. */
+    interface StopKey { boolean down() throws Exception; }
+
+    /** Runtime-only: resolve F7 by LWJGL's own symbolic key constant,
+     * not a guessed OS virtual-key value. No extra event is polled.
+     */
+    private static StopKey bindOriginalF7Stop(ClassLoader loader)
+            throws ReflectiveOperationException {
+        final Class<?> keyboard=Class.forName(
+            "org.lwjgl.input.Keyboard",false,loader);
+        final Method read=keyboard.getMethod("isKeyDown",Integer.TYPE);
+        final Field key=keyboard.getField("KEY_F7");
+        if(read.getReturnType()!=Boolean.TYPE ||
+           !Modifier.isPublic(read.getModifiers()) ||
+           !Modifier.isStatic(read.getModifiers()) ||
+           key.getType()!=Integer.TYPE ||
+           !Modifier.isStatic(key.getModifiers()) ||
+           !Modifier.isPublic(key.getModifiers()))
+            throw new IllegalStateException("R1232 original LWJGL F7 API unavailable");
+        final int f7=key.getInt(null);
+        if(f7<1 || f7>255)
+            throw new IllegalStateException("R1232 invalid LWJGL key constant");
+        return new StopKey(){
+            @Override public boolean down() throws Exception {
+                return ((Boolean)read.invoke(null,Integer.valueOf(f7)))
+                    .booleanValue();
+            }
+        };
+    }
+
     static final class Session {
         final Class<?> game;
         final ClassLoader loader;
         final int frameLimit;
+        final StopKey stopKey;
+        boolean sawReleasedF7,previousF7Down;
+        volatile boolean hotkeyStopped,hotkeyFaulted;
         final CountDownLatch finished=new CountDownLatch(1);
         // R480: unlike the action completion latch, this ONLY counts down
         // after the exact render owner has verified old-player release.
@@ -33,7 +69,7 @@ public final class OriginalNoHurtCam189RenderTrial {
         volatile boolean requestedExternalStop;
         volatile int before,accepted;
 
-        Session(Class<?> game,ClassLoader loader,int frameLimit) {
+        Session(Class<?> game,ClassLoader loader,int frameLimit,StopKey key) {
             if(game==null || loader==null || !"ave".equals(game.getName()) ||
                game.getClassLoader()!=loader ||
                (frameLimit!=1 && frameLimit!=8 && frameLimit!=36000))
@@ -41,6 +77,7 @@ public final class OriginalNoHurtCam189RenderTrial {
             this.game=game;
             this.loader=loader;
             this.frameLimit=frameLimit;
+            this.stopKey=key;
         }
 
         synchronized void enter() {
@@ -50,6 +87,33 @@ public final class OriginalNoHurtCam189RenderTrial {
                 abort();return;
             }
             if(owner!=null){
+                // R1232: F7 is a STOP-ONLY local input. A held key before
+                // the session starts cannot shut it down: first observe
+                // the released state on the original renderer owner, and
+                // only then accept a fresh rising edge.
+                if(frameLimit==36000 && actionStarted && stopKey!=null) {
+                    if(Thread.currentThread()!=owner){
+                        abort();
+                        OriginalNoHurtCam189RenderHooks.requestStop();
+                        return;
+                    }
+                    try {
+                        final boolean down=stopKey.down();
+                        if(!down)sawReleasedF7=true;
+                        if(down && sawReleasedF7 && !previousF7Down) {
+                            hotkeyStopped=true;
+                            if(requestExternalStop())
+                                OriginalNoHurtCam189RenderHooks.requestStop();
+                            return;
+                        }
+                        previousF7Down=down;
+                    } catch(Throwable failedKeyRead) {
+                        hotkeyFaulted=true;
+                        if(requestExternalStop())
+                            OriginalNoHurtCam189RenderHooks.requestStop();
+                        return;
+                    }
+                }
                 // R482: a subsequent frame is never independently
                 // authorized. It must still be the SAME original render
                 // owner/world/player, with no GUI and a held sentinel.
@@ -239,17 +303,22 @@ public final class OriginalNoHurtCam189RenderTrial {
 
     /** Package-local synthetic JVM testing seam, not a production attach. */
     static synchronized Session begin(Class<?> game,ClassLoader loader){
-        return begin(game,loader,1);
+        return begin(game,loader,1,null);
     }
 
     static synchronized Session begin(Class<?> game,ClassLoader loader,
                                       int frameLimit){
+        return begin(game,loader,frameLimit,null);
+    }
+
+    static synchronized Session begin(Class<?> game,ClassLoader loader,
+                                      int frameLimit,StopKey stopKey){
         synchronized(OriginalNoHurtCam189RenderCanary.class) {
             if(active!=null ||
                OriginalNoHurtCam189RenderCanary.observing() ||
                OriginalNoHurtCam189RenderHooks.hasActionLease())
                 throw new IllegalStateException("R478 overlapping renderer owner");
-            final Session session=new Session(game,loader,frameLimit);
+            final Session session=new Session(game,loader,frameLimit,stopKey);
             active=session;
             return session;
         }
@@ -347,6 +416,7 @@ public final class OriginalNoHurtCam189RenderTrial {
                 "Only 1, 8 or 36000 source-verified render frames admitted");
         final Class<?> renderer;
         final Class<?> game;
+        final StopKey stopKey;
         try {
             renderer=RendererLivePreflight.admit(instrumentation);
             InstrumentationProbe.verifyCallbackVisibility(renderer);
@@ -357,6 +427,7 @@ public final class OriginalNoHurtCam189RenderTrial {
                              false,loader)!=OriginalNoHurtCam189RenderHooks.class)
                 throw new IllegalStateException("Wrong original field callback loader");
             game=Class.forName("ave",false,loader);
+            stopKey=frameLimit==36000 ? bindOriginalF7Stop(loader) : null;
         }catch(RendererLivePreflight.InspectorRemovalUncertain uncertain){
             // Passive inspector may have leaked: keep admission gate held.
             throw uncertain;
@@ -366,7 +437,7 @@ public final class OriginalNoHurtCam189RenderTrial {
         }
 
         final Session trial;
-        try {trial=begin(game,renderer.getClassLoader(),frameLimit);}
+        try {trial=begin(game,renderer.getClassLoader(),frameLimit,stopKey);}
         catch(RuntimeException denied){
             InstrumentationProbe.finishUnmodifiedRenderAdmission();
             throw denied;
@@ -447,7 +518,9 @@ public final class OriginalNoHurtCam189RenderTrial {
                         System.out.println(
                             "R1231_ORIGINAL_LONG_SESSION_STOP_RESTORED_PASS "+
                             "oldPlayerRestored=ownerOnly "+
-                            "fullFrameCapAction=NOT_CLAIMED");
+                            "cause="+(trial.hotkeyStopped?"F7_HOTKEY":
+                                      trial.hotkeyFaulted?"HOTKEY_SOURCE_FAULT":"EXTERNAL_ATTACH")+
+                            " fullFrameCapAction=NOT_CLAIMED");
                     if(recoveryNeeded)
                         System.out.println(
                             "R480_OWNER_STOP_RESTORED_ACTION_NOT_ACCEPTED");

@@ -66,7 +66,7 @@ class OriginalNoHurtLongSession(unittest.TestCase):
         changed[key]=changed[key].replace(needle,'R1230_REMOVED',1)
         self.assertNotEqual(audit(changed),[])
     def test_external_request_only(self):
-        self.mutate('trial','OriginalNoHurtCam189RenderHooks.requestStop();')
+        self.mutate('trial','session.requestExternalStop()')
     def test_long_frame_limit(self):
         self.mutate('txn','maxFrames>36000')
     def test_operator_explicit_opt_in(self):

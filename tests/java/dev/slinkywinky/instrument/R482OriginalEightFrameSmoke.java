@@ -249,6 +249,66 @@ public final class R482OriginalEightFrameSmoke {
             "foreignWrite=0 secondStop=refused postStopFrames=0 "+
             "agentEntry=verified originalMinecraft=UNVERIFIED");
 
+        // R1232: genuine Java8 source-shaped renderer F7 stop.
+        // A key held before the long session starts cannot trigger.
+        // Only the fresh rising edge AFTER observing release is accepted.
+        nextFixture();
+        final java.util.concurrent.atomic.AtomicBoolean f7=
+            new java.util.concurrent.atomic.AtomicBoolean(true);
+        trial=OriginalNoHurtCam189RenderTrial.begin(
+            fixture.gameClass,fixture.loader,36000,
+            new OriginalNoHurtCam189RenderTrial.StopKey(){
+                @Override public boolean down(){return f7.get();}
+            });
+        R474OriginalRendererWeaveSmoke.checkOneFrameSentinel=true;
+        frame();
+        frame(); // held F7 on first key scan: never a STOP.
+        require(!trial.aborted && field()==NoHurtCamFieldActions.SENTINEL &&
+            !trial.sawReleasedF7,
+            "R1232 pre-held F7 caused unauthorized source STOP");
+        f7.set(false);
+        frame();
+        require(!trial.aborted && trial.sawReleasedF7 &&
+            field()==NoHurtCamFieldActions.SENTINEL,
+            "R1232 released F7 not recorded as an arming edge");
+        f7.set(true);
+        R474OriginalRendererWeaveSmoke.checkOneFrameSentinel=false;
+        frame();
+        require(trial.hotkeyStopped && trial.requestedExternalStop &&
+            trial.aborted && !trial.successful() &&
+            trial.safeToRestoreSource() && trial.cleanupSafe &&
+            trial.restored && field()==7 &&
+            !OriginalNoHurtCam189RenderHooks.hasActionLease(),
+            "R1232 renderer-owned F7 STOP failed to restore old player");
+        OriginalNoHurtCam189RenderTrial.finishSyntheticTest(trial);
+        frame();
+        require(field()==7 && !OriginalNoHurtCam189RenderTrial.armed(),
+            "R1232 F7 STOP reapplied old original field");
+        System.out.println("R1232_F7_ORIGINAL_RENDERER_STOP_JAVA8_PASS "+
+            "heldBefore=ignored released=armed risingEdge=stopped "+
+            "cleanup=ownerOnly fieldRestored=7 originalMinecraft=UNVERIFIED");
+
+        // A faulty key backend cannot silently leave the long source
+        // action running without either the hotkey or explicit stop.
+        nextFixture();
+        trial=OriginalNoHurtCam189RenderTrial.begin(
+            fixture.gameClass,fixture.loader,36000,
+            new OriginalNoHurtCam189RenderTrial.StopKey(){
+                @Override public boolean down(){
+                    throw new IllegalStateException("R1232 source keyboard unavailable");
+                }
+            });
+        R474OriginalRendererWeaveSmoke.checkOneFrameSentinel=true;
+        frame();
+        R474OriginalRendererWeaveSmoke.checkOneFrameSentinel=false;
+        frame();
+        require(trial.hotkeyFaulted && trial.aborted &&
+            trial.safeToRestoreSource() && trial.restored &&
+            trial.cleanupSafe && field()==7 &&
+            !OriginalNoHurtCam189RenderHooks.hasActionLease(),
+            "R1232 hotkey source failure stranded MAX or action lease");
+        OriginalNoHurtCam189RenderTrial.finishSyntheticTest(trial);
+
         // A stop before the first renderer callback must refuse all
         // pending actions and release without pretending a field was
         // ever modified.

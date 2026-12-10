@@ -39,3 +39,22 @@ owner-only restoration. A successful early STOP is reported as
 cleanup worker independently confirms restoration, but never as
 completion of the entire 36000-frame action. These are Java 8
 original-shaped fixtures, not a live game confirmation.
+
+## R1232 source-render F7 STOP shortcut
+
+For the explicit 36,000-frame original-renderer mode, the injector
+loads the Minecraft game's own LWJGL2 `Keyboard.KEY_F7` constant
+and observes `Keyboard.isKeyDown` **without consuming an event**.
+The original render owner must first see F7 **released** before a
+fresh press will request STOP. The same renderer callback then
+restores the original player's saved field. An invalid keyboard read
+requests an immediate owner-only STOP; an off-thread injector never
+writes the game field. The shortcut is inactive for the legacy 1/8
+frame trials. R482 synthetic JVM tests cover pre-held F7, release,
+fresh rising edge and failed-key restoration.
+
+The preview ZIP additionally includes
+`slinkywinky_no_hurt_cam.ps1`. Its explicit `start/stop` actions
+temporarily set the required environment flags and invoke the
+standard Windows loader. This is an opt-in experimental original
+module path, NOT normal ClickGUI-controlled 66-module parity.
