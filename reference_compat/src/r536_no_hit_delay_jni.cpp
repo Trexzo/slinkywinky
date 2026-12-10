@@ -171,3 +171,39 @@ Java_dev_slinkywinky_R536NoHitDelayNative_nativeClose(
     if(!admit(env,id))return;
     g_no_hit_sessions.erase(id);
 }
+
+
+// R1130: original-client READ-ONLY shadow entrypoints. These are ONLY thin
+// JNI symbol adapters to the exact existing first-party R536 controller.
+// No new policy, input hook, field writer or secondary native manager.
+// The original vanilla observer must close the same handle on its game
+// thread, and never invokes an original gameplay action from these receipts.
+extern "C" JNIEXPORT jlong JNICALL
+Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeR1130NoHitCreate(
+        JNIEnv* env,jclass caller) {
+    return Java_dev_slinkywinky_R536NoHitDelayNative_nativeCreate(env,caller);
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeR1130NoHitRequest(
+        JNIEnv* env,jclass caller,jlong handle,jboolean requested) {
+    return Java_dev_slinkywinky_R536NoHitDelayNative_nativeRequest(
+        env,caller,handle,requested);
+}
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeR1130NoHitState(
+        JNIEnv* env,jclass caller,jlong handle) {
+    return Java_dev_slinkywinky_R536NoHitDelayNative_nativeState(
+        env,caller,handle);
+}
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeR1130NoHitEvaluate(
+        JNIEnv* env,jclass caller,jlong handle,
+        jlongArray sourceClocks,jintArray context) {
+    return Java_dev_slinkywinky_R536NoHitDelayNative_nativeEvaluate(
+        env,caller,handle,sourceClocks,context);
+}
+extern "C" JNIEXPORT void JNICALL
+Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeR1130NoHitClose(
+        JNIEnv* env,jclass caller,jlong handle) {
+    Java_dev_slinkywinky_R536NoHitDelayNative_nativeClose(env,caller,handle);
+}
