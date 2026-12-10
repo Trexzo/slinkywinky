@@ -10,6 +10,13 @@ on:
       - 'loader/java/dev/slinkywinky/attach/AttachMain.java'
       - 'loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java'
       - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaClickCounter189Port.java'
+      - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaMousePressCandidate189.java'
+      - 'loader/java/dev/slinkywinky/instrument/Vanilla189MousePollValueWeaver.java'
+      - 'tests/java/dev/slinkywinky/instrument/R1153OriginalMousePressCandidateSmoke.java'
+      - 'tests/java/dev/slinkywinky/instrument/R1154OriginalMouseValueWeaverSmoke.java'
+      - 'tests/test_r1151_original_mouse_queue_source.py'
+      - 'tests/r1161_original_mouse_cpp_shadow_receipts.py'
+      - 'tests/test_r1161_original_mouse_cpp_shadow_receipts.py'
       - 'reference_compat/src/r536_no_hit_delay_jni.cpp'
       - 'reference_compat/include/slinkywinky/no_hit_delay_controller.hpp'
       - 'tests/test_r1130_original_nohit_cpp_shadow.py'
@@ -24,6 +31,13 @@ on:
       - 'loader/java/dev/slinkywinky/attach/AttachMain.java'
       - 'loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java'
       - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaClickCounter189Port.java'
+      - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaMousePressCandidate189.java'
+      - 'loader/java/dev/slinkywinky/instrument/Vanilla189MousePollValueWeaver.java'
+      - 'tests/java/dev/slinkywinky/instrument/R1153OriginalMousePressCandidateSmoke.java'
+      - 'tests/java/dev/slinkywinky/instrument/R1154OriginalMouseValueWeaverSmoke.java'
+      - 'tests/test_r1151_original_mouse_queue_source.py'
+      - 'tests/r1161_original_mouse_cpp_shadow_receipts.py'
+      - 'tests/test_r1161_original_mouse_cpp_shadow_receipts.py'
       - 'reference_compat/src/r536_no_hit_delay_jni.cpp'
       - 'reference_compat/include/slinkywinky/no_hit_delay_controller.hpp'
       - 'tests/test_r1130_original_nohit_cpp_shadow.py'
@@ -53,6 +67,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m unittest discover -s tests -p test_r1130_original_nohit_cpp_shadow.py -v
+          python3 -m unittest discover -s tests -p test_r1151_original_mouse_queue_source.py -v
       - name: Independent R1090 original cooldown source and R1100 receipt gates
         shell: bash
         run: |
@@ -60,7 +75,9 @@ jobs:
           python3 -m unittest discover -s tests -p test_r1090_original_click_callback_source.py -v
           python3 -m unittest discover -s tests -p test_r1100_original_click_runtime_receipts.py -v
           python3 -m unittest discover -s tests -p test_r1140_original_cpp_shadow_receipts.py -v
+          python3 -m unittest discover -s tests -p test_r1161_original_mouse_cpp_shadow_receipts.py -v
           python3 tests/r1140_original_cpp_shadow_receipts.py --help
+          python3 tests/r1161_original_mouse_cpp_shadow_receipts.py --help
           echo "R1138_CPP_EVENT14_SOURCE_CONTRACT_ONLY_PASS nativeCppRuntime=WINDOWS_CTEST_REQUIRED originalMinecraft=UNVERIFIED hardware=UNVERIFIED fieldWrites=0"
       - name: Assert game action writer remains unreachable from original agent
         shell: bash
@@ -75,6 +92,9 @@ jobs:
           assert cpp.count("NoHitDelayController policy{};")==1
           assert "nativeR1130NoHitEvaluate(" in agent
           assert "nativeR1130NoHitClose(h)" in agent
+          assert "Vanilla189MousePollValueWeaver.wrap(" in agent
+          assert "queued.correlateClick(ticks.get())" in agent
+          assert "r1151MouseCandidate.retire();" in agent
           print("R1139_ORIGINAL_REAL_CPP_SHADOW_NO_ACTION_PASS "+
                 "CxxPolicy=ONE shadowOnly=1 actionWrites=0 originalInput=UNVERIFIED")
           PY
