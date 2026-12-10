@@ -229,6 +229,40 @@ public final class InstrumentationProbe {
                         throw new IllegalStateException(
                             "R1091 stale/unbounded original cooldown receipt");
                     r1090LastCounterSequence=sample.sequence;
+                    if(r1130NoHitShadowReadOnly) {
+                        final long h=r1130NoHitShadowHandle;
+                        if(h<=0 || evidence.generation<=0 ||
+                           sample.sequence<=r1130NoHitShadowLastSequence)
+                            throw new IllegalStateException(
+                                "R1134 shadow native source stale or unbound");
+                        // Original ave.aw()V normal-return is ONE genuine
+                        // Minecraft click-function event, but does NOT prove
+                        // a hardware left-mouse press or target kind.
+                        // Always use mode 0 and UNKNOWN target, and never
+                        // call an original field writer even if C++ proposes.
+                        final long[] decision=nativeR1130NoHitEvaluate(
+                            h,new long[]{evidence.generation,sample.sequence},
+                            new int[]{1,1,sample.leftClickCounter,0,0,0,0});
+                        final long expectedClear=sample.leftClickCounter>0?1:0;
+                        if(decision==null || decision.length!=7 ||
+                           decision[0]!=1 || decision[1]!=1 ||
+                           decision[2]!=1 || decision[3]!=1 ||
+                           decision[4]!=expectedClear ||
+                           decision[5]!=0 ||
+                           decision[6]!=evidence.generation)
+                            throw new IllegalStateException(
+                                "R1134 native R536 shadow event14 proposal contradicted source");
+                        r1130NoHitShadowLastSequence=sample.sequence;
+                        ++r1130NoHitShadowEvents;
+                        if(expectedClear==1)++r1130NoHitShadowProposals;
+                        if(r1130NoHitShadowEvents==1)
+                            System.out.println(PREFIX+
+                                "R1134_ORIGINAL_AVE_AW_CPP_EVENT14_SHADOW_PASS "+
+                                "cooldown="+sample.leftClickCounter+
+                                " nativeAdmitted=1 clearProposed="+expectedClear+
+                                " actualPrimaryMouse=UNVERIFIED "+
+                                "gameplayEnabled=0 fieldWrites=0");
+                    }
                     if(++r1090ClickCounterReads==1)
                         System.out.println(PREFIX+
                             "R1091_ORIGINAL_AVE_AW_COOLDOWN_RETURN_READONLY_PASS "+
@@ -306,6 +340,29 @@ public final class InstrumentationProbe {
                     System.out.println(PREFIX+
                         "R1091_ORIGINAL_COOLDOWN_READONLY_SOURCE_BOUND "+
                         "owner=ave.ag fieldWrites=0 originalModule=OFF");
+                    if(r1130NoHitShadowReadOnly) {
+                        // This native session is source-observation-only.
+                        // Even a positive native clear proposal can NEVER
+                        // reach the dormant original field-action writer.
+                        final long h=nativeR1130NoHitCreate();
+                        if(h<=0)throw new IllegalStateException(
+                            "R1130 native No Hit Delay shadow owner unavailable");
+                        r1130NoHitShadowHandle=h;
+                        if(!nativeR1130NoHitRequest(h,true))
+                            throw new IllegalStateException(
+                                "R1130 native shadow requested-state refused");
+                        final long[] initial=nativeR1130NoHitState(h);
+                        if(initial==null || initial.length!=4 ||
+                           initial[0]!=1 || initial[1]!=1 ||
+                           initial[2]!=0 || initial[3]!=0)
+                            throw new IllegalStateException(
+                                "R1130 native No Hit Delay shadow admission mismatch");
+                        System.out.println(PREFIX+
+                            "R1134_ORIGINAL_NOHIT_CPP_SHADOW_OPEN_PASS "+
+                            "owner=original-client-thread nativeR536=REAL "+
+                            "nativeRequested=1 gameplayEnabled=0 "+
+                            "fieldWrites=0 inputOrigin=UNVERIFIED");
+                    }
                 }
                 if(r1090CounterSource!=null) {
                     // R1095 independently recheck the *same* original
