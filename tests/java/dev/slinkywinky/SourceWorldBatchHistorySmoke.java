@@ -56,9 +56,15 @@ public final class SourceWorldBatchHistorySmoke {
         SourceWorldReadOnlyHost.TickReceipt tick=h.observe(port);
         yes(tick.generation==1&&h.history().tracked()==32,
             "Native four-module tick admits all 32 authenticated remote players");
+        // One JNI world observation yields one coherent 32-player batch.
+        // Query all histories at a single logical time: calling nanoTime()
+        // inside the per-player loop can make distinct players cross the
+        // 80-600ms acceptance window differently during GC/VM scheduling.
+        // Keep the production age limits unchanged.
+        final long sameBatchReadNanos=System.nanoTime()+100_000_000L;
         for(int i=0;i<32;++i){
             yes(h.history().historical(100+i,9000+i,8000+i,
-                System.nanoTime()+100_000_000L,80_000_000L,
+                sameBatchReadNanos,80_000_000L,
                 600_000_000L)!=null,
                 "Distinct remote player history "+i+" survives target switch");
         }

@@ -20,6 +20,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '8'
+      - name: Canonical 66-module reconstruction evidence guard
+        shell: pwsh
+        run: |
+          python tools/verify_completion_matrix.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_completion_matrix.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Core acceptance workflow scope gate
         run: |
           python -m unittest discover -s tests -p test_r1228_ci_scope.py -v

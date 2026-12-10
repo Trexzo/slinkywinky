@@ -1,0 +1,56 @@
+# Reconstruction acceptance and critical path
+
+**Authority:** [COMPLETION_MATRIX.json](COMPLETION_MATRIX.json) is the authoritative 66-target + 20-foundation completion assessment. It was generated from the source inventory and GitHub CI at exact commit `b1b460c12625dcc1e1ecbe38a964bfa99a586a70`. The [legacy MODULE_MATRIX](MODULE_MATRIX.md) and 600+ historical R-series documents remain source-history and research evidence, **not** release readiness statements. The assessment stays pinned to this basis commit; each future head needs independent fresh CI review.
+
+## Counts, denominators, and scope
+
+- 67 candidate GUI descriptors. `chest_stealer` is descriptor-only, excluded from the 66 native-registration targets. The recovered Java inventory has 68 names and additionally contains `speed`, which is not a native 66 target.
+- **66 native historical targets:** 60 offline-controller entries plus six experimental offline combat decision models. Conservatively **62 PARTIAL**, **4 TESTED** (specific isolated real Forge runtime behaviors), **0 VERIFIED for original standalone parity**, **0 accepted as full original-reference behavior**.
+- **20 foundational subsystems:** independent implementation and build/test evidence is noted, but all still have blockers before complete original standalone acceptance.
+- For each row the JSON records authorized reference provenance/legitimate scope, known requirements, implementation, dependencies, candidate unit-test paths, integration/runtime evidence, discrepancies, blockers and exact acceptance status. A test file name is **not** proof the test ran. TESTED denotes the bounded real Forge 1.8.9 job at the assessment SHA, not original private-client equivalence.
+
+The private native archive described in historical docs is *not an authenticated commercial reference*. Authorization, lawful access, rights for any reused source/assets and independently observable original behavior are necessary conditions. No bypass or redistribution is authorized by the inventory alone.
+
+## Critical-path dependencies
+
+```text
+Authorized reference and original behavior evidence [BLOCKED]
+          |
+          +--> Actual original event dispatcher and phase semantics [BLOCKED]
+                         |
+                         +--> Original game-thread/Java8/JVMTI ownership
+                         |     +--> Real JNI native module manager and action
+                         |     +--> Input, packet and world epoch ownership
+                         |
+                         +--> Original in-game GUI, settings and render lifecycle
+                                      |
+                                      +--> Repeatable real original standalone tests
+                                      +--> Per-target independent parity acceptance
+                                      +--> Reviewed, reproducible release
+```
+
+**Highest impact:** (1) unverified reference provenance/behavior; (2) private module event dispatcher authenticity and original game-thread-to-native lifetime; (3) original normal ClickGUI/settings and cleanup; (4) stable JNI/build evidence; (5) 66 legitimate module behavior definitions and own reference comparisons.
+
+**Build status at the basis head:** offline C++ source compiled and tested, Java8 synthetic source tests passed, limited real Forge-world workflows passed. The Windows JNI preview DLL *compiled* but its 184-test CTest suite failed test 154 (`r343_java8_remote_history_batch_jni`) after a historical-target switch. The injectable Windows run and Item ESP real-game run were pending at the snapshot. **Full exact-head acceptance is not established.** See [GitHub Actions filtered by commit](https://github.com/Trexzo/slinkywinky/actions?query=branch%3Areconstruction%2Fr423-candidate-dispatch-static). The first implementation batch stabilizes the historical-time lookup test without widening production lookback bounds. This still requires CI verification on the new head.
+
+## Accepted and rejected approaches
+
+Accepted: first-party C++/Java behavior from approved sources; isolated Java8/JNI and Forge/Minecraft 1.8.9 evidence with exact commit, actual exercised field/input/render behavior, no proprietary redistribution; safe thread/epoch ownership and error/restore tests. Evaluate the original Java/private source separately from the independently developed implementation.
+
+Rejected: promoting 66 registrations, 60 policy headers, source-contract regexes, fixture-only ASM weaving, Forge-based GUI rendering, passing compilation, older-commit successes or historical assistant milestones into original standalone parity. The standalone original event dispatcher and original-client visual/behavior comparison remain **unverified**. Do not invent evidence or unlock restricted code, assets or protected interfaces.
+
+## Acceptance gates
+
+Every **legitimate module** requires (a) approved reference/rights and traceable observable requirements, (b) complete independent behavior, (c) unit/negative tests, (d) real JNI/integration tests, (e) authorized isolated *original standalone* gameplay with input/field and render evidence, (f) actual GUI enable/disable, settings persistence, world changes and shutdown, and (g) authorized original-reference behavior comparison at the **same exact tested commit** plus reviewed signoff.
+
+**Foundations** additionally need reproducible Java8/C++ toolchains, resource/thread/JNI lifetime evidence, conflict-free input/render owners, safe recovery/teardown, pinned checksums and a signed-off shipping artifact. Passing one workflow only supports what that workflow executes. Do not auto-promote a module from `PARTIAL` because its source compiles.
+
+## Engineering sequence, without expanding arbitrary R-series
+
+1. **Restore exact-head Windows JNI and injectable CI health**. Investigate actual failure causes, preserve tests, compare release artifacts; do not loop through unrelated new mock fixtures.
+2. **Gate further original-dispatcher work on legitimate reference and observed behavior.** The current JNI owner is not yet exposed as an operator-ready original-client mode; keep it isolated until review and source-true tests.
+3. Build a *single* complete authorized end-to-end module path: normal original ClickGUI control → source-attested exact game thread → Java/JNI native owner ACK → observable field/action → disable/world transition → verified unload and settings. Prove it at an exact commit before copying it to more modules.
+4. Cluster compatible modules by shared source-event/input/render dependency; ship substantial requirements, not version-number increments.
+5. Consolidate only duplicate test infrastructure where equivalent coverage and CI proof survive removal; keep PR #5 draft.
+
+This document does not request any local installation or Remote Desktop access.

@@ -19,6 +19,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Canonical 66-module reconstruction evidence guard
+        run: |
+          python tools/verify_completion_matrix.py
+          python -m unittest discover -s tests -p test_completion_matrix.py -v
       - name: R258 reconstruction coverage consistency
         run: python tools/audit_module_coverage.py
       - name: R316 controller evidence consistency

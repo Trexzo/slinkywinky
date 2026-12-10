@@ -1,3 +1,7 @@
+# Legacy module source inventory
+
+**Authoritative completion records:** [machine-readable 66-module matrix](COMPLETION_MATRIX.json) and [acceptance criteria / critical path](COMPLETION_ACCEPTANCE.md). Historical source and CI notes below are retained intact for legacy inventory consistency tests, not as current exact-head release acceptance.
+
 # Module coverage matrix
 
 Reference: user-supplied native C++ archive (not an authenticated commercial release), independently recovered Java source, and first-party PR #2 code. This is a **source-file inventory**, not verified active registration, live integration, or completed gameplay parity. Status was reconciled at R253; offline models remain unfinished modules.

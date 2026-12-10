@@ -28,3 +28,7 @@ values and refuse field writes without a matching native receipt.
 No new operator mode is exposed by this commit; existing R1264 Java
 actions remain unchanged. Actual game runtime acceptance, original
 ClickGUI authority and 66-module reconstruction are unverified.
+
+## Reconciliation after native Java integration
+
+At assessed source commit `b1b460c12625dcc1e1ecbe38a964bfa99a586a70`, `OriginalVanillaNoJumpDelay189Trial` calls the real native R211 owner before Java field actions when its separately gated `nativeOwnerMode` is active. The Windows loader and `AttachMain` have **not** yet exposed that dormant mode, and no authorized original standalone real-game JNI acceptance test establishes parity. The prior text saying Java still needs a JNI connection refers to an earlier revision. A source-wired JNI proposal is not an enabled or released original module.
