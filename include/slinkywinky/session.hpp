@@ -2,6 +2,8 @@
 #include "slinkywinky/combat.hpp"
 #include "slinkywinky/settings.hpp"
 #include <array>
+#include <optional>
+#include <string>
 #include <vector>
 
 namespace slinkywinky {
@@ -20,6 +22,23 @@ public:
     explicit HostSession(std::array<std::uint32_t,4> seed);
     bool attach();
     bool start_world();
+    // Independently specified, owner-thread-only profile transaction.
+    // The caller MUST transfer a value-copy from its GUI/settings owner,
+    // never a live MenuState reference. Profiles are validated once at
+    // admission; no per-tick file access, parsing or allocation is added.
+    //
+    // A changed profile in an active world returns exactly one release_all
+    // for the previous generation, retires all pending state, and requires
+    // explicit start_world() to resume. The caller must execute that
+    // release on its admitted client thread before starting a new epoch.
+    // nullopt means invalid profile or non-owner/invalid lifecycle phase;
+    // on refusal, neither the profile nor the world state is changed.
+    std::optional<HostBatch> configure(const ClientSettings& next,
+                                       bool physical_left,bool physical_right);
+    // Canonical configured runtime: cannot run without an admitted profile.
+    HostBatch tick(TickSnapshot observation);
+    // Legacy standalone offline-only entry; cannot override a configured
+    // session. Retained for existing independent model consumers.
     HostBatch tick(TickSnapshot observation, const ClientSettings& settings);
     bool queue_packet_notice(std::uint32_t id, std::uint64_t received_ms);
     HostBatch leave_world(bool physical_left, bool physical_right);
@@ -29,6 +48,11 @@ private:
     RuntimeMailbox mailbox_{512};
     CombatCoordinator coordinator_;
     PacketHoldQueue held_{128};
+    ClientSettings configured_settings_{};
+    std::string configured_document_;
+    bool configured_=false;
+    HostBatch tick_impl(TickSnapshot observation,
+                        const ClientSettings& settings);
     HostBatch release_state(bool physical_left, bool physical_right);
 };
 } // namespace slinkywinky

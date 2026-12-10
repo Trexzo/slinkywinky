@@ -102,7 +102,8 @@ std::string serialize_settings(const ClientSettings& s) {
     std::ostringstream out;
     out<<std::setprecision(9);
     out<<"# SlinkyWinky standalone profile; no secrets or account data\n";
-    out<<"version=1\n";
+    // Never coerce an unsupported in-memory schema into a valid v1 file.
+    out<<"version="<<s.version<<'\n';
     const auto& c=s.combat;
     put_bool(out,"auto_clicker_enabled",c.auto_clicker_enabled);
     put_float(out,"clicks_per_second",c.clicks_per_second);

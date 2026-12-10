@@ -41,7 +41,8 @@
     "pr_windows_jni": "FAILED (1/184: r343_java8_remote_history_batch_jni)",
     "pr_injectable_windows": "PENDING AT BASELINE SNAPSHOT",
     "pr_item_esp": "PENDING AT BASELINE SNAPSHOT",
-    "all_required_green": false
+    "all_required_green": false,
+    "legacy_snapshot_not_current": true
   },
   "unit_test_policy": "Candidate test filename is not a passing test result",
   "acceptance_policy": [
@@ -446,7 +447,17 @@
         "Original standalone/behavior evidence remains incomplete"
       ],
       "acceptance_status": "NOT ACCEPTED",
-      "original_parity_verified": false
+      "original_parity_verified": false,
+      "independent_architecture_delta": "Persisted GUI profile can be value-copied to a validating owner-thread HostSession; schema serialization now preserves actual version rather than rewriting version=1.",
+      "independent_acceptance_gate": {
+        "status": "PENDING_NEXT_EXACT_COMMIT_TESTS",
+        "existing_tests": [
+          "settings",
+          "menu_profile",
+          "session_models"
+        ],
+        "original_reference_parity_proven": false
+      }
     },
     {
       "id": "resource_management",
@@ -477,7 +488,15 @@
         "Original standalone/behavior evidence remains incomplete"
       ],
       "acceptance_status": "NOT ACCEPTED",
-      "original_parity_verified": false
+      "original_parity_verified": false,
+      "independent_architecture_delta": "Changed owner profile requires release_all of old generation, clears held notices and pending producer commands, and explicitly starts the next world epoch.",
+      "independent_acceptance_gate": {
+        "status": "PENDING_NEXT_EXACT_COMMIT_TESTS",
+        "existing_tests": [
+          "session_models"
+        ],
+        "original_reference_parity_proven": false
+      }
     },
     {
       "id": "shutdown",
@@ -507,7 +526,15 @@
         "Original standalone/behavior evidence remains incomplete"
       ],
       "acceptance_status": "NOT ACCEPTED",
-      "original_parity_verified": false
+      "original_parity_verified": false,
+      "independent_architecture_delta": "HostSession shutdown invalidates configured profile; fresh attach cannot inherit old profile or pending queue.",
+      "independent_acceptance_gate": {
+        "status": "PENDING_NEXT_EXACT_COMMIT_TESTS",
+        "existing_tests": [
+          "session_models"
+        ],
+        "original_reference_parity_proven": false
+      }
     },
     {
       "id": "remote_history",
@@ -631,7 +658,17 @@
         "Original standalone/behavior evidence remains incomplete"
       ],
       "acceptance_status": "NOT ACCEPTED",
-      "original_parity_verified": false
+      "original_parity_verified": false,
+      "independent_architecture_delta": "Prior exact commit 63b2cfe7 passed all 15/15 workflows; new profile transaction is awaiting its own exact-head CI evidence.",
+      "independent_acceptance_gate": {
+        "status": "PENDING_NEXT_EXACT_COMMIT_TESTS",
+        "existing_tests": [
+          "Offline C++ core",
+          "Windows JNI preview artifact",
+          "Injectable Windows Java 8 agent"
+        ],
+        "original_reference_parity_proven": false
+      }
     },
     {
       "id": "standalone_parity",
@@ -4719,5 +4756,35 @@
       ],
       "acceptance_status": "NOT ACCEPTED"
     }
-  ]
+  ],
+  "exact_head_ci_history": [
+    {
+      "head": "63b2cfe766e6988b51067bff3e977a6928a5a42a",
+      "result": "ALL 15/15 WORKFLOWS SUCCESS",
+      "scope": "Pull-request + relevant push workflows, C++ Debug/Release, Windows JNI, standalone injector, real isolated Forge, source tests",
+      "originalParity": false,
+      "url": "https://github.com/Trexzo/slinkywinky/commit/63b2cfe766e6988b51067bff3e977a6928a5a42a"
+    }
+  ],
+  "independent_architecture_progress": {
+    "workstream": "Persisted GUI ClientSettings -> owner-thread immutable HostSession profile -> existing runtime mailbox -> explicit release / world-epoch restart -> shutdown",
+    "status": "IMPLEMENTED_IN_PENDING_COMMIT; NOT ACCEPTED UNTIL EXACT-HEAD CORE TEST",
+    "code_paths": [
+      "src/menu_profile.cpp",
+      "src/settings.cpp",
+      "src/session.cpp",
+      "src/runtime.cpp"
+    ],
+    "test_paths": [
+      "tests/test_menu_profile.cpp",
+      "tests/test_settings.cpp",
+      "tests/test_session.cpp"
+    ],
+    "accepted_original_parity": false,
+    "original_blockers": [
+      "No authenticated original UI behavior/source dispatch",
+      "No demonstrated complete original standalone gameplay JNI owner"
+    ],
+    "scope_note": "Existing first-party offline HostSession only; GUI preview never implies a live Minecraft action"
+  }
 }

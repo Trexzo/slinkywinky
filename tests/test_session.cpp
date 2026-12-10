@@ -1,4 +1,6 @@
 #include "slinkywinky/session.hpp"
+#include "slinkywinky/menu_profile.hpp"
+#include <filesystem>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -84,5 +86,108 @@ int main(){
     batch=session.shutdown(false,false);
     CHECK(batch.valid && session.mailbox().phase()==RuntimePhase::stopped);
     CHECK(!session.start_world());
-    std::cout<<"PASS host session tick, combat dispatch, packet expiry, world fencing, shutdown\n";
+
+    // End-to-end independently specified standalone integration, using
+    // the existing GUI source editor, strict persisted profile and native
+    // host mailbox. No Minecraft API, synthetic injector or extra harness.
+    const auto file=std::filesystem::temp_directory_path()/
+        "slinkywinky-standalone-owner-session-profile.ini";
+    std::error_code cleanup_error;
+    std::filesystem::remove(file,cleanup_error);
+    std::filesystem::remove(file.string()+".bak",cleanup_error);
+    MenuState menu;
+    MenuProfileBridge editor(menu);
+    CHECK(editor.toggle(2)); // visible Auto Clicker GUI profile bit
+    ClientSettings edited=editor.settings();
+    edited.combat.require_mouse_down=false;
+    CHECK(editor.adopt(edited));
+    CHECK(editor.save(file));
+    MenuState loaded_menu;
+    MenuProfileBridge loaded(loaded_menu);
+    CHECK(loaded.load(file));
+    CHECK(loaded.enabled(2) &&
+          loaded.settings().combat.auto_clicker_enabled &&
+          !loaded.settings().combat.require_mouse_down);
+    HostSession managed({5,7,11,13});
+    CHECK(!managed.configure(loaded.settings(),false,false));
+    CHECK(managed.attach());
+    auto applied=managed.configure(loaded.settings(),false,false);
+    CHECK(applied && applied->valid && !applied->emergency_release &&
+          applied->commands.empty());
+    CHECK(managed.start_world());
+    TickSnapshot host;
+    host.world_valid=true;
+    host.generation=managed.mailbox().generation();
+    host.elapsed_ms=1000;
+    host.holding_weapon=true;
+    const auto native_result=managed.tick(host);
+    CHECK(native_result.valid && native_result.decision.attempt_attack);
+    CHECK(!native_result.commands.empty());
+    // An immutable profile cannot be silently overridden by an arbitrary
+    // legacy per-frame settings pointer while a configured owner is live.
+    ClientSettings arbitrary;
+    CHECK(!managed.tick(host,arbitrary).valid);
+    const auto before=managed.mailbox().generation();
+    auto unchanged=managed.configure(loaded.settings(),false,false);
+    CHECK(unchanged && unchanged->valid && !unchanged->emergency_release);
+    CHECK(managed.mailbox().generation()==before &&
+          managed.mailbox().phase()==RuntimePhase::running);
+
+    ClientSettings invalid=loaded.settings();
+    invalid.combat.clicks_per_second=9999.f;
+    CHECK(!managed.configure(invalid,false,false));
+    invalid=loaded.settings();
+    invalid.version=2;
+    CHECK(!managed.configure(invalid,false,false));
+    CHECK(managed.mailbox().generation()==before &&
+          managed.mailbox().phase()==RuntimePhase::running);
+    CHECK(managed.mailbox().submit(CommandKind::set_attack,1.f));
+    CHECK(managed.queue_packet_notice(90,1001));
+    CHECK(editor.toggle(2)); // user turns the profile OFF via the GUI
+    CHECK(editor.save(file));
+    CHECK(loaded.load(file));
+    CHECK(!loaded.enabled(2));
+    const auto retired=managed.configure(loaded.settings(),false,false);
+    CHECK(retired && retired->valid && retired->emergency_release &&
+          retired->commands.size()==1 &&
+          retired->commands[0].kind==CommandKind::release_all &&
+          retired->commands[0].generation==before);
+    CHECK(managed.mailbox().queued()==0 &&
+          managed.mailbox().generation()==before+1 &&
+          managed.mailbox().phase()==RuntimePhase::attached);
+    CHECK(!managed.queue_packet_notice(91,1002));
+    CHECK(!managed.tick(host).valid);
+    CHECK(managed.start_world());
+    host.generation=managed.mailbox().generation();
+    host.elapsed_ms=1200;
+    const auto disabled=managed.tick(host);
+    CHECK(disabled.valid && !disabled.decision.attempt_attack &&
+          disabled.commands.empty() &&
+          disabled.released_packet_notices.empty());
+
+    int nonowner=0;
+    std::thread foreign([&]{
+        if(managed.configure(editor.settings(),false,false))nonowner=1;
+        if(managed.tick(host).valid)nonowner=2;
+        if(managed.tick(host,editor.settings()).valid)nonowner=3;
+    });
+    foreign.join();
+    CHECK(nonowner==0 && managed.mailbox().phase()==RuntimePhase::running);
+    const auto shut=managed.shutdown(false,false);
+    CHECK(shut.valid && shut.emergency_release &&
+          managed.mailbox().phase()==RuntimePhase::stopped);
+    CHECK(!managed.configure(editor.settings(),false,false));
+    CHECK(!managed.tick(host).valid);
+    CHECK(managed.attach());
+    CHECK(managed.start_world()); // allowed only for legacy mode
+    host.generation=managed.mailbox().generation();
+    CHECK(!managed.tick(host).valid); // new attach revoked prior profile
+    CHECK(managed.shutdown(false,false).valid);
+    std::filesystem::remove(file,cleanup_error);
+    std::filesystem::remove(file.string()+".bak",cleanup_error);
+    std::filesystem::remove(file.string()+".tmp",cleanup_error);
+
+    std::cout<<"PASS host session, GUI persisted profile to owner-only "
+                "dispatch, idempotent admission, atomic profile switch, "
+                "input release, stale command purge, shutdown\n";
 }

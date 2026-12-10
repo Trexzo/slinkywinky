@@ -16,6 +16,11 @@ int main() {
     CHECK(parsed.settings.backtrack_ms==250);
     CHECK(parsed.settings.velocity.enabled);
     CHECK(!parse_settings("version=2\n").valid);
+    ClientSettings future_schema=cfg;
+    future_schema.version=2;
+    CHECK(serialize_settings(future_schema).find("version=2\n")!=
+          std::string::npos);
+    CHECK(!parse_settings(serialize_settings(future_schema)).valid);
     CHECK(!parse_settings("version=1\nclicks_per_second=NaN\n").valid);
     CHECK(!parse_settings("version=1\nclicks_per_second=0\n").valid);
     CHECK(!parse_settings("version=1\naim_enabled=true\naim_enabled=false\n").valid);
@@ -24,7 +29,12 @@ int main() {
     const auto dir=std::filesystem::temp_directory_path()/"slinkywinky-settings-test";
     std::filesystem::create_directories(dir);
     const auto path=dir/"profile.ini";
+    // Tests must not interpret a leftover file from an interrupted run as
+    // evidence that an invalid schema was successfully persisted.
+    std::filesystem::remove(path);
     std::string err;
+    CHECK(!save_settings(path,future_schema,&err));
+    CHECK(!std::filesystem::exists(path));
     CHECK(save_settings(path,cfg,&err));
     auto loaded=load_settings(path);
     CHECK(loaded.valid && loaded.settings.combat.aim_enabled);
