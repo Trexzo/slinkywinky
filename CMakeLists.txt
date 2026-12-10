@@ -1776,6 +1776,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
     "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189ClickExitWeaver.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189MousePollValueWeaver.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaGuiMouseValueWeaver.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalTwoClassMouseTrial.java"
     "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189OutboundPacketSampler.java"
     "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189OutboundPrimitiveQueue.java"
     "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189OutboundEntryWeaver.java"
@@ -2094,6 +2095,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189ClickExitWeaver.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189MousePollValueWeaver.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalVanillaGuiMouseValueWeaver.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalTwoClassMouseTrial.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189OutboundPacketSampler.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189OutboundPrimitiveQueue.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/Vanilla189OutboundEntryWeaver.java"
@@ -2221,6 +2223,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R1172OriginalMouseEventConsistencySmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R1181OriginalMouseReleaseOrderSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R1199OriginalGuiMouseValueWeaverSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R1208OriginalTwoClassSourceSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/Vanilla189ClickExitWeaverSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/Vanilla189OutboundEntryWeaverSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/R258Event8ObservationSmoke.java"
@@ -3640,6 +3643,11 @@ if(SLINKYWINKY_BUILD_ATTACH)
           dev.slinkywinky.instrument.R1199OriginalGuiMouseValueWeaverSmoke)
       set_tests_properties(r1204_java8_original_gui_mouse_source_weave
         PROPERTIES TIMEOUT 20)
+      add_test(NAME r1210_java8_original_two_class_source
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+          dev.slinkywinky.instrument.R1208OriginalTwoClassSourceSmoke)
+      set_tests_properties(r1210_java8_original_two_class_source PROPERTIES TIMEOUT 20)
       # R534: real vanilla GuiScreen callback -> same JNI owner ACK
       # fencing; refuses synthetic/out-of-order/foreign GUI input.
       add_test(NAME r534_java8_natural_jump_gui_native_ack

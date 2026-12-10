@@ -127,6 +127,12 @@ public final class AttachMain {
             final String requestedOption = args.length == 4 ? args[3] : "";
             final boolean originalMouseR527=
                 ORIGINAL_MOUSE_OPTION.equals(requestedOption);
+            final boolean originalTwoClassR1205=
+                "--original-two-class-source-r1205".equals(requestedOption);
+            if(originalTwoClassR1205 &&
+               (!"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_TWO_CLASS_READONLY")) ||
+                "1".equals(System.getenv("SLINKYWINKY_ATTACH_TEST"))))
+                throw new IllegalArgumentException("R1205 requires independent source consent");
             if(originalMouseR527)
                 requireOriginalMouseConsent(
                     requestedOption,
@@ -293,7 +299,7 @@ public final class AttachMain {
             if (continuousHook && !"1".equals(System.getenv("SLINKYWINKY_CONTINUOUS_OBSERVATION")))
                 throw new IllegalArgumentException("Continuous hook requires SLINKYWINKY_CONTINUOUS_OBSERVATION=1");
             if (args.length == 4 && !tickProbe && !instrumentProbe &&
-                !renderPreflight && !renderCallback && !noHurtCamCanary && !noHurtCamActionTrial && !noHurtCamEightFrames && !renderContext && !renderWindowAudit && !renderOverlay && !renderMultiframe && !renderRetained && !renderOperator && !renderVisibility && !manualVisibility && !originalGuiNative && !originalMouseR527 &&
+                !renderPreflight && !renderCallback && !noHurtCamCanary && !noHurtCamActionTrial && !noHurtCamEightFrames && !renderContext && !renderWindowAudit && !renderOverlay && !renderMultiframe && !renderRetained && !renderOperator && !renderVisibility && !manualVisibility && !originalGuiNative && !originalMouseR527 && !originalTwoClassR1205 &&
                 !hookProbe && !sourceDiagnostic) throw new IllegalArgumentException("Unknown option");
             final String pid = args[1];
             if (!pid.matches("[0-9]{1,10}"))
@@ -304,7 +310,7 @@ public final class AttachMain {
             VirtualMachineDescriptor target = descriptor(pid);
             if (target == null) throw new IllegalArgumentException("Target is not an attachable JVM owned by this user");
             final boolean test = "1".equals(System.getenv("SLINKYWINKY_ATTACH_TEST"));
-            if(originalMouseR527 && test)
+            if((originalMouseR527||originalTwoClassR1205) && test)
                 throw new IllegalArgumentException(
                     "R532 original loaded mouse preflight forbids fixture JVMs");
             // Never allow the synthetic Attach-test bypass for the original-only R75 hook.
@@ -327,7 +333,7 @@ public final class AttachMain {
                 throw new IllegalArgumentException("Refusing non-Minecraft target: " + target.displayName());
             VirtualMachine vm = VirtualMachine.attach(target);
             try {
-                if(originalMouseR527) {
+                if(originalMouseR527 || originalTwoClassR1205) {
                     // Must happen before loadAgent. A launcher label alone
                     // is not enough; JVM properties must independently
                     // identify Java 8 and an original-compatible main.
@@ -336,7 +342,7 @@ public final class AttachMain {
                         props==null?null:props.getProperty("sun.java.command"),
                         props==null?null:props.getProperty("java.version"));
                 }
-                if (originalMouseR527 || instrumentProbe || hookProbe || sourceDiagnostic || renderPreflight || renderCallback || noHurtCamCanary || noHurtCamActionTrial || noHurtCamEightFrames || renderContext || renderWindowAudit || renderOverlay || renderMultiframe || renderRetained || renderOperator || renderVisibility || manualVisibility || originalGuiNative) {
+                if (originalMouseR527 || originalTwoClassR1205 || instrumentProbe || hookProbe || sourceDiagnostic || renderPreflight || renderCallback || noHurtCamCanary || noHurtCamActionTrial || noHurtCamEightFrames || renderContext || renderWindowAudit || renderOverlay || renderMultiframe || renderRetained || renderOperator || renderVisibility || manualVisibility || originalGuiNative) {
                     File instrumentationJar = new File(dll.getParentFile(), "slinkywinky_instrument.jar");
                     if (!instrumentationJar.isFile())
                         throw new IllegalArgumentException("Missing instrumentation agent JAR");
@@ -391,8 +397,9 @@ public final class AttachMain {
                         new File(dll.getParentFile(),"slinkywinky_jni.dll").getCanonicalPath();
                     if ((renderContext || renderWindowAudit || renderOverlay || renderMultiframe || renderRetained || renderOperator || renderVisibility || manualVisibility || originalGuiNative) && !new File(dll.getParentFile(),"slinkywinky_jni.dll").isFile())
                         throw new IllegalArgumentException("R78 requires standalone JNI library");
-                    if(originalMouseR527)
-                        options=ORIGINAL_MOUSE_AGENT_MODE;
+                    if(originalMouseR527)options=ORIGINAL_MOUSE_AGENT_MODE;
+                    if(originalTwoClassR1205)
+                        options="minecraft-original-two-class-source-r1205";
                     if (hookProbe || sourceDiagnostic) {
                         File jniLibrary = new File(dll.getParentFile(), "slinkywinky_jni.dll");
                         if (!jniLibrary.isFile())
@@ -441,6 +448,10 @@ public final class AttachMain {
             if(originalGuiSprintKey)receipt=" mode=original-gui-sprint-key-source-r519";
             if(originalGuiItemUse)receipt=" mode=original-gui-item-use-source-r520";
             if(originalGuiNativeTriple)receipt=" mode=original-gui-native-source-triple-r521";
+            if(originalTwoClassR1205) {
+                System.out.println("R1205_ATTACH_RETURNED originalSourceAcceptance=UNVERIFIED "+
+                    "targetJVMReceiptRequired=1 gameWrites=0");return;
+            }
             if(originalMouseR527) {
                 // VM.loadAgent returned, but output from agentmain is sent
                 // to the TARGET JVM. Require its R527 PASS and RELEASED

@@ -326,8 +326,16 @@ public final class InstrumentationProbe {
             System.err.println(PREFIX+"R1155_ORIGINAL_MOUSE_POLL_ABORT "+failure);
         }
     }
+    /** R1205 independent original tick/Mouse.next source-only callbacks. */
+    public static void onR1205TickStart(){OriginalTwoClassMouseTrial.tickStart();}
+    public static void onR1205TickEnd(){OriginalTwoClassMouseTrial.tickEnd();}
+    public static void onR1205MouseNext(boolean b){OriginalTwoClassMouseTrial.next(b);}
+
     /** R1155: after original Mouse.getEventButton()I; no new poll. */
     public static void onOriginalMouseButton(int button) {
+        if(OriginalTwoClassMouseTrial.observing()){
+            OriginalTwoClassMouseTrial.button(button);return;
+        }
         if(!active || !r1130NoHitShadowReadOnly || r362CallbackFault)return;
         try {
             if(Thread.currentThread()!=r362OwnerThread)
@@ -341,6 +349,9 @@ public final class InstrumentationProbe {
     }
     /** R1155: after original Mouse.getEventButtonState()Z; no new poll. */
     public static void onOriginalMouseButtonState(boolean pressed) {
+        if(OriginalTwoClassMouseTrial.observing()){
+            OriginalTwoClassMouseTrial.state(pressed);return;
+        }
         if(!active || !r1130NoHitShadowReadOnly || r362CallbackFault)return;
         try {
             if(Thread.currentThread()!=r362OwnerThread)
@@ -1019,6 +1030,18 @@ public final class InstrumentationProbe {
     }
 
     public static void agentmain(String options, Instrumentation instrumentation) {
+        // R1205 exclusive opt-in, finite, read-only two-class input owner.
+        if("minecraft-original-two-class-source-r1205".equals(options)){
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Original source instrumentation busy");
+            try{OriginalTwoClassMouseTrial.start(instrumentation);}
+            catch(Exception failure){
+                // Restoration releases this lock ONLY when BOTH original
+                // classes are verified. Ambiguous source remains locked.
+                throw new IllegalStateException("R1205 original source refused",failure);
+            }
+            return;
+        }
         // R527: explicit read-only original ave+axu execution-shape proof.
         // R526's SHA-pinned static Mouse.next branch must be identical to
         // the classes loaded by the current JVM. No input interception.
