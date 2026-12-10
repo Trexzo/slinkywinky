@@ -15,8 +15,8 @@ from r1100_original_click_runtime_receipts import (
 SHADOW=(
   ("open",r"R1134_ORIGINAL_NOHIT_CPP_SHADOW_OPEN_PASS owner=original-client-thread nativeR536=REAL nativeRequested=1 gameplayEnabled=0 fieldWrites=0 inputOrigin=UNVERIFIED"),
   ("evaluate",r"R1134_ORIGINAL_AVE_AW_CPP_EVENT14_SHADOW_PASS cooldown=(\d{1,5}) nativeAdmitted=1 clearProposed=([01]) actualPrimaryMouse=UNVERIFIED gameplayEnabled=0 fieldWrites=0"),
-  ("summary",r"R1135_ORIGINAL_CPP_SHADOW_SUMMARY nativeEvents=(\d{1,3}) nativeClearProposals=(\d{1,3}) closed=1 originalHardwareInput=UNVERIFIED gameplayEnabled=0 fieldWrites=0"),
-  ("final",r"R1135_ORIGINAL_REAL_CPP_EVENT14_SHADOW_RESTORED_PASS ticks=20 events=(\d{1,3}) clearProposals=(\d{1,3}) nativeController=R536 originalHardware=UNVERIFIED gameplayEnabled=0 fieldWrites=0"),
+  ("summary",r"R1135_ORIGINAL_CPP_SHADOW_SUMMARY nativeEvents=(\d{1,3}) nativeClearProposals=(\d{1,3}) closed=1 postCloseStateDenied=1 originalHardwareInput=UNVERIFIED gameplayEnabled=0 fieldWrites=0"),
+  ("final",r"R1135_ORIGINAL_REAL_CPP_EVENT14_SHADOW_RESTORED_PASS ticks=20 events=(\d{1,3}) clearProposals=(\d{1,3}) nativeController=R536 postCloseStateDenied=1 originalHardware=UNVERIFIED gameplayEnabled=0 fieldWrites=0"),
 )
 PATTERNS={name:re.compile(r"^"+re.escape(PREFIX)+p+r"$") for name,p in SHADOW}
 
