@@ -212,6 +212,38 @@ def audit_original_combat_packets(read_class):
         raise ValueError("Untrusted C0BPacketEntityAction enum field mapping")
 
 
+def audit_original_left_click_counter(read_class):
+    """R1083: independently pin original vanilla 1.8.9 No Hit Delay input.
+
+    First-party classfile metadata only, following the *full* official Mojang
+    client JAR size+SHA1 check. This does not authorize a click, JNI policy,
+    source event14 callback, screen, action, or client-runtime modification.
+
+    Exact official 1.8.9 mappings: Minecraft ave.ag:I,
+    field_71429_W / leftClickCounter. Never accept MCP/SRG synonyms as
+    runtime field names in the obfuscated standalone client.
+    """
+    owner, fields, methods = class_members(read_class("ave.class"))
+    if owner != "ave" or any(fields.get(k) != v for k,v in {
+        "ag": "I", "f": "Lbdb;", "h": "Lbew;", "m": "Laxu;"
+    }.items()):
+        raise ValueError("R1083 original left click field or owner drift")
+    getter = methods.get(("A","()Lave;"))
+    if getter is None or not getter[1] or (
+        getter[0] & (0x0001 | 0x0008)) != (0x0001 | 0x0008) or (
+        getter[0] & (0x0100 | 0x0400)):
+        raise ValueError("R1083 original singleton accessor not executable")
+    for action in ("s","aw"):
+        method=methods.get((action,"()V"))
+        if method is None or not method[1] or (
+            method[0] & (0x0008 | 0x0100 | 0x0400)):
+            raise ValueError("R1083 original tick/click callback shape drift")
+    for name in ("bdb","bew","axu"):
+        actual,_,_=class_members(read_class(name+".class"))
+        if actual!=name:
+            raise ValueError("R1083 original source class owner drift: "+name)
+
+
 def audit_original_attack_method(read_class):
     """Original JNI table variant 1: Minecraft=ave, clickMouse=aw()V."""
     name, _, methods = class_members(read_class("ave.class"))
@@ -391,6 +423,7 @@ def audit_official_source_fields(client_jar):
     with zipfile.ZipFile(path, "r") as game:
         audit_entries(game.read)
         audit_original_attack_method(game.read)
+        audit_original_left_click_counter(game.read)
         audit_original_gui_screen_open(game.read)
         original_gui_candidates=audit_pinned_gui_candidate_names(game.read)
         subclass_abi=audit_original_gui_subclass_abi(game.read)
@@ -400,6 +433,11 @@ def audit_official_source_fields(client_jar):
         audit_original_sprint_movement(game.read)
         audit_original_sprint_key(game.read)
         audit_original_item_use(game.read)
+    print("R1083_ORIGINAL_189_LEFT_CLICK_COUNTER_STATIC_PASS "
+          "owner=ave field=ag:I srg=field_71429_W "
+          "method=aw()V originalTick=s()V "
+          "jarSha1=verified nativeEvent14=UNVERIFIED "
+          "originalAction=OFF gameWrites=0")
     print("R520_ORIGINAL_189_ITEM_USE_STATIC_PASS "
           "owner=wn method=bS()Z mcp=isUsingItem "
           "field=wn.g:Lzx; item=zx originalJarSha1=verified "
