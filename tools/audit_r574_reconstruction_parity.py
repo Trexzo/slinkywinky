@@ -54,6 +54,9 @@ SOURCE_CANDIDATES={
 # These modules have only original client WORLD SIGNALS now. Such data
 # is useful for source discovery but it is NOT a module action, JNI
 # implementation, live reconstruction, or original-behavior parity.
+EXPECTED_SOURCE_CANDIDATES=frozenset(SOURCE_CANDIDATES)
+# Mutating the ledger's source-candidate inventory cannot add gameplay
+# integration status to an unverified read-only module.
 READ_ONLY_WORLD_SIGNALS={
     "aim_assist":("entity_target_ray","position","health"),
     "reach":("entity_target_ray","target_distance","position"),
@@ -111,6 +114,8 @@ def audit(root, text):
     native=[r for r in rows if r[1] not in EXCLUDED]
     if len(native)!=TARGET_COUNT:
         errors.append("native target count %d (expected 66)"%len(native))
+    if set(SOURCE_CANDIDATES)!=EXPECTED_SOURCE_CANDIDATES:
+        errors.append("unauthorized source candidate promotion/demotion")
     if set(READ_ONLY_WORLD_SIGNALS)&set(SOURCE_CANDIDATES):
         errors.append("read-only world source cannot also count as gameplay integration")
     if len(READ_ONLY_WORLD_SIGNALS)!=8:

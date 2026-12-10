@@ -63,12 +63,17 @@ class ParityLedgerTests(unittest.TestCase):
     def test_world_source_cannot_fake_action(self):
         item=mod.READ_ONLY_WORLD_SIGNALS.pop("reach")
         try:
-            mod.SOURCE_CANDIDATES["reach"]=
-                mod.READ_ONLY_WORLD_SOURCE
+            mod.SOURCE_CANDIDATES["reach"]=mod.READ_ONLY_WORLD_SOURCE
             self.assertRejected(MATRIX)
         finally:
             del mod.SOURCE_CANDIDATES["reach"]
             mod.READ_ONLY_WORLD_SIGNALS["reach"]=item
+    def test_unjustified_new_integration_candidate(self):
+        mod.SOURCE_CANDIDATES["invented"]=mod.READ_ONLY_WORLD_SOURCE
+        try:
+            self.assertRejected(MATRIX)
+        finally:
+            del mod.SOURCE_CANDIDATES["invented"]
     def test_missing_world_source_file(self):
         old=mod.READ_ONLY_WORLD_SOURCE
         try:
