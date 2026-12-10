@@ -28,8 +28,7 @@ public final class OriginalNoHurtCam189RenderTrial {
      */
     private static StopKey bindOriginalF7Stop(ClassLoader loader)
             throws ReflectiveOperationException {
-        final Class<?> keyboard=Class.forName(
-            "org.lwjgl.input.Keyboard",false,loader);
+        final Class<?> keyboard=Class.forName("org.lwjgl.input.Keyboard",false,loader);
         final Method read=keyboard.getMethod("isKeyDown",Integer.TYPE);
         final Field key=keyboard.getField("KEY_F7");
         if(read.getReturnType()!=Boolean.TYPE ||
