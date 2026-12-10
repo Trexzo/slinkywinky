@@ -48,6 +48,13 @@ REQUIRED={
         "r1090LastCounterSequence=sample.sequence;",
         "R1091_ORIGINAL_AVE_AW_COOLDOWN_RETURN_READONLY_PASS",
         "R1091_ORIGINAL_COUNTER_READONLY_SUMMARY",
+        "r1105CapturedClicks>=1",
+        "r1105CapturedTicks>=1",
+        "r1105CapturedClicks==r1105CapturedE15",
+        "r1105Candidate=",
+        "closed && nativeSessionCloseOk",
+        "r358Executed==n",
+        "R1105_ORIGINAL_CLICK_DIAGNOSTIC_SOURCE_NATIVE_RESTORED_PASS",
         "r1090CounterSource.retire();",
         "r1090OriginalCounterReadOnly=false",
         "r1090CounterSource=null;",
@@ -112,6 +119,20 @@ def audit(sources):
         issues.append("original source reader not reachable from real callback")
     if "counterField.setInt(" in a:
         issues.append("original agent writes left-click counter")
+    post=a.find("R1105_ORIGINAL_CLICK_DIAGNOSTIC_SOURCE_NATIVE_RESTORED_PASS")
+    restore=a.find('System.out.println(PREFIX + "GAME_THREAD_HOOK_CLEANUP_PASS");')
+    if post<0 or restore<0 or post<=restore:
+        issues.append("post-restoration target witness cannot precede original cleanup")
+    gate=a.find("final boolean r1105Candidate=")
+    gateBody=a[gate:a.find("ObservedState.release();",gate)] if gate>=0 else ""
+    for guard in ("r1105CapturedClicks>=1","r1105CapturedTicks>=1",
+                  "r1105CapturedClicks==r1105CapturedE15",
+                  "nativeSessionCloseOk","r358Executed==n",
+                  "r1105CounterSource==null"):
+        # The original field-port variable is named r1090CounterSource.
+        checked="r1090CounterSource==null" if guard=="r1105CounterSource==null" else guard
+        if checked not in gateBody:
+            issues.append("post-restoration original source gate missing "+checked)
     if "r1090OriginalCounterReadOnly=counterMode;" not in a:
         issues.append("separate consent does not reach original agent")
     # Important distinction: original normal-return != real hardware press.
@@ -166,6 +187,18 @@ class R1090OriginalCallbackSource(unittest.TestCase):
     def test_source_closed_before_recovery(self):
         self.mutate("agent","r1090CounterSource.retire();",
                     "r1090CounterSource.read();")
+    def test_no_completion_without_actual_source_click(self):
+        self.mutate("agent","r1105CapturedClicks>=1",
+                    "r1105CapturedClicks>=0")
+    def test_no_completion_without_complete_jni_cleanup(self):
+        self.mutate("agent","closed && nativeSessionCloseOk",
+                    "closed && true")
+    def test_no_completion_without_full_native_source_ticks(self):
+        self.mutate("agent","r358Executed==n","true")
+    def test_no_completion_before_original_restore(self):
+        self.mutate("agent",
+            "R1105_ORIGINAL_CLICK_DIAGNOSTIC_SOURCE_NATIVE_RESTORED_PASS",
+            "R1105_FAKE_EARLY_COMPLETE_PASS")
     def test_no_physical_input_claim(self):
         self.mutate("agent","originalPhysicalMouse=UNVERIFIED",
                     "originalPhysicalMouse=VERIFIED")
