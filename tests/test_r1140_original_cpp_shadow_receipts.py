@@ -17,11 +17,11 @@ def fixture():
         "actualPrimaryMouse=UNVERIFIED gameplayEnabled=0 fieldWrites=0"))
     lines.insert(8,P+(
         "R1135_ORIGINAL_CPP_SHADOW_SUMMARY nativeEvents=1 "+
-        "nativeClearProposals=1 closed=1 "+
+        "nativeClearProposals=1 closed=1 postCloseStateDenied=1 "+
         "originalHardwareInput=UNVERIFIED gameplayEnabled=0 fieldWrites=0"))
     lines.append(P+(
         "R1135_ORIGINAL_REAL_CPP_EVENT14_SHADOW_RESTORED_PASS "+
-        "ticks=20 events=1 clearProposals=1 nativeController=R536 "+
+        "ticks=20 events=1 clearProposals=1 nativeController=R536 postCloseStateDenied=1 "+
         "originalHardware=UNVERIFIED gameplayEnabled=0 fieldWrites=0"))
     return lines
 
@@ -71,6 +71,14 @@ class R1140ShadowReceipts(unittest.TestCase):
     def test_no_fabricated_extra_cpp_event(self):
         f=fixture()
         f[8]=f[8].replace("nativeEvents=1","nativeEvents=2")
+        self.assert_rejected(f)
+    def test_final_source_requires_rejected_old_native_handle(self):
+        f=fixture()
+        f[-1]=f[-1].replace("postCloseStateDenied=1","postCloseStateDenied=0")
+        self.assert_rejected(f)
+    def test_native_close_summary_requires_rejected_old_handle(self):
+        f=fixture()
+        f[8]=f[8].replace("postCloseStateDenied=1","postCloseStateDenied=0")
         self.assert_rejected(f)
     def test_no_shadow_proposals_over_events(self):
         f=fixture()
