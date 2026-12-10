@@ -129,3 +129,44 @@ same-tick read path, not a local fake or test-only observer.
 The full original native event14/NoHitDelay action remains **OFF**.
 The new mode has no original in-world runtime receipt until a separate
 opted-in actual vanilla 1.8.9 operator test can be run and verified.
+
+## R1100–R1108: independent target-log acceptance and post-restore witness
+
+A new executable `tests/r1100_original_click_runtime_receipts.py`
+parses only **fresh, bounded, exact full lines** from target JVM
+stdout passed explicitly as `--target-stdout PATH`. It never launches
+Minecraft, attaches to a process, downloads a JAR or mutates a field.
+
+The 14 ordered target lines begin with existing real JNI preflight
+and class retransformation and must include:
+- actual native session open; bound original `ave.ag:I` reader;
+- admitted `ave.aw()V` native event15 click plus first source
+  cooldown value in the integer range 0–10,000;
+- a consistent positive primitive-only source click count, at
+  least one original owner tick and an equal event15-native count;
+- source retirement, `OBSERVATION_RELEASE_PASS`, JNI close,
+  exactly 20 original Minecraft client-thread callbacks;
+- pinned Mojang `ave` SHA-256 restoration and cleanup confirmation;
+- **R1105 final receipt printed only by the cleanup worker**, after
+  restoration was actually confirmed and the immutable captured
+  original-source/JNI counters matched.
+
+R1101/R1107 create artificial diagnostic logs solely for negative
+tests; they reject missing/reordered/duplicate stages, conflicting
+success messages, a stale/unclosed JNI session, mismatch between
+native E15/source receipts, a counterfeit Mojang SHA, a partially
+completed 20-tick session, invalid observed cooldown, or a marker
+for real physical hardware control when none was observed.
+R1108 scopes adversarial tests to the actual cleanup condition:
+no native closure, missing original click, incomplete native tick
+processing or early/fabricated final receipt can pass.
+
+**Crucial limit:** a *structurally valid log* is not authentic proof
+of a real original JVM, since text can be forged. It must come
+from an independently verified isolated original Minecraft 1.8.9
+process with exact PID/JAR/hash and user-initiated read-only consent.
+CI synthetic fixtures are explicitly labeled `UNVERIFIED_BY_PARSER_ALONE`.
+Even a genuine R1105 live original-JVM receipt would establish only
+native **read-only cooldown observation**, not physical mouse
+provenance, C++ No Hit Delay event14 activation, a game field write
+or completion of any original Slinky gameplay module.
