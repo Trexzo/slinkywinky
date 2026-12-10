@@ -9,6 +9,12 @@ on:
       - 'tests/test_r1205_original_two_class.py'
       - 'tests/java/dev/slinkywinky/instrument/R1208OriginalTwoClassSourceSmoke.java'
       - 'tests/java/dev/slinkywinky/instrument/R1220TwoClassInstrumentationTransactionSmoke.java'
+      - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaNoJumpDelay189Trial.java'
+      - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaJumpTicks189Port.java'
+      - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaSprint189Port.java'
+      - 'tests/java/dev/slinkywinky/instrument/R1241OriginalNoJumpDelaySourceSmoke.java'
+      - 'tests/java/dev/slinkywinky/instrument/R1250OriginalCombinedMovementActionSmoke.java'
+      - 'tests/test_r1250_original_combined_action.py'
       - '.github/workflows/r1205-original-two-class.yml'
   pull_request:
     paths:
@@ -17,6 +23,12 @@ on:
       - 'tests/test_r1205_original_two_class.py'
       - 'tests/java/dev/slinkywinky/instrument/R1208OriginalTwoClassSourceSmoke.java'
       - 'tests/java/dev/slinkywinky/instrument/R1220TwoClassInstrumentationTransactionSmoke.java'
+      - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaNoJumpDelay189Trial.java'
+      - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaJumpTicks189Port.java'
+      - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaSprint189Port.java'
+      - 'tests/java/dev/slinkywinky/instrument/R1241OriginalNoJumpDelaySourceSmoke.java'
+      - 'tests/java/dev/slinkywinky/instrument/R1250OriginalCombinedMovementActionSmoke.java'
+      - 'tests/test_r1250_original_combined_action.py'
       - '.github/workflows/r1205-original-two-class.yml'
   workflow_dispatch:
 permissions:
@@ -29,7 +41,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Source policy and adversarial admission checks
-        run: python3 -m unittest discover -s tests -p test_r1205_original_two_class.py -v
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p test_r1205_original_two_class.py -v
+          python3 -m unittest discover -s tests -p test_r1250_original_combined_action.py -v
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -82,6 +98,9 @@ jobs:
               public static void onR1205TickStart(){}
               public static void onR1205TickEnd(){}
               public static void onR1205MouseNext(boolean value){}
+              public static void onR1241JumpTick(){
+                  OriginalVanillaNoJumpDelay189Trial.onOriginalTick();
+              }
           }
           JAVA
           javac -source 8 -target 8 \
@@ -91,11 +110,21 @@ jobs:
             build-r1211/stubs/ave.java build-r1211/stubs/axu.java \
             loader/java/dev/slinkywinky/instrument/OriginalVanillaGuiMouseValueWeaver.java \
             loader/java/dev/slinkywinky/instrument/OriginalTwoClassMouseTrial.java \
+            loader/java/dev/slinkywinky/instrument/OriginalVanillaJumpTicks189Port.java \
+            loader/java/dev/slinkywinky/instrument/OriginalVanillaSprint189Port.java \
+            loader/java/dev/slinkywinky/instrument/OriginalVanillaNoJumpDelay189Trial.java \
             tests/java/dev/slinkywinky/instrument/R1208OriginalTwoClassSourceSmoke.java \
-            tests/java/dev/slinkywinky/instrument/R1220TwoClassInstrumentationTransactionSmoke.java
+            tests/java/dev/slinkywinky/instrument/R1220TwoClassInstrumentationTransactionSmoke.java \
+            tests/java/dev/slinkywinky/instrument/R1241OriginalNoJumpDelaySourceSmoke.java \
+            tests/java/dev/slinkywinky/instrument/R1250OriginalCombinedMovementActionSmoke.java
           java -cp build-r1211/classes:build-r1211/lib/asm-5.2.jar \
             dev.slinkywinky.instrument.R1208OriginalTwoClassSourceSmoke
           java -cp build-r1211/classes:build-r1211/lib/asm-5.2.jar \
             dev.slinkywinky.instrument.R1220TwoClassInstrumentationTransactionSmoke
+          java -cp build-r1211/classes:build-r1211/lib/asm-5.2.jar \
+            dev.slinkywinky.instrument.R1241OriginalNoJumpDelaySourceSmoke
+          java -cp build-r1211/classes:build-r1211/lib/asm-5.2.jar \
+            dev.slinkywinky.instrument.R1250OriginalCombinedMovementActionSmoke
+          echo "R1250_JAVA8_ONE_SOURCE_TWO_ACTIONS_CI_PASS syntheticOnly=1 originalRuntime=UNVERIFIED"
           echo "R1219_R1226_JAVA8_TWO_CLASS_SOURCE_RESTORE_TRANSACTION_PASS originalGame=UNVERIFIED moduleEnabled=0"
 

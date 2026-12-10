@@ -42,3 +42,15 @@ physical hardware input, historical SlinkyWinky Sprint behavior, or
 native C++ Sprint owner and original ClickGUI control. The original
 66-module target remains incomplete. Synthetic source-shaped fixtures
 must never be reported as original-client parity.
+
+## R1250.1 fast independent Java 8 source gate
+
+The existing R1205 original source GitHub workflow now compiles the
+**actual production** `OriginalVanillaJumpTicks189Port`, the new
+`OriginalVanillaSprint189Port`, and the one-hook trial using Java 8
+plus pinned ASM5. It runs both R1241 and R1250 synthetic JVM source
+fixtures alongside the original two-class mouse transaction. This is
+separate from the heavyweight Windows CMake/JVMTI/CTest package gate,
+so a new Java regression fails early rather than relying solely on a
+large native rebuild. The separate Java8 source gate cannot attest
+behavior inside an unmodified original game process.

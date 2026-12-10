@@ -85,6 +85,9 @@ REQUIRED={
 ),
 "workflow":(
     'test_r1250_original_combined_action.py',
+    'dev.slinkywinky.instrument.R1250OriginalCombinedMovementActionSmoke',
+    'dev.slinkywinky.instrument.R1241OriginalNoJumpDelaySourceSmoke',
+    'R1250_JAVA8_ONE_SOURCE_TWO_ACTIONS_CI_PASS',
 ),
 }
 def audit(source):
@@ -132,6 +135,9 @@ class OriginalCombinedSource(unittest.TestCase):
         self.mutate("fixture","fresh F8 rising edge did not atomically stop both actions")
     def test_single_zip_control(self):
         self.mutate("script","[switch]$WithSprint")
+    def test_fast_real_java8_asm_execution_mandatory(self):
+        self.mutate("workflow",
+                    "R1250_JAVA8_ONE_SOURCE_TWO_ACTIONS_CI_PASS")
     def test_original_game_claim_not_added(self):
         self.assertIn("originalMinecraft=NOT_LAUNCHED",
                       self.good["fixture"])
