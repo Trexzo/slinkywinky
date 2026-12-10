@@ -39,6 +39,19 @@ def audit(src):
         failures.append("must mutate exactly once in second WorldClient")
     if src.get("f","").count("fixture.setHealth(8.0f);")!=1:
         failures.append("must change only one actual source field")
+    # A legacy R1027 tick handler has its own thread guard. The new
+    # health-writer must independently contain its own source/thread gate.
+    fixture=src.get("f","")
+    start=fixture.find("public void r1064MutateHealth()")
+    end=fixture.find("public ForgeR1027RealPlayerScreenFixture(",start)
+    method=fixture[start:end] if start>=0 and end>start else ""
+    for term in ("!mc.isCallingFromMinecraftThread()",
+                 "r1050UnloadedWorlds!=1",
+                 "mc.theWorld.getEntityByID(ENTITY_ID)!=fixture",
+                 "!mc.theWorld.playerEntities.contains(fixture)",
+                 "Math.abs(fixture.getHealth()-8.0f)>.001f"):
+        if term not in method:
+            failures.append("R1064 health writer missing scoped guard "+term)
     if "originalStandaloneParity=VERIFIED" in src.get("p",""):
         failures.append("fabricated parity")
     w=src.get("w","")
