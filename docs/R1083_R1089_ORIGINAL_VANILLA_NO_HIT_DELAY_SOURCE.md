@@ -204,3 +204,54 @@ genuine physical click provenance, the original No Hit Delay
 C++ event14 action, original ClickGUI control, and all 66-module
 fidelity. Compilation/test workflow jobs are separate from
 original-client end-to-end acceptance.
+
+## R1114–R1121: separate original 1.8.9 No Hit Delay field action
+
+The next stage is an actual **transaction implementation**, not
+another `getInt`-only reader. The Java8 production-source class
+`OriginalVanillaNoHitDelay189FieldTrial` knows the original
+obfuscated `ave.ag:I` field and can perform a guarded
+`counterField.setInt(game,0)` followed by an independent
+`counterField.getInt(game)` zero readback. Its constructor accepts
+only an explicit isolated-trial flag and pinned original-name
+class/field/method shapes; the exact game singleton, world,
+player and absent GUI are independently rechecked immediately
+before each write. Cross-thread writes and stale world/player/
+singleton generations are rejected.
+
+Every positive source-shaped trial additionally requires:
+- an explicit isolated trial and a separately alleged genuine primary
+  attack press in a local singleplayer world;
+- a first-party-native R536 decision **shape** with requested,
+  active, admitted and clear-counter true, swing-arm false;
+- identical positive source/native generation, strictly rising
+  source event sequence and a positive, exact-match prewrite
+  cooldown value;
+- a bounded per-owner limit of **8** same-generation actions,
+  with the trial permanently retired on a denied write.
+
+The real first-party C++ JNI NoHitDelayController remains tested
+separately by the existing R536 suite; the new Java8 synthetic
+positive fixture passes **simulated** native-decision flags, not
+a real C++ JNI event14 receipt. It runs both on Linux CI with
+`javac -source 8 -target 8` and inside the Windows
+`SLINKYWINKY_BUILD_ATTACH=ON` standalone build through a
+separate CTest named `r1119_original_vanilla_nohit_dormant_field_trial`.
+Fake `ave/bdb/bew/axu` classes live only in isolated test
+output and are excluded from released agent/Attach helper JARs.
+
+**Most important isolation rule:** no Java production entrypoint,
+original native callback, Windows loader option or GUI can
+construct or call the writer. It is included in the future
+standalone agent Java 8 source/JAR but remains **unreachable
+from production control flow**. The test rejects any accidental
+production reference, forged native owner, stale epoch,
+mouse/GUI/multiplayer ambiguity, foreign thread, changed source
+field, JNI denial, replay or >8 writes.
+
+This is NOT a successful original game field mutation. No
+original Minecraft process was launched or modified by this
+synthetic trial. It is not safe to activate until authenticated
+actual original physical input, native R536 event14 ACK,
+user-authorized game session and full rollback/teardown are
+independently proven and connected.
