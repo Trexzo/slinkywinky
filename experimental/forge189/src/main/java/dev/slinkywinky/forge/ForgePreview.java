@@ -169,6 +169,10 @@ public final class ForgePreview {
     // R1056 deliberately synthetic second-world style change is staged
     // through the SAME native R308 handle before event0; separate consent.
     private boolean r1056SecondPaletteStaged,r1056SecondPaletteGlSeen;
+    // R1064: second real WorldClient, source-bound JNI health transition.
+    private ForgeR1027RealPlayerScreenFixture r1064Fixture;
+    private boolean r1064Requested,r1064NativeConfirmed;
+    private long r1064PreviousTick=-1;
     private int r1027Positive2DFrames,r1027ScreenWatchdog;
     // R895 CI-only: raw LWJGL F4 versus vanilla KeyBinding receipt.
     private int r895ChestInputTicks;
@@ -270,6 +274,8 @@ public final class ForgePreview {
         Boolean.getBoolean("slinkywinky.r1050TwoWorldStyledCi");
     private static final boolean R1056_TWO_PALETTE_CI =
         Boolean.getBoolean("slinkywinky.r1056TwoPaletteCi");
+    private static final boolean R1064_HEALTH_CI =
+        "1".equals(System.getenv("SLINKYWINKY_R1064_DYNAMIC_HEALTH_CI"));
     private static final boolean R1043_STYLED_UNLOAD_CI =
         Boolean.getBoolean("slinkywinky.r1043StyledUnloadCi");
     private static final boolean R305_SOURCE_PHASES =
@@ -480,8 +486,8 @@ public final class ForgePreview {
                R303_CHEST_LOCAL_WORLD_TEST || R212_ACTION_TEST)
                 throw new IllegalStateException(
                     "R1027 exclusive native Player ESP screen CI source denied");
-            FMLCommonHandler.instance().bus().register(
-                new ForgeR1027RealPlayerScreenFixture(Minecraft.getMinecraft()));
+            r1064Fixture=new ForgeR1027RealPlayerScreenFixture(Minecraft.getMinecraft());
+            FMLCommonHandler.instance().bus().register(r1064Fixture);
             Minecraft.getMinecraft().gameSettings.pauseOnLostFocus=false;
             System.out.println("[SlinkyWinkyPreview] "+
                 "R1027_REAL_PLAYER_SCREEN_CI_SOURCE_GATE_PASS "+
@@ -499,6 +505,14 @@ public final class ForgePreview {
                 "R1056_TWO_WORLD_PALETTE_SOURCE_GATE_PASS "+
                 "sameJNI=1 twoSyntheticPalettesOnly=1 "+
                 "originalCommercialColors=UNVERIFIED");
+        }
+        if(R1064_HEALTH_CI) {
+            if(!R1056_TWO_PALETTE_CI||!R1050_TWO_WORLD_STYLED_CI||
+               !"true".equals(System.getenv("GITHUB_ACTIONS")))
+                throw new IllegalStateException("R1064 separate native health CI denied");
+            System.out.println("[SlinkyWinkyPreview] "+
+                "R1064_REAL_DYNAMIC_HEALTH_CI_SOURCE_GATE_PASS "+
+                "sameJNISession=1 originalPlayerNetwork=UNVERIFIED");
         }
         if(R1050_TWO_WORLD_STYLED_CI) {
             if(!R1043_STYLED_UNLOAD_CI||!R1034_STYLED_SCREEN_CI||
@@ -1019,6 +1033,8 @@ public final class ForgePreview {
             r1054RetiredWorldOneReceipt=null;
             r1054CrossWorldStyleDenied=false;
             r1056SecondPaletteStaged=r1056SecondPaletteGlSeen=false;
+            r1064Requested=r1064NativeConfirmed=false;
+            r1064PreviousTick=-1;
         r305WorldFrames=r305ScreenFrames=r305Collections=0;
         r305WorldPhaseGeneration=r305WorldPhaseTick=-1;
         r306Camera=null;r306ScreenFrames=0;r306SawVisible=false;
@@ -3408,11 +3424,29 @@ public final class ForgePreview {
                            (!R1034_STYLED_SCREEN_CI || r1034ActualStyledRows==1)) {
                             final EspNativeReadOnlyPreview.ScreenPlayer player=
                                 source.players.get(0);
-                            final float expected=14.0f/22.0f;
+                            final boolean dynamicWorldTwo=
+                                R1064_HEALTH_CI && r1050CompletedWorlds==1;
+                            if(dynamicWorldTwo && r1064Requested &&
+                               !r1064NativeConfirmed &&
+                               source.tick<=r1064PreviousTick)
+                                return; // Cannot count an old native tick as a new health read.
+                            final float expected=(dynamicWorldTwo && r1064Requested)
+                                ?10.0f/22.0f:14.0f/22.0f;
                             if(Math.abs(player.health-expected)>.01f ||
                                Math.abs(player.absorption-(2.0f/12.0f))>.01f)
                                 throw new IllegalStateException(
                                     "R1028 source event7 native Player ESP health mismatch");
+                            if(dynamicWorldTwo && r1064Requested && !r1064NativeConfirmed) {
+                                if(r301EspNative!=r1050FirstNativeSession ||
+                                   source.generation<=r1050FirstGeneration)
+                                    throw new IllegalStateException("R1064 stale native JNI epoch");
+                                r1064NativeConfirmed=true;
+                                System.out.println("[SlinkyWinkyPreview] "+
+                                    "R1064_REAL_CPP_PLAYER_EVENT7_HEALTH_UPDATED "+
+                                    "world=2 nativeHealth=10/22 nativeAbsorption=2/12 "+
+                                    "freshNativeTick=1 sameJNISession=1 "+
+                                    "originalStandaloneParity=UNVERIFIED");
+                            }
                             if(R1034_STYLED_SCREEN_CI &&
                                r1034RenderedStyledFrames++==0)
                                 System.out.println("[SlinkyWinkyPreview] "+
@@ -3435,7 +3469,22 @@ public final class ForgePreview {
                                     " camera=Forge_world_matrix glError=0 "+
                                     " originalCommercialPixels=UNVERIFIED");
                             }
+                            if(dynamicWorldTwo && r1027Positive2DFrames==31 &&
+                               !r1064Requested) {
+                                if(!r1050SecondWorldProven||!r1056SecondPaletteGlSeen||
+                                   r1064Fixture==null||r301EspNative!=r1050FirstNativeSession)
+                                    throw new IllegalStateException("R1064 absent live second world");
+                                r1064PreviousTick=source.tick;
+                                r1064Fixture.r1064MutateHealth();
+                                r1064Requested=true;
+                                System.out.println("[SlinkyWinkyPreview] "+
+                                    "R1064_REAL_WORLD_TWO_HEALTH_CHANGE_REQUESTED "+
+                                    "priorNativeTick=1 originalStandaloneParity=UNVERIFIED");
+                            }
                             if(++r1027Positive2DFrames==64) {
+                                if(dynamicWorldTwo && (!r1064Requested||
+                                                       !r1064NativeConfirmed))
+                                    throw new IllegalStateException("R1064 no fresh JNI health");
                                 if(R1034_STYLED_SCREEN_CI) {
                                     if(r1034RenderedStyledFrames!=64)
                                         throw new IllegalStateException(
@@ -3476,6 +3525,11 @@ public final class ForgePreview {
                                         "sourceEvent7=1 glError=0 "+
                                         "newWorldEpoch=1 sameJNISession=1 "+
                                         "originalCommercialPixels=UNVERIFIED");
+                                    if(dynamicWorldTwo)
+                                        System.out.println("[SlinkyWinkyPreview] "+
+                                            "R1064_REAL_NATIVE_DYNAMIC_HEALTH_GL_PASS "+
+                                            "world=2 32OldFrames=1 32NewFrames=1 "+
+                                            "sameJNISession=1 originalStandaloneParity=UNVERIFIED");
                                 }
                                 if(R1043_STYLED_UNLOAD_CI) {
                                     r1043PriorScreen=source;
