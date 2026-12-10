@@ -5182,6 +5182,13 @@
       "scope": "12/13 pull_request plus push-only R501. All six C++ core jobs passed. R1205 failed with HTTP 429 acquiring a dependency before compile completed; no source regression established. Sustained standalone measurements recorded.",
       "originalParity": false,
       "url": "https://github.com/Trexzo/slinkywinky/commit/babd3dd05d03886cb1624eed611174289c0946d3"
+    },
+    {
+      "head": "64f96c232329d6f074aad4bb0acd0983fc96175f",
+      "result": "13/14 SUCCESS; 1 RUNTIME TEST FAILURE; 0 PENDING",
+      "scope": "12/13 pull_request plus push-only R501. All six offline core jobs passed. Windows test job 149586689950 reported native_agent_attach failed because a separate process did not observe a fresh published frame; cause unresolved. Earlier R1205 dependency acquisition failure did not recur. No overall green or original parity claim.",
+      "originalParity": false,
+      "url": "https://github.com/Trexzo/slinkywinky/commit/64f96c232329d6f074aad4bb0acd0983fc96175f"
     }
   ],
   "independent_architecture_progress": {
@@ -5466,7 +5473,7 @@
       "limit": "Historical findings are reviewed reports tied to matching input hashes, not fresh execution or re-verification of each historical experiment. No official signed release or developer attestation, authenticated source origin, or applicable blanket reuse authorization established. Use public documentation for documented features and genuinely authorized/appropriately licensed inputs for independent software; availability alone is not rights clearance."
     },
     "runtime_acceptance": {
-      "status": "BOUNDED_INDEPENDENT_TESTS; INFRASTRUCTURE_FAILURE; ORIGINAL_PARITY_BLOCKED",
+      "status": "BOUNDED_INDEPENDENT_TESTS; ISOLATED_RUNTIME_FAILURE; ORIGINAL_PARITY_BLOCKED",
       "pinned_module_snapshot": {
         "commit": "b1b460c12625dcc1e1ecbe38a964bfa99a586a70",
         "counts": {
@@ -5477,22 +5484,21 @@
         },
         "interpretation": "Historical assessment, not current exact-head summary. TESTED denotes specific isolated Forge evidence; no original commercial parity."
       },
-      "recent_commit": "babd3dd05d03886cb1624eed611174289c0946d3",
+      "recent_commit": "64f96c232329d6f074aad4bb0acd0983fc96175f",
       "ci_at_review": {
         "success": 13,
         "failure": 1,
         "in_progress": 0,
-        "core_run": 48665808573,
-        "windows_jni_run": 48665808468,
-        "standalone_build_run": 48665808599,
-        "failed_run": 48665808593
+        "core_run": 48668141454,
+        "windows_jni_run": 48668141414,
+        "failed_run": 48668141386
       },
-      "new_independent_acceptance": "Generic UTF-8 validation regression and existing bounded independent requirements passed exact-head CI. This does not establish original commercial parity.",
-      "current_failure": "R1205 source-policy job 149578490148 received HTTP 429 during dependency acquisition; compile step failed before completion. Prior R1050 and R453 passed; intermittent risks remain.",
+      "new_independent_acceptance": "All six offline core jobs passed; empty-text capacity and profile-card snapshot assertions accepted. Java toolchain pin passed core JNI job. Hosted performance comparison inconclusive.",
+      "current_failure": "Windows test job 149586689950 failed native_agent_attach: separate process did not observe a fresh published frame. No established root cause or dependency-failure classification. Earlier R1205 HTTP 429 did not recur.",
       "original_reference_parity_accepted": 0,
       "original_reference_targets": 66,
       "original_source_semantic_equivalence_percent": null,
-      "standalone_build_scope": "Windows Java8 build/Attach API workflow passed; not commercial runtime parity."
+      "standalone_build_scope": "Windows build reached test execution but one test failed. Full Windows workflow acceptance is not established at this head."
     },
     "measurement_axes": {
       "historical_inventory": {
@@ -5522,7 +5528,7 @@
         }
       },
       "isolated_runtime": {
-        "basis": "babd3dd05d03886cb1624eed611174289c0946d3",
+        "basis": "64f96c232329d6f074aad4bb0acd0983fc96175f",
         "workflows": {
           "success": 13,
           "failure": 1,
@@ -5705,7 +5711,7 @@
         "interpretation": "All median CPU-side snapshot intervals under 1 microsecond. No evidence of a substantial application CPU bottleneck or mutex contention. Existing source unconditionally reserves six sparse text records in empty-text frames; profile-card storage grows incrementally."
       },
       "snapshot_allocation_follow_up": {
-        "status": "IMPLEMENTED_PENDING_CI",
+        "status": "CORE_JOBS_PASSED_PERFORMANCE_INCONCLUSIVE",
         "paths": [
           "src/menu_render.cpp",
           "tests/test_menu_render.cpp"
@@ -5716,6 +5722,70 @@
           "Frame object size unchanged.",
           "No gameplay, live integration or rendering algorithm changes.",
           "Candidate results require CI."
+        ],
+        "accepted_evidence": {
+          "commit": "64f96c232329d6f074aad4bb0acd0983fc96175f",
+          "core_run": 48668141454,
+          "linux_release_job": 149586692081,
+          "tests": 133,
+          "ctest_wall_seconds": 6.39,
+          "frame_object_bytes": 18656,
+          "timing_buffer_bytes": 524288,
+          "warmup_per_workload": 1024,
+          "samples_per_workload": 65536,
+          "workloads": [
+            {
+              "name": "catalogue",
+              "p50_ns": 1603,
+              "p95_ns": 1643,
+              "p99_ns": 1684,
+              "max_ns": 39254,
+              "total_ms": 110.612,
+              "peak_rss_kib": 4788
+            },
+            {
+              "name": "profiles",
+              "p50_ns": 1552,
+              "p95_ns": 1583,
+              "p99_ns": 1623,
+              "max_ns": 24485,
+              "total_ms": 106.878,
+              "peak_rss_kib": 4808
+            },
+            {
+              "name": "resize",
+              "p50_ns": 1543,
+              "p95_ns": 1583,
+              "p99_ns": 1613,
+              "max_ns": 36459,
+              "total_ms": 106.274,
+              "peak_rss_kib": 4760
+            },
+            {
+              "name": "lifecycle",
+              "p50_ns": 1553,
+              "p95_ns": 1593,
+              "p99_ns": 2234,
+              "max_ns": 48811,
+              "total_ms": 107.745,
+              "peak_rss_kib": 4792,
+              "restarts": 519
+            }
+          ]
+        },
+        "interpretation": "All six core jobs passed. Every snapshot median was higher on this separate hosted run; aggregate CTest wall time also increased from 2.94 to 6.39 seconds. No controlled causal speed or regression claim. Empty reserve removed by inspection and regression assertion; no measured RSS reduction."
+      },
+      "standalone_idle_timer_follow_up": {
+        "status": "IMPLEMENTED_PENDING_CI",
+        "paths": [
+          "examples/windows_gl11_menu_preview.cpp"
+        ],
+        "scope": "Only the standalone Windows desktop preview executable, not shared game integration. Stop repeating 16 ms timer after both existing presentation clocks settle; restart when paint retargets animation, reset timing origin, fall back to static rendering on timer failure, reject invalid viewport before painting or context admission.",
+        "expected_structural_effect": "Settled window no longer has a recurring animation timer; nominal scheduling interval 16 ms (~62.5 callbacks per second removed while idle), not a measured CPU or wakeup improvement.",
+        "limits": [
+          "Windows interactive behavior and idle CPU not yet measured.",
+          "No new profiling infrastructure.",
+          "No changes to gameplay, injection, shared owner semantics or original reference fidelity."
         ]
       }
     },
@@ -5730,7 +5800,7 @@
       "workflows_passed": 14
     },
     "core_java_pin": {
-      "status": "IMPLEMENTED_PENDING_CI",
+      "status": "CORE_JNI_JOB_PASSED",
       "path": ".github/workflows/core.yml",
       "distribution": "temurin",
       "version": "17.0.21+2",
@@ -5738,7 +5808,11 @@
         "commit": "babd3dd05d03886cb1624eed611174289c0946d3",
         "job": 149578490576
       },
-      "scope": "Existing core JNI smoke workflow only; no dependency checksum bypass, no changes to R1205 or other game-specific workflows. Hosted OS/compiler still rolling; not complete reproducibility."
+      "scope": "Existing core JNI smoke workflow only; no dependency checksum bypass, no changes to R1205 or other game-specific workflows. Hosted OS/compiler still rolling; not complete reproducibility.",
+      "accepted_evidence": {
+        "commit": "64f96c232329d6f074aad4bb0acd0983fc96175f",
+        "job": 149586692272
+      }
     }
   }
 }

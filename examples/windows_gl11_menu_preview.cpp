@@ -48,7 +48,8 @@ slinkywinky::MenuVisualMotionClock visualMotion;
 slinkywinky::MenuControlMotionClock controlMotion;
 constexpr UINT_PTR kVisualTimer=149u;
 ULONGLONG visualLastTick=0u;
-bool visualTimerEnabled=false;
+bool visualTimerEnabled=false; // Animation available, independent of idle timer state.
+bool visualTimerActive=false;
 std::uint16_t pendingTextHigh=0; // R137 UTF-16 surrogate pairing
 slinkywinky::MenuRenderSession session;
 slinkywinky::WglMenuOverlayHost overlayHost;
@@ -150,6 +151,31 @@ bool visual_motion_busy() noexcept {
        (menu.dropdown_preview().has_value() &&
         controlMotion.value().popup_opacity<1.0f);
 }
+void stop_visual_timer(HWND hwnd) noexcept {
+    if(visualTimerActive)KillTimer(hwnd,kVisualTimer);
+    visualTimerActive=false;
+}
+void update_visual_timer(HWND hwnd) noexcept {
+    // The existing motion clocks already know whether work remains.
+    // Avoid periodic wakeups after both clocks settle; a later paint
+    // retargets the clocks and re-arms the timer on this same UI thread.
+    const bool needed=visualTimerEnabled &&
+        (!visualMotion.settled() ||
+         std::fabs(visualMotion.value().tab_position-
+                   static_cast<float>(menu.tab()))>=0.001f ||
+         !controlMotion.settled());
+    if(!needed || IsIconic(hwnd)) {
+        stop_visual_timer(hwnd);
+        return;
+    }
+    if(!visualTimerActive) {
+        visualLastTick=GetTickCount64();
+        visualTimerActive=SetTimer(hwnd,kVisualTimer,16u,nullptr)!=0u;
+        // A timer failure falls back to static paint, not a permanently
+        // unsettled animation which could suppress local input.
+        if(!visualTimerActive)visualTimerEnabled=false;
+    }
+}
 bool advance_visual_motion(HWND hwnd,float seconds) {
     if(!visualTimerEnabled || !hwnd)return false;
     RECT viewport{};
@@ -225,10 +251,12 @@ bool create_context(HWND hwnd) {
     if(!format || !SetPixelFormat(device,format,&desc))return false;
     graphics=wglCreateContext(device);
     if(!graphics || !wglMakeCurrent(device,graphics))return false;
-    RECT client{};GetClientRect(hwnd,&client);
+    RECT client{};
+    if(!GetClientRect(hwnd,&client) ||
+       client.right<320 || client.bottom<240 ||
+       client.right>8192 || client.bottom>8192)return false;
     const unsigned w=static_cast<unsigned>(client.right);
     const unsigned h=static_cast<unsigned>(client.bottom);
-    if(w<320 || h<240)return false;
     glViewport(0,0,static_cast<GLsizei>(w),static_cast<GLsizei>(h));
     return session.attach(1,w,h);
 }
@@ -321,15 +349,21 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             }
             visualMotion.reset();
             controlMotion.reset();
-            visualLastTick=GetTickCount64();
-            visualTimerEnabled=SetTimer(
-                hwnd,kVisualTimer,16u,nullptr)!=0u;
-            if(visualTimerEnabled)
-                advance_visual_motion(hwnd,0.0f);
+            visualTimerEnabled=true;
+            advance_visual_motion(hwnd,0.0f);
+            update_visual_timer(hwnd);
             return 0;
         }
         case WM_TIMER:
-            if(wp==kVisualTimer && visualTimerEnabled) {
+            if(wp==kVisualTimer) {
+                if(!visualTimerEnabled || !visualTimerActive)return 0;
+                RECT bounds{};
+                if(IsIconic(hwnd) || !GetClientRect(hwnd,&bounds) ||
+                   bounds.right<320 || bounds.bottom<240 ||
+                   bounds.right>8192 || bounds.bottom>8192) {
+                    stop_visual_timer(hwnd);
+                    return 0;
+                }
                 const ULONGLONG now=GetTickCount64();
                 const ULONGLONG elapsed=now>=visualLastTick?
                     now-visualLastTick:0u;
@@ -339,6 +373,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                 const bool pageChanged=advance_visual_motion(hwnd,dt);
                 const bool controlsChanged=controlMotion.advance(dt);
                 if(pageChanged || controlsChanged)request_paint(hwnd);
+                update_visual_timer(hwnd);
                 return 0;
             }
             break;
@@ -346,8 +381,10 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             cancel_mouse(hwnd); // Resize invalidates pressed coordinates.
             if(!graphics || !device)return 0;
             const unsigned width=LOWORD(lp),height=HIWORD(lp);
-            if(width<320u || height<240u || width>8192u || height>8192u)
+            if(width<320u || height<240u || width>8192u || height>8192u) {
+                stop_visual_timer(hwnd);
                 return 0;
+            }
             if(wglGetCurrentContext()!=graphics &&
                !wglMakeCurrent(device,graphics))return 0;
             glViewport(0,0,static_cast<GLsizei>(width),
@@ -361,13 +398,15 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
         case WM_PAINT: {
             PAINTSTRUCT paint{};
             BeginPaint(hwnd,&paint);
-            RECT client{};GetClientRect(hwnd,&client);
+            RECT client{};
             if(graphics && device && wglGetCurrentContext()==graphics &&
-               client.right>=320 && client.bottom>=240) {
+               GetClientRect(hwnd,&client) &&
+               client.right>=320 && client.bottom>=240 &&
+               client.right<=8192 && client.bottom<=8192 &&
+               session.resize(static_cast<unsigned>(client.right),
+                              static_cast<unsigned>(client.bottom))) {
                 // The menu render session holds no Windows handles and never
                 // acquires the GL context from an unknown thread.
-                session.resize(static_cast<unsigned>(client.right),
-                               static_cast<unsigned>(client.bottom));
                 // Only the standalone demo application clears this test
                 // background. The bounded host itself never clears anything.
                 if(overlayDemo) {
@@ -375,16 +414,20 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                     glClear(GL_COLOR_BUFFER_BIT);
                     if(overlayHost.draw(menu,&profile,
                             overlayMode,&navigation))SwapBuffers(device);
+                    update_visual_timer(hwnd);
                 } else {
                     auto frame=session.next(menu,&profile,&navigation);
                     if(frame && visualTimerEnabled) {
                         advance_visual_motion(hwnd,0.0f);
-                        frame->visual_motion=visualMotion.value();
                         controlMotion.retarget(
                             frame->dropdown_preview.has_value(),
                             controlMotion.hover_target(),
                             controlMotion.expander_target());
-                        frame->control_motion=controlMotion.value();
+                        update_visual_timer(hwnd);
+                        if(visualTimerEnabled) {
+                            frame->visual_motion=visualMotion.value();
+                            frame->control_motion=controlMotion.value();
+                        }
                     }
                     if(frame && slinkywinky::draw_menu_gl11(
                         *frame,graphics,device,
@@ -392,6 +435,8 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                         navigation.visible_focus()))
                         SwapBuffers(device);
                 }
+            } else {
+                stop_visual_timer(hwnd);
             }
             EndPaint(hwnd,&paint);
             return 0;
@@ -1269,7 +1314,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             request_paint(hwnd);return 0;
         }
         case WM_DESTROY:
-            if(visualTimerEnabled)KillTimer(hwnd,kVisualTimer);
+            stop_visual_timer(hwnd);
             visualTimerEnabled=false;
             visualMotion.reset();
             close_context(hwnd);
