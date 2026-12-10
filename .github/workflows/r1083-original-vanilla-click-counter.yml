@@ -1,0 +1,86 @@
+name: R1083 original vanilla 1.8.9 No Hit Delay source counter (read only)
+
+on:
+  push:
+    branches:
+      - reconstruction/r423-candidate-dispatch-static
+    paths:
+      - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaClickCounter189Port.java'
+      - 'tests/java/r1083_original_cooldown/**'
+      - 'tests/java/dev/slinkywinky/instrument/R1083OriginalClickCounterSmoke.java'
+      - 'tests/original_189_source_fields_audit.py'
+      - 'tests/test_original_189_source_fields.py'
+      - 'CMakeLists.txt'
+      - '.github/workflows/r1083-original-vanilla-click-counter.yml'
+  pull_request:
+    paths:
+      - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaClickCounter189Port.java'
+      - 'tests/java/r1083_original_cooldown/**'
+      - 'tests/java/dev/slinkywinky/instrument/R1083OriginalClickCounterSmoke.java'
+      - 'tests/original_189_source_fields_audit.py'
+      - 'tests/test_original_189_source_fields.py'
+      - 'CMakeLists.txt'
+      - '.github/workflows/r1083-original-vanilla-click-counter.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  original-source-shape-and-disposable-java8-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: R1083 independently reject wrong original field, source, owner and callback
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p test_original_189_source_fields.py -v
+      - name: R1083 compile original-name game fixture and source-only agent port in Java 8
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build-r1083/classes
+          javac -source 8 -target 8 -d build-r1083/classes \
+            tests/java/r1083_original_cooldown/ave.java \
+            tests/java/r1083_original_cooldown/bdb.java \
+            tests/java/r1083_original_cooldown/bew.java \
+            tests/java/r1083_original_cooldown/axu.java \
+            loader/java/dev/slinkywinky/instrument/OriginalVanillaClickCounter189Port.java \
+            tests/java/dev/slinkywinky/instrument/R1083OriginalClickCounterSmoke.java
+          java -cp build-r1083/classes \
+            dev.slinkywinky.instrument.R1083OriginalClickCounterSmoke
+      - name: R1083 ensure no new source writer or production autoactivation
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          code=Path("loader/java/dev/slinkywinky/instrument/OriginalVanillaClickCounter189Port.java").read_text()
+          cmake=Path("CMakeLists.txt").read_text()
+          test=Path("tests/java/dev/slinkywinky/instrument/R1083OriginalClickCounterSmoke.java").read_text()
+          assert "final class OriginalVanillaClickCounter189Port" in code
+          assert "counterField.getInt(game)" in code
+          assert "screenField.get(game)!=null" in code
+          assert "worldField.get(game)!=world" in code
+          assert "playerField.get(game)!=player" in code
+          assert "Thread.currentThread()!=owner" in code
+          assert "counterField.setInt(" not in code
+          assert "native " not in code
+          assert "onGameTick()" not in code
+          assert cmake.count("loader/java/dev/slinkywinky/instrument/OriginalVanillaClickCounter189Port.java")==2
+          assert "R1083_ORIGINAL_VANILLA_LEFT_CLICK_READONLY_PASS" in test
+          print("R1083_ORIGINAL_SOURCE_PORT_NO_AUTOACTIVATION_PASS "+
+                "readOnly=1 fieldWrites=0 fakeJVMOnly=1 originalRuntime=UNVERIFIED")
+          PY
