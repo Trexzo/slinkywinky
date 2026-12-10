@@ -10,6 +10,8 @@ ROOT=Path(__file__).resolve().parents[1]
 P={
 "trial":"loader/java/dev/slinkywinky/instrument/OriginalVanillaNoJumpDelay189Trial.java",
 "port":"loader/java/dev/slinkywinky/instrument/OriginalVanillaJumpTicks189Port.java",
+"sprint_port":"loader/java/dev/slinkywinky/instrument/OriginalVanillaSprint189Port.java",
+"combined":"tests/java/dev/slinkywinky/instrument/R1250OriginalCombinedMovementActionSmoke.java",
 "agent":"loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java",
 "attach":"loader/java/dev/slinkywinky/attach/AttachMain.java",
 "loader":"src/windows_loader.cpp",
@@ -37,11 +39,22 @@ REQUIRED={
     'final boolean sprintDown=controllerMode && sprintToggleKey.down();',
     'R1262_CONTROLLER_SOURCE_QUARANTINED',
     'R1262_CONTROLLER_IDLE_NO_ACTIONS',
+    'final boolean nextSprintEnabled=controllerMode ?',
+    'sprintPort.verifyEpoch();',
     'if(jumpEnabled)writes+=port.clearIfPositive();',
     'if(sprintEnabled)',
     'R1260_ORIGINAL_MODULE_CONTROLLER_APPLIED',
     'return new Session(game,loader,stop,true,true,jump,sprint);',
     'start(inst,withSprint,false);',
+),
+"sprint_port":(
+    'synchronized void verifyEpoch()',
+    'Sprint preflight invalid movement',
+    'Float.isFinite(forward)',
+    'Thread.currentThread()==owner',
+),
+"combined":(
+    'combined invalid Sprint preflight partially wrote Jump',
 ),
 "port":(
     'synchronized void verifyEpoch()',
@@ -82,6 +95,9 @@ REQUIRED={
     'invalid world admitted F7 before epoch preflight',
     'partial keyboard read mutated controller state',
     'F8 emergency stop lost priority to other key failure',
+    'new simultaneous modules wrote Jump before Sprint preflight',
+    'active Sprint invalid source allowed partial Jump write',
+    'disabled Sprint incorrectly blocked independent Jump',
 ),
 "cmake":(
     'R1260OriginalHotkeyControllerSmoke.java',
@@ -142,6 +158,19 @@ class R1260OriginalModuleController(unittest.TestCase):
         self.assertLess(s.index("hotkeyStop=true;stop();return;"),
                         s.index("final boolean jumpDown=controllerMode"))
         self.mutate("fixture","F8 emergency stop lost priority to other key failure")
+    def test_preflight_sprint_before_jump_write(self):
+        s=self.good["trial"]
+        self.assertLess(s.index("sprintPort.verifyEpoch();"),
+                        s.index("if(jumpEnabled)writes+=port.clearIfPositive();"))
+        self.mutate("trial","sprintPort.verifyEpoch();")
+        self.mutate("sprint_port","Sprint preflight invalid movement")
+        self.mutate("combined",
+                    "combined invalid Sprint preflight partially wrote Jump")
+    def test_retired_controller_has_no_enabled_modules(self):
+        self.assertIn("if(controllerMode){jumpEnabled=false;sprintEnabled=false;}",
+                      self.good["trial"])
+        self.mutate("fixture",
+                    "active Sprint invalid source allowed partial Jump write")
     def test_independent_sprint_on_off(self):
         self.mutate("trial","sprintEnabled=!sprintEnabled;")
     def test_fresh_rising_only_jump(self):

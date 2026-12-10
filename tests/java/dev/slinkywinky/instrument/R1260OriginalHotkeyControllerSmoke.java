@@ -186,6 +186,60 @@ public final class R1260OriginalHotkeyControllerSmoke {
              s.writes==0 && s.sprintWrites==0 && f.get()==8,
              "F8 emergency stop lost priority to other key failure");
         OriginalVanillaNoJumpDelay189Trial.finishSyntheticTest(s);
+        // R1263: a new simultaneous F7/F9 edge must first validate
+        // the Sprint action source, BEFORE writing No Jump Delay.
+        f=new R1241OriginalNoJumpDelaySourceSmoke.Fixture(false);
+        stop=new AtomicBoolean(false);
+        jump=new AtomicBoolean(false);
+        sprint=new AtomicBoolean(false);
+        f.set(8);f.move(Float.NaN);
+        s=f.armController(read(stop),read(jump),read(sprint));
+        f.tick(); // arm release edge with both modules OFF
+        jump.set(true);sprint.set(true);f.tick();
+        must(s.failed && s.stopped && s.writes==0 &&
+             s.sprintWrites==0 && f.get()==8 &&
+             !s.jumpEnabled && !s.sprintEnabled &&
+             s.jumpToggles==0 && s.sprintToggles==0,
+             "new simultaneous modules wrote Jump before Sprint preflight");
+        OriginalVanillaNoJumpDelay189Trial.finishSyntheticTest(s);
+
+        // R1264: an already-enabled Jump must still be withheld if
+        // current active Sprint source goes invalid on the next tick.
+        f=new R1241OriginalNoJumpDelaySourceSmoke.Fixture(false);
+        stop=new AtomicBoolean(false);
+        jump=new AtomicBoolean(false);
+        sprint=new AtomicBoolean(false);
+        f.set(8);f.move(1.0F);
+        s=f.armController(read(stop),read(jump),read(sprint));
+        f.tick();jump.set(true);sprint.set(true);f.tick();
+        must(s.jumpEnabled && s.sprintEnabled &&
+             f.get()==0 && f.sprinting(),
+             "valid combined source preflight unexpectedly denied");
+        f.set(7);f.move(Float.NaN);f.tick();
+        must(s.failed && s.stopped && f.get()==7 &&
+             s.writes==1 && s.sprintWrites==1 &&
+             !s.jumpEnabled && !s.sprintEnabled,
+             "active Sprint invalid source allowed partial Jump write");
+        OriginalVanillaNoJumpDelay189Trial.finishSyntheticTest(s);
+
+        // R1264: a bad Sprint forward value is not a dependency
+        // while only the Jump module is requested; F9 later fails.
+        f=new R1241OriginalNoJumpDelaySourceSmoke.Fixture(false);
+        stop=new AtomicBoolean(false);
+        jump=new AtomicBoolean(false);
+        sprint=new AtomicBoolean(false);
+        f.set(8);f.move(Float.NaN);
+        s=f.armController(read(stop),read(jump),read(sprint));
+        f.tick();jump.set(true);f.tick();
+        must(s.jumpEnabled && !s.sprintEnabled &&
+             !s.failed && s.writes==1 && f.get()==0,
+             "disabled Sprint incorrectly blocked independent Jump");
+        f.set(9);sprint.set(true);f.tick();
+        must(s.stopped && s.failed && f.get()==9 &&
+             s.writes==1 && s.sprintWrites==0 &&
+             !s.jumpEnabled && !s.sprintEnabled,
+             "failed new F9 activation wrote pre-existing Jump action");
+        OriginalVanillaNoJumpDelay189Trial.finishSyntheticTest(s);
         must(!OriginalVanillaNoJumpDelay189Trial.observing(),
              "R1260 original source lease leaked");
         System.out.println("R1260_ORIGINAL_HOTKEY_CONTROLLER_JAVA8_PASS "+
@@ -195,6 +249,8 @@ public final class R1260OriginalHotkeyControllerSmoke {
             "idleReadOnlyEpoch=1 failedKeyboardClosed=1 "+
             "worldPreflightBeforeToggle=1 atomicInputFailure=1 "+
             "emergencyStopPriority=1 "+
+            "sprintPreflightBeforeJumpWrite=1 "+
+            "retiredControllerModulesOff=1 "+
             "originalMinecraft=NOT_LAUNCHED nativeGUI=NOT_INTEGRATED");
     }
 }

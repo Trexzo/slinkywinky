@@ -88,6 +88,17 @@ public final class OriginalVanillaNoJumpDelay189Trial {
                 // R1261: validate world/player/GUI on the game thread
                 // BEFORE committing a toggle, even when both actions are OFF.
                 if(controllerMode)port.verifyEpoch();
+                // R1263: prepare NEXT module state without mutation.
+                // When Sprint will be active, both action bindings must
+                // pass their source checks BEFORE any jump field write.
+                final boolean nextSprintEnabled=controllerMode ?
+                    (sprintEnabled ^ (sprintDown && sprintKeyReleased &&
+                        !previousSprintKey)) : sprintEnabled;
+                if(nextSprintEnabled){
+                    if(sprintPort==null)
+                        sprintPort=OriginalVanillaSprint189Port.bind(game,loader);
+                    sprintPort.verifyEpoch();
+                }
                 previousDown=down;
                 boolean changed=false;
                 if(controllerMode) {
@@ -108,8 +119,8 @@ public final class OriginalVanillaNoJumpDelay189Trial {
                 }
                 if(jumpEnabled)writes+=port.clearIfPositive();
                 if(sprintEnabled) {
-                    if(sprintPort==null)
-                        sprintPort=OriginalVanillaSprint189Port.bind(game,loader);
+                    // R1263: never acquire Sprint for the first time
+                    // AFTER a Jump cooldown write on this tick.
                     sprintWrites+=sprintPort.sprintIfForwardAndFree();
                 }
                 if(changed)
@@ -136,7 +147,13 @@ public final class OriginalVanillaNoJumpDelay189Trial {
             fail();
         }
         synchronized void fail(){failed=true;stop();}
-        synchronized void stop(){stopped=true;done.countDown();}
+        synchronized void stop(){
+            // R1264: retirement clears the requested module states too;
+            // pending cleanup can never expose a phantom enabled toggle.
+            stopped=true;
+            if(controllerMode){jumpEnabled=false;sprintEnabled=false;}
+            done.countDown();
+        }
         synchronized int[] snapshot(){
             return new int[]{ticks,writes,failed?1:0,hotkeyStop?1:0,
                 released?1:0,port==null?0:port.ticks(),

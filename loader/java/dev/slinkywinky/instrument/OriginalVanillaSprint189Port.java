@@ -136,6 +136,45 @@ final class OriginalVanillaSprint189Port {
             world,player,screen,movement,forward,game,w,p);
     }
 
+    /**
+     * R1263: source-thread, read-only Sprint preflight. In a combined
+     * session this MUST finish before the separate jump cooldown field
+     * is touched, so a missing movement binding or invalid float cannot
+     * cause a partial multi-module tick.
+     *
+     * This is not a reservation on mutable game fields; action calls
+     * independently re-check their own source just before writing.
+     */
+    synchronized void verifyEpoch()throws ReflectiveOperationException{
+        require(!closed && Thread.currentThread()==owner,
+                "foreign or retired Sprint preflight");
+        try{
+            require(singleton.invoke(null)==game &&
+                    game.getClass()==gameType &&
+                    worldField.get(game)==world &&
+                    playerField.get(game)==player &&
+                    screenField.get(game)==null &&
+                    world.getClass()==worldType &&
+                    player.getClass()==playerType,
+                    "Sprint preflight world/player/GUI changed");
+            final Object input=inputField.get(player);
+            require(input!=null && input.getClass()==inputType,
+                    "Sprint preflight movement unavailable");
+            final float forward=forwardField.getFloat(input);
+            require(Float.isFinite(forward) && forward>=-1.0F &&
+                    forward<=1.0F,
+                    "Sprint preflight invalid movement");
+            final Object itemUse=usingItem.invoke(player);
+            final Object current=isSprinting.invoke(player);
+            require(itemUse instanceof Boolean && current instanceof Boolean,
+                    "Sprint preflight state readback invalid");
+        }catch(ReflectiveOperationException error){
+            closed=true;throw error;
+        }catch(RuntimeException error){
+            closed=true;throw error;
+        }
+    }
+
     /** Source-thread action only. Returns 1 on confirmed state transition. */
     synchronized int sprintIfForwardAndFree()throws ReflectiveOperationException{
         require(!closed && Thread.currentThread()==owner,

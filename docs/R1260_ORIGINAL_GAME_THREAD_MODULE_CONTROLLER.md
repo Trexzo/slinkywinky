@@ -66,3 +66,26 @@ The extended Java 8 ASM fixture covers invalid-world F7, atomic
 keyboard failure and F8 precedence. CI source guards pin the input
 preflight ahead of both module transitions. This remains a limited
 two-module original source candidate, not full 66-module reconstruction.
+
+## R1263–R1264 original dual-action preflight and terminal state
+
+When both No Jump Delay and Sprint may act on the same original game
+tick, the controller now calculates the pending Sprint toggle without
+committing it, binds the original Sprint action port, and validates its
+world/player/GUI identity, movement input and item-use/sprinting source
+**before** allowing the Jump cooldown field to be written. The same
+ordering also applies to the older R1250 combined mode.
+
+This closes a functional partial-write case: an invalid Sprint source
+(e.g. NaN movement) must not leave the Jump field cleared on that tick.
+A Jump-only session remains independent of Sprint input validity while
+Sprint is OFF. When a session retires, both controller-selected module
+states are explicitly reset to OFF. Tests cover simultaneous enable,
+already-active source corruption, Jump-only independence and the R1250
+combined path. Source-policy tests require the executable Java preflight
+to occur before either Java action.
+
+The second action still performs its own source check immediately before
+writing: this is source-thread preflight, **not an atomic transaction
+across independently mutable Minecraft fields**. Native module-owner
+acknowledgement and final commercial-client parity remain unverified.

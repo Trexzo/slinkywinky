@@ -89,6 +89,15 @@ public final class R1250OriginalCombinedMovementActionSmoke {
         must(s.hotkeyStop && s.stopped && !f.sprinting() && f.get()==6,
              "fresh F8 rising edge did not atomically stop both actions");
         OriginalVanillaNoJumpDelay189Trial.finishSyntheticTest(s);
+        // R1263: bad movement values must be rejected before the
+        // earlier No Jump Delay action writes the inherited field.
+        f=new R1241OriginalNoJumpDelaySourceSmoke.Fixture(false);
+        f.set(8);f.move(Float.NaN);
+        s=f.armCombined(UP);f.tick();
+        must(s.failed && s.stopped && s.writes==0 &&
+             s.sprintWrites==0 && f.get()==8,
+             "combined invalid Sprint preflight partially wrote Jump");
+        OriginalVanillaNoJumpDelay189Trial.finishSyntheticTest(s);
         must(!OriginalVanillaNoJumpDelay189Trial.observing(),
              "source trial leaked instrumentation ownership");
         System.out.println("R1250_ORIGINAL_JUMP_AND_SPRINT_JAVA8_PASS "+
