@@ -73,6 +73,7 @@ R={
     "Java_dev_slinkywinky_R536NoHitDelayNative_nativeRequest(",
     "Java_dev_slinkywinky_R536NoHitDelayNative_nativeState(",
     "Java_dev_slinkywinky_R536NoHitDelayNative_nativeEvaluate(",
+    "return Java_dev_slinkywinky_R536NoHitDelayNative_nativeEvaluate(",
     "Java_dev_slinkywinky_R536NoHitDelayNative_nativeClose(",
  ),
  "jni_smoke":(
@@ -187,8 +188,8 @@ class R1130RealCppShadow(unittest.TestCase):
             'option == L"--wrong-original-option"')
     def test_real_native_cpp_bridge_required(self):
         self.mutate("native",
-            "Java_dev_slinkywinky_R536NoHitDelayNative_nativeEvaluate(",
-            "Java_fake_nohit_evaluate(")
+            "return Java_dev_slinkywinky_R536NoHitDelayNative_nativeEvaluate(",
+            "return Java_fake_nohit_evaluate(")
     def test_actual_game_counter_must_be_used(self):
         self.mutate("agent",
             'new int[]{1,1,sample.leftClickCounter,0,0,0,0}',
