@@ -45,3 +45,15 @@ No two-class live hook or No Hit Delay cooldown writer is enabled.
 CI source/compile acceptance is pending. PR #5 stays **DRAFT**,
 and 66 original module parity remains **INCOMPLETE**. No local
 installation is required.
+
+## R1205–R1218 integration status
+
+The adapter is no longer *universally unmounted*: R1205 integrates it
+**only** into a separately authorized, finite, read-only two-class
+original-source trial. R1211 rejects callbacks until both exact
+classes are admitted. It remains disabled during normal gameplay,
+and does not establish physical input authority or No Hit Delay action.
+
+The R1170 source-contract audit now requires both `beginTick` and
+`next` to clear the queued getter state; this resolves a duplicated
+reset mutation-test blind spot without changing runtime behavior.

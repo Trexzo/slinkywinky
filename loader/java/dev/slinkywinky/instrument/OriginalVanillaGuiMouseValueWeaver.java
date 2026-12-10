@@ -5,7 +5,7 @@ import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 
 /**
- * R1196: source-only, UNMOUNTED Java 8 ASM5 adapter for the separate
+ * R1196: source-only Java 8 ASM5 adapter for the separate
  * original vanilla 1.8.9 GuiScreen axu.k()V LWJGL event-value reads.
  *
  * The game tick ave.s()V owns Mouse.next()Z; the original GUI callback
@@ -13,9 +13,10 @@ import org.objectweb.asm.Opcodes;
  * This adapter preserves the caller stack with a single DUP each,
  * without polling, consuming, cancelling or replacing an input event.
  *
- * No production transformer installs this adapter. Before any future
- * opt-in live use, a second original axu class admission, game/GUISource
- * identity, thread fence and exact paired restoration must be proven.
+ * R1205 now uses this adapter ONLY in a separately consented, finite,
+ * read-only original ave/axu two-class trial. It still requires a
+ * source-pinned loaded axu admission, same-owner event fence and exact
+ * paired restoration. Regular agent/gameplay modes never install it.
  * It never authorizes gameplay action or physical input identity.
  */
 public final class OriginalVanillaGuiMouseValueWeaver {

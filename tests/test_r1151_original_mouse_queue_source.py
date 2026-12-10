@@ -186,6 +186,8 @@ def audit(src):
     elif callback.index("queued.correlateClick(ticks.get())")<(
             callback.index("nativeR1130NoHitEvaluate(")):
         failures.append("unverified mouse candidate bypassed C++ JNI proposal")
+    if lease.count("buttonKnown=false;stateKnown=false;down=false;button=-2;")!=2:
+        failures.append("R1170 original button/state observation must reset at tick AND queue event")
     if "pressSequence=usedSequence;" not in lease or (
             "usedSequence=pressSequence;" not in lease):
         failures.append("cross-tick/replayed mouse candidate remained usable")
