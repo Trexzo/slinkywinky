@@ -137,6 +137,11 @@ def audit(contents):
   errors.append("fourth module missing one native GUI receipt")
  # Retain exactly three ordinary buttons in the default R546 source GUI
  gui=contents.get("gui","")
+ # A Minecraft-owned GuiScreen may request a native module ACK only;
+ # it must NEVER write a player field directly (including setSprinting).
+ # Keep the actual R642 source-owned action separate from the GUI.
+ if "setSprinting(" in gui:
+  errors.append("GUI directly wrote Minecraft sprint field")
  if gui.count("new GuiButton(559,")!=1 or (
      gui.count("buttonList.add(sprintButton)")!=1):
   errors.append("fourth native button not exactly conditional")

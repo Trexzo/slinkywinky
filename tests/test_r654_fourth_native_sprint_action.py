@@ -18,7 +18,7 @@ class FourthNativeSprintContract(unittest.TestCase):
  def denied(self,key,a,b):
   data=self.good.copy()
   self.assertIn(a,data[key])
-  data[key]=data[key].replace(a,b,1)
+  data[key]=data[key].replace(a,b)
   r=mod.audit(data)
   self.assertEqual(r["status"],"FAIL",r)
  def test_missing_additional_consent(self):
@@ -51,6 +51,9 @@ class FourthNativeSprintContract(unittest.TestCase):
  def test_gameplay_write_from_gui_refused(self):
   self.denied("gui",'void onGuiClosed()',
    'void sabotage(){setSprinting(true);}\nvoid onGuiClosed()')
+ def test_gui_must_not_write_even_without_fake_callback(self):
+  self.denied("gui","extends GuiScreen",
+   "extends GuiScreen { void illegal(){setSprinting(true);} }")
  def test_key_injection_from_action_refused(self):
   self.denied("action",'void release() {',
    'void sabotage(){KeyBinding.setKeyBindState(1,true);}\nvoid release() {')
