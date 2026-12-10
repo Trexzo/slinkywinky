@@ -106,6 +106,8 @@ R={
     "playerField.get(game)!=player",
     "screenField.get(game)!=null",
     "Thread.currentThread()!=owner",
+    "static OriginalVanillaClickCounter189Port bind(",
+    "Sample read()",
  ),
  "writer":(
     "counterField.setInt(game,0)",
@@ -123,6 +125,19 @@ def audit(src):
         for term in terms:
             if term not in value:
                 failures.append(key+" missing "+term)
+    reader=src.get("reader","")
+    binder=reader.split("static OriginalVanillaClickCounter189Port bind(",1)
+    bind=binder[1].split("Sample read()",1)[0] if len(binder)==2 else ""
+    if "screenField.get(game)!=null" not in bind or (
+        "worldField.get(game)" not in bind) or (
+        "playerField.get(game)" not in bind):
+        failures.append("read-only original source bind lacks initial world/player/GUI checks")
+    scoped=reader.split("Sample read()",1)
+    read=scoped[1].split("void retire()",1)[0] if len(scoped)==2 else ""
+    if "screenField.get(game)!=null" not in read or (
+        "worldField.get(game)!=world" not in read) or (
+        "playerField.get(game)!=player" not in read):
+        failures.append("original source post-bind epoch/GUI check weakened")
     native=src.get("native","")
     for name in BRIDGES:
         symbol=("Java_dev_slinkywinky_instrument_InstrumentationProbe_"+
@@ -225,6 +240,8 @@ class R1130RealCppShadow(unittest.TestCase):
         self.mutate("jni_smoke",
             "java.lang.reflect.Modifier.isNative(selected.getModifiers())",
             "true")
+    def test_original_bind_screen_is_independently_fenced(self):
+        self.mutate("reader","screenField.get(game)!=null","false")
     def test_original_gui_epoch_enforced(self):
         self.mutate("reader","screenField.get(game)!=null","false")
     def test_20_tick_cap_enforced(self):
