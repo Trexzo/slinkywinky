@@ -75,6 +75,12 @@ await_marker "R1056_REAL_SECOND_WORLD_CPP_NATIVE_STYLE_SWITCH_STAGED" 180
 await_marker "R1050_REAL_SECOND_WORLD_CPP_R299_R308_OWNER_READY" 180
 await_marker "R1054_REAL_SECOND_WORLD_CPP_JNI_REJECTED_FIRST_WORLD_STYLE" 180
 await_marker "R1056_REAL_SECOND_WORLD_CPP_NATIVE_STYLE_GL_CONFIRMED" 180
+if [[ "${SLINKYWINKY_R1064_DYNAMIC_HEALTH_CI:-0}" == "1" ]]; then
+    await_marker "R1064_REAL_CLIENT_FIXTURE_HEALTH_CHANGED" 180
+    await_marker "R1064_REAL_WORLD_TWO_HEALTH_CHANGE_REQUESTED" 180
+    await_marker "R1064_REAL_CPP_PLAYER_EVENT7_HEALTH_UPDATED" 180
+    await_marker "R1064_REAL_NATIVE_DYNAMIC_HEALTH_GL_PASS" 180
+fi
 await_marker "R1050_REAL_SECOND_WORLD_R308_STYLED_JNI_GL_PASS" 180
 await_marker "R1050_REAL_SECOND_WORLD_NATIVE_EVENT26_RETIRE_PASS" 120
 wait "$game_pid"
@@ -209,6 +215,29 @@ if (not first or not fixture or not ready or not active_denial or
     "originalClientLifecycle=VERIFIED" in data or
     "originalCommercialPixels=VERIFIED" in data):
     raise SystemExit("R1050_REAL_TWO_WORLD_CLIENT_FAIL missing or forged dual-world JNI GL/e26")
+if os.environ.get("SLINKYWINKY_R1064_DYNAMIC_HEALTH_CI")=="1":
+    terms=[
+      "R1064_REAL_DYNAMIC_HEALTH_CI_SOURCE_GATE_PASS",
+      "R1050_REAL_CLIENT_PLAYER_FIXTURE_INSERTED world=2",
+      "R1064_REAL_CLIENT_FIXTURE_HEALTH_CHANGED",
+      "R1064_REAL_WORLD_TWO_HEALTH_CHANGE_REQUESTED",
+      "R1064_REAL_CPP_PLAYER_EVENT7_HEALTH_UPDATED",
+      "R1064_REAL_NATIVE_DYNAMIC_HEALTH_GL_PASS",
+      "R1050_REAL_SECOND_WORLD_R308_STYLED_JNI_GL_PASS",
+    ]
+    n=0
+    for term in terms:
+        pos=data.find(term,n)
+        if pos<0 or data.count(term)!=1:
+            raise SystemExit("R1064_REAL_SOURCE_HEALTH_FAIL missing/late/duplicate "+term)
+        n=pos+len(term)
+    if ("nativeHealth=10/22 nativeAbsorption=2/12 freshNativeTick=1" not in data or
+        "32OldFrames=1 32NewFrames=1" not in data or
+        "actualEntityOtherPlayerMP=1 health=8 nativePending=1" not in data):
+        raise SystemExit("R1064_REAL_SOURCE_HEALTH_FAIL no genuine native transition")
+    print("R1064_REAL_MINECRAFT_HEALTH_TRANSITION_PASS "+
+          "twoWorlds=1 freshCppJNI=1 secondWorldOldAndNewGL=1 "+
+          "originalStandaloneParity=UNVERIFIED")
 print("R1056_REAL_MINECRAFT_189_TWO_PALETTES_NATIVE_JNI_GL_PASS "+
       "realWorlds=2 firstPartyCppJNI=1 "+
       "world1NativeRGB=0.2/0.65/0.9 world1NativeWidth=1.5 "+
