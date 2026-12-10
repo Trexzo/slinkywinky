@@ -74,7 +74,7 @@ jobs:
           cmake=Path("CMakeLists.txt").read_text()
           agent=Path("loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java").read_text()
           writer=Path("loader/java/dev/slinkywinky/instrument/OriginalVanillaNoHitDelay189FieldTrial.java").read_text()
-          assert cmake.count("loader/java/dev/slinkywinky/instrument/OriginalVanillaNoHitDelay189FieldTrial.java")==2
+          assert cmake.count("loader/java/dev/slinkywinky/instrument/OriginalVanillaNoHitDelay189FieldTrial.java")==3
           assert "OriginalVanillaNoHitDelay189FieldTrial" not in agent
           assert writer.count("counterField.setInt(game,0)")==1
           print("R1116_VANILLA_NOHIT_DORMANT_SOURCE_READY "+
