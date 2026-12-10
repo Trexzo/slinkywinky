@@ -5161,6 +5161,13 @@
       "scope": "All 13 pull-request workflows and one push-only workflow passed. All six C++ core jobs passed; Linux Release 133/133. R1050 and R453 passed at this head; their previous intermittent failures are not proven resolved.",
       "originalParity": false,
       "url": "https://github.com/Trexzo/slinkywinky/commit/d511b1aa54fbde07521fbed7708c26a6b0f58703"
+    },
+    {
+      "head": "e4d551671e91a8d71bf762eee8ccf62ff663f1cc",
+      "result": "14/14 SUCCESS; 0 NONSUCCESS; 0 PENDING",
+      "scope": "All 13 pull-request workflows and one push-only workflow passed; all six C++ core jobs passed. Build maintenance and resource instrumentation accepted in their bounded scope. Historical intermittent lifecycle and dependency issues not proven permanently resolved.",
+      "originalParity": false,
+      "url": "https://github.com/Trexzo/slinkywinky/commit/e4d551671e91a8d71bf762eee8ccf62ff663f1cc"
     }
   ],
   "independent_architecture_progress": {
@@ -5456,17 +5463,17 @@
         },
         "interpretation": "Historical assessment, not current exact-head summary. TESTED denotes specific isolated Forge evidence; no original commercial parity."
       },
-      "recent_commit": "d511b1aa54fbde07521fbed7708c26a6b0f58703",
+      "recent_commit": "e4d551671e91a8d71bf762eee8ccf62ff663f1cc",
       "ci_at_review": {
         "success": 14,
         "failure": 0,
         "in_progress": 0,
-        "core_run": 48660860361,
-        "windows_jni_run": 48660860389,
-        "standalone_build_run": 48660860402
+        "core_run": 48662687961,
+        "windows_jni_run": 48662688079,
+        "standalone_build_run": 48662687960
       },
       "new_independent_acceptance": "All 14 workflows passed at the recorded prior head, including bounded offline backup recovery acceptance in the C++ core suite. This does not establish original commercial parity or eliminate historical intermittent failures.",
-      "current_failure": "Prior R1050 run 48654279807 reached second-world rendering and disconnect before failing; R1050 passed at this head (48660860485). Root cause remains unestablished. Earlier R453 truncated dependency transfer did not recur; no permanent reliability claim.",
+      "current_failure": "None at this exact head. Historical R1050 runtime lifecycle and R453 dependency acquisition failures remain unresolved as intermittent risks.",
       "original_reference_parity_accepted": 0,
       "original_reference_targets": 66,
       "original_source_semantic_equivalence_percent": null,
@@ -5500,7 +5507,7 @@
         }
       },
       "isolated_runtime": {
-        "basis": "d511b1aa54fbde07521fbed7708c26a6b0f58703",
+        "basis": "e4d551671e91a8d71bf762eee8ccf62ff663f1cc",
         "workflows": {
           "success": 14,
           "failure": 0,
@@ -5516,7 +5523,7 @@
     }
   },
   "build_and_maintenance": {
-    "status": "IMPLEMENTED_PENDING_CI",
+    "status": "TESTED_BOUNDED_CORE_CI",
     "basis": "d511b1aa54fbde07521fbed7708c26a6b0f58703",
     "inventory": {
       "workflows": 70,
@@ -5533,18 +5540,81 @@
       "scope": "Pin existing core workflow actions to observed v4 tag commit identities; read-only permissions, no persisted checkout credential, reject empty CTest selection, record toolchain versions. Six source-only audit steps run once per OS instead of twice per OS; Debug/Release native test matrix unchanged."
     },
     "profiling": {
-      "status": "BASELINE_INSTRUMENTATION_PENDING_CI",
+      "status": "FIXTURE_BASELINE_RECORDED",
       "prior_linux_release": {
         "job": 149561074593,
         "tests": 133,
         "ctest_wall_seconds": 3.56
       },
-      "scope": "Existing standalone glyph, UTF-8 and render-lifecycle fixture process CPU, wall time and maximum RSS using GNU time. Not a representative interactive application or GPU/allocator profile."
+      "scope": "Existing standalone glyph, UTF-8 and render-lifecycle fixture process CPU, wall time and maximum RSS using GNU time. Not a representative interactive application or GPU/allocator profile.",
+      "latest": {
+        "commit": "e4d551671e91a8d71bf762eee8ccf62ff663f1cc",
+        "linux_release_job": 149567497255,
+        "tests": 133,
+        "ctest_wall_seconds": 5.16,
+        "fixtures": [
+          {
+            "name": "glyph_metrics",
+            "user_cpu_seconds": 0,
+            "system_cpu_seconds": 0,
+            "peak_rss_kib": 3592
+          },
+          {
+            "name": "utf8",
+            "user_cpu_seconds": 0.02,
+            "system_cpu_seconds": 0,
+            "peak_rss_kib": 3540
+          },
+          {
+            "name": "render_lifecycle",
+            "user_cpu_seconds": 0,
+            "system_cpu_seconds": 0,
+            "peak_rss_kib": 4612
+          }
+        ],
+        "interpretation": "Process startup and fixture effects; timings near measurement granularity, not a representative bottleneck."
+      },
+      "generic_text_validation_candidate": {
+        "status": "IMPLEMENTED_PENDING_CI",
+        "paths": [
+          "include/slinkywinky/menu_utf8.hpp",
+          "tests/test_menu_utf8.cpp"
+        ],
+        "benchmark": {
+          "scope": "Local isolated reproduction of prior and candidate generic text validation functions, not full repository or interactive application",
+          "compiler": "GCC 14.2.0 -O3 C++17",
+          "cpu": "AMD EPYC 9V74",
+          "method": "256 inputs per corpus, 1500 iterations, 7 alternating paired trials, median milliseconds; ASCII, ASCII plus mixed Unicode, ASCII plus invalid control suffix; all sampled results equal",
+          "medians_ms": {
+            "ascii": [
+              24.9601,
+              17.2303
+            ],
+            "mixed": [
+              34.1771,
+              19.9646
+            ],
+            "invalid": [
+              31.7405,
+              17.09
+            ]
+          }
+        },
+        "limitations": [
+          "Microbenchmark only, not a full app speedup or allocation/GPU measurement",
+          "Exact-head regression tests pending"
+        ]
+      }
     },
     "limits": [
       "No new workflows or dependencies; no Maven mirror or dependency validation changes.",
       "Toolchain image and Java version remain rolling, so not bit-reproducible.",
       "No original-source semantic fidelity claim; no live gameplay feature or acceptance promotion."
-    ]
+    ],
+    "accepted_evidence": {
+      "commit": "e4d551671e91a8d71bf762eee8ccf62ff663f1cc",
+      "core_run": 48662687961,
+      "workflows_passed": 14
+    }
   }
 }
