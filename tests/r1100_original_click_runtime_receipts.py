@@ -18,7 +18,7 @@ class VerificationError(ValueError):
 # Each stage is an entire, anchored target-agent line, in actual source order.
 STAGES=(
  ("preflight",r"NATIVE_CXX_PREFLIGHT_PASS"),
- ("transform",r"INSTRUMENT_RETRANSFORM_PASS"),
+ ("hook",r"GAME_THREAD_HOOK_INSTALLED class=ave"),
  ("native_open",r"NATIVE_SESSION_OPEN_PASS"),
  ("source",r"R1091_ORIGINAL_COOLDOWN_READONLY_SOURCE_BOUND owner=ave\.ag fieldWrites=0 originalModule=OFF"),
  ("click",r"R1091_ORIGINAL_AVE_AW_COOLDOWN_RETURN_READONLY_PASS source=ave\.aw normalReturn=1 cooldown=(\d{1,5}) sameOwner=1 nativeAction=0 gameWrites=0 originalPhysicalMouse=UNVERIFIED"),
