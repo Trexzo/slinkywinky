@@ -20,7 +20,8 @@ REQUIRED={
      "r1075SourceHealthTick=receipt.tick;",
      "r1075SourceHealthConfirmed=true;",
      "source.tick!=r1075SourceHealthTick",
-     "r1075DeferredNativeTicks>12"),
+     "r1075DeferredNativeTicks>12",
+     "Math.abs(player.absorption-(2.0f/8.0f))>.01f"),
 "f":("public void r1064MutateHealth()","r1050UnloadedWorlds!=1",
      "mc.theWorld.getEntityByID(ENTITY_ID)!=fixture",
      "!mc.theWorld.playerEntities.contains(fixture)",
@@ -31,7 +32,7 @@ REQUIRED={
      'await_marker "R1064_REAL_CPP_PLAYER_EVENT7_HEALTH_UPDATED"',
      'await_marker "R1064_REAL_NATIVE_DYNAMIC_HEALTH_GL_PASS"',
      "R1064_REAL_MINECRAFT_HEALTH_TRANSITION_PASS",
-     "nativeHealth=10/22 nativeAbsorption=2/12 freshNativeTick=1"),
+     "nativeHealth=10/22 nativeAbsorption=2/8 freshNativeTick=1"),
 "w":("name: R1064 real Minecraft dynamic Player ESP JNI health across WorldClients",
      "test_r1064_dynamic_health_source.py",
      'SLINKYWINKY_R1064_DYNAMIC_HEALTH_CI: "1"',
@@ -124,6 +125,11 @@ class R1064SourceContract(unittest.TestCase):
     def test_source_has_read_back_from_next_real_tick(self):
         self.mutate("p","r1075SourceHealthTick=receipt.tick;",
                     "r1075SourceHealthTick=r1064PreviousTick;")
+    def test_native_absorption_uses_changed_current_health(self):
+        # The source C++ PlayerEspController computes absorption=extra/health;
+        # raw 2 after changed health 8 means native 2/8, not 2/12.
+        self.mutate("p","Math.abs(player.absorption-(2.0f/8.0f))>.01f",
+                    "Math.abs(player.absorption-(2.0f/12.0f))>.01f")
     def test_native_stale_catchup_is_bounded(self):
         self.mutate("p","r1075DeferredNativeTicks>12",
                     "r1075DeferredNativeTicks>120000")
