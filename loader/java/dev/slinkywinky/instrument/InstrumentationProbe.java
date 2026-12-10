@@ -105,7 +105,8 @@ public final class InstrumentationProbe {
     // Read-only: never touches a JNI gameplay controller or field writer.
     private static volatile boolean r1090OriginalCounterReadOnly;
     private static OriginalVanillaClickCounter189Port r1090CounterSource;
-    private static long r1090ClickCounterReads,r1090LastCounterSequence;
+    private static long r1090ClickCounterReads,r1090CounterTickReads,
+                        r1090LastCounterSequence;
     private static Thread r362OwnerThread;
     private static int r358Executed,r358CandidateTargets,r360AttackCallbacks;
     private static long r362ClickReturns,r362AcceptedClicks;
@@ -292,6 +293,20 @@ public final class InstrumentationProbe {
                     System.out.println(PREFIX+
                         "R1091_ORIGINAL_COOLDOWN_READONLY_SOURCE_BOUND "+
                         "owner=ave.ag fieldWrites=0 originalModule=OFF");
+                }
+                if(r1090CounterSource!=null) {
+                    // R1095 independently recheck the *same* original
+                    // field owner on EACH actual tick; world/player/GUI
+                    // drift fails closed even when nobody clicks again.
+                    final OriginalVanillaClickCounter189Port.Sample tickSource=
+                        r1090CounterSource.read();
+                    if(tickSource.sequence<=r1090LastCounterSequence ||
+                       tickSource.leftClickCounter<0 ||
+                       tickSource.leftClickCounter>10000)
+                        throw new IllegalStateException(
+                            "R1095 original source tick counter stale");
+                    r1090LastCounterSequence=tickSource.sequence;
+                    ++r1090CounterTickReads;
                 }
             }
             if(nativeOk&&(n==1 || lastAcceptedGeneration!=observed.generation)){
@@ -519,6 +534,7 @@ public final class InstrumentationProbe {
                 System.out.println(PREFIX+
                     "R1091_ORIGINAL_COUNTER_READONLY_SUMMARY reads="+
                     r1090ClickCounterReads+
+                    " ownerTicks="+r1090CounterTickReads+
                     " fieldWrites=0 nativeActivation=0 "+
                     "sourceClosed="+(sourceClosed?1:0));
             if(r362ClickFence!=null){
@@ -1550,7 +1566,7 @@ public final class InstrumentationProbe {
             r358Source=null;r360AttackFence=null;r362ClickFence=null;
             r362OwnerThread=null;r362CallbackFault=false;
             r1090CounterSource=null;r1090ClickCounterReads=0;
-            r1090LastCounterSequence=0;
+            r1090CounterTickReads=r1090LastCounterSequence=0;
             r366Outbound=null;r366PacketFault=false;r366WorldGeneration=0;
             r368ActiveNetworkManager=null;
             r366Packets=r366NativeEvent3=r366HoldProposals=0;
