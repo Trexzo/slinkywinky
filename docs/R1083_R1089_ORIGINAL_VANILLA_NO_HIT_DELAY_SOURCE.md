@@ -170,3 +170,37 @@ Even a genuine R1105 live original-JVM receipt would establish only
 native **read-only cooldown observation**, not physical mouse
 provenance, C++ No Hit Delay event14 activation, a game field write
 or completion of any original Slinky gameplay module.
+
+## R1110–R1112: complete executable-to-source admission route
+
+A source audit found the actual Windows standalone loader
+`src/windows_loader.cpp` omitted the new
+`--original-click-counter-readonly-r1090` option, despite the
+Java 8 Attach helper understanding it. R1110 registers the
+**single exact operator option** in the existing native
+`source_option` category. That already-existing code path requires
+the instrumentation JAR, Java 8 Attach helper and first-party native
+JNI DLL before invoking Java: no source/agent bypass and no additional
+scan of arbitrary game processes.
+
+The Java Attach helper still requires the three existing independent
+experimental native/source/click consent environment variables,
+plus `SLINKYWINKY_ORIGINAL_CLICK_COUNTER_READONLY=1`.
+The original game agent still refuses sessions longer than the
+20-tick default in this new mode. The full route is now:
+explicit native loader option → exact Java helper option →
+`minecraft-original-click-counter-readonly-r1090` →
+SHA-pinned source diagnostics → original tick + `ave.aw` →
+`ave.ag` primitive-only read → native event15 receipt →
+JNI closure → exact class restoration → conditional R1105 witness.
+
+R1111 makes the full launcher/Java/agent chain part of adversarial
+source tests and R1112 reruns those tests on native loader edits.
+The original native gameplay controller remains OFF.
+
+**Unverified:** an actual independently attributed target-JVM R1105
+receipt from a real in-world original Minecraft 1.8.9 process,
+genuine physical click provenance, the original No Hit Delay
+C++ event14 action, original ClickGUI control, and all 66-module
+fidelity. Compilation/test workflow jobs are separate from
+original-client end-to-end acceptance.
