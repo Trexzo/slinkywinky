@@ -13,6 +13,7 @@ P={
     "reader":"loader/java/dev/slinkywinky/instrument/OriginalVanillaClickCounter189Port.java",
     "weaver":"loader/java/dev/slinkywinky/instrument/Vanilla189ClickExitWeaver.java",
     "cmake":"CMakeLists.txt",
+    "loader":"src/windows_loader.cpp",
 }
 REQUIRED={
     "launch":(
@@ -78,6 +79,12 @@ REQUIRED={
         "OriginalVanillaClickCounter189Port.java",
         "InstrumentationProbe.java",
     ),
+    "loader":(
+        'option == L"--original-click-counter-readonly-r1090"',
+        "const bool hook_option = source_option ||",
+        'folder / L"slinkywinky_jni.dll"',
+        'dev.slinkywinky.attach.AttachMain',
+    ),
 }
 
 def audit(sources):
@@ -89,6 +96,7 @@ def audit(sources):
     a=sources.get("agent","")
     launch=sources.get("launch","")
     reader=sources.get("reader","")
+    native_loader=sources.get("loader","")
     if a.count("OriginalVanillaClickCounter189Port.bind(")!=1:
         issues.append("unexpected original counter binding count")
     if a.count("source.read();")!=1:
@@ -113,6 +121,9 @@ def audit(sources):
         issues.append("stale source persisted over reattachment")
     if launch.count('"minecraft-original-click-counter-readonly-r1090"')!=1:
         issues.append("unbounded/ambiguous agent selection")
+    if native_loader.count(
+            'option == L"--original-click-counter-readonly-r1090"')!=1:
+        issues.append("standalone native loader omitted exact original read-only mode")
     if "if (sourceDiagnostic && test)" not in launch:
         issues.append("synthetic attach target was admitted")
     if a.find("source.read();")<a.find("public static void onOriginalClickReturn()"):
@@ -151,6 +162,10 @@ class R1090OriginalCallbackSource(unittest.TestCase):
         item=dict(self.good)
         item[key]=item[key].replace(old,new,1)
         self.assertTrue(audit(item),(key,old,new))
+    def test_native_loader_routes_original_operator_option(self):
+        self.mutate("loader",
+                    'option == L"--original-click-counter-readonly-r1090"',
+                    'option == L"--unknown-source"')
     def test_only_exact_option_can_enable(self):
         self.mutate("launch",
             '"--original-click-counter-readonly-r1090".equals(requestedOption)',
