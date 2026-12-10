@@ -16,7 +16,8 @@ struct ClientSettings {
 
 // Parser is strict: invalid versions, duplicates, ranges and non-finite numbers
 // are errors, not partially applied settings. Unknown keys are ignored to
-// support forward-compatible profiles.
+// support forward-compatible profiles. Input is bounded to 64 KiB, uses
+// locale-independent decimal numbers and rejects embedded NUL bytes.
 struct SettingsResult {
     ClientSettings settings;
     bool valid = false;
@@ -25,6 +26,9 @@ struct SettingsResult {
 SettingsResult parse_settings(const std::string& document);
 std::string serialize_settings(const ClientSettings& settings);
 SettingsResult load_settings(const std::filesystem::path& path);
+// Local standalone persistence: preserve a valid existing file as .bak,
+// refuse corrupt existing files, publish using a unique scratch directory.
+// The caller owns cross-process coordination and the trusted directory.
 bool save_settings(const std::filesystem::path& path, const ClientSettings& settings,
                    std::string* error = nullptr);
 } // namespace slinkywinky

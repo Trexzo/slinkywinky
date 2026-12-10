@@ -1,18 +1,20 @@
 #include "slinkywinky/settings.hpp"
+#include "prefs_file_io.hpp"
 #include <cmath>
-#include <fstream>
 #include <iomanip>
-#include <map>
+#include <limits>
+#include <locale>
+#include <mutex>
 #include <set>
 #include <sstream>
 #include <stdexcept>
-#ifdef _WIN32
-#define NOMINMAX
-#include <windows.h>
-#endif
 
 namespace slinkywinky {
 namespace {
+constexpr std::size_t profile_limit=65536u;
+// GUI and CLI calls in the same process serialize publication and backup.
+// Cross-process writers still need an exclusive application owner.
+std::mutex profile_save_mutex;
 std::string trim(std::string s) {
     const auto start = s.find_first_not_of(" \t\r\n");
     if (start == std::string::npos) return "";
@@ -25,10 +27,13 @@ bool parse_bool(std::string s) {
     throw std::invalid_argument("expected true or false");
 }
 float parse_float(const std::string& s,float lo,float hi) {
-    std::size_t consumed = 0;
-    const float value = std::stof(s, &consumed);
-    if (consumed != s.size() || !std::isfinite(value) || value < lo || value > hi)
+    std::istringstream input(s);
+    input.imbue(std::locale::classic());
+    float value=0;
+    if(!(input>>value) || !std::isfinite(value) || value<lo || value>hi)
         throw std::out_of_range("invalid numeric setting");
+    input>>std::ws;
+    if(!input.eof())throw std::out_of_range("invalid numeric setting");
     return value;
 }
 unsigned parse_uint(const std::string& s, unsigned lo, unsigned hi) {
@@ -43,6 +48,8 @@ void put_bool(std::ostringstream& out, const char* name,bool b) { out<<name<<'='
 void put_float(std::ostringstream& out,const char* name,float v) {out<<name<<'='<<v<<'\n';}
 }
 SettingsResult parse_settings(const std::string& text) {
+    if(text.size()>profile_limit || text.find('\0')!=std::string::npos)
+        return {ClientSettings{},false,"profile exceeds size limit or contains NUL"};
     ClientSettings parsed;
     std::set<std::string> seen;
     std::istringstream stream(text);
@@ -100,7 +107,8 @@ SettingsResult parse_settings(const std::string& text) {
 }
 std::string serialize_settings(const ClientSettings& s) {
     std::ostringstream out;
-    out<<std::setprecision(9);
+    out.imbue(std::locale::classic());
+    out<<std::setprecision(std::numeric_limits<float>::max_digits10);
     out<<"# SlinkyWinky standalone profile; no secrets or account data\n";
     // Never coerce an unsupported in-memory schema into a valid v1 file.
     out<<"version="<<s.version<<'\n';
@@ -138,50 +146,45 @@ std::string serialize_settings(const ClientSettings& s) {
     return out.str();
 }
 SettingsResult load_settings(const std::filesystem::path& path) {
-    std::ifstream file(path,std::ios::binary);
-    if(!file) return {ClientSettings{},false,"could not open settings file"};
-    std::ostringstream buffer; buffer<<file.rdbuf();
-    if(!file.eof() && file.fail()) return {ClientSettings{},false,"could not read settings file"};
-    return parse_settings(buffer.str());
+    try {
+        std::string contents;
+        if(!prefs_file_io::read(path,profile_limit,contents))
+            return {ClientSettings{},false,"could not read bounded settings file"};
+        return parse_settings(contents);
+    } catch(const std::exception& e) {
+        return {ClientSettings{},false,e.what()};
+    }
 }
 bool save_settings(const std::filesystem::path& path, const ClientSettings& settings,
                    std::string* error) {
-    const auto serialized=serialize_settings(settings);
-    const auto validated=parse_settings(serialized);
-    if (!validated.valid) {
-        if(error) *error="refusing to persist invalid settings: "+validated.error;
-        return false;
-    }
-    const auto temporary=std::filesystem::path(path.string()+".tmp");
     try {
-        if (!path.parent_path().empty()) std::filesystem::create_directories(path.parent_path());
-        {
-            std::ofstream out(temporary,std::ios::binary|std::ios::trunc);
-            if(!out) throw std::runtime_error("unable to create temporary file");
-            out<<serialized;
-            out.flush();
-            if(!out) throw std::runtime_error("temporary file write failed");
+        if(path.empty())throw std::invalid_argument("empty profile path");
+        const auto serialized=serialize_settings(settings);
+        const auto validated=parse_settings(serialized);
+        if(!validated.valid)
+            throw std::invalid_argument("refusing to persist invalid settings: "+validated.error);
+        std::lock_guard<std::mutex> guard(profile_save_mutex);
+        // Keep the last valid document as a backup using the same closed,
+        // uniquely owned scratch-file publisher as the standalone GUI.
+        // Never overwrite unreadable/corrupt input or an unrelated .tmp.
+        // Backup and destination are separate atomic publications, not
+        // a single cross-process or crash-durable filesystem transaction.
+        if(std::filesystem::exists(path)) {
+            std::string previous;
+            if(!prefs_file_io::read(path,profile_limit,previous) ||
+               !parse_settings(previous).valid)
+                throw std::runtime_error("existing profile is invalid or unreadable; choose a different path");
+            auto backup=path;
+            backup += ".bak";
+            if(!prefs_file_io::replace(backup,previous))
+                throw std::runtime_error("profile backup publication failed");
         }
-        // Write to temporary location first; rename can fail without touching the original.
-        // Windows cannot atomically replace an existing target via standard rename.
-        const auto backup=std::filesystem::path(path.string()+".bak");
-        if (std::filesystem::exists(path)) {
-            std::filesystem::copy_file(path,backup,std::filesystem::copy_options::overwrite_existing);
-        }
-#ifdef _WIN32
-        if (!MoveFileExW(temporary.c_str(),path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-            throw std::runtime_error("atomic Windows profile replace failed");
-#else
-        std::filesystem::rename(temporary,path);
-#endif
+        if(!prefs_file_io::replace(path,serialized))
+            throw std::runtime_error("profile publication failed");
+        if(error)error->clear();
         return true;
-    } catch (const std::exception& e) {
-        if(error) *error=e.what();
-        std::error_code ignored;
-        std::filesystem::remove(temporary,ignored);
-        const auto backup=std::filesystem::path(path.string()+".bak");
-        if(!std::filesystem::exists(path) && std::filesystem::exists(backup))
-            std::filesystem::copy_file(backup,path,std::filesystem::copy_options::overwrite_existing,ignored);
+    } catch(const std::exception& e) {
+        if(error)*error=e.what();
         return false;
     }
 }

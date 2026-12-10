@@ -4795,6 +4795,13 @@
       "scope": "Offline C++ Linux and Windows Debug/Release, sanitizers, JNI smoke; Windows JNI 184/184; standalone Java 8 loader/Attach API; isolated Forge tests",
       "originalParity": false,
       "url": "https://github.com/Trexzo/slinkywinky/commit/2f42801317d49342c1470752531328a0688e0bf2"
+    },
+    {
+      "head": "cb374c6cfe94a0a62891919b9d576ee49a21daea",
+      "result": "13/14 SUCCESS; one Windows standalone build in progress at checkpoint",
+      "scope": "Offline C++ core completed successfully; Windows JNI completed successfully; other completed workflows successful",
+      "originalParity": false,
+      "url": "https://github.com/Trexzo/slinkywinky/commit/cb374c6cfe94a0a62891919b9d576ee49a21daea"
     }
   ],
   "independent_architecture_progress": {
@@ -4826,7 +4833,7 @@
     }
   },
   "independent_preview_application": {
-    "status": "IMPLEMENTED_PENDING_CI",
+    "status": "TESTED_DOCUMENT_AND_CLI; DESKTOP_INTERACTION_PARTIAL",
     "scope": "Standalone non-game GUI appearance document and portable CLI; configuration only, no game input, process access, or runtime profile activation",
     "requirements": [
       "Canonical document edit through existing appearance validator",
@@ -4849,6 +4856,40 @@
       "No interactive Windows desktop session observed; compile and portable document tests do not establish GUI operator acceptance",
       "Filesystems without hard-link support reject create-new publication on POSIX rather than weakening the guarantee",
       "Original-reference parity unchanged"
+    ],
+    "accepted_evidence": {
+      "commit": "cb374c6cfe94a0a62891919b9d576ee49a21daea",
+      "core_run": 48644872284,
+      "linux_debug_job": 149504095697,
+      "windows_release_job": 149504096024,
+      "results": "Linux Debug 133/133, Windows Release 138/138; r324 document and CLI tests PASS on both; GL11 desktop executable compiled on Windows",
+      "limits": "Desktop failure handling was compiled, not observed in interactive Windows session; complete PR workflows not all finished at this checkpoint."
+    }
+  },
+  "independent_persistence": {
+    "status": "IMPLEMENTED_PENDING_CI",
+    "scope": "Local standalone settings files only; no new module behavior or gameplay authority",
+    "requirements": [
+      "Bound file and direct-document reads to 64 KiB",
+      "Canonical locale-independent numeric serialization and parsing",
+      "Reuse shared atomic file publisher and unique owned scratch resources",
+      "Preserve valid prior bytes as backup; refuse invalid existing destination",
+      "Serialize competing writes in one library instance"
+    ],
+    "paths": [
+      "src/settings.cpp",
+      "src/prefs_file_io.hpp",
+      "include/slinkywinky/settings.hpp"
+    ],
+    "acceptance": [
+      "settings_models",
+      "session_models",
+      "native_menu_profile_binding"
+    ],
+    "limitations": [
+      "One trusted directory and exclusive external application owner required; two-file backup/primary operation is not crash-durable or cross-process atomic",
+      "Existing malformed profiles require a different save path or explicit external recovery",
+      "No original behavior evidence added"
     ]
   }
 }

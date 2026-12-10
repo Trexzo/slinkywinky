@@ -1,10 +1,51 @@
 #include "slinkywinky/settings.hpp"
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
+#include <locale>
+#include <random>
 #include <stdexcept>
+#include <thread>
+#include <utility>
 using namespace slinkywinky;
 #define CHECK(c) do { if(!(c)) throw std::runtime_error("FAIL line "+std::to_string(__LINE__)+": " #c); } while(false)
+namespace {
+struct CommaDecimal : std::numpunct<char> {
+    char do_decimal_point() const override {return ',';}
+    char do_thousands_sep() const override {return '.';}
+    std::string do_grouping() const override {return "\3";}
+};
+struct RestoreLocale {
+    std::locale old=std::locale();
+    ~RestoreLocale(){std::locale::global(old);}
+};
+struct Scratch {
+    std::filesystem::path path;
+    Scratch() {
+        std::random_device random;
+        for(unsigned i=0;i<32;++i) {
+            auto candidate=std::filesystem::temp_directory_path()/
+                ("slinkywinky-settings-"+std::to_string(random()));
+            if(std::filesystem::create_directory(candidate)) {
+                path=std::move(candidate);return;
+            }
+        }
+        throw std::runtime_error("could not create isolated test directory");
+    }
+    ~Scratch(){std::error_code e;std::filesystem::remove_all(path,e);}
+};
+std::string bytes(const std::filesystem::path& path) {
+    std::ifstream input(path,std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(input),{});
+}
+void write(const std::filesystem::path& path,const std::string& value) {
+    std::ofstream out(path,std::ios::binary|std::ios::trunc);
+    out.write(value.data(),static_cast<std::streamsize>(value.size()));
+    CHECK(static_cast<bool>(out));
+}
+}
 int main() {
     ClientSettings cfg; cfg.combat.aim_enabled=true;cfg.combat.clicks_per_second=12.75f;
     cfg.velocity.enabled=true;cfg.backtrack_ms=250;
@@ -26,12 +67,18 @@ int main() {
     CHECK(!parse_settings("version=1\naim_enabled=true\naim_enabled=false\n").valid);
     CHECK(!parse_settings("aim_enabled=true\n").valid);
     CHECK(parse_settings("version=1\nfuture_setting=abc\n").valid);
-    const auto dir=std::filesystem::temp_directory_path()/"slinkywinky-settings-test";
-    std::filesystem::create_directories(dir);
-    const auto path=dir/"profile.ini";
-    // Tests must not interpret a leftover file from an interrupted run as
-    // evidence that an invalid schema was successfully persisted.
-    std::filesystem::remove(path);
+    CHECK(!parse_settings(std::string("version=1\n#")+std::string(65536,'x')).valid);
+    CHECK(!parse_settings(std::string("version=1\n#")+std::string(1,'\0')).valid);
+    {
+        RestoreLocale restore;
+        std::locale::global(std::locale(std::locale::classic(),new CommaDecimal));
+        CHECK(serialize_settings(cfg)==serial);
+        CHECK(parse_settings(serial).valid);
+        CHECK(!parse_settings("version=1\nclicks_per_second=12,75\n").valid);
+    }
+    Scratch scratch;
+    const auto dir=scratch.path;
+    const auto path=dir/std::filesystem::u8path(u8"profile-\u00e5.ini");
     std::string err;
     CHECK(!save_settings(path,future_schema,&err));
     CHECK(!std::filesystem::exists(path));
@@ -41,7 +88,47 @@ int main() {
     cfg.combat.aim_enabled=false;
     CHECK(save_settings(path,cfg,&err));
     CHECK(!load_settings(path).settings.combat.aim_enabled);
-    CHECK(std::filesystem::exists(dir/"profile.ini.bak"));
-    std::filesystem::remove_all(dir);
-    std::cout<<"PASS settings validation, round-trip, corruption rejection, backup\n";
+    auto backup=path;backup += ".bak";
+    CHECK(bytes(backup)==serial);
+    CHECK(err.empty());
+    const auto current=bytes(path);
+    auto temp=path;temp += ".tmp";
+    write(temp,"unrelated preexisting temporary");
+    CHECK(save_settings(path,cfg,&err));
+    CHECK(bytes(temp)=="unrelated preexisting temporary");
+    CHECK(bytes(path)==current);
+    // Failed backup publication must preserve the primary.
+    std::filesystem::remove(backup);
+    std::filesystem::create_directory(backup);
+    CHECK(!save_settings(path,cfg,&err) && !err.empty());
+    CHECK(bytes(path)==current);
+    std::filesystem::remove(backup);
+    // Serialize competing writers in this library instance. Both writes
+    // succeed; the backup contains the other complete committed document.
+    ClientSettings other=cfg;
+    other.backtrack_ms=300;
+    const auto other_serial=serialize_settings(other);
+    bool wrote_first=false,wrote_second=false;
+    std::thread first([&]{wrote_first=save_settings(path,cfg);});
+    std::thread second([&]{wrote_second=save_settings(path,other);});
+    first.join();second.join();
+    CHECK(wrote_first && wrote_second);
+    const auto winner=bytes(path);
+    const auto prior=bytes(backup);
+    CHECK((winner==current && prior==other_serial) ||
+          (winner==other_serial && prior==current));
+    // Do not silently overwrite corrupt or oversized files or destroy
+    // the previous valid backup while refusing a bad primary.
+    write(path,"corrupt");
+    CHECK(!save_settings(path,cfg,&err));
+    CHECK(bytes(path)=="corrupt");
+    CHECK(bytes(backup)==prior);
+    write(path,std::string(65537,'x'));
+    CHECK(!load_settings(path).valid);
+    CHECK(!save_settings(path,cfg,&err));
+    CHECK(bytes(path).size()==65537);
+    CHECK(!save_settings({},cfg,&err));
+    for(const auto& item:std::filesystem::directory_iterator(dir))
+        CHECK(item.path().filename().u8string().find(".slinkywinky-prefs-")!=0);
+    std::cout<<"PASS bounded locale-independent settings, atomic publication, backup and failure preservation\n";
 }
