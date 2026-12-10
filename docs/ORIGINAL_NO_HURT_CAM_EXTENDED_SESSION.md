@@ -27,3 +27,15 @@ functional integration, NOT a completed 66-module injectable. R482
 Java8 source-shaped tests now exercise 120 repeated field action frames,
 foreign stop, same-render-thread release and post-stop no-write.
 **Real game acceptance has not been demonstrated by these synthetic tests.**
+
+## R1231 stop lifecycle and real agent entry
+
+A second stop request is now refused while the first is unresolved;
+the test invokes `InstrumentationProbe.agentmain(...stop-r1230)` from
+a separate thread, checks old-player MAX remains held until the
+next renderer frame, denies a duplicate stop, then confirms exact
+owner-only restoration. A successful early STOP is reported as
+`R1231_ORIGINAL_LONG_SESSION_STOP_RESTORED_PASS` after the source
+cleanup worker independently confirms restoration, but never as
+completion of the entire 36000-frame action. These are Java 8
+original-shaped fixtures, not a live game confirmation.

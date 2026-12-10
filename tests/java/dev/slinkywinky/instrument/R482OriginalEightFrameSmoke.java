@@ -212,15 +212,25 @@ public final class R482OriginalEightFrameSmoke {
             new java.util.concurrent.atomic.AtomicBoolean(false);
         Thread stopSender=new Thread(new Runnable(){
             @Override public void run(){
-                stopAccepted.set(
-                    OriginalNoHurtCam189RenderTrial.requestExternalStop());
+                InstrumentationProbe.agentmain(
+                    "minecraft-render-no-hurt-cam-stop-r1230",null);
+                stopAccepted.set(true);
             }
         },"R1230-external-stop-source-only");
         stopSender.start();stopSender.join(3000L);
         require(!stopSender.isAlive() && stopAccepted.get() &&
-            trial.aborted && field()==NoHurtCamFieldActions.SENTINEL &&
+            trial.aborted && trial.requestedExternalStop &&
+            field()==NoHurtCamFieldActions.SENTINEL &&
             OriginalNoHurtCam189RenderHooks.hasActionLease(),
             "R1230 stop requester falsely performed field restoration");
+        boolean duplicateStopDenied=false;
+        try{
+            InstrumentationProbe.agentmain(
+                "minecraft-render-no-hurt-cam-stop-r1230",null);
+        }catch(IllegalStateException right){duplicateStopDenied=true;}
+        require(duplicateStopDenied &&
+            field()==NoHurtCamFieldActions.SENTINEL,
+            "R1231 duplicate external stop fabricated restoration");
         R474OriginalRendererWeaveSmoke.checkOneFrameSentinel=false;
         frame();
         require(trial.await(1L) && !trial.successful() &&
@@ -236,7 +246,8 @@ public final class R482OriginalEightFrameSmoke {
             "R1230 long-session stop leaked source field action");
         System.out.println("R1230_LONG_ORIGINAL_RENDER_STOP_JAVA8_PASS "+
             "frames=120 stop=externalRequest restore=ownerOnly "+
-            "foreignWrite=0 postStopFrames=0 originalMinecraft=UNVERIFIED");
+            "foreignWrite=0 secondStop=refused postStopFrames=0 "+
+            "agentEntry=verified originalMinecraft=UNVERIFIED");
 
         // A stop before the first renderer callback must refuse all
         // pending actions and release without pretending a field was

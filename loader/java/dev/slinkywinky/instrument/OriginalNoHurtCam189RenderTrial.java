@@ -30,6 +30,7 @@ public final class OriginalNoHurtCam189RenderTrial {
         volatile OriginalNoHurtCam189Port port;
         volatile OriginalGuiScreenProbe originalScreen;
         volatile boolean actionStarted,restored,cleanupSafe,aborted,completed,closed;
+        volatile boolean requestedExternalStop;
         volatile int before,accepted;
 
         Session(Class<?> game,ClassLoader loader,int frameLimit) {
@@ -201,6 +202,15 @@ public final class OriginalNoHurtCam189RenderTrial {
             aborted=true;
             finished.countDown();
         }
+        synchronized boolean requestExternalStop(){
+            // One-shot request; once normal completion, abnormal abort
+            // or prior external STOP occurs, a second attach gets REFUSED.
+            if(closed || completed || aborted || requestedExternalStop)
+                return false;
+            requestedExternalStop=true;
+            abort();
+            return true;
+        }
         synchronized void closeAfterRestore(boolean sourceRestored){
             closed=true;
             if(!sourceRestored)aborted=true;
@@ -255,8 +265,7 @@ public final class OriginalNoHurtCam189RenderTrial {
      */
     public static boolean requestExternalStop(){
         final Session session=active;
-        if(session==null || session.closed)return false;
-        session.abort();
+        if(session==null || !session.requestExternalStop())return false;
         // This is a REQUEST, not proof the old player's sentinel was
         // restored. If no action has started, the cleanup supervisor may
         // release the original source without needing a renderer callback.
@@ -433,6 +442,12 @@ public final class OriginalNoHurtCam189RenderTrial {
                 finished(trial,originalRestored);
                 InstrumentationProbe.finishRenderDiagnostic(originalRestored);
                 if(originalRestored){
+                    if(frameLimit==36000 && trial.requestedExternalStop &&
+                       trial.cleanupSafe)
+                        System.out.println(
+                            "R1231_ORIGINAL_LONG_SESSION_STOP_RESTORED_PASS "+
+                            "oldPlayerRestored=ownerOnly "+
+                            "fullFrameCapAction=NOT_CLAIMED");
                     if(recoveryNeeded)
                         System.out.println(
                             "R480_OWNER_STOP_RESTORED_ACTION_NOT_ACCEPTED");

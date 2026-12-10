@@ -18,7 +18,10 @@ P={
 REQUIRED={
 "trial":(
     'frameLimit!=36000','public static boolean requestExternalStop()',
-    'session.abort();','OriginalNoHurtCam189RenderHooks.requestStop();',
+    'session.requestExternalStop()',
+    'requestedExternalStop=true;',
+    'OriginalNoHurtCam189RenderHooks.requestStop();',
+    'R1231_ORIGINAL_LONG_SESSION_STOP_RESTORED_PASS',
     'trial.await(frameLimit==36000?3600L:12L)',
     'frameLimit==36000',
     'R1230_ORIGINAL_NO_HURT_CAM_LONG_SESSION_ACTION_PASS'),
@@ -35,7 +38,8 @@ REQUIRED={
            '--no-hurt-cam-render-stop',
            'no_hurt_cam_long || no_hurt_cam_stop'),
 "fixture":('R1230_LONG_ORIGINAL_RENDER_STOP_JAVA8_PASS',
-            'OriginalNoHurtCam189RenderTrial.requestExternalStop()',
+            'InstrumentationProbe.agentmain(',
+            'duplicateStopDenied=true;',
             'field()==NoHurtCamFieldActions.SENTINEL',
             'frame();','restored && field()==7'),
 "ci":('test_r1230_original_no_hurt_session.py',)
@@ -73,6 +77,10 @@ class OriginalNoHurtLongSession(unittest.TestCase):
         self.mutate('attach','restore=NOT_ACKNOWLEDGED_BY_ATTACH')
     def test_owner_restores_after_stop(self):
         self.mutate('fixture','restored && field()==7')
+    def test_duplicate_stop_denied(self):
+        self.mutate('fixture','duplicateStopDenied=true;')
+    def test_stop_completion_ack_from_owner_only(self):
+        self.mutate('trial','R1231_ORIGINAL_LONG_SESSION_STOP_RESTORED_PASS')
     def test_windows_loader_route(self):
         self.mutate('loader','no_hurt_cam_long || no_hurt_cam_stop')
 if __name__=="__main__":unittest.main()
