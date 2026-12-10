@@ -23,6 +23,7 @@ target_link_libraries(slinkywinky_offline_demo PRIVATE slinkywinky_core)
 add_executable(slinkywinky_preview_document examples/preview_document_cli.cpp)
 target_link_libraries(slinkywinky_preview_document PRIVATE slinkywinky_core)
 include(CTest)
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/StandalonePresentation.cmake")
 if(BUILD_TESTING)
   # R1270: real first-party R211 control owner, logical same-tick source,
   # native selection ACK, replay and thread ownership. No game injection.
@@ -148,14 +149,7 @@ if(BUILD_TESTING)
   target_include_directories(slinkywinky_r327_policy_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
   target_compile_features(slinkywinky_r327_policy_tests PRIVATE cxx_std_17)
   add_test(NAME r327_four_source_policy_models COMMAND slinkywinky_r327_policy_tests)
-  add_executable(slinkywinky_r326_utf8_tests tests/test_menu_utf8.cpp)
-  target_include_directories(slinkywinky_r326_utf8_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-  target_compile_features(slinkywinky_r326_utf8_tests PRIVATE cxx_std_17)
-  add_test(NAME r326_utf8_scalar_and_display COMMAND slinkywinky_r326_utf8_tests)
-  add_executable(slinkywinky_r325_glyph_metrics_tests tests/test_menu_glyph_metrics.cpp)
-  target_include_directories(slinkywinky_r325_glyph_metrics_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-  target_compile_features(slinkywinky_r325_glyph_metrics_tests PRIVATE cxx_std_17)
-  add_test(NAME r325_glyph_metrics COMMAND slinkywinky_r325_glyph_metrics_tests)
+  slinkywinky_presentation_text_and_glyph_tests()
   add_executable(slinkywinky_r324_preview_document_tests tests/test_r324_preview_document.cpp)
   target_link_libraries(slinkywinky_r324_preview_document_tests PRIVATE slinkywinky_core)
   add_test(NAME r324_offline_preview_document COMMAND slinkywinky_r324_preview_document_tests)
@@ -468,23 +462,7 @@ if(BUILD_TESTING)
   add_executable(slinkywinky_hud_snapshot_tests tests/test_hud_snapshot.cpp)
   target_link_libraries(slinkywinky_hud_snapshot_tests PRIVATE slinkywinky_core)
   add_test(NAME hud_snapshot_mailbox COMMAND slinkywinky_hud_snapshot_tests)
-  add_executable(slinkywinky_bitmap_font_tests tests/test_menu_bitmap_font.cpp)
-  target_link_libraries(slinkywinky_bitmap_font_tests PRIVATE slinkywinky_core)
-  add_test(NAME native_menu_bitmap_font COMMAND slinkywinky_bitmap_font_tests)
-  add_executable(slinkywinky_menu_render_tests tests/test_menu_render.cpp)
-  target_link_libraries(slinkywinky_menu_render_tests PRIVATE slinkywinky_core)
-  add_test(NAME native_menu_render_lifecycle COMMAND slinkywinky_menu_render_tests)
-  add_executable(slinkywinky_menu_navigation_tests tests/test_menu_navigation.cpp)
-  target_link_libraries(slinkywinky_menu_navigation_tests PRIVATE slinkywinky_core)
-  add_test(NAME native_menu_navigation_ownership COMMAND slinkywinky_menu_navigation_tests)
-  # R108: standalone synthetic event dispatcher; NOT a game input hook.
-  add_executable(slinkywinky_menu_keyboard_router_tests tests/test_menu_keyboard_router.cpp)
-  target_link_libraries(slinkywinky_menu_keyboard_router_tests PRIVATE slinkywinky_core)
-  add_test(NAME native_menu_keyboard_router_no_game_passthrough_fixture
-    COMMAND slinkywinky_menu_keyboard_router_tests)
-  add_executable(slinkywinky_menu_hit_tests tests/test_menu_hit_test.cpp)
-  target_link_libraries(slinkywinky_menu_hit_tests PRIVATE slinkywinky_core)
-  add_test(NAME native_menu_hit_testing COMMAND slinkywinky_menu_hit_tests)
+  slinkywinky_presentation_base_render_tests()
   # R511: the same immutable bounded-row geometry as GL11 source paint.
   add_executable(slinkywinky_r511_painted_rows_tests
     tests/test_r511_native_painted_rows.cpp)
@@ -541,12 +519,7 @@ if(BUILD_TESTING)
   target_compile_features(slinkywinky_r522_source_control_join_tests PRIVATE cxx_std_17)
   add_test(NAME r522_original_sprint_source_control_join_denied
     COMMAND slinkywinky_r522_source_control_join_tests)
-  add_executable(slinkywinky_menu_mouse_gesture_tests tests/test_menu_mouse_gesture.cpp)
-  target_link_libraries(slinkywinky_menu_mouse_gesture_tests PRIVATE slinkywinky_core)
-  add_test(NAME native_menu_mouse_gesture_safety COMMAND slinkywinky_menu_mouse_gesture_tests)
-  add_executable(slinkywinky_menu_tests tests/test_menu.cpp)
-  target_link_libraries(slinkywinky_menu_tests PRIVATE slinkywinky_core)
-  add_test(NAME native_menu_catalog COMMAND slinkywinky_menu_tests)
+  slinkywinky_presentation_mouse_and_catalog_tests()
   add_executable(slinkywinky_recovered_settings_tests tests/test_recovered_settings.cpp)
   target_link_libraries(slinkywinky_recovered_settings_tests PRIVATE slinkywinky_core)
   add_test(NAME native_decrypted_settings_readonly_catalog COMMAND slinkywinky_recovered_settings_tests)
@@ -610,142 +583,14 @@ if(BUILD_TESTING)
   add_executable(slinkywinky_piercing_preview_tests tests/test_piercing_preview.cpp)
   target_link_libraries(slinkywinky_piercing_preview_tests PRIVATE slinkywinky_core)
   add_test(NAME native_piercing_preview_persistence COMMAND slinkywinky_piercing_preview_tests)
-  add_executable(slinkywinky_menu_dropdown_popup_tests tests/test_menu_dropdown_popup.cpp)
-  target_link_libraries(slinkywinky_menu_dropdown_popup_tests PRIVATE slinkywinky_core)
-  add_test(NAME native_menu_dropdown_popup_preview_safety
-           COMMAND slinkywinky_menu_dropdown_popup_tests)
-  add_executable(slinkywinky_menu_unload_modal_tests tests/test_menu_unload_modal.cpp)
-  target_link_libraries(slinkywinky_menu_unload_modal_tests PRIVATE slinkywinky_core)
-  add_test(NAME native_menu_unload_confirmation_preview_safety
-           COMMAND slinkywinky_menu_unload_modal_tests)
-  add_executable(slinkywinky_recovered_boolean_preview_tests
-    tests/test_recovered_boolean_preview.cpp)
-  target_link_libraries(slinkywinky_recovered_boolean_preview_tests
-    PRIVATE slinkywinky_core)
-  add_test(NAME native_recovered_boolean_preview_safety
-    COMMAND slinkywinky_recovered_boolean_preview_tests)
-  add_executable(slinkywinky_recovered_choice_preview_tests
-    tests/test_recovered_choice_preview.cpp)
-  target_link_libraries(slinkywinky_recovered_choice_preview_tests
-    PRIVATE slinkywinky_core)
-  add_test(NAME native_recovered_choice_preview_safety
-    COMMAND slinkywinky_recovered_choice_preview_tests)
-  add_executable(slinkywinky_recovered_slider_preview_tests
-    tests/test_recovered_slider_preview.cpp)
-  target_link_libraries(slinkywinky_recovered_slider_preview_tests
-    PRIVATE slinkywinky_core)
-  add_test(NAME native_recovered_slider_preview_safety
-    COMMAND slinkywinky_recovered_slider_preview_tests)
-  add_executable(slinkywinky_recovered_range_preview_tests
-    tests/test_recovered_range_preview.cpp)
-  target_link_libraries(slinkywinky_recovered_range_preview_tests
-    PRIVATE slinkywinky_core)
-  add_test(NAME native_recovered_range_preview_safety
-    COMMAND slinkywinky_recovered_range_preview_tests)
-  add_executable(slinkywinky_recovered_multi_preview_tests
-    tests/test_recovered_multi_preview.cpp)
-  target_link_libraries(slinkywinky_recovered_multi_preview_tests
-    PRIVATE slinkywinky_core)
-  add_test(NAME native_recovered_multiselect_preview_safety
-    COMMAND slinkywinky_recovered_multi_preview_tests)
-  add_executable(slinkywinky_menu_adaptive_scroll_tests
-    tests/test_menu_adaptive_scroll.cpp)
-  target_link_libraries(slinkywinky_menu_adaptive_scroll_tests
-    PRIVATE slinkywinky_core)
-  add_test(NAME native_narrow_menu_adaptive_scroll
-    COMMAND slinkywinky_menu_adaptive_scroll_tests)
-  add_executable(slinkywinky_recovered_color_preview_tests
-    tests/test_recovered_color_preview.cpp)
-  target_link_libraries(slinkywinky_recovered_color_preview_tests
-    PRIVATE slinkywinky_core)
-  add_test(NAME native_recovered_color_preview_safety
-    COMMAND slinkywinky_recovered_color_preview_tests)
-  # R198: portable source-informed 6-digit hex, HSL, and eight-recent
-  # color-picker state. Completely independent of Minecraft, WGL, JNI.
-  add_executable(slinkywinky_color_popup_model_tests
-    tests/test_menu_color_popup_preview.cpp)
-  target_include_directories(slinkywinky_color_popup_model_tests
-    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-  target_compile_features(slinkywinky_color_popup_model_tests
-    PRIVATE cxx_std_17)
-  add_test(NAME r198_native_color_popup_hex_hsl_recent_fixture
-    COMMAND slinkywinky_color_popup_model_tests)
-  add_executable(slinkywinky_recovered_text_preview_tests
-    tests/test_recovered_text_preview.cpp)
-  target_link_libraries(slinkywinky_recovered_text_preview_tests
-    PRIVATE slinkywinky_core)
-  add_test(NAME native_recovered_text_preview_safety
-    COMMAND slinkywinky_recovered_text_preview_tests)
-  add_executable(slinkywinky_recovered_action_button_tests
-    tests/test_recovered_action_buttons.cpp)
-  target_link_libraries(slinkywinky_recovered_action_button_tests
-    PRIVATE slinkywinky_core)
-  add_test(NAME native_recovered_friend_action_button_isolation
-    COMMAND slinkywinky_recovered_action_button_tests)
-  add_executable(slinkywinky_recovered_bind_preview_tests
-    tests/test_recovered_bind_preview.cpp)
-  target_link_libraries(slinkywinky_recovered_bind_preview_tests
-    PRIVATE slinkywinky_core)
-  add_test(NAME native_recovered_keybind_preview_safety
-    COMMAND slinkywinky_recovered_bind_preview_tests)
-  add_executable(slinkywinky_recovered_profiles_interaction_tests
-    tests/test_recovered_profiles_interaction.cpp)
-  target_link_libraries(slinkywinky_recovered_profiles_interaction_tests
-    PRIVATE slinkywinky_core)
-  add_test(NAME native_recovered_profiles_create_and_actions
-    COMMAND slinkywinky_recovered_profiles_interaction_tests)
-  add_executable(slinkywinky_recovered_profile_tooltip_tests
-    tests/test_recovered_profile_tooltips.cpp)
-  target_link_libraries(slinkywinky_recovered_profile_tooltip_tests
-    PRIVATE slinkywinky_core)
-  add_test(NAME native_recovered_profile_tooltip_hover_isolation
-    COMMAND slinkywinky_recovered_profile_tooltip_tests)
+  slinkywinky_presentation_local_control_tests()
   add_executable(slinkywinky_recovered_aim_speed_alias_tests
     tests/test_recovered_aim_speed_alias.cpp)
   target_link_libraries(slinkywinky_recovered_aim_speed_alias_tests
     PRIVATE slinkywinky_core)
   add_test(NAME native_recovered_aim_speed_shared_settings
     COMMAND slinkywinky_recovered_aim_speed_alias_tests)
-  add_executable(slinkywinky_recovered_numeric_tooltip_tests
-    tests/test_recovered_numeric_tooltips.cpp)
-  target_link_libraries(slinkywinky_recovered_numeric_tooltip_tests
-    PRIVATE slinkywinky_core)
-  add_test(NAME native_recovered_numeric_tooltips_hover
-    COMMAND slinkywinky_recovered_numeric_tooltip_tests)
-  add_executable(slinkywinky_recovered_numeric_drag_tests
-    tests/test_recovered_numeric_drag.cpp)
-  target_link_libraries(slinkywinky_recovered_numeric_drag_tests
-    PRIVATE slinkywinky_core)
-  add_test(NAME native_recovered_numeric_drag_transaction
-    COMMAND slinkywinky_recovered_numeric_drag_tests)
-  add_executable(slinkywinky_expander_geometry_tests
-    tests/test_menu_expander_geometry.cpp)
-  target_link_libraries(slinkywinky_expander_geometry_tests
-    PRIVATE slinkywinky_core)
-  add_test(NAME native_source_expander_full_text_hit
-    COMMAND slinkywinky_expander_geometry_tests)
-  add_executable(slinkywinky_vertical_settings_tests
-    tests/test_menu_settings_vertical.cpp)
-  target_link_libraries(slinkywinky_vertical_settings_tests
-    PRIVATE slinkywinky_core)
-  add_test(NAME native_recovered_gui_vertical_settings_css
-    COMMAND slinkywinky_vertical_settings_tests)
-  add_executable(slinkywinky_setting_layout_tests
-    tests/test_menu_setting_layout.cpp)
-  target_link_libraries(slinkywinky_setting_layout_tests PRIVATE slinkywinky_core)
-  add_test(NAME native_recovered_gui_setting_layout_css COMMAND slinkywinky_setting_layout_tests)
-  add_executable(slinkywinky_control_motion_tests
-    tests/test_menu_control_motion.cpp)
-  target_link_libraries(slinkywinky_control_motion_tests
-    PRIVATE slinkywinky_core)
-  add_test(NAME native_recovered_gui_control_visual_motion
-    COMMAND slinkywinky_control_motion_tests)
-  add_executable(slinkywinky_visual_motion_tests
-    tests/test_menu_visual_motion.cpp)
-  target_link_libraries(slinkywinky_visual_motion_tests
-    PRIVATE slinkywinky_core)
-  add_test(NAME native_recovered_gui_tab_open_motion
-    COMMAND slinkywinky_visual_motion_tests)
+  slinkywinky_presentation_layout_and_motion_tests()
   add_executable(slinkywinky_sprint_model_tests
     tests/test_sprint_module.cpp)
   target_link_libraries(slinkywinky_sprint_model_tests PRIVATE slinkywinky_core)
@@ -1711,18 +1556,7 @@ if(WIN32)
   endif()
   option(SLINKYWINKY_BUILD_MENU_PREVIEW "Build standalone first-party menu preview" ON)
   if(SLINKYWINKY_BUILD_MENU_PREVIEW)
-    add_executable(slinkywinky_menu_preview WIN32 examples/windows_menu_preview.cpp)
-    target_link_libraries(slinkywinky_menu_preview PRIVATE slinkywinky_core user32 gdi32)
-    target_include_directories(slinkywinky_menu_preview PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    target_compile_features(slinkywinky_menu_preview PRIVATE cxx_std_17)
-    # Standalone visual verification of the actual GL1.1 renderer, not Minecraft.
-    add_executable(slinkywinky_gl11_menu_preview WIN32
-      examples/windows_gl11_menu_preview.cpp)
-    target_link_libraries(slinkywinky_gl11_menu_preview PRIVATE
-      slinkywinky_menu_gl11 slinkywinky_core opengl32 user32 gdi32 comdlg32)
-    target_include_directories(slinkywinky_gl11_menu_preview PRIVATE
-      ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    target_compile_features(slinkywinky_gl11_menu_preview PRIVATE cxx_std_17)
+    slinkywinky_presentation_desktop_targets()
   endif()
   option(SLINKYWINKY_BUILD_HUD_PREVIEW "Build standalone native HUD preview" ON)
   if(SLINKYWINKY_BUILD_HUD_PREVIEW)
