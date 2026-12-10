@@ -26,6 +26,9 @@ def fixture():
         PREFIX+"GAME_THREAD_TICK_20_PASS ticks=20",
         PREFIX+"CLASS_BYTECODE_RESTORE_PASS sha256="+ORIGINAL_AVE_SHA256,
         PREFIX+"GAME_THREAD_HOOK_CLEANUP_PASS",
+        PREFIX+("R1105_ORIGINAL_CLICK_DIAGNOSTIC_SOURCE_NATIVE_RESTORED_PASS "+
+                "ticks=20 sourceReads=1 ownerTicks=20 nativeClickE15=1 "+
+                "fieldWrites=0 originalPhysicalMouse=UNVERIFIED moduleEnabled=0"),
     ]
 
 class SourceOnlyR1100Test(unittest.TestCase):
@@ -52,6 +55,22 @@ class SourceOnlyR1100Test(unittest.TestCase):
     def test_no_duplicate_source(self):
         f=fixture()
         f.insert(5,f[4])
+        self.assert_rejected(f)
+    def test_final_witness_must_follow_verified_original_restoration(self):
+        f=fixture()
+        f[-1],f[-2]=f[-2],f[-1]
+        self.assert_rejected(f)
+    def test_final_witness_cannot_skip_native_read(self):
+        f=fixture()
+        f[-1]=f[-1].replace("nativeClickE15=1","nativeClickE15=0")
+        self.assert_rejected(f)
+    def test_final_witness_cannot_skip_real_owner_tick(self):
+        f=fixture()
+        f[-1]=f[-1].replace("ownerTicks=20","ownerTicks=0")
+        self.assert_rejected(f)
+    def test_final_witness_cannot_forge_extra_source_read(self):
+        f=fixture()
+        f[-1]=f[-1].replace("sourceReads=1","sourceReads=2")
         self.assert_rejected(f)
     def test_no_fake_restore_hash(self):
         f=fixture()
