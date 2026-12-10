@@ -220,6 +220,88 @@ jobs:
             $actual = (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash.ToLowerInvariant()
             if ($expected -ne $actual) { throw "Hash mismatch for $full" }
           }
+      - name: Bundle exact-head injectable preview as ONE verified ZIP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $root=(Resolve-Path 'build-inject/Release').Path
+          $out=Join-Path $env:GITHUB_WORKSPACE 'slinkywinky-injectable-x64-preview.zip'
+          $checksum="$out.sha256"
+          $entries=@(
+            'slinkywinky_loader.exe',
+            'slinkywinky_agent.dll',
+            'slinkywinky_instrument.jar',
+            'slinkywinky_render_audit.jar',
+            'slinkywinky_jni.dll',
+            'slinkywinky_hud_preview.exe',
+            'slinkywinky_menu_preview.exe',
+            'slinkywinky_gl11_menu_preview.exe',
+            'attach-classes',
+            'SHA256SUMS.txt'
+          )
+          foreach($entry in $entries) {
+            if(!(Test-Path -LiteralPath (Join-Path $root $entry))) {
+              throw "R1229 missing binary package entry $entry"
+            }
+          }
+          Push-Location $root
+          try {
+            Compress-Archive -LiteralPath $entries -DestinationPath $out -CompressionLevel Optimal -Force
+          } finally {
+            Pop-Location
+          }
+          if(!(Test-Path -LiteralPath $out)) {
+            throw 'R1229 standalone ZIP not created'
+          }
+          $digest=(Get-FileHash -LiteralPath $out -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$digest  slinkywinky-injectable-x64-preview.zip" |
+            Set-Content -LiteralPath $checksum -Encoding ascii
+          $verified=(Get-FileHash -LiteralPath $out -Algorithm SHA256).Hash.ToLowerInvariant()
+          if($digest -ne $verified){ throw 'R1229 archive SHA mismatch' }
+          $unpack=Join-Path $env:RUNNER_TEMP 'r1229-single-zip-check'
+          if(Test-Path -LiteralPath $unpack){Remove-Item -LiteralPath $unpack -Recurse -Force}
+          Expand-Archive -LiteralPath $out -DestinationPath $unpack
+          foreach($line in (Get-Content -LiteralPath (Join-Path $unpack 'SHA256SUMS.txt'))) {
+            if($line -notmatch '^([a-f0-9]{64})  (.+)
+        with:
+          name: slinkywinky-standalone-loader-x64-preview
+          path: |
+            build-inject/Release/slinkywinky_loader.exe
+            build-inject/Release/slinkywinky_agent.dll
+            build-inject/Release/slinkywinky_instrument.jar
+            build-inject/Release/slinkywinky_render_audit.jar
+            build-inject/Release/slinkywinky_jni.dll
+            build-inject/Release/slinkywinky_hud_preview.exe
+            build-inject/Release/slinkywinky_menu_preview.exe
+            build-inject/Release/slinkywinky_gl11_menu_preview.exe
+            build-inject/Release/attach-classes/**
+            build-inject/Release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
+) {
+              throw 'R1229 invalid nested hash manifest'
+            }
+            $file=Join-Path $unpack $Matches[2]
+            if(!(Test-Path -LiteralPath $file)) {
+              throw "R1229 missing nested manifest path $file"
+            }
+            $actual=(Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            if($Matches[1] -ne $actual) {
+              throw "R1229 nested artifact SHA mismatch $file"
+            }
+          }
+          Write-Host "R1229_ONE_ZIP_CHECKED_SHA256=$digest"
+          Write-Host "R1229_SOURCE_COMMIT=$env:GITHUB_SHA"
+          Write-Host 'R1229_STANDALONE_INJECTOR_PREVIEW_NOT_66_MODULE_PARITY'
+      - name: Upload one injectable ZIP and standalone SHA256
+        uses: actions/upload-artifact@v4
+        with:
+          name: slinkywinky-one-zip-preview
+          path: |
+            slinkywinky-injectable-x64-preview.zip
+            slinkywinky-injectable-x64-preview.zip.sha256
+          retention-days: 14
+          if-no-files-found: error
       - name: Upload loader and agent preview package
         uses: actions/upload-artifact@v4
         with:

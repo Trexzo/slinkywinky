@@ -81,5 +81,9 @@ class WorkflowFanout(unittest.TestCase):
         self.assertIn("ctest --test-dir build-inject -C Release --output-on-failure",body)
         self.assertIn("slinkywinky-standalone-loader-x64-preview",body)
         self.assertIn("SHA256SUMS.txt",body)
+        self.assertIn("slinkywinky-injectable-x64-preview.zip.sha256",body)
+        self.assertIn("Expand-Archive -LiteralPath $out",body)
+        self.assertIn("R1229 nested artifact SHA mismatch",body)
+        self.assertIn("R1229_STANDALONE_INJECTOR_PREVIEW_NOT_66_MODULE_PARITY",body)
 if __name__=="__main__":
     unittest.main()
