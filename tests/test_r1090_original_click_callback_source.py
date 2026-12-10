@@ -107,8 +107,14 @@ def audit(sources):
         issues.append("tick source proof not on real original game tick")
     if "counterField.setInt(" in reader or "gameWrites=1" in reader:
         issues.append("original source reader wrote game field")
+    admission=reader.split("static OriginalVanillaClickCounter189Port bind(",1)
+    bind=admission[1].split("Sample read()",1)[0] if len(admission)==2 else ""
     scope=reader.split("Sample read() {",1)
     read=scope[1].split("void retire()",1)[0] if len(scope)==2 else ""
+    if not bind or "screenField.get(game)!=null" not in bind or (
+        "worldField.get(game)" not in bind) or (
+        "playerField.get(game)" not in bind):
+        issues.append("initial source bind must reject GUI/world/player absence")
     if not read or "Thread.currentThread()!=owner" not in read:
         issues.append("original field reads must be owner-thread fenced")
     if "worldField.get(game)!=world" not in read or (
@@ -194,6 +200,10 @@ class R1090OriginalCallbackSource(unittest.TestCase):
         self.mutate("reader","Thread.currentThread()!=owner","false")
     def test_gui_revokes_original_source(self):
         self.mutate("reader","screenField.get(game)!=null","false")
+    def test_bind_screen_must_be_closed_separate_from_read(self):
+        self.mutate("reader",
+            "screenField.get(game)!=null",
+            "false")
     def test_world_replacement_revokes_original_source(self):
         self.mutate("reader","worldField.get(game)!=world","false")
     def test_game_field_writer_cannot_be_added(self):
