@@ -24,6 +24,19 @@ add_executable(slinkywinky_preview_document examples/preview_document_cli.cpp)
 target_link_libraries(slinkywinky_preview_document PRIVATE slinkywinky_core)
 include(CTest)
 if(BUILD_TESTING)
+  # R1270: real first-party R211 control owner, logical same-tick source,
+  # native selection ACK, replay and thread ownership. No game injection.
+  add_executable(slinkywinky_r1270_native_original_owner_tests
+    tests/test_r1270_original_two_module_owner.cpp)
+  target_include_directories(slinkywinky_r1270_native_original_owner_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include)
+  target_link_libraries(slinkywinky_r1270_native_original_owner_tests
+    PRIVATE slinkywinky_core Threads::Threads)
+  target_compile_features(slinkywinky_r1270_native_original_owner_tests
+    PRIVATE cxx_std_17)
+  add_test(NAME r1270_original_two_module_cpp_owner
+    COMMAND slinkywinky_r1270_native_original_owner_tests)
+  set_tests_properties(r1270_original_two_module_cpp_owner PROPERTIES TIMEOUT 20)
   # R467: original source -> actual first-party native Sprint manager,
   # with selection OFF, no callback actions and closed owner lifetime.
   add_executable(slinkywinky_r467_disabled_owner_tests

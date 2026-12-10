@@ -6,6 +6,7 @@
 #include "slinkywinky/original_sprint_owner_request_gate.hpp"
 #include "slinkywinky/original_sprint_read_only_inputs.hpp"
 #include "slinkywinky/original_sprint_source_control_join.hpp"
+#include "slinkywinky/original_two_module_owner_gate.hpp"
 #include "slinkywinky/hud_snapshot.hpp"
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -385,6 +386,68 @@ Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeObserveFrame(
     jdoubleArray xyz,jfloatArray angles) {
     return Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeObserveFrameWithSprint(
         env,cls,handle,time,generation,flags,xyz,angles,JNI_FALSE,JNI_FALSE);
+}
+
+
+// R1270: same-thread, SHA-pinned original Java ave.s source -> actual R211
+// native selection and event-policy proposals. This JNI boundary owns no
+// Minecraft objects and NEVER writes game fields or injects input.
+namespace {
+std::mutex originalControlMutex;
+std::unordered_map<jlong,std::unique_ptr<slinkywinky::OriginalTwoModuleOwnerGate>>
+    originalControlOwners;
+std::atomic<std::uint64_t> originalControlNextId{1};
+}
+extern "C" JNIEXPORT jlong JNICALL
+Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeR1270OriginalOwnerOpen(
+    JNIEnv*,jclass) {
+    auto owner=std::make_unique<slinkywinky::OriginalTwoModuleOwnerGate>();
+    if(!owner->ready())return 0;
+    std::lock_guard<std::mutex> guard(originalControlMutex);
+    if(originalControlOwners.size()>=2u)return 0;
+    const auto id=originalControlNextId.fetch_add(1);
+    if(id==0 || id>static_cast<std::uint64_t>(
+            std::numeric_limits<jlong>::max()))return 0;
+    const jlong token=static_cast<jlong>(id);
+    if(!originalControlOwners.emplace(token,std::move(owner)).second)
+        return 0;
+    return token;
+}
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeR1270OriginalOwnerTick(
+    JNIEnv* env,jclass,jlong handle,jlong tick,jint requested,jint jump,
+    jfloat forward,jboolean using_item,jboolean sprinting) {
+    if(handle<=0 || tick<=0 || requested<0 || requested>3 ||
+       (using_item!=JNI_FALSE && using_item!=JNI_TRUE) ||
+       (sprinting!=JNI_FALSE && sprinting!=JNI_TRUE))
+        return nullptr;
+    std::lock_guard<std::mutex> guard(originalControlMutex);
+    const auto it=originalControlOwners.find(handle);
+    if(it==originalControlOwners.end())return nullptr;
+    const auto value=it->second->tick(
+        static_cast<std::uint64_t>(tick),
+        static_cast<unsigned>(requested),jump,forward,
+        using_item==JNI_TRUE,sprinting==JNI_TRUE);
+    if(!value)return nullptr;
+    const jlong fields[5]={
+        static_cast<jlong>(value->source_tick),
+        static_cast<jlong>(value->requested_mask),
+        static_cast<jlong>(value->active_mask),
+        static_cast<jlong>(value->proposal_mask),
+        static_cast<jlong>(value->world_generation)};
+    jlongArray response=env->NewLongArray(5);
+    if(response)env->SetLongArrayRegion(response,0,5,fields);
+    return response;
+}
+extern "C" JNIEXPORT jint JNICALL
+Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeR1270OriginalOwnerClose(
+    JNIEnv*,jclass,jlong handle) {
+    std::lock_guard<std::mutex> guard(originalControlMutex);
+    const auto it=originalControlOwners.find(handle);
+    if(it==originalControlOwners.end())return 0;
+    if(!it->second->retire_on_owner())return 0;
+    originalControlOwners.erase(it);
+    return 1;
 }
 
 /** R43: long-lived context, created and destroyed on the exact game thread. */
