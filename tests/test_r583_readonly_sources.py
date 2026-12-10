@@ -29,6 +29,9 @@ class ReadOnlySourceContract(unittest.TestCase):
             "new UnrelatedPreview()")
     def test_missing_original_render_read(self):
         self.changed("shadow","port.readMaxHurtTime()","port.fakeRead()")
+    def test_original_render_read_must_not_be_doubled(self):
+        self.changed("shadow","port.readMaxHurtTime()",
+                     "port.readMaxHurtTime()+port.readMaxHurtTime()")
     def test_missing_native_render_end_observation(self):
         self.changed("shadow","lease.renderEnd(","lease.skipEnd(")
     def test_missing_original_potion_observation(self):

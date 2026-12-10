@@ -60,6 +60,11 @@ def audit(files):
     ):
         if forbidden in gui:
             problems.append("read-only trial attempted write or false attestation: "+forbidden)
+    # The two original player damage timer reads must remain distinct:
+    # RenderTick.START and RenderTick.END each capture one live value.
+    # A missing read must not be hidden by the other identical call.
+    if gui.count("port.readMaxHurtTime()")!=2:
+        problems.append("exact original damage timer reads on both render phases required")
     for marker in (
         "lease.renderStart(", "lease.renderEnd(",
         "lease.observedPlayer(",
