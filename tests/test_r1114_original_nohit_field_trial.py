@@ -77,7 +77,7 @@ def audit(src):
         if "OriginalVanillaNoHitDelay189FieldTrial" in src.get(key,""):
             failures.append("dormant field writer leaked into executable route "+key)
     cmake=src.get("cmake","")
-    if cmake.count("loader/java/dev/slinkywinky/instrument/OriginalVanillaNoHitDelay189FieldTrial.java")!=2:
+    if cmake.count("loader/java/dev/slinkywinky/instrument/OriginalVanillaNoHitDelay189FieldTrial.java")!=3:
         failures.append("standalone agent Java 8 package/dependency registration mismatched")
     start=w.find("Receipt clearExact(")
     end=w.find("\n    void retire()",start)
