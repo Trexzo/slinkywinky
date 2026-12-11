@@ -32,7 +32,13 @@ public:
     // values, malformed 0/1 key edges and nonzero pulse payloads. Refusals
     // never enqueue or consume a sequence; the producer cannot fake a
     // release receipt or a world transition through this queue.
+    // Unstamped commands are synchronous work from the admitted owner only.
+    // Asynchronous producers must carry the generation of their source
+    // event; never label a delayed old-world command with a new epoch.
     bool submit(CommandKind kind, float first = 0, float second = 0);
+    bool submit_for_generation(std::uint64_t source_generation,
+                               CommandKind kind, float first = 0,
+                               float second = 0);
     std::vector<Command> drain();
     bool world_changed();
     bool shutdown();

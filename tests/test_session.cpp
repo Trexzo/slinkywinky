@@ -130,6 +130,32 @@ int main(){
     CHECK(!session.start_world());
 
 
+    // Packet identities from a retired world must not acquire the new
+    // HostSession epoch when processed after an acknowledged transition.
+    {
+        HostSession guarded({239,241,251,257});
+        CHECK(guarded.attach() && guarded.start_world());
+        const auto firstEpoch=guarded.mailbox().generation();
+        CHECK(guarded.queue_packet_notice_for_generation(firstEpoch,900,20));
+        const auto old=guarded.leave_world(false,false);
+        CHECK(old.valid && old.commands.size()==1u);
+        CHECK(!guarded.queue_packet_notice_for_generation(firstEpoch,901,21));
+        CHECK(guarded.acknowledge_release_applied(old.commands.front()));
+        CHECK(guarded.start_world());
+        const auto newEpoch=guarded.mailbox().generation();
+        CHECK(newEpoch!=firstEpoch);
+        CHECK(!guarded.queue_packet_notice_for_generation(firstEpoch,902,22));
+        CHECK(guarded.queue_packet_notice_for_generation(newEpoch,903,23));
+        TickSnapshot acceptedWorld;
+        acceptedWorld.world_valid=true;
+        acceptedWorld.generation=newEpoch;
+        acceptedWorld.elapsed_ms=24;
+        const auto accepted=guarded.tick(acceptedWorld,ClientSettings{});
+        CHECK(accepted.valid && accepted.released_packet_notices.size()==1u &&
+              accepted.released_packet_notices.front().identifier==903);
+        CHECK(guarded.shutdown(false,false).valid);
+    }
+
     // Two independent standalone sessions can have the SAME mailbox world
     // generation. Their release receipts must nevertheless be distinct:
     // accepting a different session's release would falsely rearm a host

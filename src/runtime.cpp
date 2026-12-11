@@ -46,13 +46,26 @@ bool RuntimeMailbox::begin_world() {
     return true;
 }
 bool RuntimeMailbox::submit(CommandKind kind, float first, float second) {
-    // Invalid submissions must not consume bounded queue capacity or
-    // advance the command sequence. The check is before the shared lock:
-    // rejection has no side effects on the admitted owner state.
+    // Without a source epoch only the synchronous owner may submit.
     if(!admitted_producer_command(kind,first,second))return false;
     std::lock_guard<std::mutex> lock(mutex_);
-    if (phase_ != RuntimePhase::running || queue_.size() >= capacity_) return false;
-    queue_.push_back({kind, generation_, ++sequence_, first, second});
+    if(!is_owner() || phase_!=RuntimePhase::running ||
+       queue_.size()>=capacity_)return false;
+    queue_.push_back({kind,generation_,++sequence_,first,second});
+    return true;
+}
+bool RuntimeMailbox::submit_for_generation(
+        std::uint64_t source_generation,CommandKind kind,
+        float first,float second) {
+    // Compare the source epoch under the SAME lock as world rotation:
+    // delayed producers cannot be relabeled or consume sequence/capacity.
+    if(source_generation==0u ||
+       !admitted_producer_command(kind,first,second))return false;
+    std::lock_guard<std::mutex> lock(mutex_);
+    if(phase_!=RuntimePhase::running ||
+       generation_!=source_generation ||
+       queue_.size()>=capacity_)return false;
+    queue_.push_back({kind,source_generation,++sequence_,first,second});
     return true;
 }
 std::vector<Command> RuntimeMailbox::drain() {

@@ -145,9 +145,16 @@ HostBatch HostSession::tick(TickSnapshot observation,
     return tick_impl(observation,settings);
 }
 bool HostSession::queue_packet_notice(std::uint32_t id,std::uint64_t received_ms) {
-    if(!mailbox_.on_owner_thread() || pending_release_ ||
-       !admitted_running_world())return false;
-    return held_.enqueue(id,received_ms,mailbox_.generation());
+    return queue_packet_notice_for_generation(
+        mailbox_.generation(),id,received_ms);
+}
+bool HostSession::queue_packet_notice_for_generation(
+        std::uint64_t source_generation,std::uint32_t id,
+        std::uint64_t received_ms) {
+    if(source_generation==0u || !mailbox_.on_owner_thread() ||
+       pending_release_ || !admitted_running_world() ||
+       source_generation!=admitted_world_generation_)return false;
+    return held_.enqueue(id,received_ms,source_generation);
 }
 HostBatch HostSession::tick_impl(TickSnapshot snapshot,const ClientSettings& settings) {
     HostBatch batch;
@@ -165,7 +172,8 @@ HostBatch HostSession::tick_impl(TickSnapshot snapshot,const ClientSettings& set
     }
     batch.decision=coordinator_.tick(snapshot,settings.combat);
     auto submit=[&](CommandKind k,float a=0,float b=0){
-        if (!mailbox_.submit(k,a,b)) batch.emergency_release=true;
+        if (!mailbox_.submit_for_generation(gen,k,a,b))
+            batch.emergency_release=true;
     };
     if(batch.decision.rotation)
         submit(CommandKind::set_rotation,batch.decision.rotation->yaw,batch.decision.rotation->pitch);

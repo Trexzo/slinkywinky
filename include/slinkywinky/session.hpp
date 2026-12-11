@@ -46,7 +46,12 @@ public:
     // Legacy standalone offline-only entry; cannot override a configured
     // session. Retained for existing independent model consumers.
     HostBatch tick(TickSnapshot observation, const ClientSettings& settings);
+    // Synchronous owner events retain their legacy API. Delayed source
+    // packet notices carry the original observation's world epoch.
     bool queue_packet_notice(std::uint32_t id, std::uint64_t received_ms);
+    bool queue_packet_notice_for_generation(std::uint64_t source_generation,
+                                             std::uint32_t id,
+                                             std::uint64_t received_ms);
     HostBatch leave_world(bool physical_left, bool physical_right);
     HostBatch shutdown(bool physical_left, bool physical_right);
     RuntimeMailbox& mailbox() noexcept { return mailbox_; }

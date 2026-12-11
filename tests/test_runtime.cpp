@@ -45,7 +45,9 @@ int main(){
     for(int t=0;t<producers;t++) workers.emplace_back([&]{
         for(int i=0;i<40;i++) {
             // Legitimate key-edge producers submit only 0/1 payloads.
-            if(m.submit(CommandKind::set_attack,static_cast<float>(i%2))) admitted++;
+            if(m.submit_for_generation(
+                  generation,CommandKind::set_attack,
+                  static_cast<float>(i%2)))admitted++;
             CHECK(!m.submit(CommandKind::release_all));
             CHECK(!m.submit(CommandKind::world_changed));
         }
@@ -61,6 +63,26 @@ int main(){
     CHECK(m.world_changed()); CHECK(m.queued()==0);
     CHECK(!m.submit(CommandKind::set_block)); CHECK(m.begin_world());
     CHECK(m.generation()==generation+2);
+    // Source-bound asynchronous producers may submit in the new world
+    // only with its actually observed generation.
+    bool staleAccepted=true,unstampedAccepted=true,freshAccepted=false;
+    const auto freshGeneration=m.generation();
+    std::thread delayed([&]{
+        staleAccepted=m.submit_for_generation(
+            generation,CommandKind::set_attack,1.f);
+        unstampedAccepted=m.submit(CommandKind::set_attack,1.f);
+        freshAccepted=m.submit_for_generation(
+            freshGeneration,CommandKind::set_attack,1.f);
+    });
+    delayed.join();
+    CHECK(!staleAccepted && !unstampedAccepted && freshAccepted);
+    const auto freshCommands=m.drain();
+    CHECK(freshCommands.size()==1u &&
+          freshCommands.front().generation==freshGeneration &&
+          freshCommands.front().kind==CommandKind::set_attack);
+    CHECK(!m.submit_for_generation(0u,CommandKind::set_attack,1.f));
+    CHECK(!m.submit_for_generation(
+        freshGeneration,CommandKind::release_all));
     CHECK(!m.submit(CommandKind::release_all));
     CHECK(!m.submit(CommandKind::world_changed));
     CHECK(m.submit(CommandKind::attack_pulse));
