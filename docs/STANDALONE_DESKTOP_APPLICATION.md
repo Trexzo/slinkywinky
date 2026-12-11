@@ -338,3 +338,36 @@ snapshots. This removes a real display-authority inconsistency without
 another controller or render-copy pipeline. CPU/GDI/WGL and JNI acceptance
 remain independent; this is a correctness change, not a measured
 performance claim.
+
+## No-op Save avoids redundant filesystem publications
+
+A local Save previously republished an already committed, byte-identical
+configuration. On profile saves this also republished `.bak` and created
+two temporary scratch files/directories even when the editor had not
+changed a single setting. Appearance and Piercing repeated Saves likewise
+replaced otherwise unchanged regular files. This is unnecessary disk
+write amplification and backup churn during a normal desktop editing
+session.
+
+All three document types now share a **byte-identical no-op Save** after
+the existing owner/editor admission, cross-process mutex, exact-byte
+snapshot and sticky conflict checks. If the file exists and its verified
+bytes already equal the intended serialized document, Save succeeds
+without filesystem publication or backup rewrite. First creation,
+material edits, and a valid noncanonical input that needs
+canonicalization keep their prior atomic publication/backup behavior.
+A detected conflict cannot be cleared by a no-op, and an absent file
+still must actually be created.
+
+The existing `standalone_preview_application` CTest now freezes all
+three real document modification times, repeats Save, and checks their
+byte content and timestamps remain unchanged with no unnecessary
+profile `.bak`. Following a genuinely changed profile Save, it checks
+that repeating Save preserves both the published file and its existing
+backup—including their modification times. Existing concurrent
+GDI/GL11 window and Windows child-process CAS tests remain unchanged.
+
+This is a supported **storage-I/O reduction**, not an inferred FPS/CPU
+improvement. It does not change file formats or claim crash-durable
+multi-file transactions, hostile-parent resistance, gameplay
+authorization, or original source parity.

@@ -183,6 +183,13 @@ bool StandalonePreviewApplication::save_document(DocumentKind kind) {
         revision->conflict=true;
         return false;
     }
+    // A repeat Save with no changed document is already durable on disk.
+    // Avoid creating two scratch publications and rewriting the profile
+    // backup (or an appearance/Piercing document) when the bytes are
+    // identical. Keep this AFTER the serialized cross-process revision
+    // check: an external edit, including an ABA restoration after a
+    // detected conflict, must never be treated as a successful no-op.
+    if(present && existing==intended)return true;
     bool written=false;
     switch(kind) {
         case DocumentKind::Appearance:

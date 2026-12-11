@@ -30,6 +30,16 @@ std::string read(const std::filesystem::path& path){
     return std::string(std::istreambuf_iterator<char>(in),
                        std::istreambuf_iterator<char>());
 }
+// A deliberately old timestamp makes a rewritten file observable even on
+// filesystems with coarse timestamp resolution. Read back the rounded
+// timestamp after setting it, to keep Windows/Linux behavior portable.
+std::filesystem::file_time_type old_modtime(
+        const std::filesystem::path& path) {
+    const auto old=std::filesystem::last_write_time(path)-
+                   std::chrono::hours(48);
+    std::filesystem::last_write_time(path,old);
+    return std::filesystem::last_write_time(path);
+}
 struct TempRoot {
     std::filesystem::path path;
     TempRoot() {
@@ -92,6 +102,21 @@ int main(int argc,char** argv){
     const auto appearanceBytes=read(appearanceFile);
     const auto piercingBytes=read(piercingFile);
     CHECK(!profileBytes.empty() && !appearanceBytes.empty() && !piercingBytes.empty());
+    // Repeated Save must not replace any unchanged published file, create
+    // profile .bak unnecessarily, or reset the operating system write time.
+    // All three still take the existing cross-process revision gate first.
+    const auto pristineProfileTime=old_modtime(profileFile);
+    const auto pristineAppearanceTime=old_modtime(appearanceFile);
+    const auto pristinePiercingTime=old_modtime(piercingFile);
+    CHECK(!std::filesystem::exists(profileFile.string()+".bak"));
+    CHECK(gl.save_profile() && gl.save_appearance() && gl.save_piercing());
+    CHECK(read(profileFile)==profileBytes &&
+          read(appearanceFile)==appearanceBytes &&
+          read(piercingFile)==piercingBytes);
+    CHECK(std::filesystem::last_write_time(profileFile)==pristineProfileTime &&
+          std::filesystem::last_write_time(appearanceFile)==pristineAppearanceTime &&
+          std::filesystem::last_write_time(piercingFile)==pristinePiercingTime);
+    CHECK(!std::filesystem::exists(profileFile.string()+".bak"));
     // An external appearance edit must not be imported through an active
     // local popup while numeric/color/profile input remains modal-owned.
     auto changedAppearance=gl.menu().appearance();
@@ -195,6 +220,14 @@ int main(int argc,char** argv){
     const auto newerBytes=read(profileFile);
     const auto backupFile=std::filesystem::path(profileFile.string()+".bak");
     const auto newerBackup=read(backupFile);
+    // A real changed save publishes the backup exactly once. An unchanged
+    // second save keeps both its current file and the previous backup intact.
+    const auto modifiedProfileTime=old_modtime(profileFile);
+    const auto modifiedBackupTime=old_modtime(backupFile);
+    CHECK(first.save_profile() && !first.profile_conflict());
+    CHECK(read(profileFile)==newerBytes && read(backupFile)==newerBackup);
+    CHECK(std::filesystem::last_write_time(profileFile)==modifiedProfileTime &&
+          std::filesystem::last_write_time(backupFile)==modifiedBackupTime);
     CHECK(second.profile().toggle(2));
     CHECK(!second.save_profile() && second.profile_conflict());
     CHECK(read(profileFile)==newerBytes && read(backupFile)==newerBackup);
