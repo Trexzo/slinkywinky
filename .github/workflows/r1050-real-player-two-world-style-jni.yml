@@ -22,6 +22,9 @@ on:
       - 'tools/run_r1050_two_world_player_style.sh'
       - 'tools/prefetch_r925_minecraft189_assets.py'
       - 'tools/collect_r785_minecraft_forensics.py'
+      - 'tools/capture_r1050_world_unload_hang.py'
+      - 'tests/test_r1050_hang_evidence.py'
+      - 'tests/test_r785_minecraft_forensics.py'
       - 'tests/test_r927_minecraft_asset_https.py'
       - 'tests/test_r1027_real_screen_source.py'
       - 'java/dev/slinkywinky/R1032PlayerScreenCiAdmission.java'
@@ -47,6 +50,9 @@ on:
       - 'tools/run_r1050_two_world_player_style.sh'
       - 'tools/prefetch_r925_minecraft189_assets.py'
       - 'tools/collect_r785_minecraft_forensics.py'
+      - 'tools/capture_r1050_world_unload_hang.py'
+      - 'tests/test_r1050_hang_evidence.py'
+      - 'tests/test_r785_minecraft_forensics.py'
       - 'tests/test_r927_minecraft_asset_https.py'
       - 'tests/test_r1027_real_screen_source.py'
       - 'java/dev/slinkywinky/R1032PlayerScreenCiAdmission.java'
@@ -81,6 +87,8 @@ jobs:
           python3 -m unittest discover -s tests -p test_r1034_styled_player_source.py -v
           python3 -m unittest discover -s tests -p test_r1043_esp_world_unload_source.py -v
           python3 -m unittest discover -s tests -p test_r1050_two_world_source.py -v
+          python3 -m unittest discover -s tests -p test_r1050_hang_evidence.py -v
+          python3 -m unittest discover -s tests -p test_r785_minecraft_forensics.py -v
           python3 -m unittest discover -s tests -p test_r1040_minecraft_gl_ci_runner.py -v
           python3 -m unittest discover -s tests -p test_r1032_player_screen_ci_source.py -v
           python3 -m unittest discover -s tests -p test_r927_minecraft_asset_https.py -v
@@ -118,6 +126,8 @@ jobs:
           python3 -m unittest discover -s tests -p test_r1034_styled_player_source.py -v
           python3 -m unittest discover -s tests -p test_r1043_esp_world_unload_source.py -v
           python3 -m unittest discover -s tests -p test_r1050_two_world_source.py -v
+          python3 -m unittest discover -s tests -p test_r1050_hang_evidence.py -v
+          python3 -m unittest discover -s tests -p test_r785_minecraft_forensics.py -v
           python3 -m unittest discover -s tests -p test_r1040_minecraft_gl_ci_runner.py -v
           python3 -m unittest discover -s tests -p test_r1032_player_screen_ci_source.py -v
           python3 -m unittest discover -s tests -p test_r927_minecraft_asset_https.py -v
@@ -176,7 +186,8 @@ jobs:
             --profile r1027 \
             --game-dir "$(python3 -c 'import tempfile; print(tempfile.gettempdir())')/slinkywinky-r307-independent-forge-R1027CI" \
             --stdout-log "${RUNNER_TEMP}/r1050-real-minecraft-two-world-style.log" \
-            --out "${RUNNER_TEMP}/r1050-two-world-evidence"
+            --out "${RUNNER_TEMP}/r1050-two-world-evidence" \
+            --thread-dump "${RUNNER_TEMP}/r1050-world-unload-jvm-thread-dump.txt"
       - name: Upload bounded R1050 two-WorldClient game evidence
         if: always()
         uses: actions/upload-artifact@v4

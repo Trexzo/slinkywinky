@@ -46,7 +46,7 @@ def read_tail(path,limit=MAX_SINGLE):
   raw=f.read(limit)
  return raw.decode("utf-8","replace")
 
-def summarize(profile,game_dir,stdout_log,out_dir):
+def summarize(profile,game_dir,stdout_log,out_dir,thread_dump=None):
  if profile not in PROFILE_DIRS:raise ValueError("unknown CI profile")
  game_dir=Path(game_dir).resolve()
  stdout_log=Path(stdout_log).resolve()
@@ -111,6 +111,25 @@ def summarize(profile,game_dir,stdout_log,out_dir):
     value=match.group(0)
     if value not in summary["runtime_markers"]:
      summary["runtime_markers"].append(value)
+ # Preserve a bounded, separately produced live JVM stack capture, if any.
+ # Only the explicit R1050 diagnostic in the same runner-temp directory
+ # as stdout is admitted. No arbitrary local files or linked paths.
+ if thread_dump is not None:
+  diag=Path(thread_dump)
+  if (profile!="r1027" or
+      diag.name!="r1050-world-unload-jvm-thread-dump.txt" or
+      diag.is_symlink() or
+      diag.parent.resolve()!=stdout_log.parent):
+   raise ValueError("unscoped R1050 thread diagnostic")
+  if diag.is_file():
+   data=read_tail(diag,384*1024+512)
+   dest=out_dir/"r1050-world-unload-jvm-thread-dump.txt"
+   dest.write_text(data,encoding="utf-8")
+   summary["files"].append({"name":dest.name,
+     "source_name":diag.name,
+     "sha256":hashlib.sha256(dest.read_bytes()).hexdigest(),
+     "bytes":dest.stat().st_size,
+     "truncated":diag.stat().st_size>384*1024+512})
  # A CI acceptance can never be inferred from mere text grep: the dedicated
  # exact-head workflow separately checks process exit and ordered receipts.
  summary["runtime_markers"]=summary["runtime_markers"][:80]
@@ -131,5 +150,6 @@ if __name__=="__main__":
  parser.add_argument("--game-dir",required=True)
  parser.add_argument("--stdout-log",required=True)
  parser.add_argument("--out",required=True)
+ parser.add_argument("--thread-dump")
  args=parser.parse_args()
- summarize(args.profile,args.game_dir,args.stdout_log,args.out)
+ summarize(args.profile,args.game_dir,args.stdout_log,args.out,args.thread_dump)

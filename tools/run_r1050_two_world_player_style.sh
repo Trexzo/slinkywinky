@@ -21,6 +21,14 @@ cleanup(){
 trap cleanup EXIT
 fail(){
     echo "R1029_REAL_PLAYER_SCREEN_ACCEPTANCE_FAIL $*" >&2
+    # Capture genuine JVM stacks while the CI-only Minecraft process is
+    # still alive. Only a failed post-disconnect marker triggers this.
+    # Do not retry, repair or synthesize missing world-unload receipts.
+    if grep -Fq "R1043_REAL_MINECRAFT_189_NETWORK_CLOSE_REQUESTED" "$log" 2>/dev/null; then
+        python3 tools/capture_r1050_world_unload_hang.py \
+            --out "${RUNNER_TEMP:-/tmp}/r1050-world-unload-jvm-thread-dump.txt" \
+            --phase "$*" || true
+    fi
     tail -n 120 "$log" >&2 || true
     return 1
 }

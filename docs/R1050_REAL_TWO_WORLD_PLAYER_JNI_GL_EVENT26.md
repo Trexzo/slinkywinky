@@ -172,3 +172,24 @@ real multiplayer relationships or player roster, original
 event18 callback priority, original GUI rendering, standalone
 DLL/injector activation, source pixel equality or full parity
 for all 66 target modules. These remain separate reconstruction gaps.
+
+## CI-only stalled world-unload JVM evidence
+
+The R1050 real Minecraft CI workflow intermittently completes a first
+or second world's 64 styled GL frames and records network close, but
+never reports return from the real `Minecraft.loadWorld(null)` call.
+The existing marker watchdog must **continue to fail** when this happens:
+a successful JVM render or disconnect is not a native event26 receipt.
+
+The source driver now performs one read-only, time-bounded JDK `jcmd
+Thread.print -l` capture before reporting a timed-out post-disconnect
+acceptance marker. Process selection requires one live JVM with the R1050
+and R1043 exact opt-in system flags and the CI-only offline account.
+It never signals or restarts Minecraft. The 384 KiB cap and separately
+hashed forensic entry support root-cause stack inspection without changing
+gameplay or CI acceptance.
+
+If the JVM cannot be identified or attached, the diagnostic records
+that limitation and the original test remains failed. This capture is
+exclusively for the ephemeral R1027 gameDir on GitHub Actions; it does
+not authenticate original standalone source or runtime.

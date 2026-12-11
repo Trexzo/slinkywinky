@@ -57,6 +57,34 @@ class Forensics(unittest.TestCase):
    self.assertFalse(manifest["original_commercial_parity_verified"])
    self.assertIn("R862_REAL_MINECRAFT_189_ITEM_ESP_JNI_GL_CI_PASS",
                  manifest["runtime_markers"])
+ def test_r1050_hang_stack_is_bounded_hashed_and_ci_scoped(self):
+  with tempfile.TemporaryDirectory() as root:
+   base=Path(root)
+   game=base/PROFILE_DIRS["r1027"]
+   game.mkdir()
+   stdout=base/"r1050.log"
+   stdout.write_text("R1043_REAL_MINECRAFT_189_NETWORK_CLOSE_REQUESTED\\n",
+                     encoding="utf-8")
+   stack=base/"r1050-world-unload-jvm-thread-dump.txt"
+   stack.write_text("R1050_WORLD_UNLOAD_DIAGNOSTIC status=captured\\n"+
+                    "\"Client thread\" RUNNABLE\\n" +
+                    " at net.minecraft.client.Minecraft.loadWorld\\n",
+                    encoding="utf-8")
+   out=base/"evidence"
+   manifest=summarize("r1027",game,stdout,out,stack)
+   record=next(x for x in manifest["files"] if x["name"]==stack.name)
+   copied=(out/stack.name).read_bytes()
+   self.assertEqual(hashlib.sha256(copied).hexdigest(),
+                    record["sha256"])
+   self.assertEqual(copied,stack.read_bytes())
+   self.assertFalse(manifest["acceptance_verified"])
+   outside=base/"outside"
+   outside.mkdir()
+   with self.assertRaises(ValueError):
+    summarize("r1027",game,stdout,out,outside/stack.name)
+   with self.assertRaises(ValueError):
+    summarize("r780",base/PROFILE_DIRS["r780"],stdout,out,stack)
+
  def test_missing_game_files_does_not_invent_success(self):
   with tempfile.TemporaryDirectory() as root:
    base=Path(root)
