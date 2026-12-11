@@ -164,7 +164,12 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT message,WPARAM wp,LPARAM lp){
             InvalidateRect(hwnd,nullptr,FALSE);
             return 0;
         case WM_TIMER:
-            if(wp==1)InvalidateRect(hwnd,nullptr,FALSE);return 0;
+            // No display changes while minimized, or while the offline
+            // placeholder page deliberately hides all observations.
+            if(wp==1 && !IsIconic(hwnd) &&
+               !(livePid==0 && preview.page.load()==0))
+                InvalidateRect(hwnd,nullptr,FALSE);
+            return 0;
         case WM_KEYDOWN:
             if(wp==VK_ESCAPE){DestroyWindow(hwnd);return 0;}
             if(livePid==0 && wp>=L'1'&&wp<=L'4')

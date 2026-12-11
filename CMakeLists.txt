@@ -1496,6 +1496,17 @@ if(WIN32)
     add_executable(slinkywinky_hud_ipc_tests tests/test_windows_hud_ipc.cpp)
     target_link_libraries(slinkywinky_hud_ipc_tests PRIVATE slinkywinky_hud_ipc)
     add_test(NAME windows_cross_process_hud_ipc COMMAND slinkywinky_hud_ipc_tests)
+    # Exercise the canonical offscreen GDI resource owner where hosted Windows
+    # runners cannot expose an externally discoverable interactive HWND.
+    add_executable(slinkywinky_preview_gdi_resource_tests
+      tests/test_windows_preview_gdi_resources.cpp)
+    target_compile_features(slinkywinky_preview_gdi_resource_tests PRIVATE cxx_std_17)
+    target_include_directories(slinkywinky_preview_gdi_resource_tests PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(slinkywinky_preview_gdi_resource_tests PRIVATE
+      user32 gdi32 psapi)
+    add_test(NAME windows_standalone_gdi_resource_lifecycle
+      COMMAND slinkywinky_preview_gdi_resource_tests)
   endif()
   option(SLINKYWINKY_BUILD_MENU_PREVIEW "Build standalone first-party menu preview" ON)
   if(SLINKYWINKY_BUILD_MENU_PREVIEW)
