@@ -3,12 +3,22 @@
 #include "slinkywinky/windows_hud_ipc.hpp"
 #include <stdexcept>
 #include <iostream>
+#include <cstdint>
 #include <atomic>
 #include <cwchar>
 #include <string>
 #include <thread>
 #define CHECK(c) do { if(!(c)) throw std::runtime_error("IPC test failed: " #c); } while(false)
 using namespace slinkywinky;
+
+// Test-only mirror of the immutable v1 wire. Deliberately never compiled
+// into the publisher; verifies replay rejection without adding a test hook.
+struct TestHudWire {
+    std::uint32_t tag, revision, pid, active;
+    std::uint64_t beat_ms;
+    double fields[10];
+};
+static_assert(sizeof(TestHudWire)==104, "Pinned HUD wire ABI must not change");
 
 int reader_child(DWORD pid,bool javaOrigin) {
     HudIpcReader reader;
@@ -71,6 +81,9 @@ int wmain(int argc,wchar_t** argv) try {
     auto view=reader.read();
     CHECK(view && view->sequence==1 &&
           view->status.target_distance==3.25);
+    CHECK(reader.read() && reader.read()->sequence==1);
+    CHECK(!publisher.publish({status,1})); // No duplicate publication.
+    CHECK(!publisher.publish({status,2})); // New sequence, old accepted tick.
 
     wchar_t executable[MAX_PATH]{};
     CHECK(GetModuleFileNameW(nullptr,executable,MAX_PATH)>0);
@@ -94,6 +107,23 @@ int wmain(int argc,wchar_t** argv) try {
     view=reader.read();
     CHECK(view && view->sequence==2 &&
           view->status.flags==3 && view->status.target_distance==0);
+    CHECK(!publisher.publish({status,2})); // Duplicate sequence.
+    ObservationStatus backward=status;
+    backward.time_ms=1049;
+    backward.valid_ticks=3;
+    CHECK(!publisher.publish({backward,3})); // No source clock rewind.
+    backward=status;
+    backward.generation=0;
+    backward.valid_ticks=3;
+    CHECK(!publisher.publish({backward,3}));
+    backward=status;
+    backward.session_transitions=9007199254740992ull;
+    backward.valid_ticks=3;
+    CHECK(!publisher.publish({backward,3})); // Cannot round a wire counter.
+    backward=status;
+    backward.time_ms=9007199254740992ull;
+    backward.valid_ticks=3;
+    CHECK(!publisher.publish({backward,3}));
     // Corrupt observations are rejected without disturbing the last frame.
     status.target_distance=-1;
     CHECK(!publisher.publish({status,3}));
@@ -108,6 +138,33 @@ int wmain(int argc,wchar_t** argv) try {
     HANDLE sharedLock=OpenMutexW(SYNCHRONIZE|MUTEX_MODIFY_STATE,
                                 FALSE,mutexName.c_str());
     CHECK(sharedLock!=nullptr);
+    const std::wstring dataName=L"Local\\SlinkyWinky-HUD-v1-Data-"+
+        std::to_wstring(pid);
+    HANDLE sharedData=OpenFileMappingW(FILE_MAP_ALL_ACCESS,FALSE,dataName.c_str());
+    CHECK(sharedData!=nullptr);
+    auto* testWire=static_cast<TestHudWire*>(
+        MapViewOfFile(sharedData,FILE_MAP_ALL_ACCESS,0,0,sizeof(TestHudWire)));
+    CHECK(testWire!=nullptr);
+    // A valid but older v1 frame must not be re-admitted by a reader that
+    // has already seen sequence 2. Simulate a stale mapping independently
+    // from the protected production publishing API.
+    CHECK(WaitForSingleObject(sharedLock,1000)==WAIT_OBJECT_0);
+    testWire->fields[9]=1; // prior sequence
+    testWire->fields[0]=1; // prior tick
+    testWire->fields[7]=1000; // prior source time
+    testWire->beat_ms=GetTickCount64();
+    CHECK(ReleaseMutex(sharedLock));
+    CHECK(!reader.read());
+    // An attacker or corrupt writer also cannot edit an accepted sequence.
+    CHECK(WaitForSingleObject(sharedLock,1000)==WAIT_OBJECT_0);
+    testWire->fields[9]=2;
+    testWire->fields[0]=2;
+    testWire->fields[7]=1050;
+    testWire->fields[4]=123.5; // same sequence, different target distance
+    testWire->beat_ms=GetTickCount64();
+    CHECK(ReleaseMutex(sharedLock));
+    CHECK(!reader.read());
+    // Continue with new monotonic frames; no accepted reader state changed.
     std::atomic<DWORD> acquired{WAIT_FAILED};
     auto abandon=[&]() {
         acquired.store(WaitForSingleObject(sharedLock,5000),
@@ -146,6 +203,8 @@ int wmain(int argc,wchar_t** argv) try {
     CHECK(publisher.publish({status,4})); // Publisher recovers full wire.
     view=reader.read();
     CHECK(view && view->sequence==4 && view->status.valid_ticks==4);
+    UnmapViewOfFile(testWire);
+    CloseHandle(sharedData);
     CloseHandle(sharedLock);
     publisher.revoke();
     CHECK(!reader.read());

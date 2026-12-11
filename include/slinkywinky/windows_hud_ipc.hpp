@@ -21,6 +21,9 @@ private:
     void* mutex_ = nullptr;
     void* memory_ = nullptr;
     std::uint32_t pid_ = 0;
+    // Last successfully written snapshot, updated under the named mutex.
+    // Prevent even well-formed backwards frames on the same live session.
+    std::optional<PublishedObservation> last_published_;
 };
 
 class HudIpcReader {
@@ -41,6 +44,9 @@ private:
     // abandonment instant. Never read a possibly torn prior publication.
     bool require_refresh_ = false;
     std::uint64_t abandoned_at_ms_ = 0;
+    // Reader-local replay fence; repeated reads of the SAME live frame are
+    // valid, but older sequence numbers and same-sequence edits are not.
+    std::optional<PublishedObservation> last_accepted_;
 };
 } // namespace slinkywinky
 #endif
