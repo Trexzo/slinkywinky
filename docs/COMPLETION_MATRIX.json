@@ -5245,6 +5245,13 @@
       "scope": "13 PR plus 1 push, all six core jobs. Windows Release 139/139; measured 1000x8 offscreen HUD text draws: legacy widening wall 173.849 ms / CPU 171.875 ms, direct DrawTextA wall 173.121 ms / CPU 171.875 ms. Wall difference ~0.42%, no observed CPU benefit; not enough to justify text rasterization divergence. GDI retained resource improvement remains independently accepted for its fixed offscreen workload.",
       "originalParity": false,
       "url": "https://github.com/Trexzo/slinkywinky/commit/a7b2e8d02010ac475e6601ca94ecdbac37f74b09"
+    },
+    {
+      "head": "1da24ce6ad1250be14aed0f52916b04458590b14",
+      "result": "CI IN PROGRESS AT REVIEW; no known failures",
+      "scope": "9/13 PR passed with 4 still pending; five of six core jobs had passed, Windows Release still in progress at review. Do not promote green before final receipt.",
+      "originalParity": false,
+      "url": "https://github.com/Trexzo/slinkywinky/commit/1da24ce6ad1250be14aed0f52916b04458590b14"
     }
   ],
   "independent_architecture_progress": {
@@ -5486,8 +5493,12 @@
           "No authenticated original-source parity inference."
         ],
         "build_expansion": {
-          "commit": "2208535c7462434a701968298e9f0589ee6fbd57",
-          "note": "Further presentation, persistence, HUD and core-model test registration responsibilities consolidated in existing CMake module; does not change run-time source ownership or establish Java desktop product."
+          "commit": "1da24ce6ad1250be14aed0f52916b04458590b14",
+          "note": "The independent Win32 target and regression registrations are separated into canonical GL11 and HUD CMake includes. No live agent/loader production code changed. Original reference axes remain separate.",
+          "paths": [
+            "cmake/StandaloneWindowsGL11.cmake",
+            "cmake/StandaloneWindowsHud.cmake"
+          ]
         }
       }
     },
@@ -6232,6 +6243,43 @@
           "failures": 0,
           "cancelled": 0
         }
+      },
+      "win32_module_split": {
+        "status": "IMPLEMENTED_PENDING_CI",
+        "metrics": {
+          "prior_head": "1da24ce6ad1250be14aed0f52916b04458590b14",
+          "root_lines_before": 3805,
+          "root_lines_after": 3511,
+          "original_win32_section_lines": 302,
+          "gl11_module_lines": 234,
+          "hud_module_lines": 71,
+          "win32_declarations": {
+            "executables": 8,
+            "libraries": 5,
+            "tests": 21,
+            "conditionalJNI": 3,
+            "conditionalAttach": 1
+          },
+          "root_inversion_exact": true,
+          "extracted_declaration_order_identical": true,
+          "root_non_windows_content_byte_identical": true,
+          "platform_and_nested_guards_preserved": true,
+          "source_dir_semantics": "include() retains root CMAKE_CURRENT_SOURCE_DIR, BUILD_TESTING and JNI/attach options; no list-file dependent code",
+          "test_execution": "Pending next-head CI. Extracted commands are unmodified; no tests renamed or removed."
+        },
+        "paths": [
+          "cmake/StandaloneWindowsGL11.cmake",
+          "cmake/StandaloneWindowsHud.cmake"
+        ],
+        "ownership": {
+          "gl11": "Retained native GL11, its Windows-specific WGL/optional JNI fixtures and CTest registrations; no renderer behavior changes",
+          "hud": "Independent offline HUD IPC reader/publisher and GDI preview targets, Windows lifecycle/IPC CTest. No live-game production changes."
+        },
+        "limitations": [
+          "Source declaration equivalence is static; Windows, JNI and core build acceptance pending.",
+          "Root file audit tools that depend on literal in-root windows-specific tokens may need reconciliation if found by CI; no scanner exemptions introduced.",
+          "No new representative desktop runtime data or CPU speedup claimed."
+        ]
       }
     },
     "ci_deduplication": {
