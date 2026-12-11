@@ -6353,9 +6353,9 @@
         "status": "IMPLEMENTED_PENDING_CI",
         "metrics": {
           "before_root_lines": 3470,
-          "after_root_lines": 3475,
+          "after_root_lines": 3352,
           "original_case_section_lines": 700,
-          "new_case_section_lines": 705,
+          "new_case_section_lines": 578,
           "java_case_count": 123,
           "deduplicated_classpath_occurrences": 123,
           "static_test_names_and_order_preserved": true,
@@ -6364,7 +6364,9 @@
           "copied_module_flag_switches_removed": 1,
           "profile_const_mutable_paths_share_one_templated_mapping": true,
           "source_lines_reduced": 11,
-          "acceptance": "PENDING_CI"
+          "acceptance": "PENDING_CI",
+          "root_lines_net_reduced": 118,
+          "combined_command_and_classpath": 123
         },
         "scope": "CMake-only deduplication of immutable Java8 attach-test classpath in 123 individually registered source/negative controls. Every literal test registration, name, argument and timeout remains. No game/agent runtime or original-reference code changes.",
         "limits": [

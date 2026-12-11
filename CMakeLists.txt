@@ -1998,700 +1998,577 @@ if(SLINKYWINKY_BUILD_ATTACH)
       # R524: original GUI source-shaped R523 denial path. No JNI or
       # physical input; 27 independent original GUI paint/click cases.
       add_test(NAME r524_java8_original_gui_source_join_ok
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke)
       set_tests_properties(r524_java8_original_gui_source_join_ok PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_forged
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke forged)
       set_tests_properties(r524_java8_original_gui_source_join_forged PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_replay
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke replay)
       set_tests_properties(r524_java8_original_gui_source_join_replay PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_generation
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke generation)
       set_tests_properties(r524_java8_original_gui_source_join_generation PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_outside
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke outside)
       set_tests_properties(r524_java8_original_gui_source_join_outside PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_selected
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke selected)
       set_tests_properties(r524_java8_original_gui_source_join_selected PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_context
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke context)
       set_tests_properties(r524_java8_original_gui_source_join_context PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_legacy
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke legacy)
       set_tests_properties(r524_java8_original_gui_source_join_legacy PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_ownerack
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke ownerack)
       set_tests_properties(r524_java8_original_gui_source_join_ownerack PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_ownerdispatch
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke ownerdispatch)
       set_tests_properties(r524_java8_original_gui_source_join_ownerdispatch PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_owneractive
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke owneractive)
       set_tests_properties(r524_java8_original_gui_source_join_owneractive PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_ownerworld
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke ownerworld)
       set_tests_properties(r524_java8_original_gui_source_join_ownerworld PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_wrongid
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke wrongid)
       set_tests_properties(r524_java8_original_gui_source_join_wrongid PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_badbits
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke badbits)
       set_tests_properties(r524_java8_original_gui_source_join_badbits PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_badkey
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke badkey)
       set_tests_properties(r524_java8_original_gui_source_join_badkey PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_baditem
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke baditem)
       set_tests_properties(r524_java8_original_gui_source_join_baditem PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_physical
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke physical)
       set_tests_properties(r524_java8_original_gui_source_join_physical PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_permission
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke permission)
       set_tests_properties(r524_java8_original_gui_source_join_permission PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_nosource
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke nosource)
       set_tests_properties(r524_java8_original_gui_source_join_nosource PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_nodenial
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke nodenial)
       set_tests_properties(r524_java8_original_gui_source_join_nodenial PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_missing
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke missing)
       set_tests_properties(r524_java8_original_gui_source_join_missing PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_stale
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke stale)
       set_tests_properties(r524_java8_original_gui_source_join_stale PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_sourceworld
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke sourceworld)
       set_tests_properties(r524_java8_original_gui_source_join_sourceworld PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_nan
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke nan)
       set_tests_properties(r524_java8_original_gui_source_join_nan PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_range
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke range)
       set_tests_properties(r524_java8_original_gui_source_join_range PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_sourceboolean
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke sourceboolean)
       set_tests_properties(r524_java8_original_gui_source_join_sourceboolean PROPERTIES TIMEOUT 30)
       add_test(NAME r524_java8_original_gui_source_join_flip
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R524OriginalGuiSprintInputIntentSmoke flip)
       set_tests_properties(r524_java8_original_gui_source_join_flip PROPERTIES TIMEOUT 30)
       # R523 Java8 refusal receipt validation. No real game launch.
       add_test(NAME r523_java8_original_sprint_source_join_denied
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R523OriginalSprintSourceJoinSmoke)
       set_tests_properties(r523_java8_original_sprint_source_join_denied
         PROPERTIES TIMEOUT 30)
       # R521: native read-only source-triple protocol; fake transport
       # tests NEVER assert original game mutation or actual JNI success.
       add_test(NAME r521_java8_original_native_source_triple_ok
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke)
       set_tests_properties(r521_java8_original_native_source_triple_ok
         PROPERTIES TIMEOUT 30)
       add_test(NAME r521_java8_original_native_source_triple_replay
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke replay)
       set_tests_properties(r521_java8_original_native_source_triple_replay
         PROPERTIES TIMEOUT 30)
       add_test(NAME r521_java8_original_native_source_triple_foreign
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke foreign)
       set_tests_properties(r521_java8_original_native_source_triple_foreign
         PROPERTIES TIMEOUT 30)
       add_test(NAME r521_java8_original_native_source_triple_stale
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke stale)
       set_tests_properties(r521_java8_original_native_source_triple_stale
         PROPERTIES TIMEOUT 30)
       add_test(NAME r521_java8_original_native_source_triple_epoch
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke epoch)
       set_tests_properties(r521_java8_original_native_source_triple_epoch
         PROPERTIES TIMEOUT 30)
       add_test(NAME r521_java8_original_native_source_triple_nohandle
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke nohandle)
       set_tests_properties(r521_java8_original_native_source_triple_nohandle
         PROPERTIES TIMEOUT 30)
       add_test(NAME r521_java8_original_native_source_triple_active
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke active)
       set_tests_properties(r521_java8_original_native_source_triple_active
         PROPERTIES TIMEOUT 30)
       add_test(NAME r521_java8_original_native_source_triple_world
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke world)
       set_tests_properties(r521_java8_original_native_source_triple_world
         PROPERTIES TIMEOUT 30)
       add_test(NAME r521_java8_original_native_source_triple_nan
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke nan)
       set_tests_properties(r521_java8_original_native_source_triple_nan
         PROPERTIES TIMEOUT 30)
       add_test(NAME r521_java8_original_native_source_triple_storefail
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke storefail)
       set_tests_properties(r521_java8_original_native_source_triple_storefail
         PROPERTIES TIMEOUT 30)
       add_test(NAME r521_java8_original_native_source_triple_wrongbit
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke wrongbit)
       set_tests_properties(r521_java8_original_native_source_triple_wrongbit
         PROPERTIES TIMEOUT 30)
       add_test(NAME r521_java8_original_native_source_triple_wrongkey
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke wrongkey)
       set_tests_properties(r521_java8_original_native_source_triple_wrongkey
         PROPERTIES TIMEOUT 30)
       add_test(NAME r521_java8_original_native_source_triple_wrongitem
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke wrongitem)
       set_tests_properties(r521_java8_original_native_source_triple_wrongitem
         PROPERTIES TIMEOUT 30)
       add_test(NAME r521_java8_original_native_source_triple_permission
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke permission)
       set_tests_properties(r521_java8_original_native_source_triple_permission
         PROPERTIES TIMEOUT 30)
       add_test(NAME r521_java8_original_native_source_triple_physical
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke physical)
       set_tests_properties(r521_java8_original_native_source_triple_physical
         PROPERTIES TIMEOUT 30)
       add_test(NAME r521_java8_original_native_source_triple_unknown
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke unknown)
       set_tests_properties(r521_java8_original_native_source_triple_unknown
         PROPERTIES TIMEOUT 30)
       add_test(NAME r521_java8_original_native_source_triple_wrongtick
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke wrongtick)
       set_tests_properties(r521_java8_original_native_source_triple_wrongtick
         PROPERTIES TIMEOUT 30)
       add_test(NAME r521_java8_original_native_source_triple_wronggeneration
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke wronggeneration)
       set_tests_properties(r521_java8_original_native_source_triple_wronggeneration
         PROPERTIES TIMEOUT 30)
       add_test(NAME r521_java8_original_native_source_triple_missing
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke missing)
       set_tests_properties(r521_java8_original_native_source_triple_missing
         PROPERTIES TIMEOUT 30)
       add_test(NAME r521_java8_original_native_source_triple_exception
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke exception)
       set_tests_properties(r521_java8_original_native_source_triple_exception
         PROPERTIES TIMEOUT 30)
       add_test(NAME r521_java8_original_native_source_triple_retire
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R521OriginalSprintNativeTripleSmoke retire)
       set_tests_properties(r521_java8_original_native_source_triple_retire
         PROPERTIES TIMEOUT 30)
       # R520: read genuine original EntityPlayer wn.bS()Z item-use
       # state; no original game mutation or native Sprint activation.
       add_test(NAME r520_java8_original_item_use_source_ok
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R520OriginalItemUseSourceSmoke)
       set_tests_properties(r520_java8_original_item_use_source_ok
         PROPERTIES TIMEOUT 30)
       add_test(NAME r520_java8_original_item_use_source_released
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R520OriginalItemUseSourceSmoke released)
       set_tests_properties(r520_java8_original_item_use_source_released
         PROPERTIES TIMEOUT 30)
       add_test(NAME r520_java8_original_item_use_source_holding
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R520OriginalItemUseSourceSmoke holding)
       set_tests_properties(r520_java8_original_item_use_source_holding
         PROPERTIES TIMEOUT 30)
       add_test(NAME r520_java8_original_item_use_source_world
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R520OriginalItemUseSourceSmoke world)
       set_tests_properties(r520_java8_original_item_use_source_world
         PROPERTIES TIMEOUT 30)
       add_test(NAME r520_java8_original_item_use_source_player
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R520OriginalItemUseSourceSmoke player)
       set_tests_properties(r520_java8_original_item_use_source_player
         PROPERTIES TIMEOUT 30)
       add_test(NAME r520_java8_original_item_use_source_thread
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R520OriginalItemUseSourceSmoke thread)
       set_tests_properties(r520_java8_original_item_use_source_thread
         PROPERTIES TIMEOUT 30)
       add_test(NAME r520_java8_original_item_use_source_replay
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R520OriginalItemUseSourceSmoke replay)
       set_tests_properties(r520_java8_original_item_use_source_replay
         PROPERTIES TIMEOUT 30)
       add_test(NAME r520_java8_original_item_use_source_epoch
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R520OriginalItemUseSourceSmoke epoch)
       set_tests_properties(r520_java8_original_item_use_source_epoch
         PROPERTIES TIMEOUT 30)
       add_test(NAME r520_java8_original_item_use_source_replacement
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R520OriginalItemUseSourceSmoke replacement)
       set_tests_properties(r520_java8_original_item_use_source_replacement
         PROPERTIES TIMEOUT 30)
       add_test(NAME r520_java8_original_item_use_source_retire
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R520OriginalItemUseSourceSmoke retire)
       set_tests_properties(r520_java8_original_item_use_source_retire
         PROPERTIES TIMEOUT 30)
       # R519: exact original vanilla Sprint key binding READ only,
       # physical key and item-use provenance remain UNKNOWN.
       add_test(NAME r519_java8_original_sprint_key_source_ok
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R519OriginalSprintKeySourceSmoke)
       set_tests_properties(r519_java8_original_sprint_key_source_ok
         PROPERTIES TIMEOUT 30)
       add_test(NAME r519_java8_original_sprint_key_source_released
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R519OriginalSprintKeySourceSmoke released)
       set_tests_properties(r519_java8_original_sprint_key_source_released
         PROPERTIES TIMEOUT 30)
       add_test(NAME r519_java8_original_sprint_key_source_wronglabel
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R519OriginalSprintKeySourceSmoke wronglabel)
       set_tests_properties(r519_java8_original_sprint_key_source_wronglabel
         PROPERTIES TIMEOUT 30)
       add_test(NAME r519_java8_original_sprint_key_source_missing
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R519OriginalSprintKeySourceSmoke missing)
       set_tests_properties(r519_java8_original_sprint_key_source_missing
         PROPERTIES TIMEOUT 30)
       add_test(NAME r519_java8_original_sprint_key_source_rebind
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R519OriginalSprintKeySourceSmoke rebind)
       set_tests_properties(r519_java8_original_sprint_key_source_rebind
         PROPERTIES TIMEOUT 30)
       add_test(NAME r519_java8_original_sprint_key_source_world
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R519OriginalSprintKeySourceSmoke world)
       set_tests_properties(r519_java8_original_sprint_key_source_world
         PROPERTIES TIMEOUT 30)
       add_test(NAME r519_java8_original_sprint_key_source_player
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R519OriginalSprintKeySourceSmoke player)
       set_tests_properties(r519_java8_original_sprint_key_source_player
         PROPERTIES TIMEOUT 30)
       add_test(NAME r519_java8_original_sprint_key_source_thread
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R519OriginalSprintKeySourceSmoke thread)
       set_tests_properties(r519_java8_original_sprint_key_source_thread
         PROPERTIES TIMEOUT 30)
       add_test(NAME r519_java8_original_sprint_key_source_replay
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R519OriginalSprintKeySourceSmoke replay)
       set_tests_properties(r519_java8_original_sprint_key_source_replay
         PROPERTIES TIMEOUT 30)
       # R518: exact original 1.8.9 player MovementInput forward/strafe
       # fields, with real owner-bound world/player and unknown key/item.
       add_test(NAME r518_java8_original_movement_source_ok
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R518OriginalVanillaMovementSourceSmoke)
       set_tests_properties(r518_java8_original_movement_source_ok
         PROPERTIES TIMEOUT 30)
       add_test(NAME r518_java8_original_movement_source_bounds
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R518OriginalVanillaMovementSourceSmoke bounds)
       set_tests_properties(r518_java8_original_movement_source_bounds
         PROPERTIES TIMEOUT 30)
       add_test(NAME r518_java8_original_movement_source_world
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R518OriginalVanillaMovementSourceSmoke world)
       set_tests_properties(r518_java8_original_movement_source_world
         PROPERTIES TIMEOUT 30)
       add_test(NAME r518_java8_original_movement_source_player
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R518OriginalVanillaMovementSourceSmoke player)
       set_tests_properties(r518_java8_original_movement_source_player
         PROPERTIES TIMEOUT 30)
       add_test(NAME r518_java8_original_movement_source_thread
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R518OriginalVanillaMovementSourceSmoke thread)
       set_tests_properties(r518_java8_original_movement_source_thread
         PROPERTIES TIMEOUT 30)
       add_test(NAME r518_java8_original_movement_source_missing
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R518OriginalVanillaMovementSourceSmoke missing)
       set_tests_properties(r518_java8_original_movement_source_missing
         PROPERTIES TIMEOUT 30)
       add_test(NAME r518_java8_original_movement_source_replay
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R518OriginalVanillaMovementSourceSmoke replay)
       set_tests_properties(r518_java8_original_movement_source_replay
         PROPERTIES TIMEOUT 30)
       # R517: authentic original Sprint module owner reviews the
       # admitted request; unsupported movement/key fields DENY activation.
       add_test(NAME r517_java8_original_gui_owner_request_ok
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke)
       set_tests_properties(r517_java8_original_gui_owner_request_ok PROPERTIES TIMEOUT 30)
       add_test(NAME r517_java8_original_gui_owner_request_forged
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke forged)
       set_tests_properties(r517_java8_original_gui_owner_request_forged PROPERTIES TIMEOUT 30)
       add_test(NAME r517_java8_original_gui_owner_request_replay
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke replay)
       set_tests_properties(r517_java8_original_gui_owner_request_replay PROPERTIES TIMEOUT 30)
       add_test(NAME r517_java8_original_gui_owner_request_generation
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke generation)
       set_tests_properties(r517_java8_original_gui_owner_request_generation PROPERTIES TIMEOUT 30)
       add_test(NAME r517_java8_original_gui_owner_request_outside
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke outside)
       set_tests_properties(r517_java8_original_gui_owner_request_outside PROPERTIES TIMEOUT 30)
       add_test(NAME r517_java8_original_gui_owner_request_selected
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke selected)
       set_tests_properties(r517_java8_original_gui_owner_request_selected PROPERTIES TIMEOUT 30)
       add_test(NAME r517_java8_original_gui_owner_request_context
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke context)
       set_tests_properties(r517_java8_original_gui_owner_request_context PROPERTIES TIMEOUT 30)
       add_test(NAME r517_java8_original_gui_owner_request_ownerack
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke ownerack)
       set_tests_properties(r517_java8_original_gui_owner_request_ownerack PROPERTIES TIMEOUT 30)
       add_test(NAME r517_java8_original_gui_owner_request_ownerdispatch
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke ownerdispatch)
       set_tests_properties(r517_java8_original_gui_owner_request_ownerdispatch PROPERTIES TIMEOUT 30)
       add_test(NAME r517_java8_original_gui_owner_request_owneractive
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke owneractive)
       set_tests_properties(r517_java8_original_gui_owner_request_owneractive PROPERTIES TIMEOUT 30)
       add_test(NAME r517_java8_original_gui_owner_request_ownerworld
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke ownerworld)
       set_tests_properties(r517_java8_original_gui_owner_request_ownerworld PROPERTIES TIMEOUT 30)
       add_test(NAME r517_java8_original_gui_owner_request_wrongid
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R517OriginalGuiSprintInputIntentSmoke wrongid)
       set_tests_properties(r517_java8_original_gui_owner_request_wrongid PROPERTIES TIMEOUT 30)
       # R516: native input proof is a one-shot intent, never ACK/gameplay.
       add_test(NAME r516_java8_original_gui_source_sprint_intent
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R516OriginalGuiSprintInputIntentSmoke)
       set_tests_properties(r516_java8_original_gui_source_sprint_intent PROPERTIES TIMEOUT 30)
       add_test(NAME r516_java8_original_gui_forged_intent
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R516OriginalGuiSprintInputIntentSmoke forged)
       set_tests_properties(r516_java8_original_gui_forged_intent PROPERTIES TIMEOUT 30)
       add_test(NAME r516_java8_original_gui_replayed_intent
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R516OriginalGuiSprintInputIntentSmoke replay)
       set_tests_properties(r516_java8_original_gui_replayed_intent PROPERTIES TIMEOUT 30)
       add_test(NAME r516_java8_original_gui_wrong_intent_world
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R516OriginalGuiSprintInputIntentSmoke generation)
       set_tests_properties(r516_java8_original_gui_wrong_intent_world PROPERTIES TIMEOUT 30)
       add_test(NAME r516_java8_original_gui_non_sprint_input
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R516OriginalGuiSprintInputIntentSmoke outside)
       set_tests_properties(r516_java8_original_gui_non_sprint_input PROPERTIES TIMEOUT 30)
       add_test(NAME r516_java8_original_gui_forged_native_owner
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R516OriginalGuiSprintInputIntentSmoke selected)
       set_tests_properties(r516_java8_original_gui_forged_native_owner PROPERTIES TIMEOUT 30)
       add_test(NAME r516_java8_original_gui_context_loss_after_intent
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R516OriginalGuiSprintInputIntentSmoke context)
       set_tests_properties(r516_java8_original_gui_context_loss_after_intent PROPERTIES TIMEOUT 30)
       # R515: same real Sprint native owner is painted ONLY on catalog
       # 25 Move-tab row; requests remain explicitly disabled.
       add_test(NAME r515_java8_original_gui_source_sprint_row
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R515OriginalGuiNativeSprintRowSmoke)
       set_tests_properties(r515_java8_original_gui_source_sprint_row PROPERTIES TIMEOUT 30)
       add_test(NAME r515_java8_original_gui_source_sprint_forged
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R515OriginalGuiNativeSprintRowSmoke spoof)
       set_tests_properties(r515_java8_original_gui_source_sprint_forged PROPERTIES TIMEOUT 30)
       add_test(NAME r515_java8_original_gui_source_sprint_replayed
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R515OriginalGuiNativeSprintRowSmoke replay)
       set_tests_properties(r515_java8_original_gui_source_sprint_replayed PROPERTIES TIMEOUT 30)
       add_test(NAME r515_java8_original_gui_source_sprint_wrong_row
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R515OriginalGuiNativeSprintRowSmoke row)
       set_tests_properties(r515_java8_original_gui_source_sprint_wrong_row PROPERTIES TIMEOUT 30)
       add_test(NAME r515_java8_original_gui_source_sprint_context
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R515OriginalGuiNativeSprintRowSmoke context)
       set_tests_properties(r515_java8_original_gui_source_sprint_context PROPERTIES TIMEOUT 30)
       add_test(NAME r515_java8_original_gui_source_sprint_selection
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R515OriginalGuiNativeSprintRowSmoke selected)
       set_tests_properties(r515_java8_original_gui_source_sprint_selection PROPERTIES TIMEOUT 30)
       # R514: original GuiScreen + genuine disabled native Sprint owner
       # on the very same GL11 frame, with read-only preview geometry.
       add_test(NAME r514_java8_original_gui_owner_gl11
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R514OriginalGuiNativeOwnerGl11Smoke)
       set_tests_properties(r514_java8_original_gui_owner_gl11 PROPERTIES TIMEOUT 30)
       add_test(NAME r514_java8_original_gui_forged_selection
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R514OriginalGuiNativeOwnerGl11Smoke forged)
       set_tests_properties(r514_java8_original_gui_forged_selection PROPERTIES TIMEOUT 30)
       add_test(NAME r514_java8_original_gui_replayed_epoch
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R514OriginalGuiNativeOwnerGl11Smoke stale)
       set_tests_properties(r514_java8_original_gui_replayed_epoch PROPERTIES TIMEOUT 30)
       add_test(NAME r514_java8_original_gui_missing_paint
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R514OriginalGuiNativeOwnerGl11Smoke missing)
       set_tests_properties(r514_java8_original_gui_missing_paint PROPERTIES TIMEOUT 30)
       add_test(NAME r514_java8_original_gui_context_change
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R514OriginalGuiNativeOwnerGl11Smoke context)
       set_tests_properties(r514_java8_original_gui_context_change PROPERTIES TIMEOUT 30)
       add_test(NAME r514_java8_original_gui_source_selection
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R514OriginalGuiNativeOwnerGl11Smoke selected)
       set_tests_properties(r514_java8_original_gui_source_selection PROPERTIES TIMEOUT 30)
       # R513: actual source owner tick -> existing native disabled
       # Sprint owner; fixture uses an injected fake JNI backend.
       add_test(NAME r513_java8_original_gui_native_owner
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R513OriginalGuiNativeOwnerSmoke)
       set_tests_properties(r513_java8_original_gui_native_owner PROPERTIES TIMEOUT 30)
       add_test(NAME r513_java8_original_gui_native_owner_enable_forgery
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R513OriginalGuiNativeOwnerSmoke selected)
       set_tests_properties(r513_java8_original_gui_native_owner_enable_forgery PROPERTIES TIMEOUT 30)
       add_test(NAME r513_java8_original_gui_native_owner_replay
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R513OriginalGuiNativeOwnerSmoke replay)
       set_tests_properties(r513_java8_original_gui_native_owner_replay PROPERTIES TIMEOUT 30)
       add_test(NAME r513_java8_original_gui_native_owner_unknown_screen
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R513OriginalGuiNativeOwnerSmoke gui)
       set_tests_properties(r513_java8_original_gui_native_owner_unknown_screen PROPERTIES TIMEOUT 30)
       add_test(NAME r513_java8_original_gui_native_owner_foreign_thread
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R513OriginalGuiNativeOwnerSmoke foreign)
       set_tests_properties(r513_java8_original_gui_native_owner_foreign_thread PROPERTIES TIMEOUT 30)
       add_test(NAME r513_java8_original_gui_native_owner_close_failure
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R513OriginalGuiNativeOwnerSmoke close)
       set_tests_properties(r513_java8_original_gui_native_owner_close_failure PROPERTIES TIMEOUT 30)
       # R512: native GL11 preview switch provenance never conveys
       # native-owner permissions; JNI is stubbed for Java8 acceptance.
       add_test(NAME r512_java8_original_gui_preview_switch
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R512OriginalGuiPreviewSwitchSmoke)
       set_tests_properties(r512_java8_original_gui_preview_switch
         PROPERTIES TIMEOUT 30)
       add_test(NAME r512_java8_original_gui_forged_authority
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R512OriginalGuiPreviewSwitchSmoke forged)
       set_tests_properties(r512_java8_original_gui_forged_authority
         PROPERTIES TIMEOUT 30)
       add_test(NAME r512_java8_original_gui_missing_paint
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R512OriginalGuiPreviewSwitchSmoke missing)
       set_tests_properties(r512_java8_original_gui_missing_paint
         PROPERTIES TIMEOUT 30)
       add_test(NAME r512_java8_original_gui_context_change
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R512OriginalGuiPreviewSwitchSmoke context)
       set_tests_properties(r512_java8_original_gui_context_change
         PROPERTIES TIMEOUT 30)
       # R511: original Minecraft first-party GUI draws one native
       # immutable bounded-row receipt; input match remains read-only.
       add_test(NAME r511_java8_original_gui_painted_rows
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R511OriginalGuiPaintedRowSmoke)
       set_tests_properties(r511_java8_original_gui_painted_rows
         PROPERTIES TIMEOUT 30)
       add_test(NAME r511_java8_original_gui_forged_row_refusal
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R511OriginalGuiPaintedRowSmoke forged)
       set_tests_properties(r511_java8_original_gui_forged_row_refusal
         PROPERTIES TIMEOUT 30)
       add_test(NAME r511_java8_original_gui_native_row_failure
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R511OriginalGuiPaintedRowSmoke missing)
       set_tests_properties(r511_java8_original_gui_native_row_failure
         PROPERTIES TIMEOUT 30)
       add_test(NAME r511_java8_original_gui_context_change
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R511OriginalGuiPaintedRowSmoke context)
       set_tests_properties(r511_java8_original_gui_context_change
         PROPERTIES TIMEOUT 30)
       # R510: source-owned GL11 preview paint: fake painter in Java 8
       # tests, actual R91 native GL11 function remains in C++ WGL CI.
       add_test(NAME r510_java8_original_gui_gl11_paint
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R510OriginalGuiGl11PaintSmoke)
       set_tests_properties(r510_java8_original_gui_gl11_paint
         PROPERTIES TIMEOUT 30)
       add_test(NAME r510_java8_original_gui_gl11_failure
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R510OriginalGuiGl11PaintSmoke failure)
       set_tests_properties(r510_java8_original_gui_gl11_failure
         PROPERTIES TIMEOUT 30)
       add_test(NAME r510_java8_original_gui_gl11_context
-        COMMAND "${Java_JAVA_EXECUTABLE}"
-          -cp "${_sw_readonly_java8_case_cp}"
+        COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R510OriginalGuiGl11PaintSmoke context)
       set_tests_properties(r510_java8_original_gui_gl11_context
         PROPERTIES TIMEOUT 30)
