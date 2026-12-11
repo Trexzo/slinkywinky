@@ -33,3 +33,24 @@ This is **not** evidence that physical original Minecraft mouse clicks/keyboard 
 - Targeted `isolated_wgl_menu_state_restore`: PASS following the fixture's stack allocation repair.
 - Complete configured Windows Release suite: **100/100 CTest PASS**, 23.84 seconds, exit code 0.
 - Original Minecraft input/gameplay acceptance **not run** for R210; offline WGL and portable owner-model evidence cannot establish it.
+
+## Current independent controller correction: conditional acknowledgement
+
+The earlier R210 description that every invalid/replayed GUI acknowledgement
+must retire the *shared authoritative module feed* is superseded. Only the
+specific GUI handoff retires on a failed acknowledgement. The producer's
+`ModuleArrayListFeed::publish` still permanently quarantines malformed,
+replayed or regressing **producer publications**, preserving the original
+source-feed contract.
+
+A dispatched GUI ACK instead uses `publish_if_current`, comparing the
+source sequence and world epoch consumed at dequeue with the live feed
+**under the same existing publication mutex**. It refuses a bad or stale
+candidate, an independently advanced source, or a retired feed without
+resetting the healthy newer state. A valid same-world owner response
+commits its snapshot and the GUI ACK phase only after that atomic publish.
+
+Portable controller/ArrayList tests cover invalid ACK, stale and wrong-world
+responses, a source advanced between dequeue and ACK, denial, recovery with
+a fresh handoff, and explicit feed retirement. No separate controller, UI
+preview-to-game mapping, original client hook or gameplay authority is added.

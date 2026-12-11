@@ -83,6 +83,31 @@ bool ModuleArrayListFeed::publish(const ModuleArrayListSnapshot& snapshot) {
     last_world_generation_=snapshot.world_generation;
     return true;
 }
+bool ModuleArrayListFeed::publish_if_current(
+        const ModuleArrayListSnapshot& snapshot,
+        std::uint64_t expected_source_sequence,
+        std::uint64_t expected_world_generation) {
+    // A speculative acknowledgement is not an authoritative producer
+    // publication. Reject bad candidates before locking, without retiring
+    // the last healthy state. Stage allocations before the atomic commit.
+    if(expected_source_sequence==0u ||
+       snapshot.source_sequence<=expected_source_sequence ||
+       snapshot.world_generation!=expected_world_generation ||
+       !make_module_arraylist_display(snapshot))
+        return false;
+    std::optional<ModuleArrayListSnapshot> staged(snapshot);
+    std::lock_guard<std::mutex> lock(mutex_);
+    if(retired_ || !latest_ ||
+       sequence_!=expected_source_sequence ||
+       last_world_generation_!=expected_world_generation ||
+       latest_->source_sequence!=expected_source_sequence ||
+       latest_->world_generation!=expected_world_generation)
+        return false;
+    latest_.swap(staged);
+    sequence_=snapshot.source_sequence;
+    last_world_generation_=snapshot.world_generation;
+    return true;
+}
 std::optional<ModuleArrayListSnapshot> ModuleArrayListFeed::latest() const {
     std::lock_guard<std::mutex> lock(mutex_);
     if(retired_)return std::nullopt;

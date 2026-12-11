@@ -237,13 +237,19 @@ bool GuiModuleControlHandoff::acknowledge_on_module_owner(
        // even if its module name and desired state happen to match.
        acknowledged.world_generation!=request.world_generation ||
        match->requested_enabled!=request.enable) {
+        // Invalid or out-of-epoch acknowledgement retires only its
+        // request. An independently healthy owner feed is not revoked.
         retire_locked();
-        published_view.retire();
         return false;
     }
-    if(!published_view.publish(acknowledged)) {
+    // A producer can publish a newer valid snapshot AFTER dequeue.
+    // A checked publish against the exact consumed source version
+    // prevents either a stale ACK or an invalid ACK from destroying
+    // that independently owned state.
+    if(!published_view.publish_if_current(
+           acknowledged,request.observed_source_sequence,
+           request.world_generation)) {
         retire_locked();
-        published_view.retire();
         return false;
     }
     view_.phase=GuiModuleControlPhase::Acknowledged;

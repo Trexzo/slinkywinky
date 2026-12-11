@@ -166,7 +166,9 @@ static void r427_world_transition_fixture() {
     CHECK(make_module_arraylist_display(newWorld));
     CHECK(!admit_on_worker(oldRequest,feed,newWorld,true));
     CHECK(oldRequest.view().phase==GuiModuleControlPhase::Retired);
-    CHECK(feed.retired() && !feed.latest());
+    CHECK(!feed.retired() && feed.latest() &&
+          feed.latest()->source_sequence==50u &&
+          feed.latest()->world_generation==0u);
 
     // A genuine same-generation, later owner acknowledgement remains
     // valid even when the world is absent (requested != active).
@@ -247,6 +249,106 @@ static void r430_predequeue_world_fence_fixture() {
     CHECK(valid.view().phase==GuiModuleControlPhase::Acknowledged);
     CHECK(feed.latest() && feed.latest()->source_sequence==103u);
     std::cout<<"R430_PREDEQUEUE_SOURCE_WORLD_FENCE_PASS\n";
+}
+
+// A separately published state can advance AFTER the owner dequeues a
+// request but BEFORE its response. Rejecting that ACK must not destroy
+// the healthy newer source, even if the request bit happens to agree.
+static void post_dequeue_ack_owner_transaction_fixture() {
+    MenuState menu;
+    MenuProfileBridge profile(menu);
+    MenuNavigation nav(menu,profile);
+    CHECK(nav.select_tab(MenuTab::Move));
+    for(unsigned i=0;i<8u;++i)
+        CHECK(nav.apply(MenuNavAction::NextRow));
+    CHECK(nav.visible_focus() && *nav.visible_focus()==25u);
+
+    ModuleArrayListSnapshot initial;
+    initial.source_sequence=800u;
+    initial.world_generation=80u;
+    initial.world_ready=true;
+    initial.modules={{"Sprint",false,false,80u}};
+    ModuleArrayListFeed feed;
+    CHECK(feed.publish(initial));
+    GuiModuleControlHandoff staleWorld;
+    CHECK(staleWorld.request_focused_toggle(menu,nav,feed,800u));
+    bool dequeued=false,advanced=false,acknowledged=true;
+    std::thread module([&] {
+        const auto request=staleWorld.take_on_module_owner_if_current(feed);
+        if(!request)return;
+        dequeued=true;
+        auto advancedWorld=initial;
+        advancedWorld.source_sequence=801u;
+        advancedWorld.world_generation=81u;
+        advancedWorld.modules[0].world_generation=81u;
+        advanced=feed.publish(advancedWorld);
+        auto oldWorldAck=initial;
+        oldWorldAck.source_sequence=802u;
+        oldWorldAck.modules[0].requested_enabled=true;
+        oldWorldAck.modules[0].active_in_world=true;
+        acknowledged=staleWorld.acknowledge_on_module_owner(
+            request->id,oldWorldAck,feed);
+    });
+    module.join();
+    CHECK(dequeued && advanced && !acknowledged);
+    CHECK(staleWorld.view().phase==GuiModuleControlPhase::Retired);
+    CHECK(!feed.retired() && feed.latest() &&
+          feed.latest()->source_sequence==801u &&
+          feed.latest()->world_generation==81u);
+    CHECK(!staleWorld.request_focused_toggle(menu,nav,feed));
+
+    // Same-generation advancement also closes the version window, even
+    // if the eventual ACK has a newer sequence and the requested bit.
+    GuiModuleControlHandoff sameWorld;
+    CHECK(sameWorld.request_focused_toggle(menu,nav,feed,801u));
+    dequeued=false;advanced=false;acknowledged=true;
+    std::thread module2([&] {
+        const auto request=sameWorld.take_on_module_owner_if_current(feed);
+        if(!request)return;
+        dequeued=true;
+        auto parallel=initial;
+        parallel.source_sequence=802u;
+        parallel.world_generation=81u;
+        parallel.modules[0].world_generation=81u;
+        advanced=feed.publish(parallel);
+        auto lateAck=parallel;
+        lateAck.source_sequence=803u;
+        lateAck.modules[0].requested_enabled=true;
+        lateAck.modules[0].active_in_world=true;
+        acknowledged=sameWorld.acknowledge_on_module_owner(
+            request->id,lateAck,feed);
+    });
+    module2.join();
+    CHECK(dequeued && advanced && !acknowledged);
+    CHECK(sameWorld.view().phase==GuiModuleControlPhase::Retired);
+    CHECK(!feed.retired() && feed.latest() &&
+          feed.latest()->source_sequence==802u);
+
+    // Reject malformed owner answers without retiring the source, then
+    // accept a clean same-world transaction through a FRESH handoff.
+    GuiModuleControlHandoff malformed;
+    CHECK(malformed.request_focused_toggle(menu,nav,feed,802u));
+    auto bad=initial;
+    bad.source_sequence=803u;
+    bad.world_generation=81u;
+    bad.modules[0].world_generation=81u;
+    bad.modules[0].requested_enabled=true;
+    bad.modules[0].active_in_world=true;
+    bad.contract_version=2u;
+    CHECK(!admit_on_worker(malformed,feed,bad,true));
+    CHECK(malformed.view().phase==GuiModuleControlPhase::Retired);
+    CHECK(!feed.retired() && feed.latest() &&
+          feed.latest()->source_sequence==802u);
+    GuiModuleControlHandoff valid;
+    CHECK(valid.request_focused_toggle(menu,nav,feed,802u));
+    bad.contract_version=1u;
+    CHECK(admit_on_worker(valid,feed,bad,true));
+    CHECK(valid.view().phase==GuiModuleControlPhase::Acknowledged &&
+          valid.view().last_confirmed_source_sequence==803u &&
+          valid.view().last_confirmed_active);
+    CHECK(!feed.retired() && feed.latest() &&
+          feed.latest()->source_sequence==803u);
+    std::cout<<"R430_POSTDEQUEUE_ACK_VERSION_CAS_PASS\n";
 }
 
 int main() {
@@ -334,8 +436,9 @@ int main() {
     CHECK(replay.request_focused_toggle(menu,navigation,feed));
     CHECK(!admit_on_worker(replay,feed,source,true)); // stale ack sequence
     CHECK(replay.view().phase==GuiModuleControlPhase::Retired);
-    CHECK(feed.retired() && !feed.latest());
-    std::cout<<"R210_REPLAY_QUARANTINES_RUNTIME_FEED_PASS\n";
+    CHECK(!feed.retired() && feed.latest() &&
+          feed.latest()->source_sequence==14u);
+    std::cout<<"R210_REPLAY_ACK_RETIRES_HANDOFF_ONLY_PASS\n";
 
     ModuleArrayListFeed deniedFeed;
     ModuleArrayListSnapshot ready;
@@ -398,5 +501,6 @@ int main() {
     std::cout<<"R397_ANTI_DEBUFF_REAL_GUI_REQUEST_ACK_PASS\n";
     r427_world_transition_fixture();
     r430_predequeue_world_fence_fixture();
+    post_dequeue_ack_owner_transaction_fixture();
     std::cout<<"R245_OTHER_MODULES_REMAIN_PREVIEW_ONLY_PASS\n";
 }

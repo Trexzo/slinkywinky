@@ -43,3 +43,20 @@ Minecraft game owner must still verify its game-thread/world state immediately
 when applying any real game action. No original proprietary event hook is
 claimed verified, and the original standalone Slinky runtime remains
 incomplete.
+
+## Post-dequeue acknowledgement/version race
+
+The original dequeue-time R430 fence protects against state changes before
+dispatch. A second race remained *after* dequeue: acknowledgement could
+publish an old response (or quarantine an unrelated feed) after the producer
+advanced its source sequence or world generation.
+
+The existing module feed now owns a conditional version-checked publish
+transaction. The handoff can acknowledge only if its original source
+sequence and generation remain current at commit time. A stale
+acknowledgement retires its **handoff** and leaves newer authoritative
+source state untouched. Denial also preserves the feed. A malformed
+independent producer publication still quarantines as before.
+
+These are independently specified, offline owner-model transactions; a
+successful ACK alone does not grant game activation.
