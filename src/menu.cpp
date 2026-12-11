@@ -13,6 +13,7 @@
 #include <unordered_map>
 #include <set>
 #include <string_view>
+#include <utility>
 
 namespace slinkywinky {
 namespace {
@@ -53,6 +54,149 @@ std::unordered_map<const MenuState*,MenuColorPopupPreview>
 // Source-search field sidecar does not change original MenuState JNI layout.
 std::unordered_map<const MenuState*,std::string> popup_search_sidecars;
 } // namespace
+
+
+void MenuState::retire_transient_input_leases() noexcept {
+    dropdown_preview_.reset();
+    unload_confirmation_preview_=false;
+    profile_action_preview_.reset();
+    profile_icon_hover_.reset();
+    profile_bind_capture_index_.reset();
+    profile_name_focused_=false;
+    profile_name_draft_.clear();
+    profile_name_taken_=false;
+    bind_capture_index_.reset();
+    bind_hover_row_.reset();
+    numeric_hover_.reset();
+    numeric_drag_preview_.reset();
+    focused_text_widget_.reset();
+}
+
+// MenuState's data remains value-copyable. The two ABI-neutral sidecars
+// are tied to the *object address*, not the fields being copied/moved.
+// A newly copied/moved object therefore starts with no input/modal lease,
+// while its regular model settings, catalog state and edits survive.
+MenuState::MenuState(const MenuState& source)
+    : selected_(source.selected_),
+      scroll_(source.scroll_),
+      appearance_(source.appearance_),
+      local_profiles_(source.local_profiles_),
+      profile_name_draft_(source.profile_name_draft_),
+      profile_name_focused_(source.profile_name_focused_),
+      profile_name_taken_(source.profile_name_taken_),
+      profile_action_preview_(source.profile_action_preview_),
+      profile_icon_hover_(source.profile_icon_hover_),
+      profile_bind_capture_index_(source.profile_bind_capture_index_),
+      enabled_(source.enabled_),
+      bind_previews_(source.bind_previews_),
+      bind_capture_index_(source.bind_capture_index_),
+      bind_hover_row_(source.bind_hover_row_),
+      numeric_hover_(source.numeric_hover_),
+      numeric_drag_preview_(source.numeric_drag_preview_),
+      expanded_(source.expanded_),
+      settings_offsets_(source.settings_offsets_),
+      aim_preview_mode_(source.aim_preview_mode_),
+      target_preview_mode_(source.target_preview_mode_),
+      piercing_preview_(source.piercing_preview_),
+      piercing_selected_(source.piercing_selected_),
+      dropdown_preview_(source.dropdown_preview_),
+      unload_confirmation_preview_(source.unload_confirmation_preview_),
+      recovered_boolean_overrides_(source.recovered_boolean_overrides_),
+      recovered_choice_overrides_(source.recovered_choice_overrides_),
+      recovered_multi_overrides_(source.recovered_multi_overrides_),
+      recovered_color_overrides_(source.recovered_color_overrides_),
+      recovered_text_overrides_(source.recovered_text_overrides_),
+      focused_text_widget_(source.focused_text_widget_),
+      recovered_slider_overrides_(source.recovered_slider_overrides_),
+      recovered_range_overrides_(source.recovered_range_overrides_) {
+    retire_transient_input_leases();
+}
+MenuState& MenuState::operator=(const MenuState& source) {
+    if(this==&source)return *this;
+    // Stage allocation before modifying either existing owner. The
+    // no-throw move publication retains copy assignment's strong guarantee.
+    MenuState staged(source);
+    return *this=std::move(staged);
+}
+MenuState::MenuState(MenuState&& source) noexcept
+    : selected_(std::move(source.selected_)),
+      scroll_(std::move(source.scroll_)),
+      appearance_(std::move(source.appearance_)),
+      local_profiles_(std::move(source.local_profiles_)),
+      profile_name_draft_(std::move(source.profile_name_draft_)),
+      profile_name_focused_(std::move(source.profile_name_focused_)),
+      profile_name_taken_(std::move(source.profile_name_taken_)),
+      profile_action_preview_(std::move(source.profile_action_preview_)),
+      profile_icon_hover_(std::move(source.profile_icon_hover_)),
+      profile_bind_capture_index_(std::move(source.profile_bind_capture_index_)),
+      enabled_(std::move(source.enabled_)),
+      bind_previews_(std::move(source.bind_previews_)),
+      bind_capture_index_(std::move(source.bind_capture_index_)),
+      bind_hover_row_(std::move(source.bind_hover_row_)),
+      numeric_hover_(std::move(source.numeric_hover_)),
+      numeric_drag_preview_(std::move(source.numeric_drag_preview_)),
+      expanded_(std::move(source.expanded_)),
+      settings_offsets_(std::move(source.settings_offsets_)),
+      aim_preview_mode_(std::move(source.aim_preview_mode_)),
+      target_preview_mode_(std::move(source.target_preview_mode_)),
+      piercing_preview_(std::move(source.piercing_preview_)),
+      piercing_selected_(std::move(source.piercing_selected_)),
+      dropdown_preview_(std::move(source.dropdown_preview_)),
+      unload_confirmation_preview_(std::move(source.unload_confirmation_preview_)),
+      recovered_boolean_overrides_(std::move(source.recovered_boolean_overrides_)),
+      recovered_choice_overrides_(std::move(source.recovered_choice_overrides_)),
+      recovered_multi_overrides_(std::move(source.recovered_multi_overrides_)),
+      recovered_color_overrides_(std::move(source.recovered_color_overrides_)),
+      recovered_text_overrides_(std::move(source.recovered_text_overrides_)),
+      focused_text_widget_(std::move(source.focused_text_widget_)),
+      recovered_slider_overrides_(std::move(source.recovered_slider_overrides_)),
+      recovered_range_overrides_(std::move(source.recovered_range_overrides_)) {
+    source.clear_transient_popup_sidecars();
+    source.retire_transient_input_leases();
+    retire_transient_input_leases();
+}
+MenuState& MenuState::operator=(MenuState&& source) noexcept {
+    if(this==&source)return *this;
+    // Old destination sidecars cannot survive replacement. An active
+    // source modal cannot be inherited by a different address either.
+    clear_transient_popup_sidecars();
+    source.clear_transient_popup_sidecars();
+    selected_=std::move(source.selected_);
+    scroll_=std::move(source.scroll_);
+    appearance_=std::move(source.appearance_);
+    local_profiles_=std::move(source.local_profiles_);
+    profile_name_draft_=std::move(source.profile_name_draft_);
+    profile_name_focused_=std::move(source.profile_name_focused_);
+    profile_name_taken_=std::move(source.profile_name_taken_);
+    profile_action_preview_=std::move(source.profile_action_preview_);
+    profile_icon_hover_=std::move(source.profile_icon_hover_);
+    profile_bind_capture_index_=std::move(source.profile_bind_capture_index_);
+    enabled_=std::move(source.enabled_);
+    bind_previews_=std::move(source.bind_previews_);
+    bind_capture_index_=std::move(source.bind_capture_index_);
+    bind_hover_row_=std::move(source.bind_hover_row_);
+    numeric_hover_=std::move(source.numeric_hover_);
+    numeric_drag_preview_=std::move(source.numeric_drag_preview_);
+    expanded_=std::move(source.expanded_);
+    settings_offsets_=std::move(source.settings_offsets_);
+    aim_preview_mode_=std::move(source.aim_preview_mode_);
+    target_preview_mode_=std::move(source.target_preview_mode_);
+    piercing_preview_=std::move(source.piercing_preview_);
+    piercing_selected_=std::move(source.piercing_selected_);
+    dropdown_preview_=std::move(source.dropdown_preview_);
+    unload_confirmation_preview_=std::move(source.unload_confirmation_preview_);
+    recovered_boolean_overrides_=std::move(source.recovered_boolean_overrides_);
+    recovered_choice_overrides_=std::move(source.recovered_choice_overrides_);
+    recovered_multi_overrides_=std::move(source.recovered_multi_overrides_);
+    recovered_color_overrides_=std::move(source.recovered_color_overrides_);
+    recovered_text_overrides_=std::move(source.recovered_text_overrides_);
+    focused_text_widget_=std::move(source.focused_text_widget_);
+    recovered_slider_overrides_=std::move(source.recovered_slider_overrides_);
+    recovered_range_overrides_=std::move(source.recovered_range_overrides_);
+    retire_transient_input_leases();
+    source.retire_transient_input_leases();
+    return *this;
+}
 
 void MenuState::clear_transient_popup_sidecars() noexcept {
     std::lock_guard<std::mutex> lock(color_sidecar_mutex);

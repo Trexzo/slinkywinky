@@ -189,3 +189,37 @@ tests now check that direct foreign-thread mutations, file saves and
 freshly foreign-constructed navigators are refused without changing
 profile values or writing a foreign file. They retain the existing
 Windows executable lifecycle and WGL/GDI resource acceptance inventory.
+
+## Ownership-safe copying and moving of MenuState
+
+The previous import fix correctly retired ABI-neutral popup sidecars on
+document adoption, but the public `MenuState` copy/move constructors
+and assignments remained compiler-generated. They copied a live color
+or searchable choice modal descriptor without transferring its associated
+pointer-keyed backing object. Copy-assignment could also leave the
+destination's old picker/search sidecar keyed at its address, causing a
+future valid open to fail; move operations left stale source sidecars.
+
+All four special members now have explicit ownership semantics without
+adding or reordering a single `MenuState` data member. Model values,
+saved settings and catalog state are copied/moved normally; **transient
+UI leases** (modal descriptors, pending text edits, capture targets,
+numeric drag, hover and pending profile actions) are deliberately
+retired in the new owner. Copy construction leaves the original owner
+and active dialog untouched. Copy assignment stages a complete copy
+before no-throw publication, preserving the destination if allocation
+fails. Move construction/assignment clears the original source's
+sidecar and modal claims, and move assignment also retires any old
+destination sidecar. Self-copy and self-move are no-ops.
+
+`restore_local_preview` reuses that one no-throw move-publication rule
+instead of managing the same sidecar cleanup a second time. No C++ model
+layout, public persisted schema, real Java/Minecraft runtime contract,
+rendering or native GUI hook was changed.
+
+The existing R324 portable test exercises each copy/move form with an
+active GUI color popup and a searchable Inv Manager dropdown. It
+asserts source independence, destination reopening, discarded copied
+input leases, and the unchanged transactional import behavior. The
+accepted Windows desktop executable, JNI, ASan and resource probes remain
+the verification gates for this change.

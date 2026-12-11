@@ -155,6 +155,122 @@ int main(){
         CHECK(pickerOwner.open_recovered_color_popup(32u,accent));
         CHECK(pickerOwner.close_color_popup(false));
     }
+
+    // Copy/move must not inherit an active popup descriptor while its
+    // actual picker and search text live at another MenuState address.
+    // The source is not canceled by a copy; replacing a destination
+    // retires that destination's previously active sidecar atomically.
+    {
+        const auto& widgets=recovered_widget_catalog();
+        std::size_t accent=widgets.size();
+        for(std::size_t i=0;i<widgets.size();++i)
+            if(widgets[i].kind==RecoveredWidgetKind::Color &&
+               std::string_view(widgets[i].module)=="GUI" &&
+               std::string_view(widgets[i].label)=="Accent color")
+                accent=i;
+        CHECK(accent<widgets.size());
+        const auto openPicker=[&](MenuState& owner) {
+            if(owner.tab()!=MenuTab::Visual)
+                CHECK(owner.select(MenuTab::Visual));
+            if(owner.scroll()!=5u)CHECK(owner.scroll_by(
+                5-static_cast<int>(owner.scroll())));
+            if(!owner.expanded(32u))CHECK(owner.toggle_expanded(32u));
+            CHECK(owner.open_recovered_color_popup(32u,accent));
+            CHECK(owner.color_popup_model());
+        };
+        MenuState original;
+        openPicker(original);
+        CHECK(original.set_color_popup_hsl_channel(0u,0.2f));
+        const auto originalPicker=original.color_popup_model();
+        CHECK(originalPicker && originalPicker->active());
+        MenuState copied(original);
+        CHECK(!copied.modal_input_owned() && !copied.color_popup_owner() &&
+              !copied.color_popup_model() && original.color_popup_model() &&
+              original.color_popup_model()->active());
+        CHECK(copied.appearance().accent_rgb==
+              original.appearance().accent_rgb);
+        CHECK(copied.tab()==original.tab() &&
+              copied.expanded(32u)==original.expanded(32u));
+        CHECK(copied.open_recovered_color_popup(32u,accent));
+        MenuState replaced;
+        openPicker(replaced);
+        replaced=original;
+        CHECK(!replaced.modal_input_owned() && !replaced.color_popup_model());
+        CHECK(original.color_popup_model() && original.color_popup_model()->active());
+        CHECK(replaced.open_recovered_color_popup(32u,accent));
+        // Self-assignment is an identity operation, not a cancel.
+        replaced=replaced;
+        CHECK(replaced.color_popup_model() && replaced.color_popup_model()->active());
+        MenuState moved(std::move(copied));
+        CHECK(!moved.modal_input_owned() && !moved.color_popup_owner());
+        CHECK(!copied.modal_input_owned() && !copied.color_popup_model());
+        CHECK(moved.open_recovered_color_popup(32u,accent));
+        MenuState movedInto;
+        openPicker(movedInto);
+        movedInto=std::move(moved);
+        CHECK(!movedInto.modal_input_owned() && !movedInto.color_popup_model());
+        CHECK(!moved.modal_input_owned() && !moved.color_popup_model());
+        CHECK(movedInto.open_recovered_color_popup(32u,accent));
+        movedInto=std::move(movedInto);
+        CHECK(movedInto.color_popup_model() && movedInto.color_popup_model()->active());
+        CHECK(movedInto.close_color_popup(false));
+        CHECK(replaced.close_color_popup(false));
+        CHECK(original.close_color_popup(false));
+    }
+    {
+        const auto& modules=official_module_catalog();
+        const auto& widgets=recovered_widget_catalog();
+        std::size_t module=modules.size(),widget=widgets.size();
+        for(std::size_t i=0;i<modules.size();++i)
+            if(std::string_view(modules[i].name)=="Inv Manager")
+                module=i;
+        for(std::size_t i=0;i<widgets.size();++i)
+            if(std::string_view(widgets[i].module)=="Inv Manager" &&
+               std::string_view(widgets[i].label)=="Slot 1" &&
+               widgets[i].kind==RecoveredWidgetKind::Dropdown)
+                widget=i;
+        CHECK(module<modules.size() && widget<widgets.size());
+        const auto openSearch=[&](MenuState& owner) {
+            if(owner.tab()!=MenuTab::Utility)
+                CHECK(owner.select(MenuTab::Utility));
+            while(owner.page().front().catalog_index!=module)
+                CHECK(owner.scroll_by_visible(1,8));
+            if(!owner.expanded(module))
+                CHECK(owner.toggle_expanded(module));
+            bool visible=false;
+            for(unsigned page=0u;page<12u && !visible;++page){
+                std::array<const RecoveredWidget*,5> pageWidgets{};
+                CHECK(recovered_widget_visible_page(
+                    "Inv Manager",owner.settings_offset(module),
+                    static_cast<int>(owner.aim_preview_mode()),
+                    static_cast<int>(owner.target_preview_mode()),pageWidgets));
+                for(const auto* item:pageWidgets)
+                    if(item==&widgets[widget])visible=true;
+                if(!visible)CHECK(owner.change_settings_page(module,1));
+            }
+            CHECK(visible && owner.open_recovered_choice_preview(module,widget));
+            CHECK(owner.append_search_preview_popup_text("GO"));
+            CHECK(owner.search_preview_popup_query()=="GO");
+        };
+        MenuState source;
+        openSearch(source);
+        MenuState copied(source);
+        CHECK(source.search_preview_popup_query()=="GO");
+        CHECK(!copied.modal_input_owned() &&
+              copied.search_preview_popup_query().empty());
+        CHECK(copied.open_recovered_choice_preview(module,widget));
+        CHECK(copied.search_preview_popup_query().empty());
+        MenuState moveAssigned;
+        openSearch(moveAssigned);
+        moveAssigned=std::move(source);
+        CHECK(!moveAssigned.modal_input_owned() &&
+              !source.modal_input_owned() &&
+              source.search_preview_popup_query().empty());
+        CHECK(moveAssigned.open_recovered_choice_preview(module,widget));
+        CHECK(moveAssigned.search_preview_popup_query().empty());
+        CHECK(moveAssigned.close_preview_dropdown());
+        CHECK(copied.close_preview_dropdown());
+    }
     // A malformed import never partially changes the visible state.
     auto reject=[&](const MenuPreviewDocument& invalid){
         CHECK(!menu_preview_document_valid(invalid));
