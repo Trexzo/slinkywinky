@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <limits>
 #include <string_view>
+#include <utility>
 
 namespace slinkywinky {
 GuiModuleControlHandoff::GuiModuleControlHandoff()
@@ -20,6 +21,38 @@ void GuiModuleControlHandoff::retire_locked() noexcept {
     view_.phase=GuiModuleControlPhase::Retired;
     view_.request.reset();
     view_.last_confirmed_active=false;
+}
+bool GuiModuleControlHandoff::queue_verified_toggle(
+        std::string_view selected,
+        const ModuleArrayListSnapshot& snapshot) {
+    // The caller has already checked source validity and (for painted
+    // requests) the entire immutable render receipt. Do NOT re-read the
+    // independently published feed here: it can advance between checks,
+    // creating a different pending request even after a failed gesture.
+    const auto it=std::find_if(
+        snapshot.modules.begin(),snapshot.modules.end(),
+        [selected](const ModuleArrayListState& row){
+            return std::string_view(row.canonical_name)==selected;
+        });
+    if(it==snapshot.modules.end())return false;
+    std::lock_guard<std::mutex> guard(mutex_);
+    if(view_.phase==GuiModuleControlPhase::Retired ||
+       view_.phase==GuiModuleControlPhase::Pending ||
+       view_.phase==GuiModuleControlPhase::Dispatched ||
+       next_request_id_==0 ||
+       next_request_id_==std::numeric_limits<std::uint64_t>::max() ||
+       snapshot.source_sequence<view_.last_confirmed_source_sequence)
+        return false;
+    GuiModuleControlRequest request;
+    request.id=next_request_id_;
+    request.observed_source_sequence=snapshot.source_sequence;
+    request.world_generation=snapshot.world_generation;
+    request.canonical_name=std::string(selected);
+    request.enable=!it->requested_enabled;
+    view_.request=std::move(request);
+    ++next_request_id_;
+    view_.phase=GuiModuleControlPhase::Pending;
+    return true;
 }
 bool GuiModuleControlHandoff::request_focused_toggle(
         const MenuState& menu,const MenuNavigation& navigation,
@@ -50,28 +83,7 @@ bool GuiModuleControlHandoff::request_focused_toggle(
     if(!copy || !make_module_arraylist_display(*copy) ||
        (expected_source_sequence &&
         copy->source_sequence!=expected_source_sequence))return false;
-    const auto it=std::find_if(copy->modules.begin(),copy->modules.end(),
-        [selected](const ModuleArrayListState& row){
-            return std::string_view(row.canonical_name)==selected;
-        });
-    if(it==copy->modules.end())return false;
-    std::lock_guard<std::mutex> guard(mutex_);
-    if(view_.phase==GuiModuleControlPhase::Retired ||
-       view_.phase==GuiModuleControlPhase::Pending ||
-       view_.phase==GuiModuleControlPhase::Dispatched ||
-       next_request_id_==0 ||
-       next_request_id_==std::numeric_limits<std::uint64_t>::max() ||
-       copy->source_sequence<view_.last_confirmed_source_sequence)
-        return false;
-    GuiModuleControlRequest request;
-    request.id=next_request_id_++;
-    request.observed_source_sequence=copy->source_sequence;
-    request.world_generation=copy->world_generation;
-    request.canonical_name=std::string(selected);
-    request.enable=!it->requested_enabled;
-    view_.request=std::move(request);
-    view_.phase=GuiModuleControlPhase::Pending;
-    return true;
+    return queue_verified_toggle(selected,*copy);
 }
 // R404: source-row and native-state identity for a GUI-owner verified
 // click. Any unpainted, preview-only, stale, conflicting or retargeted
@@ -146,17 +158,12 @@ bool GuiModuleControlHandoff::request_painted_native_toggle(
         if(entry.catalog_index==*focus)receipt=&entry;
     }
     if(!receipt)return false;
-    // R404: the preflight alone does not grant authority. The unchanged
-    // GUI-owner queue re-reads the immutable source with the same sequence.
-    if(!request_focused_toggle(
-        menu,navigation,source,expected_source_sequence))
-        return false;
-    const auto queued=view();
-    return queued.request &&
-        queued.request->canonical_name==catalog[*focus].name &&
-        queued.request->observed_source_sequence==expected_source_sequence &&
-        queued.request->world_generation==receipt->world_generation &&
-        queued.request->enable!=receipt->requested_enabled;
+    // Queue ONLY the already checked source/paint epoch. There must not be
+    // a second feed read between receipt validation and admission. If the
+    // owner publishes another epoch concurrently, its dequeue-time current
+    // feed validation refuses this pending request without retiring a
+    // healthy newer publication.
+    return queue_verified_toggle(catalog[*focus].name,*current);
 }
 
 std::optional<GuiModuleControlRequest>

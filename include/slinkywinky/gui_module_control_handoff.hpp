@@ -4,6 +4,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <thread>
 
 namespace slinkywinky {
@@ -80,6 +81,11 @@ public:
 private:
     bool module_owner_locked() const noexcept;
     void retire_locked() noexcept;
+    // Commit one already validated, immutable owner-source snapshot. Both
+    // focused and painted paths use this single queue transaction. The true
+    // module owner must still revalidate against its current feed on dequeue.
+    bool queue_verified_toggle(std::string_view selected,
+                               const ModuleArrayListSnapshot& source);
     mutable std::mutex mutex_;
     const std::thread::id gui_owner_;
     std::thread::id module_owner_{};
