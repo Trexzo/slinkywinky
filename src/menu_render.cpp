@@ -111,6 +111,16 @@ std::optional<MenuRenderFrame> MenuRenderSession::next(
     frame.piercing_selected=menu.piercing_selected();
     frame.visible=menu.page();
     if(frame.visible.size()>8)return std::nullopt;
+    // The local MenuState keeps inert preview_enabled flags for detached
+    // GUI demos. When the application supplies its admitted profile owner,
+    // a stale direct MenuState scroll or preview toggle MUST NOT decide
+    // what a profile-backed menu row paints. Derive the entire displayed
+    // enabled column from the same immutable owner-thread settings used
+    // for the mapped source sliders/booleans above.
+    if(profile) {
+        for(auto& row:frame.visible)
+            row.preview_enabled=profile->enabled(row.catalog_index);
+    }
     if(profile) {
         for(const auto& item:frame.visible) {
             if(!item.expanded)continue;

@@ -209,6 +209,52 @@ int main(int argc,char** argv) {
     CHECK(render.next(editorMenu,&editor)->parameters.empty()); // Wrong tab.
     CHECK(render.detach());
 
+
+    // The independently adopted native profile must be the one visual
+    // authority whenever a profile owner accompanies a render snapshot.
+    // Direct MenuState preview/scroll edits can leave its cached UI bits
+    // stale; they must never masquerade as an admitted profile value.
+    {
+        MenuState rawMenu;
+        MenuProfileBridge admitted(rawMenu);
+        ClientSettings configured=admitted.settings();
+        configured.combat.reach_enabled=true;
+        configured.combat.auto_clicker_enabled=true;
+        CHECK(admitted.adopt(configured));
+        CHECK(rawMenu.preview_enabled(2) &&
+              !rawMenu.preview_enabled(12)); // Reach remains off-screen.
+        CHECK(rawMenu.scroll_by(9)); // Direct preview-model mutation.
+        const auto unsynchronized=rawMenu.page();
+        CHECK(unsynchronized.size()==8u &&
+              unsynchronized[3].catalog_index==12u &&
+              !unsynchronized[3].preview_enabled);
+
+        MenuRenderSession ownedFrames;
+        CHECK(ownedFrames.attach(1,676,620));
+        const auto attachedReach=ownedFrames.next(rawMenu,&admitted);
+        CHECK(attachedReach && attachedReach->visible[3].catalog_index==12u &&
+              attachedReach->visible[3].preview_enabled);
+        const auto rawReach=ownedFrames.next(rawMenu);
+        CHECK(rawReach && rawReach->visible[3].catalog_index==12u &&
+              !rawReach->visible[3].preview_enabled);
+        CHECK(rawMenu.scroll_by(-9));
+        CHECK(rawMenu.toggle_preview(0)); // Stale raw GUI-only enable.
+        CHECK(rawMenu.preview_enabled(0) && !admitted.enabled(0));
+        const auto attachedAim=ownedFrames.next(rawMenu,&admitted);
+        const auto detachedAim=ownedFrames.next(rawMenu);
+        CHECK(attachedAim && !attachedAim->visible[0].preview_enabled &&
+              detachedAim && detachedAim->visible[0].preview_enabled);
+        CHECK(admitted.toggle(0)); // One canonical first-party profile bit.
+        const auto realAim=ownedFrames.next(rawMenu,&admitted);
+        CHECK(realAim && realAim->visible[0].preview_enabled);
+        CHECK(admitted.adopt(ClientSettings{}));
+        const auto resetAim=ownedFrames.next(rawMenu,&admitted);
+        CHECK(resetAim && !resetAim->visible[0].preview_enabled);
+        CHECK(attachedReach->visible[3].preview_enabled &&
+              attachedAim->visible[0].preview_enabled==false);
+        CHECK(ownedFrames.detach());
+    }
+
     // A fully populated local presentation page still creates a bounded,
     // independently owned snapshot. Retained earlier frames stay unchanged.
     MenuState cards;

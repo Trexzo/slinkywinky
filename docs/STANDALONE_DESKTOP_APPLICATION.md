@@ -311,3 +311,30 @@ These changes address cooperative standalone application correctness;
 they do not guarantee durability against a hostile parent directory,
 noncooperating writers, or OS crashes, and they neither activate nor
 authenticate gameplay modules.
+
+## Canonical profile-backed enabled state in immutable render frames
+
+The first-party render session already treated `MenuProfileBridge` as the
+authoritative owner for five supported numeric and seven supported Boolean
+widget values, but retained `MenuState::page()`'s mutable `preview_enabled`
+bits for the module row switches. Those cached bits are synchronized only
+on the current visible page. A valid profile admission can therefore
+enable a module while the row is off-screen; a direct `MenuState` scroll
+later reveals the stale off bit. Conversely, direct preview-model edits
+can paint an enabled state while the profile owner still says disabled.
+
+When `MenuRenderSession::next` receives the correctly owned profile bridge,
+it now derives every **visible module row's display-only enabled bit** from
+`MenuProfileBridge::enabled()`, using that same owner and snapshot admission
+already required for the native-setting overlays. A render without a
+profile bridge continues displaying unadmitted local preview bits unchanged.
+No changes to `MenuState` ABI, first-party profile storage, file schemas,
+module activation, native game-owner receipts or viewport lifecycle.
+
+The existing `menu_render_session` CTest now checks off-screen profile
+admission followed by a raw menu scroll, a contradictory raw preview toggle,
+subsequent admitted changes, reset, and stability of earlier immutable
+snapshots. This removes a real display-authority inconsistency without
+another controller or render-copy pipeline. CPU/GDI/WGL and JNI acceptance
+remain independent; this is a correctness change, not a measured
+performance claim.
