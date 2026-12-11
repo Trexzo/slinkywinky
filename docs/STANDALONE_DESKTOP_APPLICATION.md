@@ -95,3 +95,39 @@ share the same scoped cleanup. There is no new runtime/game authority,
 no leaked singleton and no change to MenuState's compiled ABI. The real
 Windows child-process close/reopen acceptance is the verification gate;
 an observed exit-code 0 is required before this fix is accepted.
+
+## One canonical version owner for all local documents
+
+The profile CAS exposed a real gap: two GDI windows (or two GL11 windows)
+could previously overwrite each other's valid appearance documents without
+a warning, while independent GL11 windows could also clobber Piercing
+sandbox preferences. Profile saves were protected but the other document
+types still used unconditional replacement.
+
+The `StandalonePreviewApplication` is now the sole version owner for
+appearance, profile and GL11-only Piercing persistence. Each document
+tracks its exact loaded bytes and whether it existed. Startup, explicit
+reload and compare-and-save use the same cooperating-process mutex
+(the historical name is retained for compatibility with prior profile
+writers). Save rejects any changed, removed or newly created document,
+preserves unsaved local values and distinguishes conflicts from I/O errors.
+Successful publication advances that document's version only. The existing
+profile `.bak` writer, on-disk schemas and independent GDI/GL11 appearance
+paths are unchanged.
+
+Each frontend exposes R for an explicit appearance reload following a
+conflict. GL11 retains Shift+F12 for Piercing reload and L for profile
+reload; menu widths and GDI accent-toggle state resynchronize after R.
+No automatic import or overwrite is performed when external changes occur.
+
+The existing application ownership regression now checks two concurrent
+GL11 owners, independent GDI appearance, first creation, stale saves,
+external malformed documents and recovery for both newly versioned files.
+It also runs Windows child processes that update appearance and Piercing
+between a parent application's load and save, just as previously done
+for the shared profile.
+
+These checks establish cooperating desktop-process serialization only.
+Noncooperating writers and malicious writable parent directories remain
+outside the supported provenance/trust boundary. No game runtime
+activation, original source fidelity or authenticated parity is implied.

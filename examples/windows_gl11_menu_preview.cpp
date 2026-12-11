@@ -71,7 +71,8 @@ slinkywinky::MenuGL11Mode overlayMode=slinkywinky::MenuGL11Mode::BoundedOverlay;
 
 void persist(HWND hwnd) {
     if(!application.save_appearance())
-        MessageBoxW(hwnd,
+        MessageBoxW(hwnd,application.appearance_conflict()?
+            L"Another preview changed this appearance document. Unsaved values remain here. Press R to reload before saving again.":
             L"Local appearance save failed. The current appearance remains in memory.",
             title,MB_OK|MB_ICONERROR);
 }
@@ -1215,6 +1216,8 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                                  application.save_piercing()))
                         MessageBoxW(hwnd,loading?
                             L"Piercing preview load failed. Current preview values were retained.":
+                            application.piercing_conflict()?
+                            L"Another preview changed Piercing settings. Unsaved values remain here. Shift+F12 reloads the document.":
                             L"Piercing preview save failed. Current values remain in memory.",
                             title,MB_OK|MB_ICONERROR);
                 }
@@ -1254,8 +1257,11 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                 navigation.apply(slinkywinky::MenuNavAction::IncreaseSetting);
             if(wp==VK_OEM_MINUS || wp==VK_SUBTRACT)
                 navigation.apply(slinkywinky::MenuNavAction::DecreaseSetting);
-            // The only effect of P/L is saving/loading a local native
-            // configuration document. No module action is dispatched to MC.
+            // Persistence keys edit only owned local documents, never MC.
+            // Suppress auto-repeat of writes/reloads and appearance toggles.
+            if((static_cast<std::uint32_t>(lp)&(1u<<30))!=0u &&
+               (wp==L'P'||wp==L'L'||wp==L'R'||wp==L'C'||
+                wp==L'G'||wp==L'W'))return 0;
             if(wp==L'P') {
                 if(!application.save_profile())
                     MessageBoxW(hwnd,application.profile_conflict()?
@@ -1267,6 +1273,12 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                 if(!application.reload_profile())
                     MessageBoxW(hwnd,L"Local profile load failed. Current settings were retained.",
                                 title,MB_OK|MB_ICONERROR);
+            }
+            if(wp==L'R') {
+                if(!application.reload_appearance())
+                    MessageBoxW(hwnd,L"Appearance reload failed. Current values were retained.",
+                                title,MB_OK|MB_ICONERROR);
+                else adjust_client(hwnd);
             }
             if(wp==L'K'){
                 // Switch bounded/compact only within this inert preview.

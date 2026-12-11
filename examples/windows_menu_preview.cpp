@@ -40,7 +40,8 @@ std::optional<std::size_t> focusedParameter;
 
 void save_prefs(HWND hwnd) {
     if(!application.save_appearance())
-        MessageBoxW(hwnd,
+        MessageBoxW(hwnd,application.appearance_conflict()?
+            L"Another preview changed this appearance document. Your unsaved values remain here. Press R to reload before saving again.":
             L"Local appearance save failed. The current appearance remains in memory.",
             L"SlinkyWinky standalone preview",MB_OK|MB_ICONERROR);
 }
@@ -164,7 +165,7 @@ void redraw(HWND hwnd,HDC target) {
     }
     rect(buffer,18,565,w-36,1,RGB(61,61,63));
     SelectObject(buffer,small);
-    draw(buffer,L"1-6 tabs | Scroll | +/- expanded value | P save | L load | C compact | W wide",
+    draw(buffer,L"1-6 tabs | Scroll | +/- value | P save | L profile | R appearance | C compact | W wide",
          21,575,w-42,18,muted);
     draw(buffer,L"7 native settings supported; other switches unavailable. NO GAME ACTIONS.",
          21,594,w-42,18,RGB(203,137,90));
@@ -249,7 +250,7 @@ LRESULT CALLBACK wndproc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             // Auto-repeat is useful for arrows but must not repeatedly
             // toggle appearance or publish the same profile.
             if((static_cast<std::uint32_t>(lp)&(1u<<30))!=0 &&
-               (wp==L'C'||wp==L'G'||wp==L'W'||wp==L'P'||wp==L'L'))
+               (wp==L'C'||wp==L'G'||wp==L'W'||wp==L'P'||wp==L'L'||wp==L'R'))
                 return 0;
             if(wp==VK_ESCAPE){DestroyWindow(hwnd);return 0;}
             if(wp>=L'1'&&wp<=L'6') {
@@ -286,6 +287,18 @@ LRESULT CALLBACK wndproc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             if(wp==L'L' && !application.reload_profile())
                 MessageBoxW(hwnd,L"Local profile load failed. Current values were retained.",
                             L"SlinkyWinky standalone preview",MB_OK|MB_ICONERROR);
+            if(wp==L'R') {
+                if(!application.reload_appearance())
+                    MessageBoxW(hwnd,
+                        L"Appearance reload failed. Current values were retained.",
+                        L"SlinkyWinky standalone preview",MB_OK|MB_ICONERROR);
+                else {
+                    alternateAccent=menu.appearance().accent_rgb==0x779ADBu;
+                    windowWidth=menu.appearance().wide?wideWidth:baseWidth;
+                    SetWindowPos(hwnd,nullptr,0,0,windowWidth,panelHeight,
+                                 SWP_NOMOVE|SWP_NOZORDER);
+                }
+            }
             repaint(hwnd);return 0;
         }
         case WM_DESTROY:

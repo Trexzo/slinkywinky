@@ -23,13 +23,17 @@ public:
     StandalonePreviewApplication& operator=(const StandalonePreviewApplication&)=delete;
     PreviewStartResult start(const std::filesystem::path& local_data_root,
                              PreviewRenderer renderer);
+    // All three local documents use exact-byte optimistic versions.
+    // A conflicting save retains unsaved in-memory edits; reload is explicit.
     bool save_appearance();
-    // Refuse to overwrite a saved profile newer than this window's copy.
+    bool reload_appearance();
+    bool appearance_conflict() const noexcept {return appearance_rev_.conflict;}
     bool save_profile();
     bool reload_profile();
-    bool profile_conflict() const noexcept {return profile_conflict_;}
+    bool profile_conflict() const noexcept {return profile_rev_.conflict;}
     bool save_piercing();
     bool reload_piercing();
+    bool piercing_conflict() const noexcept {return piercing_rev_.conflict;}
     bool shutdown() noexcept;
     bool running() const noexcept {return ready_ && !closed_;}
     MenuState& menu() noexcept {return menu_;}
@@ -37,15 +41,21 @@ public:
     MenuNavigation& navigation() noexcept {return navigation_;}
     const PreviewFileSet& files() const noexcept {return files_;}
 private:
+    enum class DocumentKind { Appearance, Profile, Piercing };
+    struct Revision {
+        std::string bytes;
+        bool present=false;
+        bool conflict=false;
+    };
+    bool save_document(DocumentKind kind);
+    bool reload_document(DocumentKind kind);
     bool owned() const noexcept;
     const std::thread::id owner_;
     MenuState menu_;
     MenuProfileBridge profile_;
     MenuNavigation navigation_;
     PreviewFileSet files_;
-    std::string profile_baseline_;
-    bool profile_was_present_=false;
-    bool profile_conflict_=false;
+    Revision appearance_rev_,profile_rev_,piercing_rev_;
     bool ready_=false,closed_=false;
 };
 std::filesystem::path preview_local_app_data_root();

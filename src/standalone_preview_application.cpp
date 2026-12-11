@@ -26,14 +26,16 @@ DiskState probe(const std::filesystem::path& path) {
         return DiskState::invalid;
     return DiskState::readable;
 }
-// Cooperating Windows preview PROCESSES serialize profile read/CAS/save.
+// Cooperating Windows preview PROCESSES serialize all document read/CAS/save.
 // Named mutex release on crash preserves recovery. This is not a security
 // boundary against unrelated writers or hostile filesystem directories.
-struct ProfileWriteGate {
+struct DocumentWriteGate {
 #ifdef _WIN32
     HANDLE handle=nullptr;
     bool acquired=false;
-    ProfileWriteGate() noexcept {
+    DocumentWriteGate() noexcept {
+        // Keep the historical name so older profile writers remain
+        // serialized with updated windows in the same Windows session.
         handle=CreateMutexW(nullptr,FALSE,
             L"Local\\SlinkyWinky-Standalone-Preview-Profile-v1");
         if(handle){
@@ -41,32 +43,33 @@ struct ProfileWriteGate {
             acquired=(code==WAIT_OBJECT_0 || code==WAIT_ABANDONED);
         }
     }
-    ~ProfileWriteGate() noexcept {
+    ~DocumentWriteGate() noexcept {
         if(acquired)ReleaseMutex(handle);
         if(handle)CloseHandle(handle);
     }
 #else
     static std::mutex in_process;
     std::unique_lock<std::mutex> guard;
-    ProfileWriteGate():guard(in_process){}
+    DocumentWriteGate():guard(in_process){}
     bool acquired=true;
 #endif
-    ProfileWriteGate(const ProfileWriteGate&)=delete;
-    ProfileWriteGate& operator=(const ProfileWriteGate&)=delete;
+    DocumentWriteGate(const DocumentWriteGate&)=delete;
+    DocumentWriteGate& operator=(const DocumentWriteGate&)=delete;
 };
 #ifndef _WIN32
-std::mutex ProfileWriteGate::in_process;
+std::mutex DocumentWriteGate::in_process;
 #endif
 // Store EXACT original file bytes, including formatting. This detects a
 // changed document even if the typed profile happens to parse identically.
-bool profile_snapshot(const std::filesystem::path& path,
-                      std::string& contents,bool& present) {
+bool document_snapshot(const std::filesystem::path& path,
+                       std::size_t maxBytes,
+                       std::string& contents,bool& present) {
     contents.clear();
     const auto state=probe(path);
     if(state==DiskState::invalid)return false;
     present=(state==DiskState::readable);
     if(!present)return true;
-    return prefs_file_io::read(path,65536u,contents);
+    return prefs_file_io::read(path,maxBytes,contents);
 }
 PreviewFileSet paths(const std::filesystem::path& root,PreviewRenderer renderer) {
     const auto dir=root/"SlinkyWinky";
@@ -94,91 +97,167 @@ PreviewStartResult StandalonePreviewApplication::start(
         MenuAppearance appearance=menu_.appearance();
         ClientSettings settings=profile_.settings();
         PiercingPreview piercing=menu_.piercing_preview();
-        // Validate ALL existing files before adopting any setting. A corrupt
-        // profile must never be silently discarded and later overwritten.
-        const auto appearanceDisk=probe(candidate.appearance);
-        if(appearanceDisk==DiskState::invalid ||
-           (appearanceDisk==DiskState::readable &&
-            !load_menu_appearance(candidate.appearance,appearance)))
+        // Keep file bytes and typed values from the same read. Serializing
+        // cooperating writers across all three documents makes startup a
+        // coherent snapshot rather than three independently racing loads.
+        DocumentWriteGate gate;
+        if(!gate.acquired)return PreviewStartResult::no_storage_root;
+        std::string appearanceBytes,profileBytes,piercingBytes;
+        bool appearancePresent=false,profilePresent=false,piercingPresent=false;
+        if(!document_snapshot(candidate.appearance,4096u,
+                              appearanceBytes,appearancePresent) ||
+           (appearancePresent &&
+            !parse_menu_appearance(appearanceBytes,appearance)))
             return PreviewStartResult::invalid_appearance;
-        std::string originalProfile;
-        bool profilePresent=false;
-        if(!profile_snapshot(candidate.profile,originalProfile,profilePresent))
+        if(!document_snapshot(candidate.profile,65536u,
+                              profileBytes,profilePresent))
             return PreviewStartResult::invalid_profile;
         if(profilePresent){
-            const auto loaded=parse_settings(originalProfile);
-            if(!loaded.valid)return PreviewStartResult::invalid_profile;
-            settings=loaded.settings;
+            const auto checked=parse_settings(profileBytes);
+            if(!checked.valid)return PreviewStartResult::invalid_profile;
+            settings=checked.settings;
         }
-        if(!candidate.piercing.empty()){
-            const auto piercingDisk=probe(candidate.piercing);
-            if(piercingDisk==DiskState::invalid ||
-               (piercingDisk==DiskState::readable &&
-                !load_piercing_preview(candidate.piercing,piercing)))
-                return PreviewStartResult::invalid_piercing;
-        }
+        if(!candidate.piercing.empty() &&
+           (!document_snapshot(candidate.piercing,512u,
+                               piercingBytes,piercingPresent) ||
+            (piercingPresent &&
+             !parse_piercing_preview(piercingBytes,piercing))))
+            return PreviewStartResult::invalid_piercing;
         if(!profile_.adopt(settings) || !menu_.adopt_piercing_preview(piercing))
             return PreviewStartResult::adoption_refused;
         menu_.set_appearance(appearance);
         files_=candidate;
-        profile_baseline_=std::move(originalProfile);
-        profile_was_present_=profilePresent;
-        profile_conflict_=false;
+        appearance_rev_={std::move(appearanceBytes),appearancePresent,false};
+        profile_rev_={std::move(profileBytes),profilePresent,false};
+        piercing_rev_={std::move(piercingBytes),piercingPresent,false};
         ready_=true;
         return PreviewStartResult::ready;
     } catch(...) {return PreviewStartResult::no_storage_root;}
 }
-bool StandalonePreviewApplication::save_appearance() {
-    return owned() && running() && !files_.appearance.empty() &&
-           save_menu_appearance(files_.appearance,menu_.appearance());
-}
-bool StandalonePreviewApplication::save_profile() {
-    if(!owned() || !running() || files_.profile.empty())return false;
-    profile_conflict_=false;
-    ProfileWriteGate gate;
+bool StandalonePreviewApplication::save_document(DocumentKind kind) {
+    if(!owned() || !running())return false;
+    try {
+    const std::filesystem::path* path=nullptr;
+    Revision* revision=nullptr;
+    std::size_t maxBytes=0;
+    std::string intended;
+    switch(kind) {
+        case DocumentKind::Appearance:
+            path=&files_.appearance;
+            revision=&appearance_rev_;
+            maxBytes=4096u;
+            intended=serialize_menu_appearance(menu_.appearance());
+            break;
+        case DocumentKind::Profile:
+            path=&files_.profile;
+            revision=&profile_rev_;
+            maxBytes=65536u;
+            intended=serialize_settings(profile_.settings());
+            break;
+        case DocumentKind::Piercing:
+            path=&files_.piercing;
+            revision=&piercing_rev_;
+            maxBytes=512u;
+            intended=serialize_piercing_preview(menu_.piercing_preview());
+            break;
+    }
+    if(!path || path->empty() || !revision)return false;
+    revision->conflict=false;
+    if(intended.empty() || intended.size()>maxBytes)return false;
+    DocumentWriteGate gate;
     if(!gate.acquired)return false;
-    std::string current;
+    std::string existing;
     bool present=false;
-    if(!profile_snapshot(files_.profile,current,present))return false;
-    if(present!=profile_was_present_ || current!=profile_baseline_){
-        profile_conflict_=true;
+    if(!document_snapshot(*path,maxBytes,existing,present))return false;
+    if(present!=revision->present || existing!=revision->bytes) {
+        revision->conflict=true;
         return false;
     }
-    const std::string intended=serialize_settings(profile_.settings());
-    // Existing writer validates v1, publishes a backup and atomically
-    // replaces the file. The CAS + publication share the same OS mutex.
-    if(!profile_.save(files_.profile))return false;
+    bool written=false;
+    switch(kind) {
+        case DocumentKind::Appearance:
+            written=save_menu_appearance(*path,menu_.appearance());
+            break;
+        case DocumentKind::Profile:
+            // Preserve the existing validated .bak profile publication.
+            written=profile_.save(*path);
+            break;
+        case DocumentKind::Piercing:
+            written=save_piercing_preview(*path,menu_.piercing_preview());
+            break;
+    }
+    if(!written)return false;
     std::string published;
-    if(!profile_snapshot(files_.profile,published,present) ||
+    if(!document_snapshot(*path,maxBytes,published,present) ||
        !present || published!=intended)return false;
-    profile_baseline_=std::move(published);
-    profile_was_present_=true;
+    *revision={std::move(published),true,false};
     return true;
+    } catch(...) {return false;} // A filesystem/serialization failure is not a UI crash.
 }
-bool StandalonePreviewApplication::reload_profile() {
-    if(!owned() || !running() || files_.profile.empty())return false;
-    ProfileWriteGate gate;
+bool StandalonePreviewApplication::reload_document(DocumentKind kind) {
+    if(!owned() || !running())return false;
+    try {
+    const std::filesystem::path* path=nullptr;
+    Revision* revision=nullptr;
+    std::size_t maxBytes=0;
+    switch(kind) {
+        case DocumentKind::Appearance:
+            path=&files_.appearance;revision=&appearance_rev_;
+            maxBytes=4096u;break;
+        case DocumentKind::Profile:
+            path=&files_.profile;revision=&profile_rev_;
+            maxBytes=65536u;break;
+        case DocumentKind::Piercing:
+            path=&files_.piercing;revision=&piercing_rev_;
+            maxBytes=512u;break;
+    }
+    if(!path || path->empty() || !revision)return false;
+    DocumentWriteGate gate;
     if(!gate.acquired)return false;
     std::string contents;
     bool present=false;
-    if(!profile_snapshot(files_.profile,contents,present) || !present)
+    if(!document_snapshot(*path,maxBytes,contents,present) || !present)
         return false;
-    const auto parsed=parse_settings(contents);
-    if(!parsed.valid || !profile_.adopt(parsed.settings))return false;
-    profile_baseline_=std::move(contents);
-    profile_was_present_=true;
-    profile_conflict_=false;
+    switch(kind) {
+        case DocumentKind::Appearance: {
+            MenuAppearance parsed{};
+            if(!parse_menu_appearance(contents,parsed))return false;
+            menu_.set_appearance(parsed);
+            break;
+        }
+        case DocumentKind::Profile: {
+            const auto checked=parse_settings(contents);
+            if(!checked.valid || !profile_.adopt(checked.settings))return false;
+            break;
+        }
+        case DocumentKind::Piercing: {
+            PiercingPreview parsed{};
+            if(!parse_piercing_preview(contents,parsed) ||
+               !menu_.adopt_piercing_preview(parsed))return false;
+            break;
+        }
+    }
+    *revision={std::move(contents),true,false};
     return true;
+    } catch(...) {return false;} // Retain the last admitted in-memory model.
+}
+bool StandalonePreviewApplication::save_appearance() {
+    return save_document(DocumentKind::Appearance);
+}
+bool StandalonePreviewApplication::reload_appearance() {
+    return reload_document(DocumentKind::Appearance);
+}
+bool StandalonePreviewApplication::save_profile() {
+    return save_document(DocumentKind::Profile);
+}
+bool StandalonePreviewApplication::reload_profile() {
+    return reload_document(DocumentKind::Profile);
 }
 bool StandalonePreviewApplication::save_piercing() {
-    return owned() && running() && !files_.piercing.empty() &&
-           save_piercing_preview(files_.piercing,menu_.piercing_preview());
+    return save_document(DocumentKind::Piercing);
 }
 bool StandalonePreviewApplication::reload_piercing() {
-    if(!owned() || !running() || files_.piercing.empty())return false;
-    PiercingPreview candidate{};
-    return load_piercing_preview(files_.piercing,candidate) &&
-           menu_.adopt_piercing_preview(candidate);
+    return reload_document(DocumentKind::Piercing);
 }
 bool StandalonePreviewApplication::shutdown() noexcept {
     if(!owned() || !running())return false;

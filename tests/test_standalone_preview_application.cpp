@@ -45,13 +45,27 @@ struct TempRoot {
 }
 int main(int argc,char** argv){
 #ifdef _WIN32
-    if(argc==3 && std::string(argv[1])=="--child-save") {
+    if(argc==3 && std::string(argv[1]).find("--child-")==0u) {
+        const std::string action=argv[1];
+        const auto renderer=action=="--child-piercing"?
+            PreviewRenderer::Gl11:PreviewRenderer::Gdi;
         StandalonePreviewApplication child;
-        if(child.start(std::filesystem::path(argv[2]),PreviewRenderer::Gdi)
+        if(child.start(std::filesystem::path(argv[2]),renderer)
                !=PreviewStartResult::ready)return 5;
-        if(!child.profile().toggle(2) || !child.save_profile() ||
-           !child.shutdown())return 6;
-        return 0;
+        bool published=false;
+        if(action=="--child-save") {
+            published=child.profile().toggle(2) && child.save_profile();
+        } else if(action=="--child-appearance") {
+            const auto prior=child.menu().appearance().accent_rgb;
+            published=child.menu().set_accent(prior==0x779ADBu?
+                0xF35D12u:0x779ADBu) && child.save_appearance();
+        } else if(action=="--child-piercing") {
+            auto setting=child.menu().piercing_preview();
+            setting.sort=setting.sort==0u?1u:0u;
+            published=child.menu().adopt_piercing_preview(setting) &&
+                      child.save_piercing();
+        }
+        return published && child.shutdown()?0:6;
     }
 #else
     (void)argc;(void)argv;
@@ -165,6 +179,64 @@ int main(int argc,char** argv){
     CHECK(initialB.reload_profile() && initialB.save_profile());
     CHECK(initialA.shutdown() && initialB.shutdown());
 
+    // Previously two same-renderer desktop windows could silently overwrite
+    // each other's appearance, and two GL11 windows could overwrite Piercing.
+    TempRoot shared;
+    StandalonePreviewApplication a,b,gdiIndependent;
+    CHECK(a.start(shared.path,PreviewRenderer::Gl11)==PreviewStartResult::ready);
+    CHECK(b.start(shared.path,PreviewRenderer::Gl11)==PreviewStartResult::ready);
+    CHECK(gdiIndependent.start(shared.path,PreviewRenderer::Gdi)==PreviewStartResult::ready);
+    a.menu().set_compact(true);
+    CHECK(a.save_appearance() && !a.appearance_conflict());
+    const auto appearanceShared=a.files().appearance;
+    const auto originalAppearance=read(appearanceShared);
+    CHECK(b.menu().set_accent(0x779ADBu));
+    CHECK(!b.save_appearance() && b.appearance_conflict());
+    CHECK(read(appearanceShared)==originalAppearance);
+    CHECK(b.reload_appearance() && b.menu().appearance().compact &&
+          !b.appearance_conflict());
+    CHECK(b.menu().set_accent(0x779ADBu) && b.save_appearance());
+    const auto newAppearance=read(appearanceShared);
+    CHECK(newAppearance!=originalAppearance);
+    CHECK(!a.save_appearance() && a.appearance_conflict());
+    CHECK(a.reload_appearance() &&
+          a.menu().appearance().accent_rgb==0x779ADBu);
+    CHECK(gdiIndependent.save_appearance());
+    CHECK(read(appearanceShared)==newAppearance);
+    CHECK(gdiIndependent.files().appearance!=appearanceShared);
+
+    PiercingPreview changed=a.menu().piercing_preview();
+    changed.sort=1u;
+    changed.enabled[0]=true;
+    CHECK(a.menu().adopt_piercing_preview(changed));
+    CHECK(a.save_piercing() && !a.piercing_conflict());
+    const auto piercingShared=a.files().piercing;
+    const auto newerPiercing=read(piercingShared);
+    CHECK(!b.save_piercing() && b.piercing_conflict());
+    CHECK(read(piercingShared)==newerPiercing);
+    CHECK(b.reload_piercing() && b.menu().piercing_preview()==changed &&
+          !b.piercing_conflict());
+    changed.sort=0u;
+    CHECK(b.menu().adopt_piercing_preview(changed) && b.save_piercing());
+    CHECK(!a.save_piercing() && a.piercing_conflict());
+    CHECK(a.reload_piercing() && a.menu().piercing_preview()==changed);
+
+    // External malformed writes are never clobbered even when the editor
+    // still has a valid last-loaded version.
+    write(appearanceShared,"version=bad\n");
+    CHECK(!a.save_appearance() && a.appearance_conflict());
+    CHECK(!a.reload_appearance() && a.appearance_conflict());
+    CHECK(read(appearanceShared)=="version=bad\n");
+    write(appearanceShared,newAppearance);
+    CHECK(a.reload_appearance() && !a.appearance_conflict());
+    write(piercingShared,"version=bad\n");
+    CHECK(!a.save_piercing() && a.piercing_conflict());
+    CHECK(!a.reload_piercing() && a.piercing_conflict());
+    CHECK(read(piercingShared)=="version=bad\n");
+    write(piercingShared,serialize_piercing_preview(changed));
+    CHECK(a.reload_piercing() && !a.piercing_conflict());
+    CHECK(a.shutdown() && b.shutdown() && gdiIndependent.shutdown());
+
 #ifdef _WIN32
     // Real separate Win32 process updates the common profile. The original
     // long-lived editor then refuses to clobber that newer file.
@@ -191,5 +263,41 @@ int main(int argc,char** argv){
     CHECK(read(profileFile)==childBytes);
     CHECK(stale.reload_profile() && !stale.profile().enabled(2));
     CHECK(stale.shutdown());
+
+    // The same protected write owner also works between real Windows
+    // processes for the two previously unversioned document types.
+    StandalonePreviewApplication oldGdi,oldGl;
+    CHECK(oldGdi.start(root.path,PreviewRenderer::Gdi)==PreviewStartResult::ready);
+    CHECK(oldGl.start(root.path,PreviewRenderer::Gl11)==PreviewStartResult::ready);
+    const auto gdiPath=oldGdi.files().appearance;
+    const auto glPiercingPath=oldGl.files().piercing;
+    const auto earlierGdi=read(gdiPath);
+    const auto earlierPiercing=read(glPiercingPath);
+    auto run_writer=[&](const std::wstring& action) {
+        const auto command=std::wstring(L"\"")+executable+L"\" "+
+            action+L" \""+root.path.wstring()+L"\"";
+        std::wstring writable=command;
+        STARTUPINFOW init{};init.cb=sizeof(init);
+        PROCESS_INFORMATION proc{};
+        if(!CreateProcessW(executable,writable.data(),nullptr,nullptr,FALSE,
+                           CREATE_NO_WINDOW,nullptr,nullptr,&init,&proc))
+            return false;
+        const DWORD done=WaitForSingleObject(proc.hProcess,15000u);
+        DWORD exitCode=999u;
+        const bool ok=done==WAIT_OBJECT_0 &&
+            GetExitCodeProcess(proc.hProcess,&exitCode) && exitCode==0u;
+        CloseHandle(proc.hThread);
+        CloseHandle(proc.hProcess);
+        return ok;
+    };
+    CHECK(run_writer(L"--child-appearance"));
+    CHECK(read(gdiPath)!=earlierGdi);
+    CHECK(!oldGdi.save_appearance() && oldGdi.appearance_conflict());
+    CHECK(oldGdi.reload_appearance() && !oldGdi.appearance_conflict());
+    CHECK(run_writer(L"--child-piercing"));
+    CHECK(read(glPiercingPath)!=earlierPiercing);
+    CHECK(!oldGl.save_piercing() && oldGl.piercing_conflict());
+    CHECK(oldGl.reload_piercing() && !oldGl.piercing_conflict());
+    CHECK(oldGdi.shutdown() && oldGl.shutdown());
 #endif
 }
