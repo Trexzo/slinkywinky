@@ -322,6 +322,86 @@ int main(){
         CHECK(bypassed.shutdown(false,false).valid);
     }
 
+    // The low-level mailbox is public for standalone compatibility. Without
+    // a HostSession-admitted active world, its raw begin_world() must not
+    // authorize legacy ticks, packet notices, profile admission or leave.
+    {
+        HostSession rawStarted({149,151,157,163});
+        CHECK(rawStarted.attach());
+        CHECK(rawStarted.mailbox().begin_world()); // unsupported raw start
+        TickSnapshot observation;
+        observation.world_valid=true;
+        observation.generation=rawStarted.mailbox().generation();
+        observation.elapsed_ms=1000;
+        CHECK(!rawStarted.tick(observation,ClientSettings{}).valid);
+        CHECK(!rawStarted.configure(ClientSettings{},false,false));
+        CHECK(!rawStarted.queue_packet_notice(701,1000));
+        CHECK(!rawStarted.leave_world(false,false).valid);
+        CHECK(!rawStarted.start_world()); // cannot silently adopt raw phase
+        const auto terminal=rawStarted.shutdown(false,false);
+        CHECK(terminal.valid && terminal.commands.size()==1u &&
+              terminal.commands.front().kind==CommandKind::release_all &&
+              terminal.commands.front().generation==observation.generation);
+        CHECK(rawStarted.attach() && rawStarted.start_world());
+        CHECK(rawStarted.shutdown(false,false).valid);
+    }
+    // More dangerous: a raw mailbox world_changed() can rotate away the
+    // original world while a HostSession still owns settings/held packets.
+    // The new generation must NOT inherit those old owner transactions,
+    // even if the caller also uses raw begin_world() to reach Running.
+    {
+        HostSession rawRotated({167,173,179,181});
+        CHECK(rawRotated.attach());
+        ClientSettings configured;
+        configured.backtrack_enabled=true;
+        configured.backtrack_ms=1000;
+        CHECK(rawRotated.configure(configured,false,false));
+        CHECK(rawRotated.start_world());
+        const auto admitted=rawRotated.mailbox().generation();
+        TickSnapshot observation;
+        observation.world_valid=true;
+        observation.generation=admitted;
+        observation.elapsed_ms=100;
+        CHECK(rawRotated.queue_packet_notice(702,100));
+        CHECK(rawRotated.tick(observation).valid);
+        CHECK(rawRotated.mailbox().world_changed()); // unsupported bypass
+        CHECK(!rawRotated.start_world());
+        CHECK(!rawRotated.configure(configured,false,false));
+        CHECK(!rawRotated.queue_packet_notice(703,101));
+        CHECK(!rawRotated.tick(observation).valid);
+        CHECK(!rawRotated.leave_world(false,false).valid);
+        CHECK(rawRotated.mailbox().begin_world()); // another raw bypass
+        observation.generation=rawRotated.mailbox().generation();
+        CHECK(observation.generation!=admitted);
+        CHECK(!rawRotated.tick(observation).valid);
+        CHECK(!rawRotated.tick(observation,configured).valid);
+        CHECK(!rawRotated.configure(configured,false,false));
+        CHECK(!rawRotated.queue_packet_notice(704,102));
+        CHECK(!rawRotated.leave_world(false,false).valid);
+        const auto terminal=rawRotated.shutdown(false,false);
+        CHECK(terminal.valid && terminal.emergency_release &&
+              terminal.commands.size()==1u &&
+              terminal.commands.front().kind==CommandKind::release_all &&
+              terminal.commands.front().generation==admitted);
+        CHECK(rawRotated.attach() && rawRotated.start_world());
+        observation.generation=rawRotated.mailbox().generation();
+        CHECK(!rawRotated.tick(observation).valid); // old profile revoked
+        CHECK(rawRotated.shutdown(false,false).valid);
+    }
+    // A raw mailbox shutdown does not prove that the originally admitted
+    // release was applied. A later raw reattach must remain fail-closed in
+    // this same HostSession, instead of erasing its pending world owner.
+    {
+        HostSession rawStopped({191,193,197,199});
+        CHECK(rawStopped.attach() && rawStopped.start_world());
+        CHECK(rawStopped.mailbox().shutdown()); // unsupported raw stop
+        CHECK(!rawStopped.attach());
+        CHECK(!rawStopped.start_world());
+        CHECK(!rawStopped.configure(ClientSettings{},false,false));
+        CHECK(!rawStopped.shutdown(false,false).valid);
+    }
+    std::cout<<"R_HOST_SESSION_WORLD_EPOCH_OWNER_FENCE_PASS\n";
+
     // End-to-end independently specified standalone integration, using
     // the existing GUI source editor, strict persisted profile and native
     // host mailbox. No Minecraft API, synthetic injector or extra harness.

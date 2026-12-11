@@ -62,6 +62,14 @@ private:
     // Generation alone is not a receipt: unrelated host sessions can
     // retire the same generation. This does not confer game authority.
     std::optional<Command> pending_release_;
+    // A HostSession-admitted world generation, distinct from the raw
+    // RuntimeMailbox phase/generation (which legacy clients can still
+    // mutate through mailbox()). A direct low-level world rotation must
+    // never grant this host a new dispatch/packet/profile epoch without
+    // its own release-before-rearm transaction. Zero means no active
+    // HostSession world has been admitted.
+    std::uint64_t admitted_world_generation_=0;
+    bool admitted_running_world() const;
     // Owner-thread source-clock fence. An elapsed-time rewind in a live
     // generation invalidates queued commands and delayed packet identities.
     std::uint64_t last_elapsed_ms_=0;

@@ -167,3 +167,40 @@ This closes the ordinary producer submission channel, not arbitrary
 access to a deliberately exposed owner-only mailbox lifecycle method.
 It is independent standalone C++ model correctness, not a game
 authorization or proof of original commercial source behavior.
+
+## Explicit HostSession world-generation ownership
+
+The mailbox retains public low-level lifecycle methods for existing offline
+model consumers. Previously, a caller could directly call
+`host.mailbox().world_changed()` and `begin_world()` while the host had
+**no pending release receipt**, then pass the mailbox's new generation
+back to `HostSession::tick()`. Phase and observed-generation checks would
+succeed even though the host had never retired the old controls and held
+packet state or admitted the replacement world. A raw `begin_world()`
+before `HostSession::start_world()` had the same ownership ambiguity.
+
+`HostSession` now records the generation it itself admitted through
+`start_world()`. Runtime ticks (configured and legacy), packet notices,
+profile transactions, explicit world leave and rearm are refused if the
+underlying mailbox's phase or generation was changed without that session's
+transaction. A properly retired generation clears this active ownership
+when the exclusive, process-local release receipt is created. The
+existing acknowledgement and next `start_world()` then establish the new
+admitted generation normally.
+
+On a raw mailbox rotation, ordinary host methods fail closed; an explicit
+`HostSession::shutdown()` can still emit a terminal release referring to
+the **originally admitted generation**, clear held state and close the
+session. If an external caller directly shuts down the low-level mailbox
+without that terminal operation, the existing `HostSession` refuses a
+later `attach()` instead of silently forgetting an unverified active
+epoch. This is a conservative standalone contract, not an actual
+hardware/game release confirmation or a prevention of arbitrary raw
+low-level method calls.
+
+The existing `session_models` executable now covers raw start, raw
+world-change plus restart, active held-notice isolation, refused
+profile/tick/packet/leave operations, exact terminal release generation,
+normal reattachment after the owned terminal shutdown, and refusal to
+reattach after an unowned raw shutdown. It reuses the established
+`HostSession` and `RuntimeMailbox`, not another controller framework.
