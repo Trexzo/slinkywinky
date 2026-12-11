@@ -63,6 +63,12 @@ int main(){
         CHECK(left.valid && left.emergency_release);
         CHECK(left.commands.size()==1 && left.commands[0].kind==CommandKind::release_all);
         CHECK(session.mailbox().queued()==0);
+        // Every one of the 50 real standalone owner-model transitions
+        // must consume its old-world release before the next start. A
+        // release command alone is not a host acknowledgement.
+        CHECK(!session.start_world());
+        CHECK(session.acknowledge_release_applied(left.commands.front()));
+        CHECK(!session.acknowledge_release_applied(left.commands.front()));
     }
     auto final=session.shutdown(false,false);
     CHECK(final.valid);
