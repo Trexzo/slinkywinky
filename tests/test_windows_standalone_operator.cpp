@@ -18,7 +18,7 @@
 
 using namespace slinkywinky;
 namespace {
-#define CHECK(x) do {if(!(x))throw std::runtime_error("real desktop operator: " #x);}while(false)
+#define CHECK(x) do {if(!(x))throw std::runtime_error("real desktop operator line "+std::to_string(__LINE__)+": " #x);}while(false)
 struct TestRoot {
     std::filesystem::path root;
     TestRoot() {

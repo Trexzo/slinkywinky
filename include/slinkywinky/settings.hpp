@@ -1,6 +1,7 @@
 #pragma once
 #include "slinkywinky/combat.hpp"
 #include "slinkywinky/movement.hpp"
+#include "slinkywinky/source_movement.hpp"
 #include <filesystem>
 #include <string>
 
@@ -10,6 +11,14 @@ struct ClientSettings {
     CombatSettings combat;
     VelocitySettings velocity;
     SprintSettings sprint;
+    // Independently supported, disabled-by-default offline movement models.
+    // These flags never grant game-thread, keyboard or module execution rights.
+    bool strafe_enabled = false;
+    StrafeSettings strafe{};
+    bool fast_accel_enabled = false;
+    FastAccelSettings fast_accel{};
+    bool safe_walk_enabled = false;
+    SafeWalkSettings safe_walk{};
     bool backtrack_enabled = false;
     unsigned backtrack_ms = 100;
 };

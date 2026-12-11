@@ -7,6 +7,21 @@
 #include <vector>
 
 namespace slinkywinky {
+// Strictly offline value-only source requests. No runtime game-side
+// dispatchers, key writes or synthetic mailbox commands are created.
+struct HostMovementEvent22 {
+    std::uint64_t generation=0;
+    std::uint64_t sequence=0;
+    bool world_valid=false;
+    bool player_valid=false;
+    StrafeMotionInput strafe{};
+    FastAccelInput fast_accel{};
+};
+enum class HostMotionOwner { None, Strafe, FastAccel };
+struct HostMotionDecision {
+    HostMotionOwner owner=HostMotionOwner::None;
+    std::optional<StrafeMotionProposal> proposed_motion{};
+};
 struct HostBatch {
     CombatResult decision;
     std::vector<Command> commands;
@@ -48,6 +63,17 @@ public:
     HostBatch tick(TickSnapshot observation, const ClientSettings& settings);
     // Synchronous owner events retain their legacy API. Delayed source
     // packet notices carry the original observation's world epoch.
+    // Source event-21 Sprint observation precedes event-22. These
+    // methods only accept the admitted configured world and owner thread.
+    // A changed profile/world resets all candidate motion state.
+    bool observe_event21_sprint(std::uint64_t generation,
+                                std::uint64_t sequence,bool sprinting);
+    std::optional<HostMotionDecision> evaluate_event22(
+                                const HostMovementEvent22& event);
+    std::optional<SafeWalkDecision> evaluate_safe_walk_event0(
+                                std::uint64_t generation,
+                                std::uint64_t sequence,
+                                const SafeWalkInput& input);
     bool queue_packet_notice(std::uint32_t id, std::uint64_t received_ms);
     bool queue_packet_notice_for_generation(std::uint64_t source_generation,
                                              std::uint32_t id,
@@ -59,6 +85,13 @@ private:
     RuntimeMailbox mailbox_{512};
     CombatCoordinator coordinator_;
     PacketHoldQueue held_{128};
+    StrafeController strafe_model_{};
+    FastAccelController accel_model_{};
+    SafeWalkController safe_walk_model_{};
+    std::uint64_t observed_sprint_sequence_=0;
+    std::uint64_t last_event22_sequence_=0;
+    std::uint64_t last_safe_walk_sequence_=0;
+    void reset_movement() noexcept;
     ClientSettings configured_settings_{};
     std::string configured_document_;
     bool configured_=false;

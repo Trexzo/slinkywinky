@@ -238,3 +238,54 @@ At exact preceding head `b984c45c255d9afbd1952993b3fa65c5ecb1bf34`, all 13 PR an
 The 123 individually named Java8 read-only GUI/source controls from R524 through R510 previously repeated the same immutable `attach-test-classes;slinkywinky_instrument.jar` classpath on every CMake test declaration. They now reuse one scoped, quoted test classpath variable, with all explicit test names, case arguments, executable, source-audit markers, and timeout declarations preserved. The transformed section reconstructs the original command block exactly after substituting its single classpath value. CMake root 3470 -> 3352 lines (118 fewer); this is actual reduction of repeated configuration content, unlike simple file splitting. New-head CI and full executed-test parity are pending.
 
 The independent C++ `MenuProfileBridge` now uses one const-preserving templated field mapping for both mutation and observation, eliminating a second eight-case switch; settings names, serialization, policy and persistence are unchanged. Existing profile tests remain and must accept the new head before promotion. Original C++ correspondence still unquantified, independent completeness partial, authenticated original parity 0/66; provenance/reuse authority unestablished. Further build extraction is likely approaching diminishing returns once this suite passes: the remaining large attach source-test registrations are intentional evidence boundaries, so blindly moving them is not structural simplification.
+
+
+## Maintained independent movement group ? Strafe, Fast Accel and Safe Walk (2026-12-11)
+
+This entry documents **independent maintained C++ completeness only**, not
+commercial original-source correspondence or parity. It supplements the
+authoritative COMPLETION_MATRIX.json rather than creating a separate ledger.
+The existing 66-target totals, 20 foundational statuses and R311 inventory
+remain unchanged until independently justified by evidence.
+
+- Previously separate, first-party, value-only Strafe (source events 21/22),
+  Fast Accel (event 22) and Safe Walk (event 0) decision models now live in
+  include/slinkywinky/source_movement.hpp. Their
+  reference_compat/include/slinkywinky/*_controller.hpp entry points
+  re-export the same canonical code; the maintained production library owns
+  no duplicate versions of these algorithms.
+- The existing ClientSettings v1 profile adds optional, default-disabled,
+  bounded module flags and numeric/Boolean settings. Its strict parser and
+  canonical serializer validate and round-trip them. The canonical
+  MenuProfileBridge owns their offline-only GUI profile switches (catalog
+  indices 17, 24 and 26) and one visible numeric parameter for each.
+- The existing HostSession is the sole owner of these proposals. Explicit
+  event-21 Sprint observations are epoch/sequence checked. Event-22
+  Strafe/Fast Accel results must share one world, player, movement baseline
+  and monotonically advancing source sequence; Strafe has the higher
+  independently specified candidate priority. Event-0 Safe Walk is a
+  separate policy, with its own source sequence. Changed profiles, source
+  world retirement, release-before-rearm and shutdown reset their state.
+  All results are immutable, read-only policy proposals. They do **not**
+  submit to RuntimeMailbox, write game input or control a Minecraft entity.
+- Historical ModuleExecutionBridge consumers and R311 reference entries
+  remain retained. Canonicalizing a first-party policy does not prove any
+  undocumented original callback, source-thread origin, installed module,
+  native GUI binding, event execution or gameplay side effect.
+- The isolated Windows MSVC Debug full build and the **153/153** CTest suite
+  passed after extending the existing settings, host-session, profile and
+  navigation tests; no new parallel replay fixture or dispatcher was made.
+  Exact new GitHub head CI must be checked separately after publication.
+- The previously reviewed parent 6ebbc44b finished **11/13** workflows:
+  Windows Debug test 152 failed during owner-foreground desktop mouse
+  interaction, and R1050 two-WorldClient lifecycle failed separately.
+  The Windows operator test now includes its failing source line for
+  reproducible triage without weakening any expectation. Neither failure
+  is called solved based on the isolated workstation's green CTest run.
+
+Remaining critical gates: authenticated original module dispatcher and rights;
+source-authenticated world/player/thread and native module lifecycle;
+normal original ClickGUI settings/application/disable acceptance; executable
+game-side motion/edge-guard effects and cleanup; same-commit original-reference
+comparison and reviewer signoff. No completion percentage or original parity
+promotion is justified by this batch.

@@ -96,7 +96,8 @@ int main() {
     CHECK(input.apply(MenuNavAction::NextTab));
     CHECK(menu.tab()==MenuTab::Move && menu.scroll()==0);
     CHECK(input.visible_focus() && *input.visible_focus()==17);
-    CHECK(!input.apply(MenuNavAction::ToggleFocusedPreview));
+    CHECK(input.apply(MenuNavAction::ToggleFocusedPreview));
+    CHECK(profile.enabled(17)); // First-party offline Fast Accel profile.
     CHECK(input.apply(MenuNavAction::NextTab));
     CHECK(menu.tab()==MenuTab::Visual && *input.visible_focus()==27);
     CHECK(input.apply(MenuNavAction::NextTab));

@@ -23,6 +23,9 @@ auto setting(ProfileSettings& settings, std::size_t index) noexcept
         case 12: return &settings.combat.reach_enabled;
         case 15: return &settings.velocity.enabled;
         case 25: return &settings.sprint.enabled;
+        case 17: return &settings.fast_accel_enabled;
+        case 24: return &settings.safe_walk_enabled;
+        case 26: return &settings.strafe_enabled;
         default: return nullptr;
     }
 }
@@ -111,7 +114,8 @@ NativeBoolean bound_boolean(std::size_t index) noexcept {
 
 bool module_has_profile_setting(std::size_t index) noexcept {
     return index==0 || index==1 || index==2 || index==4 ||
-           index==6 || index==12 || index==15 || index==25;
+           index==6 || index==12 || index==15 || index==25 ||
+           index==17 || index==24 || index==26;
 }
 
 MenuProfileBridge::MenuProfileBridge(MenuState& menu)
@@ -333,6 +337,9 @@ std::optional<MenuPrimaryParameter> MenuProfileBridge::primary(
         case 6: return MenuPrimaryParameter{"Min hurt",static_cast<float>(c.hit_select_min_hurt),0.f,10.f,1.f,true};
         case 12: return MenuPrimaryParameter{"Distance",c.reach.distance,0.f,6.f,0.1f,false};
         case 15: return MenuPrimaryParameter{"Velocity H",settings_.velocity.horizontal,0.f,1.f,0.05f,false};
+        case 17: return MenuPrimaryParameter{"Boost",settings_.fast_accel.acceleration,0.f,1.f,0.05f,false};
+        case 24: return MenuPrimaryParameter{"Movement multiplier",settings_.safe_walk.motion_multiplier,0.f,1.f,0.05f,false};
+        case 26: return MenuPrimaryParameter{"Ground strength",static_cast<float>(settings_.strafe.strength_ground),0.f,1.f,0.05f,false};
         default: return std::nullopt;
     }
 }
@@ -362,6 +369,9 @@ bool MenuProfileBridge::adjust_primary(std::size_t index,int direction) {
         case 6: updated.combat.hit_select_min_hurt=static_cast<int>(next);break;
         case 12: updated.combat.reach.distance=next;break;
         case 15: updated.velocity.horizontal=next;break;
+        case 17: updated.fast_accel.acceleration=next;break;
+        case 24: updated.safe_walk.motion_multiplier=next;break;
+        case 26: updated.strafe.strength_ground=next;break;
         default:return false;
     }
     // Transactional strict schema validation, no partial UI or profile edit.

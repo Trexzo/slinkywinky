@@ -13,7 +13,8 @@ int main() {
     MenuState menu;
     MenuProfileBridge profile(menu);
     for(std::size_t i=0;i<official_module_catalog().size();++i) {
-        const bool expected=(i==0||i==1||i==2||i==4||i==6||i==12||i==15||i==25);
+        const bool expected=(i==0||i==1||i==2||i==4||i==6||i==12||
+                             i==15||i==17||i==24||i==25||i==26);
         CHECK(module_has_profile_setting(i)==expected);
         CHECK(!profile.enabled(i));
     }
@@ -47,8 +48,9 @@ int main() {
     CHECK(menu.page()[6].preview_enabled); // Velocity: catalog index 15.
     CHECK(!profile.scroll_by(20));
     CHECK(profile.select(MenuTab::Move));
-    CHECK(!profile.toggle(17));
-    CHECK(!menu.page()[0].preview_enabled); // Unsupported Move module.
+    CHECK(profile.toggle(17)); // First-party Fast Accel profile-only.
+    CHECK(profile.enabled(17) && menu.page()[0].preview_enabled);
+    CHECK(!profile.toggle(18)); // Instant Stop remains unsupported.
     CHECK(profile.select(MenuTab::Combat));
     CHECK(profile.scroll_by(9));
     CHECK(menu.page()[3].preview_enabled && menu.page()[6].preview_enabled);
@@ -63,6 +65,7 @@ int main() {
     const auto saved=load_settings(file);
     CHECK(saved.valid && saved.settings.combat.auto_clicker_enabled);
     CHECK(saved.settings.velocity.enabled && saved.settings.combat.reach_enabled);
+    CHECK(saved.settings.fast_accel_enabled);
     CHECK(saved.settings.combat.aim_enabled==false);
 
     MenuState freshMenu;
@@ -73,6 +76,7 @@ int main() {
     CHECK(!fresh.enabled(0));
     CHECK(freshMenu.page()[2].preview_enabled);
     CHECK(freshMenu.appearance().compact);
+    CHECK(fresh.settings().fast_accel_enabled);
     CHECK(fresh.scroll_by(9));
     CHECK(freshMenu.page()[3].preview_enabled);
     CHECK(freshMenu.page()[6].preview_enabled);

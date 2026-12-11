@@ -1,4 +1,5 @@
 #include "slinkywinky/session.hpp"
+#include <cmath>
 #include "slinkywinky/menu_profile.hpp"
 #include <array>
 #include <filesystem>
@@ -596,6 +597,111 @@ int main(){
     std::filesystem::remove(file,cleanup_error);
     std::filesystem::remove(file.string()+".bak",cleanup_error);
     std::filesystem::remove(file.string()+".tmp",cleanup_error);
+
+    // First-party movement group: 3 previously reference_compat-only
+    // models share the production GUI/settings/HostSession lifecycle.
+    // These are OFFLINE proposals, not original-client action dispatch.
+    {
+        MenuState movementMenu;
+        MenuProfileBridge movementProfile(movementMenu);
+        CHECK(movementProfile.select(MenuTab::Move));
+        CHECK(movementProfile.toggle(17)); // Fast Accel
+        CHECK(movementMenu.toggle_expanded(17));
+        CHECK(movementProfile.adjust_primary(17,-1));
+        CHECK(movementProfile.toggle(24)); // Safe Walk
+        CHECK(movementMenu.toggle_expanded(24));
+        CHECK(movementProfile.adjust_primary(24,-1));
+        CHECK(movementProfile.scroll_by(2));
+        CHECK(movementProfile.toggle(26)); // Strafe now visible
+        CHECK(movementMenu.toggle_expanded(26));
+        CHECK(movementProfile.adjust_primary(26,-1));
+        const auto persisted=parse_settings(
+            serialize_settings(movementProfile.settings()));
+        CHECK(persisted.valid &&
+              persisted.settings.fast_accel_enabled &&
+              persisted.settings.safe_walk_enabled &&
+              persisted.settings.strafe_enabled);
+        CHECK(persisted.settings.fast_accel.acceleration==0.45f);
+        CHECK(persisted.settings.safe_walk.motion_multiplier==0.95f);
+        CHECK(std::fabs(persisted.settings.strafe.strength_ground-0.95)<0.0001);
+        HostSession motionHost({91,92,93,94});
+        CHECK(motionHost.attach());
+        CHECK(motionHost.configure(persisted.settings,false,false));
+        CHECK(motionHost.start_world());
+        const auto epoch=motionHost.mailbox().generation();
+        HostMovementEvent22 ev{};
+        ev.generation=epoch;ev.sequence=1;
+        ev.world_valid=ev.player_valid=true;
+        ev.strafe.forward=1.0f;
+        ev.strafe.motion_x=0.3;
+        ev.strafe.motion_y=0.2;
+        ev.strafe.on_ground=true;
+        ev.fast_accel.forward=1.0f;
+        ev.fast_accel.motion_x=ev.strafe.motion_x;
+        ev.fast_accel.motion_y=ev.strafe.motion_y;
+        ev.fast_accel.on_ground=true;
+        ev.fast_accel.movement_speed=0.4f;
+        const auto noSprintSnapshot=motionHost.evaluate_event22(ev);
+        CHECK(noSprintSnapshot && noSprintSnapshot->proposed_motion &&
+              noSprintSnapshot->owner==HostMotionOwner::FastAccel);
+        CHECK(!motionHost.evaluate_event22(ev)); // replayed event
+        CHECK(!motionHost.observe_event21_sprint(epoch,1,false));
+        CHECK(motionHost.observe_event21_sprint(epoch,2,false));
+        ev.sequence=3;
+        const auto strafeFirst=motionHost.evaluate_event22(ev);
+        CHECK(strafeFirst && strafeFirst->proposed_motion &&
+              strafeFirst->owner==HostMotionOwner::Strafe);
+        CHECK(strafeFirst->proposed_motion->y==0.2);
+        ev.sequence=4;
+        ev.fast_accel.motion_y+=1.0; // conflicting source snapshot
+        CHECK(!motionHost.evaluate_event22(ev));
+        ev.fast_accel.motion_y=ev.strafe.motion_y;
+        const auto consistent=motionHost.evaluate_event22(ev);
+        CHECK(consistent && consistent->owner==HostMotionOwner::Strafe);
+        SafeWalkInput edge{};
+        edge.in_game=edge.on_ground=true;
+        edge.motion_x=0.4;edge.motion_y=0.2;edge.motion_z=0.5;
+        auto edgeDecision=motionHost.evaluate_safe_walk_event0(epoch,1,edge);
+        CHECK(edgeDecision && edgeDecision->proposed_edge_guard_active &&
+              *edgeDecision->proposed_edge_guard_active &&
+              edgeDecision->proposed_motion &&
+              std::abs(edgeDecision->proposed_motion->x-0.38)<0.000001);
+        CHECK(!motionHost.evaluate_safe_walk_event0(epoch,1,edge));
+        CHECK(!motionHost.evaluate_safe_walk_event0(epoch+1,2,edge));
+        bool foreignDenied=false;
+        std::thread wrongMovementThread([&]{
+            foreignDenied=!motionHost.observe_event21_sprint(epoch,5,false) &&
+                !motionHost.evaluate_event22(ev) &&
+                !motionHost.evaluate_safe_walk_event0(epoch,2,edge);
+        });
+        wrongMovementThread.join();
+        CHECK(foreignDenied);
+        auto disabledSettings=persisted.settings;
+        disabledSettings.strafe_enabled=false;
+        disabledSettings.fast_accel_enabled=false;
+        disabledSettings.safe_walk_enabled=false;
+        const auto released=motionHost.configure(disabledSettings,false,false);
+        CHECK(released && released->emergency_release &&
+              released->commands.size()==1u &&
+              released->commands.front().generation==epoch);
+        ev.generation=epoch;ev.sequence=5;
+        CHECK(!motionHost.evaluate_event22(ev)); // pending release
+        CHECK(!motionHost.start_world());
+        CHECK(motionHost.acknowledge_release_applied(
+            released->commands.front()));
+        CHECK(motionHost.start_world());
+        ev.generation=motionHost.mailbox().generation();ev.sequence=1;
+        const auto inactive=motionHost.evaluate_event22(ev);
+        CHECK(inactive && !inactive->proposed_motion &&
+              inactive->owner==HostMotionOwner::None);
+        auto disabledEdge=motionHost.evaluate_safe_walk_event0(
+            ev.generation,1,edge);
+        CHECK(disabledEdge && !disabledEdge->proposed_edge_guard_active &&
+              !disabledEdge->proposed_motion);
+        CHECK(motionHost.shutdown(false,false).valid);
+        CHECK(!motionHost.evaluate_event22(ev));
+        std::cout<<"HOST_THREE_MOVEMENT_POLICY_OWNER_PASS\n";
+    }
 
     std::cout<<"PASS host session, GUI persisted profile to owner-only "
                 "dispatch, release acknowledgements before rearm, "

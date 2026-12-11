@@ -56,6 +56,29 @@ int main() {
     CHECK(parsed.settings.combat.clicks_per_second==12.75f);
     CHECK(parsed.settings.backtrack_ms==250);
     CHECK(parsed.settings.velocity.enabled);
+    // Maintained three-module movement settings remain disabled by default,
+    // support versioned saves, and reject malformed offline source controls.
+    CHECK(!parsed.settings.strafe_enabled &&
+          !parsed.settings.fast_accel_enabled &&
+          !parsed.settings.safe_walk_enabled);
+    auto movement=cfg;
+    movement.strafe_enabled=movement.fast_accel_enabled=
+        movement.safe_walk_enabled=true;
+    movement.strafe.strength_ground=0.75;
+    movement.fast_accel.acceleration=0.65f;
+    movement.safe_walk.motion_multiplier=0.85f;
+    auto movementParsed=parse_settings(serialize_settings(movement));
+    CHECK(movementParsed.valid &&
+          movementParsed.settings.strafe_enabled &&
+          movementParsed.settings.fast_accel_enabled &&
+          movementParsed.settings.safe_walk_enabled);
+    CHECK(movementParsed.settings.strafe.strength_ground==0.75);
+    CHECK(movementParsed.settings.fast_accel.acceleration==0.65f);
+    CHECK(movementParsed.settings.safe_walk.motion_multiplier==0.85f);
+    CHECK(!parse_settings("version=1\nfast_accel_strength=1.2\n").valid);
+    CHECK(!parse_settings("version=1\nstrafe_ground=NaN\n").valid);
+    CHECK(!parse_settings("version=1\nsafe_walk_multiplier=-1\n").valid);
+    CHECK(!parse_settings("version=1\nstrafe_enabled=true\nstrafe_enabled=false\n").valid);
     CHECK(!parse_settings("version=2\n").valid);
     ClientSettings future_schema=cfg;
     future_schema.version=2;

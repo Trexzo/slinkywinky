@@ -1,5 +1,6 @@
 #include "slinkywinky/session.hpp"
 #include <atomic>
+#include <cmath>
 #include <limits>
 
 namespace slinkywinky {
@@ -31,6 +32,12 @@ bool same_release(const Command& a,const Command& b) noexcept {
 }
 
 HostSession::HostSession(std::array<std::uint32_t,4> seed) : coordinator_(seed) {}
+void HostSession::reset_movement() noexcept {
+    strafe_model_.reset();
+    observed_sprint_sequence_=0;
+    last_event22_sequence_=0;
+    last_safe_walk_sequence_=0;
+}
 bool HostSession::admitted_running_world() const {
     // The mailbox itself is a low-level public compatibility interface.
     // Its raw phase/epoch cannot authorize a HostSession world implicitly.
@@ -48,10 +55,12 @@ bool HostSession::attach() {
     // A fresh attach can never resurrect a prior profile or packet epoch.
     held_.discard_all();
     coordinator_.reset_world();
+    reset_movement();
     configured_=false;
     configured_document_.clear();
     pending_release_.reset();
     admitted_world_generation_=0;
+    reset_movement();
     have_last_tick_=false;
     last_elapsed_ms_=0;
     return true;
@@ -63,6 +72,7 @@ bool HostSession::start_world() {
        admitted_world_generation_!=0u ||
        !mailbox_.begin_world())return false;
     admitted_world_generation_=mailbox_.generation();
+    reset_movement();
     have_last_tick_=false;
     last_elapsed_ms_=0;
     return admitted_world_generation_!=0u;
@@ -127,6 +137,7 @@ std::optional<HostBatch> HostSession::configure(
             return std::nullopt;
     }
     held_.discard_all();
+    reset_movement();
     configured_settings_=checked.settings;
     // swap is noexcept after all validation/allocations have completed.
     configured_document_.swap(document);
@@ -143,6 +154,73 @@ HostBatch HostSession::tick(TickSnapshot observation,
     // been installed. Legacy callers remain supported when unconfigured.
     if(!mailbox_.on_owner_thread() || configured_)return {};
     return tick_impl(observation,settings);
+}
+bool HostSession::observe_event21_sprint(
+        std::uint64_t gen,std::uint64_t sequence,bool sprinting) {
+    if(!configured_ || !admitted_running_world() ||
+       gen!=admitted_world_generation_ || sequence==0 ||
+       sequence<=observed_sprint_sequence_ ||
+       sequence<=last_event22_sequence_)return false;
+    observed_sprint_sequence_=sequence;
+    strafe_model_.observe_sprinting(sprinting);
+    return true;
+}
+std::optional<HostMotionDecision> HostSession::evaluate_event22(
+        const HostMovementEvent22& event) {
+    if(!configured_ || !admitted_running_world() ||
+       !event.world_valid || !event.player_valid ||
+       event.generation!=admitted_world_generation_ ||
+       event.sequence==0 || event.sequence<=last_event22_sequence_ ||
+       (observed_sprint_sequence_ && event.sequence<observed_sprint_sequence_))
+        return std::nullopt;
+    const auto& a=event.strafe;
+    const auto& b=event.fast_accel;
+    // Two independent policies MUST operate on exactly one source motion
+    // value. Never silently arbitrate proposals from conflicting snapshots.
+    if(a.forward!=b.forward || a.strafe!=b.strafe ||
+       a.on_ground!=b.on_ground ||
+       a.motion_x!=b.motion_x || a.motion_y!=b.motion_y ||
+       a.motion_z!=b.motion_z ||
+       !std::isfinite(a.forward) || !std::isfinite(a.strafe) ||
+       !std::isfinite(a.motion_x) || !std::isfinite(a.motion_y) ||
+       !std::isfinite(a.motion_z))return std::nullopt;
+    HostMotionDecision answer;
+    if(configured_settings_.strafe_enabled) {
+        auto typed=a;
+        typed.settings=configured_settings_.strafe;
+        const auto candidate=strafe_model_.evaluate(typed).proposed_motion;
+        if(candidate) {
+            answer.owner=HostMotionOwner::Strafe;
+            answer.proposed_motion=*candidate;
+        }
+    }
+    if(configured_settings_.fast_accel_enabled) {
+        auto typed=b;
+        typed.settings=configured_settings_.fast_accel;
+        const auto candidate=accel_model_.evaluate(typed).proposed_motion;
+        if(candidate && !answer.proposed_motion) {
+            answer.owner=HostMotionOwner::FastAccel;
+            answer.proposed_motion=StrafeMotionProposal{
+                candidate->x,candidate->y,candidate->z};
+        }
+    }
+    // A successfully evaluated source sequence is consumed even when
+    // both policies are disabled or return no movement proposal.
+    last_event22_sequence_=event.sequence;
+    return answer;
+}
+std::optional<SafeWalkDecision> HostSession::evaluate_safe_walk_event0(
+        std::uint64_t gen,std::uint64_t sequence,
+        const SafeWalkInput& input) {
+    if(!configured_ || !admitted_running_world() ||
+       gen!=admitted_world_generation_ || sequence==0 ||
+       sequence<=last_safe_walk_sequence_ || !input.in_game)
+        return std::nullopt;
+    last_safe_walk_sequence_=sequence;
+    if(!configured_settings_.safe_walk_enabled)return SafeWalkDecision{};
+    auto typed=input;
+    typed.settings=configured_settings_.safe_walk;
+    return safe_walk_model_.evaluate(typed);
 }
 bool HostSession::queue_packet_notice(std::uint32_t id,std::uint64_t received_ms) {
     return queue_packet_notice_for_generation(
@@ -205,6 +283,7 @@ HostBatch HostSession::tick_impl(TickSnapshot snapshot,const ClientSettings& set
 HostBatch HostSession::retire_world(bool left,bool right,bool explicit_leave) {
     auto batch=release_state(left,right);
     held_.discard_all();
+    reset_movement();
     have_last_tick_=false;
     last_elapsed_ms_=0;
     const bool rotated=retire_generation(batch.commands.front());
@@ -246,6 +325,7 @@ HostBatch HostSession::shutdown(bool left,bool right) {
     if(!mailbox_.shutdown())batch.valid=false;
     else {
         configured_=false;
+        reset_movement();
         configured_document_.clear();
         pending_release_.reset();
         admitted_world_generation_=0;
