@@ -5224,6 +5224,13 @@
       "scope": "13 PR plus one push-only workflow passed; offline C++ core 6/6 including Windows Release 138/138, Linux Release 133/133. Hosted Windows external-window sampling returned 'No hosted desktop HWND for menu' and failed as non-gating step; no GDI handle/RAM/CPU measurement. Exact-head test passing did not exercise requested GUI benchmark.",
       "originalParity": false,
       "url": "https://github.com/Trexzo/slinkywinky/commit/cd4937639842ac85af36ac773db710a636c31cd3"
+    },
+    {
+      "head": "b1df188ee0a9171dae532489beeba44acd7d3fb4",
+      "result": "13/13 PR SUCCESS; 15/15 PUSH SUCCESS; 0 FAILED; 0 PENDING",
+      "scope": "All 13 PR plus 15 distinct push workflows passed, six offline C++ core jobs passed. Windows Release 139/139 and Windows JNI 185/185. Offscreen 1000-operation paired comparison on Windows Release: uncached 127.586 ms wall / 125.000 ms CPU; retained 54.913 ms wall / 46.875 ms CPU. Retained-resource mode 57.0% lower wall, 62.5% lower CPU in this single fixed-order workload; GDI handles 8->8 during retained loop, final 3 vs startup 1; private 1,421,312 bytes, peak working set 6,815,744 bytes. This does not measure application FPS or interactive GPU.",
+      "originalParity": false,
+      "url": "https://github.com/Trexzo/slinkywinky/commit/b1df188ee0a9171dae532489beeba44acd7d3fb4"
     }
   ],
   "independent_architecture_progress": {
@@ -5535,7 +5542,7 @@
       "limit": "Historical findings are reviewed reports tied to matching input hashes, not fresh execution or re-verification of each historical experiment. No official signed release or developer attestation, authenticated source origin, or applicable blanket reuse authorization established. Use public documentation for documented features and genuinely authorized/appropriately licensed inputs for independent software; availability alone is not rights clearance."
     },
     "runtime_acceptance": {
-      "status": "BOUNDED_OFFLINE_TESTS; GUI_MEASUREMENT_UNAVAILABLE; ORIGINAL_PARITY_BLOCKED",
+      "status": "BOUNDED_OFFLINE_TESTS; OFFSCREEN_GDI_COST_MEASURED; ORIGINAL_PARITY_BLOCKED",
       "pinned_module_snapshot": {
         "commit": "b1b460c12625dcc1e1ecbe38a964bfa99a586a70",
         "counts": {
@@ -5546,16 +5553,20 @@
         },
         "interpretation": "Historical assessment, not current exact-head summary. TESTED denotes specific isolated Forge evidence; no original commercial parity."
       },
-      "recent_commit": "cd4937639842ac85af36ac773db710a636c31cd3",
+      "recent_commit": "b1df188ee0a9171dae532489beeba44acd7d3fb4",
       "ci_at_review": {
-        "success": 14,
+        "success": 28,
         "failure": 0,
         "pending": 0,
-        "core_run": 48679014282,
-        "windows_jni_run": 48679013774
+        "pr_success": 13,
+        "pr_total": 13,
+        "push_success": 15,
+        "push_total": 15,
+        "core_run": 48681250025,
+        "windows_jni_run": 48681249861
       },
-      "new_independent_acceptance": "GDI desktop preview compiled in Windows Release core job; 138/138 existing tests passed. Interactive rendering and retained resource measurements are unverified.",
-      "current_failure": "No CI workflow failure at this head; Windows Release's non-gating GUI process probe failed: 'No hosted desktop HWND for menu'. Independent cross-process window visibility unavailable. Prior transient integration failures lack permanent root-cause proof.",
+      "new_independent_acceptance": "Existing Windows Release passed 139/139, Windows JNI passed 185/185. Offscreen GDI resource-operation comparison completed with measured CPU/wall time; interactive application and GPU unverified.",
+      "current_failure": "No exact-head workflow failure at b1df188e. Previous externally hosted HWND resource observation failed, replaced by successful offscreen-only test. Historical R1050 and Windows isolated lifecycle failures have not been attributed to a permanent root cause.",
       "original_reference_parity_accepted": 0,
       "original_reference_targets": 66,
       "original_source_semantic_equivalence_percent": null,
@@ -5589,11 +5600,14 @@
         }
       },
       "isolated_runtime": {
-        "basis": "cd4937639842ac85af36ac773db710a636c31cd3",
+        "basis": "b1df188ee0a9171dae532489beeba44acd7d3fb4",
         "workflows": {
-          "success": 14,
+          "success": 28,
           "failure": 0,
-          "pending": 0
+          "pending": 0,
+          "pr_success": 13,
+          "push_success": 15,
+          "scope": "13 PR plus 15 distinct push workflows, no same-name overlap."
         },
         "module_snapshot_basis": "b1b460c12625dcc1e1ecbe38a964bfa99a586a70"
       },
@@ -5897,7 +5911,7 @@
         }
       },
       "hud_model_and_offscreen_gdi_follow_up": {
-        "status": "IMPLEMENTED_PENDING_CI",
+        "status": "OFFSCREEN_BENCHMARK_OBSERVED_WINDOWS_RELEASE_PASSED",
         "paths": [
           "src/hud.cpp",
           "examples/windows_hud_preview.cpp",
@@ -5917,6 +5931,50 @@
           "Offscreen resource workload does not establish real desktop app FPS, GPU utilization or interactive parity.",
           "New-head CI not yet verified; any measured gains will be workload-specific.",
           "No new framework or separate application; one scoped CTest closes a previously observed hosted measurement blocker."
+        ],
+        "measured_evidence": {
+          "head": "b1df188ee0a9171dae532489beeba44acd7d3fb4",
+          "run": 48681250025,
+          "job": 149632377595,
+          "windows_tests": 139,
+          "workload": "1000 offscreen drawing/resource operations, uncached first then retained on one hosted runner",
+          "uncached": {
+            "wall_ms": 127.586,
+            "cpu_ms": 125
+          },
+          "retained": {
+            "wall_ms": 54.913,
+            "cpu_ms": 46.875,
+            "gdi_handles_start": 8,
+            "gdi_handles_end": 8
+          },
+          "reduction": {
+            "wall_percent": 56.96,
+            "cpu_percent": 62.5
+          },
+          "process": {
+            "initial_gdi_handles": 1,
+            "after_reset_gdi_handles": 3,
+            "private_bytes": 1421312,
+            "peak_working_set_bytes": 6815744
+          },
+          "limitations": [
+            "One fixed-order hosted CI sample: warmup and order effects uncontrolled.",
+            "Not an interactive desktop application, full UI FPS, GPU or process-wide memory saving.",
+            "GDI handles returned to 3, not baseline 1; test intentionally tolerates system initialization overhead.",
+            "Other PR workflow gates may still be pending at review."
+          ]
+        }
+      },
+      "hud_timer_lifecycle_follow_up": {
+        "status": "IMPLEMENTED_PENDING_CI",
+        "path": "examples/windows_hud_preview.cpp",
+        "scope": "Independent offline HUD only; stop OS timer when window is hidden/minimized or static placeholder page selected; re-arm when visible and dynamic data is requested; correct GetMessage failure and window class cleanup. Existing 50 ms active refresh is preserved.",
+        "source_derived_effect": "No periodic WM_TIMER dispatch while the static offline page is shown or when hidden/minimized, rather than receiving up to 20 timer callbacks/s and merely skipping InvalidateRect.",
+        "limits": [
+          "Actual idle CPU benefit not measured.",
+          "UI-thread-only scheduling; synthetic producer still publishes independently.",
+          "No original runtime fidelity or game/Java component change."
         ]
       }
     },

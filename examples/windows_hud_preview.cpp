@@ -29,6 +29,18 @@ constexpr std::array<slinkywinky::PreviewFontSpec,3> kHudFonts{{
 slinkywinky::WindowsPreviewGdiResources<3> paintResources;
 std::uint32_t livePid=0; // Nonzero only with explicit --pid.
 slinkywinky::HudIpcReader liveReader; // Accessed on GDI window thread only.
+bool refreshTimerActive=false; // UI-thread only; never shared with producer.
+void reconcile_refresh_timer(HWND hwnd,bool visible) noexcept {
+    const bool needed=visible && !IsIconic(hwnd) &&
+                      !(livePid==0 && preview.page.load()==0);
+    if(!needed) {
+        if(refreshTimerActive)KillTimer(hwnd,1);
+        refreshTimerActive=false;
+        return;
+    }
+    if(!refreshTimerActive)
+        refreshTimerActive=SetTimer(hwnd,1,50,nullptr)!=0;
+}
 bool liveConnected=false;
 std::atomic<bool> producerRunning{true};
 std::mutex mailboxAccess;
@@ -153,10 +165,16 @@ void paint(HWND hwnd,HDC dc){
 }
 LRESULT CALLBACK procedure(HWND hwnd,UINT message,WPARAM wp,LPARAM lp){
     switch(message){
-        case WM_CREATE: SetTimer(hwnd,1,50,nullptr);return 0;
+        case WM_CREATE:
+            // WM_SHOWWINDOW arms the timer once this UI is visible.
+            return 0;
+        case WM_SHOWWINDOW:
+            reconcile_refresh_timer(hwnd,wp!=FALSE);
+            return 0;
         case WM_SIZE:
             if(wp==SIZE_MINIMIZED || LOWORD(lp)==0 || HIWORD(lp)==0)
                 paintResources.release_surface();
+            reconcile_refresh_timer(hwnd,IsWindowVisible(hwnd)!=FALSE);
             InvalidateRect(hwnd,nullptr,FALSE);
             return 0;
         case WM_DISPLAYCHANGE:
@@ -164,9 +182,8 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT message,WPARAM wp,LPARAM lp){
             InvalidateRect(hwnd,nullptr,FALSE);
             return 0;
         case WM_TIMER:
-            // No display changes while minimized, or while the offline
-            // placeholder page deliberately hides all observations.
-            if(wp==1 && !IsIconic(hwnd) &&
+            if(wp==1 && refreshTimerActive &&
+               !IsIconic(hwnd) &&
                !(livePid==0 && preview.page.load()==0))
                 InvalidateRect(hwnd,nullptr,FALSE);
             return 0;
@@ -176,6 +193,7 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT message,WPARAM wp,LPARAM lp){
                 preview.page.store(static_cast<int>(wp-L'1'));
             if(wp==L'C')preview.compact=!preview.compact;
             if(wp==L'A')preview.angles=!preview.angles;
+            reconcile_refresh_timer(hwnd,IsWindowVisible(hwnd)!=FALSE);
             InvalidateRect(hwnd,nullptr,FALSE);return 0;
         case WM_NCHITTEST:{
             LRESULT hit=DefWindowProcW(hwnd,message,wp,lp);
@@ -188,7 +206,7 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT message,WPARAM wp,LPARAM lp){
             EndPaint(hwnd,&p);return 0;
         }
         case WM_DESTROY:
-            KillTimer(hwnd,1);
+            reconcile_refresh_timer(hwnd,false);
             paintResources.reset();
             PostQuitMessage(0);
             return 0;
@@ -216,16 +234,22 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR commandLine,int show){
     HWND hwnd=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_LAYERED,
         class_name,L"SlinkyWinky native HUD - offline preview",
         WS_POPUP,x,y,width,height,nullptr,nullptr,instance,nullptr);
-    if(!hwnd)return 2;
+    if(!hwnd){UnregisterClassW(class_name,instance);return 2;}
     SetLayeredWindowAttributes(hwnd,RGB(0,0,0),248,LWA_ALPHA);
     std::thread producer;
     if(livePid==0)producer=std::thread(synthetic_producer);
     ShowWindow(hwnd,show==SW_HIDE?SW_SHOWNORMAL:show);
     UpdateWindow(hwnd);SetFocus(hwnd);
     MSG msg{};
-    while(GetMessageW(&msg,nullptr,0,0)>0){TranslateMessage(&msg);DispatchMessageW(&msg);}
+    BOOL result=0;
+    while((result=GetMessageW(&msg,nullptr,0,0))>0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    if(result<0 && IsWindow(hwnd))DestroyWindow(hwnd);
     producerRunning.store(false);
     if(producer.joinable())producer.join();
     liveReader.close();
-    return static_cast<int>(msg.wParam);
+    UnregisterClassW(class_name,instance);
+    return result<0?4:static_cast<int>(msg.wParam);
 }
