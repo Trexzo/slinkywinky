@@ -5259,6 +5259,13 @@
       "scope": "Six core jobs passed; Linux Release 133/133, Windows Release 139/139, Windows JNI 185/185. R1130 push failure 149650628555 at unretired direct curl ASM5 Maven Central 429, before Java compilation; confirmed infrastructure problem. Root Win32 CMake split accepted; one push workflow did not run its tests. Retained GDI resource test is offscreen, not full desktop FPS.",
       "originalParity": false,
       "url": "https://github.com/Trexzo/slinkywinky/commit/df0303059664d0ece0be2ed9ce9be903046f8daf"
+    },
+    {
+      "head": "b984c45c255d9afbd1952993b3fa65c5ecb1bf34",
+      "result": "13/13 PR PASS; 15/15 PUSH PASS",
+      "scope": "Core/JNI CMake target extraction accepted on exact head; previous R1130 ASM 5.2 HTTP429 corrected by pinned downloader. R1130/R1205 Java 8 smoke runs succeeded with fresh verified fetch/cache save; cached restoration not yet exercised.",
+      "originalParity": false,
+      "url": "https://github.com/Trexzo/slinkywinky/commit/b984c45c255d9afbd1952993b3fa65c5ecb1bf34"
     }
   ],
   "independent_architecture_progress": {
@@ -5506,6 +5513,15 @@
             "cmake/StandaloneWindowsGL11.cmake",
             "cmake/StandaloneWindowsHud.cmake"
           ]
+        },
+        "settings_bridge_single_mapping": {
+          "status": "IMPLEMENTED_PENDING_CI",
+          "path": "src/menu_profile.cpp",
+          "note": "Independent menu profile bridge now uses one cv-qualified templated mapping for mutable and const local ClientSettings access, preventing drift between two repeated eight-index switches. No settings schema, persistence, runtime action, or module implementation changed.",
+          "limits": [
+            "Existing profile behavior regression checks pending.",
+            "Not an authenticated original source reconstruction."
+          ]
         }
       }
     },
@@ -5574,7 +5590,7 @@
       "limit": "Historical findings are reviewed reports tied to matching input hashes, not fresh execution or re-verification of each historical experiment. No official signed release or developer attestation, authenticated source origin, or applicable blanket reuse authorization established. Use public documentation for documented features and genuinely authorized/appropriately licensed inputs for independent software; availability alone is not rights clearance."
     },
     "runtime_acceptance": {
-      "status": "BOUNDED_OFFLINE_TESTS; INFRASTRUCTURE_DOWNLOAD_FAILURE; ORIGINAL_PARITY_BLOCKED",
+      "status": "BOUNDED_OFFLINE_TESTS; CMAKE_AND_ASM_ACQUISITION_ACCEPTED; ORIGINAL_PARITY_BLOCKED",
       "pinned_module_snapshot": {
         "commit": "b1b460c12625dcc1e1ecbe38a964bfa99a586a70",
         "counts": {
@@ -5585,21 +5601,18 @@
         },
         "interpretation": "Historical assessment, not current exact-head summary. TESTED denotes specific isolated Forge evidence; no original commercial parity."
       },
-      "recent_commit": "df0303059664d0ece0be2ed9ce9be903046f8daf",
+      "recent_commit": "b984c45c255d9afbd1952993b3fa65c5ecb1bf34",
       "ci_at_review": {
-        "success": 27,
-        "failure": 1,
+        "success": 28,
+        "failure": 0,
         "pending": 0,
         "pr_success": 13,
         "pr_total": 13,
-        "push_success": 14,
-        "push_total": 15,
-        "core_run": 48686528478,
-        "windows_jni_run": 48686528554,
-        "failed_push_run": 48686523203
+        "push_success": 15,
+        "push_total": 15
       },
       "new_independent_acceptance": "Existing Windows Release passed 139/139, Windows JNI passed 185/185. Offscreen GDI resource-operation comparison completed with measured CPU/wall time; interactive application and GPU unverified.",
-      "current_failure": "R1130 original read-only shadow CI 149650628555 failed on Maven Central HTTP 429 before compiling; no code/test failure established. Earlier R1050/Windows isolated lifecycle intermittent root causes still unresolved.",
+      "current_failure": "No exact-head workflow failure at b984c45c. Historical intermittents have not been attributed to permanent root causes; ASM5 429 corrected in two observed first-fetch runs.",
       "original_reference_parity_accepted": 0,
       "original_reference_targets": 66,
       "original_source_semantic_equivalence_percent": null,
@@ -5633,12 +5646,14 @@
         }
       },
       "isolated_runtime": {
-        "basis": "df0303059664d0ece0be2ed9ce9be903046f8daf",
+        "basis": "b984c45c255d9afbd1952993b3fa65c5ecb1bf34",
         "workflows": {
-          "success": 27,
-          "failure": 1,
+          "success": 28,
+          "failure": 0,
           "pending": 0,
-          "scope": "13 PR plus 15 unique push workflows; failed R1130 dependency download."
+          "pr_success": 13,
+          "push_success": 15,
+          "scope": "13 PR plus 15 unique push workflows."
         },
         "module_snapshot_basis": "b1b460c12625dcc1e1ecbe38a964bfa99a586a70"
       },
@@ -6333,6 +6348,29 @@
           "No Java runtime code changes.",
           "Root source-audit compatibility depends on those parsers' existing target assumptions; CI pending."
         ]
+      },
+      "readonly_java8_suite": {
+        "status": "IMPLEMENTED_PENDING_CI",
+        "metrics": {
+          "before_root_lines": 3470,
+          "after_root_lines": 3475,
+          "original_case_section_lines": 700,
+          "new_case_section_lines": 705,
+          "java_case_count": 123,
+          "deduplicated_classpath_occurrences": 123,
+          "static_test_names_and_order_preserved": true,
+          "static_timeout_declarations_preserved": true,
+          "command_round_trip_exact": true,
+          "copied_module_flag_switches_removed": 1,
+          "profile_const_mutable_paths_share_one_templated_mapping": true,
+          "source_lines_reduced": 11,
+          "acceptance": "PENDING_CI"
+        },
+        "scope": "CMake-only deduplication of immutable Java8 attach-test classpath in 123 individually registered source/negative controls. Every literal test registration, name, argument and timeout remains. No game/agent runtime or original-reference code changes.",
+        "limits": [
+          "Actual Windows attach acceptance pending.",
+          "Only literal same-classpath registrations merged. Remaining specialized registrations may not be safe to generalize."
+        ]
       }
     },
     "ci_deduplication": {
@@ -6365,7 +6403,7 @@
       }
     },
     "dependency_acquisition": {
-      "status": "SHARED_PINNED_RETRY_AND_CROSS_WORKFLOW_CACHE_PENDING_CI",
+      "status": "BOTH_JAVA8_ASM_SMOKE_WORKFLOWS_PASS_COLD_FETCH; RESTORED_CACHE_UNMEASURED",
       "basis": "Exact-head R1130 HTTP 429 plus earlier R1205 transient 429; of all 70 current workflow source files, only R1130 and R1205 directly fetch ASM 5.2 from Maven Central.",
       "file": "tools/acquire_pinned_asm52.sh",
       "workflows": [
@@ -6379,6 +6417,36 @@
         "A persistent 429 beyond bounded retries may still fail.",
         "R1130 is push-only by previous contract; R1205 retains feature PR and main push gating.",
         "No permanent lifecycle failure root-cause claim."
+      ],
+      "accepted_evidence": {
+        "head": "b984c45c255d9afbd1952993b3fa65c5ecb1bf34",
+        "r1130": {
+          "run": 48690826991,
+          "job": 149665450049,
+          "result": "success",
+          "source": "maven_central",
+          "cache": "saved"
+        },
+        "r1205": {
+          "run": 48690833360,
+          "job": 149665472694,
+          "result": "success",
+          "source": "maven_central",
+          "cache": "saved"
+        },
+        "limitations": [
+          "Both cache restores were misses, so restored cache not executed",
+          "Persistently rate-limited Maven Central can still fail after retries"
+        ]
+      }
+    },
+    "phase_assessment": {
+      "status": "CANDIDATE_DIMINISHING_RETURNS_PENDING_NEXT_HEAD",
+      "basis": "Root modularized into core, presentation, optional JNI, independent Windows GL11/HUD. 123 repetitive Java8 registrations now share one classpath, preserving names and audit gates; 70 workflows show 13 PR + 15 distinct push names at exact prior head with zero name overlap. Remaining attach CMake registration and provenance evidence is coupled to source-contract test tools; indiscriminate extraction would increase audit maintenance without reducing total complexity.",
+      "next_objectives": [
+        "Verify exact-head CI and actual CTest inventory across Windows JNI/attach and Linux/Windows core",
+        "Then shift priority to independent C++ application ownership, end-to-end settings/persistence/lifecycle acceptance and representative app profiling",
+        "Preserve original-source provenance limitations and all 66 separate parity gates"
       ]
     }
   }

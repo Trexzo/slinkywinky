@@ -8,7 +8,9 @@ namespace slinkywinky {
 namespace {
 // Public module-catalog index, not an original Slinky implementation ID.
 // Eight first-party model flags, not eight live Minecraft modules.
-bool* setting(ClientSettings& settings, std::size_t index) noexcept {
+template <typename ProfileSettings>
+auto setting(ProfileSettings& settings, std::size_t index) noexcept
+    -> decltype(&settings.combat.aim_enabled) {
     switch(index) {
         case 0: return &settings.combat.aim_enabled;
         case 1: return &settings.combat.auto_block_enabled;
@@ -67,19 +69,6 @@ NativeBoolean bound_boolean(std::size_t index) noexcept {
         if(label=="Sideways")return NativeBoolean::SprintSideways;
     }
     return NativeBoolean::None;
-}
-const bool* setting(const ClientSettings& settings, std::size_t index) noexcept {
-    switch(index) {
-        case 0: return &settings.combat.aim_enabled;
-        case 1: return &settings.combat.auto_block_enabled;
-        case 2: return &settings.combat.auto_clicker_enabled;
-        case 4: return &settings.backtrack_enabled;
-        case 6: return &settings.combat.hit_select_enabled;
-        case 12: return &settings.combat.reach_enabled;
-        case 15: return &settings.velocity.enabled;
-        case 25: return &settings.sprint.enabled;
-        default: return nullptr;
-    }
 }
 } // namespace
 
