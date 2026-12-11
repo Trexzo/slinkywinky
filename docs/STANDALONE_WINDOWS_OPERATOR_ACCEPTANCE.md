@@ -29,3 +29,36 @@ The fixture uses only its own temporary directory. Only its created child
 processes may be terminated during exceptional cleanup. It preserves all
 existing source-provenance, configuration-schema and module-authority limits.
 Historical authenticated original parity remains 0/66 accepted.
+
+## Canonical GDI keyboard focus and real numeric editing
+
+The GDI standalone executable previously retained a second, ad-hoc
+`focusedParameter` selection, while arrow keys only scrolled the viewport.
+Its keyboard behavior therefore diverged from GL11's already accepted
+`MenuNavigation`: an operator could not reliably select a row and adjust
+its numeric parameter without first using the mouse. Focus loss retired
+the GDI-only state but not the canonical navigation selection.
+
+GDI now uses its application-owned `MenuNavigation` for tab selection,
+mouse row focus, preview switches, expansion, keyboard row navigation and
+the existing bounded primary-setting adjustment. Up/Down selects rows and
+scrolls when the focus moves beyond the current viewport; Enter expands,
+Space toggles only admitted first-party preview flags and +/- adjusts only
+the expanded supported parameter. Mouse-wheel scrolling remains available.
+A focus loss clears the canonical focus so a stale selected parameter cannot
+receive a blind edit after a foreground change. The retained GDI renderer
+marks the actual canonical focused row without changing its file format or
+adding any gameplay action.
+
+The existing cross-platform navigation regression now exercises focus loss
+and owner-thread refusal. The existing real Windows executable acceptance
+uses keyboard navigation to select and expand Auto Clicker, increase its
+native profile CPS, toggle the local preview setting and verify that the
+saved typed profile contains those admitted changes. These operator checks
+remain conditional on the worker providing actual foreground/focus ownership,
+as explicitly reported by the existing test; they are not falsely reported
+as successful physical input when hosted Windows cannot provide it.
+
+This consolidation eliminates a separate mutable selection owner and its
+mouse/keyboard synchronization rules rather than expanding the preview
+feature set, replay infrastructure, or original-source parity claims.

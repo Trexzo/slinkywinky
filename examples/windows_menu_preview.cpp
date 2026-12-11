@@ -30,13 +30,13 @@ std::optional<slinkywinky::StandalonePreviewApplication> applicationLifetime{
 auto& application=*applicationLifetime;
 auto& menu=application.menu();
 auto& profile=application.profile();
+auto& navigation=application.navigation();
 slinkywinky::MenuRenderSession renderSession;
 constexpr int baseWidth=676, wideWidth=844, panelHeight=630;
 constexpr int navY=78, navH=42, rowStart=153, rowH=49, visibleRows=8;
 constexpr wchar_t klass[]=L"SlinkyWinkyMenuPreview";
 bool alternateAccent=false;
 int windowWidth=baseWidth;
-std::optional<std::size_t> focusedParameter;
 
 void save_prefs(HWND hwnd) {
     if(!application.save_appearance())
@@ -87,7 +87,7 @@ void redraw(HWND hwnd,HDC target) {
     }
     // No frame is rendered unless the host surface belongs to the current
     // validated owner-thread context with this exact viewport.
-    const auto frame=renderSession.next(menu,&profile);
+    const auto frame=renderSession.next(menu,&profile,&navigation);
     if(!frame || frame->viewport_width!=static_cast<unsigned>(client.right) ||
        frame->viewport_height!=static_cast<unsigned>(client.bottom))
         return;
@@ -129,6 +129,7 @@ void redraw(HWND hwnd,HDC target) {
          L"PROFILE SETTINGS ONLY",w-225,125,202,24,muted,
          DT_RIGHT|DT_SINGLELINE|DT_VCENTER);
     const auto& page=frame->visible;
+    const auto selected=navigation.visible_focus();
     if(frame->is_placeholder) {
         rect(buffer,18,163,w-36,113,panel);
         draw(buffer,L"Profile management is a separate future milestone.",
@@ -139,7 +140,10 @@ void redraw(HWND hwnd,HDC target) {
         for(std::size_t i=0;i<page.size();++i) {
             int y=rowStart+static_cast<int>(i)*rowH;
             const auto& item=page[i];
-            rect(buffer,18,y,w-36,rowH-5,i%2?subtle:panel);
+            // The same canonical focus as GL11 is visible to keyboard users.
+            const bool focused=selected && *selected==item.catalog_index;
+            rect(buffer,18,y,w-36,rowH-5,focused?RGB(47,43,39):
+                 (i%2?subtle:panel));
             if(item.preview_enabled)rect(buffer,18,y,3,rowH-5,accent);
             SelectObject(buffer,nameFont);
             draw(buffer,widen(item.title),31,y+5,w-206,23,bright);
@@ -206,12 +210,18 @@ LRESULT CALLBACK wndproc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                 redraw(hwnd,reinterpret_cast<HDC>(wp));
             return 0;
         case WM_KILLFOCUS:
-            focusedParameter.reset();
+            // No stale GDI-only selected slider survives a focus change.
+            // Next arrow starts by selecting a visible row explicitly.
+            navigation.clear_focus();
             return 0;
         case WM_MOUSEWHEEL:{
             if(!owns_operator_input(hwnd))return 0;
             const int sign=GET_WHEEL_DELTA_WPARAM(wp)>0?-1:1;
-            if(profile.scroll_by(sign))focusedParameter.reset();
+            if(profile.scroll_by(sign) && !navigation.visible_focus()) {
+                const auto rows=menu.page();
+                if(!rows.empty())
+                    navigation.focus_visible_row(rows.front().catalog_index);
+            }
             repaint(hwnd);return 0;
         }
         case WM_LBUTTONDOWN:{
@@ -223,23 +233,19 @@ LRESULT CALLBACK wndproc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             if(y>=navY && y<navY+navH && x>=18 && x<clientWidth-18) {
                 const int idx=(x-18)*7/(clientWidth-36);
                 if(idx>=0 && idx<6) {
-                    profile.select(static_cast<MenuTab>(idx));
-                    focusedParameter.reset();
+                    navigation.select_tab(static_cast<MenuTab>(idx));
                 }
             } else if(y>=rowStart && y<rowStart+8*rowH &&
                      menu.tab()!=MenuTab::Profiles) {
                 const auto rows=menu.page();
                 const int idx=(y-rowStart)/rowH;
                 if(idx>=0 && static_cast<std::size_t>(idx)<rows.size()) {
-                    if(x>=clientWidth-92 && x<=clientWidth-19)
-                        profile.toggle(rows[idx].catalog_index);
-                    else if(x>=clientWidth-145 && x<clientWidth-92) {
-                        const auto id=rows[idx].catalog_index;
-                        if(menu.toggle_expanded(id)) {
-                            focusedParameter.reset();
-                            if(menu.expanded(id) && profile.primary(id))
-                                focusedParameter=id;
-                        }
+                    const auto id=rows[idx].catalog_index;
+                    if(navigation.focus_visible_row(id)) {
+                        if(x>=clientWidth-92 && x<=clientWidth-19)
+                            navigation.apply(slinkywinky::MenuNavAction::ToggleFocusedPreview);
+                        else if(x>=clientWidth-145 && x<clientWidth-92)
+                            navigation.apply(slinkywinky::MenuNavAction::ExpandFocused);
                     }
                 }
             }
@@ -253,10 +259,8 @@ LRESULT CALLBACK wndproc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                (wp==L'C'||wp==L'G'||wp==L'W'||wp==L'P'||wp==L'L'||wp==L'R'))
                 return 0;
             if(wp==VK_ESCAPE){DestroyWindow(hwnd);return 0;}
-            if(wp>=L'1'&&wp<=L'6') {
-                profile.select(static_cast<MenuTab>(wp-L'1'));
-                focusedParameter.reset();
-            }
+            if(wp>=L'1'&&wp<=L'6')
+                navigation.select_tab(static_cast<MenuTab>(wp-L'1'));
             if(wp==L'C'){
                 menu.set_compact(!menu.appearance().compact);
                 save_prefs(hwnd);
@@ -273,12 +277,21 @@ LRESULT CALLBACK wndproc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                              SWP_NOMOVE|SWP_NOZORDER);
                 save_prefs(hwnd);
             }
-            if(wp==VK_UP && profile.scroll_by(-1))focusedParameter.reset();
-            if(wp==VK_DOWN && profile.scroll_by(1))focusedParameter.reset();
-            const int step=(wp==VK_OEM_PLUS || wp==VK_ADD)?1:
-                           (wp==VK_OEM_MINUS || wp==VK_SUBTRACT)?-1:0;
-            if(step && focusedParameter)
-                profile.adjust_primary(*focusedParameter,step);
+            // GDI and GL11 now share one owner-verified focus and numeric
+            // editing path. Arrows select real rows; the navigation owner
+            // scrolls when the selection reaches the viewport boundary.
+            if(wp==VK_UP)
+                navigation.apply(slinkywinky::MenuNavAction::PreviousRow);
+            if(wp==VK_DOWN)
+                navigation.apply(slinkywinky::MenuNavAction::NextRow);
+            if(wp==VK_RETURN)
+                navigation.apply(slinkywinky::MenuNavAction::ExpandFocused);
+            if(wp==VK_SPACE)
+                navigation.apply(slinkywinky::MenuNavAction::ToggleFocusedPreview);
+            if(wp==VK_OEM_PLUS || wp==VK_ADD)
+                navigation.apply(slinkywinky::MenuNavAction::IncreaseSetting);
+            if(wp==VK_OEM_MINUS || wp==VK_SUBTRACT)
+                navigation.apply(slinkywinky::MenuNavAction::DecreaseSetting);
             if(wp==L'P' && !application.save_profile())
                 MessageBoxW(hwnd,application.profile_conflict()?
                             L"Another preview changed the saved profile. Unsaved values remain here. Reload with L before saving again.":

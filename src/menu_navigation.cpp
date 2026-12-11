@@ -67,6 +67,11 @@ bool MenuNavigation::select_tab(MenuTab tab) {
              std::optional<std::size_t>(visible.front().catalog_index);
     return true;
 }
+bool MenuNavigation::clear_focus() noexcept {
+    if(!owner_thread() || !profile_.owns(menu_))return false;
+    focused_.reset();
+    return true;
+}
 bool MenuNavigation::focus_visible_row(std::size_t catalog_index) {
     if(menu_.modal_input_owned() ||
        !owner_thread() || !profile_.owns(menu_))return false;

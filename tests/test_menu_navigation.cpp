@@ -21,6 +21,10 @@ int main() {
     CHECK(!input.select_tab(MenuTab::Unload));
     CHECK(!input.select_tab(MenuTab::Count));
     CHECK(!input.focus_visible_row(64));
+    // A real GDI window now releases its selected numeric owner on blur.
+    CHECK(input.clear_focus() && !input.visible_focus());
+    CHECK(input.apply(MenuNavAction::NextRow));
+    CHECK(input.visible_focus() && *input.visible_focus()==0u);
     CHECK(input.apply(MenuNavAction::NextRow));
     CHECK(*input.visible_focus()==1);
     CHECK(input.focus_visible_row(0));
@@ -120,6 +124,7 @@ int main() {
     std::thread notOwner([&]{
         const auto before=menu.scroll();
         refused=!input.owner_thread() &&
+            !input.clear_focus() &&
             !input.apply(MenuNavAction::NextRow) &&
             !input.visible_focus() && menu.scroll()==before;
     });

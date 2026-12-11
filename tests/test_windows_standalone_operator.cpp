@@ -195,12 +195,24 @@ int main(int argc,char** argv){
             if(gdiInput) {
                 CHECK(deliver(child.hwnd,WM_KEYDOWN,L'G'));
                 CHECK(deliver(child.hwnd,WM_KEYDOWN,L'C'));
+                // The real GDI executable must route keyboard row focus,
+                // expansion, numeric editing and toggles through the same
+                // application-owned MenuNavigation used by GL11.
+                CHECK(deliver(child.hwnd,WM_KEYDOWN,VK_DOWN));
+                CHECK(deliver(child.hwnd,WM_KEYDOWN,VK_DOWN));
+                CHECK(deliver(child.hwnd,WM_KEYDOWN,VK_RETURN));
+                CHECK(deliver(child.hwnd,WM_KEYDOWN,VK_OEM_PLUS));
+                CHECK(deliver(child.hwnd,WM_KEYDOWN,VK_SPACE));
                 CHECK(deliver(child.hwnd,WM_KEYDOWN,L'P'));
                 CHECK(wait_for_file(gdiPrefs) && wait_for_file(savedProfile));
                 MenuAppearance appearance{};
                 CHECK(load_menu_appearance(gdiPrefs,appearance));
                 CHECK(appearance.accent_rgb==0x779ADBu && appearance.compact);
-                CHECK(load_settings(savedProfile).valid);
+                const auto typed=load_settings(savedProfile);
+                CHECK(typed.valid);
+                CHECK(typed.settings.combat.auto_clicker_enabled);
+                CHECK(typed.settings.combat.clicks_per_second>
+                      ClientSettings{}.combat.clicks_per_second);
                 // Bit-30 auto-repeat may not flip the appearance again.
                 CHECK(deliver(child.hwnd,WM_KEYDOWN,L'G',1L<<30));
                 CHECK(load_menu_appearance(gdiPrefs,appearance));
