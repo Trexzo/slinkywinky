@@ -33,14 +33,20 @@ public:
 // to a game, calls a native game owner, or changes any runtime module state.
 int profile(std::string_view mode) {
     const bool catalogue=mode=="--profile-catalogue";
+    const bool nativeCatalogue=mode=="--profile-catalogue-native";
     const bool stable=mode=="--profile-profiles";
     const bool resize=mode=="--profile-resize";
     const bool lifecycle=mode=="--profile-lifecycle";
-    if(!catalogue && !stable && !resize && !lifecycle)return 2;
+    if(!catalogue && !nativeCatalogue && !stable && !resize && !lifecycle)return 2;
     constexpr std::size_t warmup=1024, samples=65536;
     using Clock=std::chrono::steady_clock;
     MenuState menu;
-    if(!catalogue)CHECK(menu.select(MenuTab::Profiles));
+    if(!catalogue && !nativeCatalogue)CHECK(menu.select(MenuTab::Profiles));
+    MenuProfileBridge nativeProfile(menu);
+    // An ordinary source-catalog page with one admitted enabled module:
+    // exercise the real 12-field native overlay and module-row painting.
+    // No new profiler, synthetic runtime, injected game or replay input.
+    if(nativeCatalogue)CHECK(nativeProfile.toggle(2));
     MenuRenderSession session;
     std::uint64_t epoch=1, expected=0, cycles=0;
     unsigned width=676, height=620;
@@ -63,12 +69,17 @@ int profile(std::string_view mode) {
             CHECK(session.resize(width,height));
         }
         {
-            const auto frame=session.next(menu);
+            const auto frame=session.next(
+                menu,nativeCatalogue?&nativeProfile:nullptr);
             CHECK(frame && frame->epoch==epoch && frame->sequence==++expected);
             CHECK(frame->viewport_width==width && frame->viewport_height==height);
-            if(catalogue)CHECK(!frame->visible.empty() && frame->profile_cards.empty());
+            if(catalogue || nativeCatalogue)
+                CHECK(!frame->visible.empty() && frame->profile_cards.empty());
             else CHECK(frame->is_placeholder && frame->visible.empty() &&
                        frame->profile_cards.size()==1);
+            if(nativeCatalogue)
+                CHECK(frame->visible.size()>2u &&
+                      frame->visible[2].preview_enabled);
         } // Include immutable snapshot destruction in the timed interval.
         const auto end=Clock::now();
         if(i>=warmup)elapsed.push_back(static_cast<std::uint64_t>(

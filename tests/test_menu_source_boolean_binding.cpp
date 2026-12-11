@@ -98,6 +98,14 @@ int main() {
     auto frame=frames.next(menu,&profile);
     CHECK(frame && frame->recovered_boolean_overrides[aim]==true &&
           frame->recovered_boolean_overrides[block]==true);
+    // Canonical overlay parity for every Boolean callsite: preserve each
+    // unsupported GUI-only preview, but apply all seven typed settings.
+    for(std::size_t i=0;i<source.size();++i) {
+        const auto mapped=profile.recovered_boolean_setting(i);
+        if(mapped)CHECK(frame->recovered_boolean_overrides[i]==mapped);
+        else CHECK(frame->recovered_boolean_overrides[i]==
+                   menu.recovered_boolean_overrides()[i]);
+    }
     CHECK(profile.scroll_by(9));
     CHECK(!profile.toggle_recovered_boolean(1,block)); // offscreen
     expose(menu,12,reach);

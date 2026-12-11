@@ -1,6 +1,7 @@
 #pragma once
 #include "slinkywinky/menu.hpp"
 #include "slinkywinky/settings.hpp"
+#include <array>
 #include <cstddef>
 #include <filesystem>
 #include <optional>
@@ -48,6 +49,12 @@ public:
                                   std::size_t widget_index);
     std::optional<bool> recovered_boolean_setting(
                               std::size_t widget_index) const noexcept;
+    // Render-only canonical overlay for the twelve source-matched typed
+    // controls. Preserve all unrelated preview values without scanning
+    // 770 unmapped widget slots on each immutable frame. No game authority.
+    bool overlay_recovered_widget_settings(
+        std::array<std::optional<bool>,385>& booleans,
+        std::array<std::optional<float>,385>& sliders) const noexcept;
     std::optional<MenuPrimaryParameter> primary(std::size_t catalog_index) const noexcept;
     // Only the currently visible, expanded module may be adjusted by one step.
     bool adjust_primary(std::size_t catalog_index, int direction);

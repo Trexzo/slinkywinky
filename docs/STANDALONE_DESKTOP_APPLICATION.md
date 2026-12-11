@@ -400,3 +400,39 @@ wrong-owner checks remain intact. This is measured in work avoided at
 the source-inspection level, **not** a claim of a measured CPU/FPS
 speed-up: independent representative profile and WGL measurements are
 still required for any time-based performance claim.
+
+## Native-bound render overlay: only mapped callsites visited
+
+The earlier immutable catalog index removed repeated string comparisons
+but `MenuRenderSession::next()` still iterated two full 385-element
+arrays on **every** profile-backed immutable snapshot. All but five
+numeric and seven Boolean entries were unmapped. That consumed 770
+getter probes per frame despite fixed, known native ownership.
+
+The existing `MenuProfileBridge` now owns one indexed render overlay
+alongside its canonical read and edit methods. Its immutable source
+binding index also retains a fixed-capacity list of mapped callsite
+indices. Each frame copies the same local preview arrays as before;
+one owner-checked `overlay_recovered_widget_settings()` visits **only
+the twelve mapped entries** and overwrites their typed values using the
+existing getter methods. All unmapped preview arrays and GUI fields are
+untouched, including direct local preview edits. No new controller,
+external cache, mutable singleton, render authority or game interaction
+has been introduced.
+
+The existing numeric and Boolean source tests now compare every one
+of 385 snapshot slots with the profile owner for mapped values and
+the local preview model otherwise. The existing render snapshot test
+executable additionally supports `--profile-catalogue-native`: a
+65,536-sample CPU-only workload with an admitted profile-backed
+catalog page. The existing Linux Release resource baseline invokes
+this mode alongside detached, Profiles, resize and lifecycle modes.
+Measured native-backed absolute timing is reported separately from
+detached timing; differences between these modes are **not** an
+apples-to-apples before/after speed-up.
+
+The historical Windows operator `WM_KEYDOWN('G')` delivery failure
+seen on the previous checkpoint's JNI preview workflow is distinct
+from widget overlay classification; it needs independently established
+reproduction or a documented producer/lifecycle defect before changing
+its accepted input routing. R1050 is likewise unchanged.

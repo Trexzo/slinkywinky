@@ -72,14 +72,6 @@ std::optional<MenuRenderFrame> MenuRenderSession::next(
     frame.numeric_hover=menu.numeric_hover();
     frame.numeric_drag_preview=menu.numeric_drag_preview();
     frame.recovered_boolean_overrides=menu.recovered_boolean_overrides();
-    // Source-matched native Boolean state wins after a profile load.
-    if(profile) {
-        for(std::size_t widget=0;
-            widget<frame.recovered_boolean_overrides.size();++widget) {
-            if(const auto mapped=profile->recovered_boolean_setting(widget))
-                frame.recovered_boolean_overrides[widget]=*mapped;
-        }
-    }
     frame.recovered_choice_overrides=menu.recovered_choice_overrides();
     frame.recovered_multi_overrides=menu.recovered_multi_overrides();
     frame.recovered_color_overrides=menu.recovered_color_overrides();
@@ -98,15 +90,13 @@ std::optional<MenuRenderFrame> MenuRenderSession::next(
     }
     frame.focused_text_widget=menu.focused_text_widget();
     frame.recovered_slider_overrides=menu.recovered_slider_overrides();
-    // R155: native profile is authoritative over five supported source
-    // controls even after a profile load or an independent primary edit.
-    if(profile) {
-        for(std::size_t widget=0;
-            widget<frame.recovered_slider_overrides.size();++widget) {
-            if(const auto mapped=profile->recovered_slider_setting(widget))
-                frame.recovered_slider_overrides[widget]=*mapped;
-        }
-    }
+    // Single immutable owner overlay: only twelve mapped native source
+    // widgets are touched. This replaces two full 385-widget passes
+    // without modifying unsupported local preview or historical values.
+    if(profile && !profile->overlay_recovered_widget_settings(
+                      frame.recovered_boolean_overrides,
+                      frame.recovered_slider_overrides))
+        return std::nullopt;
     frame.recovered_range_overrides=menu.recovered_range_overrides();
     frame.piercing_selected=menu.piercing_selected();
     frame.visible=menu.page();

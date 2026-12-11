@@ -96,6 +96,15 @@ int main() {
     CHECK(close(*frame->recovered_slider_overrides[cps],13.3f));
     CHECK(close(*frame->recovered_slider_overrides[block],5.1f));
     CHECK(close(*frame->recovered_slider_overrides[back],240.0f));
+    // Full-array parity for the canonical indexed overlay: all five mapped
+    // values win, while every unsupported source slider preserves its
+    // unchanged preview value. The renderer must not classify 385 slots.
+    for(std::size_t i=0;i<source.size();++i) {
+        const auto mapped=profile.recovered_slider_setting(i);
+        if(mapped)CHECK(frame->recovered_slider_overrides[i]==mapped);
+        else CHECK(frame->recovered_slider_overrides[i]==
+                   menu.recovered_slider_overrides()[i]);
+    }
     CHECK(menu.toggle_expanded(0));
     const auto before=serialize_settings(profile.settings());
     CHECK(profile.set_recovered_slider(0,predict,17.0f));

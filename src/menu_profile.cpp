@@ -73,25 +73,38 @@ NativeBinding classify_native_binding(const RecoveredWidget& w) noexcept {
     }
     return {};
 }
-const std::array<NativeBinding,385>& native_binding_index() noexcept {
-    // Function-local initialization is synchronized by C++11. The
-    // fixed-size table uses no heap storage and is never mutated after
-    // initialization, including across independent GUI owner threads.
-    static const std::array<NativeBinding,385> indexed=[]() noexcept {
-        std::array<NativeBinding,385> values{};
+struct NativeBindingIndex {
+    std::array<NativeBinding,385> by_widget{};
+    // Only matched source callsites participate in a profile-backed
+    // immutable render frame. Capacity follows the immutable catalog,
+    // not the current twelve native mappings: new matches cannot overflow
+    // or silently disappear if a later authorized source update adds one.
+    std::array<std::size_t,385> mapped_indices{};
+    std::size_t mapped_count=0;
+};
+const NativeBindingIndex& native_binding_index() noexcept {
+    // One canonical, immutable classification for read/edit/render paths.
+    // C++11 thread-safe initialization; fixed storage and no allocation.
+    static const NativeBindingIndex indexed=[]() noexcept {
+        NativeBindingIndex values{};
         const auto& catalog=recovered_widget_catalog();
-        for(std::size_t i=0;i<catalog.size();++i)
-            values[i]=classify_native_binding(catalog[i]);
+        for(std::size_t i=0;i<catalog.size();++i) {
+            const auto mapped=classify_native_binding(catalog[i]);
+            values.by_widget[i]=mapped;
+            if(mapped.slider!=NativeSlider::None ||
+               mapped.boolean!=NativeBoolean::None)
+                values.mapped_indices[values.mapped_count++]=i;
+        }
         return values;
     }();
     return indexed;
 }
 NativeSlider bound_slider(std::size_t index) noexcept {
-    const auto& bindings=native_binding_index();
+    const auto& bindings=native_binding_index().by_widget;
     return index<bindings.size()?bindings[index].slider:NativeSlider::None;
 }
 NativeBoolean bound_boolean(std::size_t index) noexcept {
-    const auto& bindings=native_binding_index();
+    const auto& bindings=native_binding_index().by_widget;
     return index<bindings.size()?bindings[index].boolean:NativeBoolean::None;
 }
 } // namespace
@@ -283,6 +296,23 @@ bool MenuProfileBridge::set_recovered_slider(
         return false;
     settings_=checked.settings;
     synchronize_visible();
+    return true;
+}
+bool MenuProfileBridge::overlay_recovered_widget_settings(
+    std::array<std::optional<bool>,385>& booleans,
+    std::array<std::optional<float>,385>& sliders) const noexcept {
+    if(!owner_thread())return false;
+    const auto& lookup=native_binding_index();
+    for(std::size_t n=0;n<lookup.mapped_count;++n) {
+        const auto index=lookup.mapped_indices[n];
+        const auto& binding=lookup.by_widget[index];
+        // Reuse the same canonical getter as the editing/read APIs.
+        // Never overwrite unrelated fixture/preview values.
+        if(binding.slider!=NativeSlider::None)
+            sliders[index]=recovered_slider_setting(index);
+        else if(binding.boolean!=NativeBoolean::None)
+            booleans[index]=recovered_boolean_setting(index);
+    }
     return true;
 }
 std::optional<MenuPrimaryParameter> MenuProfileBridge::primary(
