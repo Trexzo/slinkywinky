@@ -321,7 +321,13 @@ LRESULT CALLBACK wndproc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
 }
 struct ReleaseDesktopApplication {
     ~ReleaseDesktopApplication() noexcept {
-        applicationLifetime.reset(); // Owned model destroyed before process static maps.
+        // WM_DESTROY normally tears down the window first. On an early
+        // class/window creation failure there was never a WM_DESTROY:
+        // still retire the canonical running application explicitly.
+        paintResources.reset();
+        renderSession.detach(); // Same owning UI thread; harmless after WM_DESTROY.
+        if(application.running())application.shutdown();
+        applicationLifetime.reset(); // Retire model before process static maps.
     }
 };
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR args,int show) {
@@ -353,7 +359,14 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR args,int show) {
     while((result=GetMessageW(&msg,nullptr,0,0))>0) {
         TranslateMessage(&msg);DispatchMessageW(&msg);
     }
-    if(result<0 && IsWindow(hwnd))DestroyWindow(hwnd);
-    UnregisterClassW(klass,instance);
+    // WM_QUIT can arrive independently of WM_DESTROY. Do not exit the
+    // owner thread with a live HWND or WGL/GDI resources still attached.
+    // Normal WM_DESTROY has already destroyed it, making this a no-op.
+    const bool had_live_window=IsWindow(hwnd)!=0;
+    const bool retired=!had_live_window || DestroyWindow(hwnd)!=0;
+    // Class retirement is the OS-visible proof that no window of this
+    // locally registered preview class remains alive on message-loop exit.
+    const bool unregistered=UnregisterClassW(klass,instance)!=0;
+    if(!retired || !unregistered)return 6;
     return result<0?4:static_cast<int>(msg.wParam);
 }

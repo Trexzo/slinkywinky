@@ -72,6 +72,18 @@ struct Child {
         if(code)*code=status;
         return true;
     }
+    bool quit_without_wm_destroy() {
+        // WM_QUIT is a thread message, not WM_CLOSE. This exercises the
+        // real executable entrypoint's fallback HWND retirement path,
+        // without injecting input into a game or external window.
+        if(!hwnd || !IsWindow(hwnd))return false;
+        const DWORD thread=GetWindowThreadProcessId(hwnd,nullptr);
+        if(!thread || !PostThreadMessageW(thread,WM_QUIT,0,0))return false;
+        if(WaitForSingleObject(process.hProcess,10000u)!=WAIT_OBJECT_0)
+            return false;
+        DWORD code=999u;
+        return GetExitCodeProcess(process.hProcess,&code) && code==0u;
+    }
     bool close(){
         const bool available=hwnd && IsWindow(hwnd);
         const bool posted=available && PostMessageW(hwnd,WM_CLOSE,0,0)!=0;
@@ -327,8 +339,27 @@ int main(int argc,char** argv){
             }
             CHECK(gl.close());
         }
+        // Independently exercise the entrypoints when GetMessage returns
+        // WM_QUIT without an earlier window WM_DESTROY. These are fresh
+        // owned desktop child processes, not synthetic model simulators.
+        {
+            Child earlyQuit;
+            earlyQuit.stage="gdi_thread_quit_without_close";
+            CHECK(earlyQuit.run(gdiExe,dir.root));
+            earlyQuit.hwnd=child_window(earlyQuit,L"SlinkyWinkyMenuPreview");
+            CHECK(earlyQuit.hwnd!=nullptr);
+            CHECK(earlyQuit.quit_without_wm_destroy());
+        }
+        {
+            Child earlyQuit;
+            earlyQuit.stage="gl11_thread_quit_without_close";
+            CHECK(earlyQuit.run(glExe,dir.root));
+            earlyQuit.hwnd=child_window(earlyQuit,L"SlinkyWinkyGL11Preview",15000u);
+            CHECK(earlyQuit.hwnd!=nullptr);
+            CHECK(earlyQuit.quit_without_wm_destroy());
+        }
         std::printf(
-           "STANDALONE_OPERATOR_EXECUTABLE_PASS GDI_process_start_close=1 GDI_second_launch=1 GL11_process_start_close=1 GDI_focus_admitted=%d GL11_focus_admitted=%d GDI_client_pixels_verified=%d GDI_reopen_pixels_verified=%d background_GDI_input_fenced=%d scope=owned_windows_only_no_game\n",
+           "STANDALONE_OPERATOR_EXECUTABLE_PASS GDI_process_start_close=1 GDI_second_launch=1 GL11_process_start_close=1 GDI_focus_admitted=%d GL11_focus_admitted=%d GDI_client_pixels_verified=%d GDI_reopen_pixels_verified=%d background_GDI_input_fenced=%d owned_WM_QUIT_retirement=2 scope=owned_windows_only_no_game\n",
            gdiInput?1:0,glInput?1:0,gdiVisual?1:0,reopenVisual?1:0,
            backgroundFenced?1:0);
         return 0;

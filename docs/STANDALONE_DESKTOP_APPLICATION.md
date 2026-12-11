@@ -486,3 +486,39 @@ The existing Windows real-operator process lifecycle tests continue to
 exercise startup, input and controlled shutdown through both genuine
 desktop entrypoints. This is independent supported application recovery,
 not evidence of original-client source parity.
+
+## Explicit window retirement on abnormal message-loop exit
+
+The GDI and GL11 desktop entrypoints previously called `DestroyWindow`
+after their message loops **only when GetMessage failed** (result less
+than zero). But `WM_QUIT` can end `GetMessage` with result zero while the
+owned window is still alive, independently of `WM_DESTROY`. In that
+case the entrypoint immediately attempted `UnregisterClassW` while an
+instance of its class still existed. Windows correctly refuses that
+class unregistration, and the window's normal GDI/WGL and application
+shutdown callbacks had not executed before process exit.
+
+Both maintained executable entrypoints now destroy any still-live owned
+HWND on **either** exit path, and fail closed (exit code 6) if window
+destruction or actual class unregistration fails. Normal WM_DESTROY
+remains the sole resource cleanup owner, and an already-retired HWND
+requires no second teardown. The existing per-entrypoint
+`ReleaseDesktopApplication` scope guard additionally calls
+`StandalonePreviewApplication::shutdown()` if an application was
+successfully started but window-class registration or window creation
+failed before WM_DESTROY; the GDI guard also retires its own remaining
+paint/session resources. No automatic settings Save is introduced.
+
+The existing real Windows operator executable acceptance now launches
+a separate GDI child and a separate GL11 child, posts an actual
+`WM_QUIT` thread message while each owned HWND is still alive, and
+requires normal child process exit. Requiring successful
+`UnregisterClassW` makes that exit independently sensitive to a
+still-alive window rather than merely observing that process
+termination eventually reclaimed OS resources. Existing foreground,
+G-key, display pixel, resize, and WM_CLOSE smoke cases remain intact.
+
+This is local first-party process lifetime work only. It does not
+change R1050 world shutdown, injected or original-client process
+states, live game rendering, external window hooks, or historical
+parity assertions.
