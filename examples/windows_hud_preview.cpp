@@ -4,6 +4,8 @@
 #include "slinkywinky/hud.hpp"
 #include "slinkywinky/hud_snapshot.hpp"
 #include "slinkywinky/windows_hud_ipc.hpp"
+#include "slinkywinky/windows_preview_gdi_resources.hpp"
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <string>
@@ -19,6 +21,12 @@ constexpr wchar_t class_name[]=L"SlinkyWinkyNativeHudPreview";
 constexpr int width=444, height=406;
 struct Preview { std::atomic<int> page{3}; bool compact=false,angles=true; };
 Preview preview;
+constexpr std::array<slinkywinky::PreviewFontSpec,3> kHudFonts{{
+    {24,FW_SEMIBOLD,DEFAULT_PITCH|FF_DONTCARE},
+    {16,FW_NORMAL,DEFAULT_PITCH|FF_DONTCARE},
+    {14,FW_NORMAL,DEFAULT_PITCH|FF_DONTCARE}
+}};
+slinkywinky::WindowsPreviewGdiResources<3> paintResources;
 std::uint32_t livePid=0; // Nonzero only with explicit --pid.
 slinkywinky::HudIpcReader liveReader; // Accessed on GDI window thread only.
 bool liveConnected=false;
@@ -61,16 +69,10 @@ void synthetic_producer() {
 }
 std::wstring widen(const std::string& s) {return std::wstring(s.begin(),s.end());}
 void fill(HDC dc,RECT r,COLORREF color) {
-    HBRUSH brush=CreateSolidBrush(color);
-    if(brush){FillRect(dc,&r,brush);DeleteObject(brush);}
+    slinkywinky::fill_preview_rect(dc,r,color);
 }
 void label(HDC dc,const std::wstring& text,RECT r,UINT format) {
     DrawTextW(dc,text.c_str(),static_cast<int>(text.size()),&r,format|DT_NOPREFIX);
-}
-HFONT make_font(int size,int weight){
-    return CreateFontW(size,0,0,0,weight,FALSE,FALSE,FALSE,DEFAULT_CHARSET,
-        OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,
-        DEFAULT_PITCH|FF_DONTCARE,L"Segoe UI");
 }
 slinkywinky::HudPanel model(){
     const slinkywinky::HudOptions options{preview.angles,true,preview.compact};
@@ -97,20 +99,22 @@ slinkywinky::HudPanel model(){
                  std::nullopt,options);
 }
 void paint(HWND hwnd,HDC dc){
-    RECT bounds{};GetClientRect(hwnd,&bounds);
-    HDC memory=CreateCompatibleDC(dc);
-    if(!memory)return;
-    HBITMAP bitmap=CreateCompatibleBitmap(dc,bounds.right,bounds.bottom);
-    if(!bitmap){DeleteDC(memory);return;}
-    HGDIOBJ oldBitmap=SelectObject(memory,bitmap);
+    RECT bounds{};
+    if(!GetClientRect(hwnd,&bounds) || bounds.right<1 || bounds.bottom<1 ||
+       bounds.right>8192 || bounds.bottom>8192) {
+        paintResources.release_surface();
+        return;
+    }
+    if(!paintResources.ensure(dc,bounds.right,bounds.bottom,kHudFonts))return;
+    const HDC memory=paintResources.dc();
     fill(memory,bounds,RGB(16,19,26));
     fill(memory,{0,0,width,4},RGB(97,157,221));
     fill(memory,{0,63,width,64},RGB(48,53,67));
     SetBkMode(memory,TRANSPARENT);
-    HFONT large=make_font(24,FW_SEMIBOLD),normal=make_font(16,FW_NORMAL);
-    HFONT small=make_font(14,FW_NORMAL);
-    HGDIOBJ oldFont=nullptr;
-    if(large)oldFont=SelectObject(memory,large);
+    const HFONT large=paintResources.font(0),normal=paintResources.font(1),
+                small=paintResources.font(2);
+    const HGDIOBJ oldFont=SelectObject(memory,large);
+    if(!oldFont || oldFont==HGDI_ERROR)return;
     auto panel=model();
     SetTextColor(memory,RGB(237,242,250));
     label(memory,widen(panel.title),{22,14,421,45},DT_SINGLELINE|DT_VCENTER);
@@ -143,15 +147,22 @@ void paint(HWND hwnd,HDC dc){
     label(memory,footer,{18,371,426,397},
           DT_SINGLELINE|DT_CENTER|DT_VCENTER);
     BitBlt(dc,0,0,bounds.right,bounds.bottom,memory,0,0,SRCCOPY);
-    if(oldFont)SelectObject(memory,oldFont);
-    if(large)DeleteObject(large);
-    if(normal)DeleteObject(normal);
-    if(small)DeleteObject(small);
-    SelectObject(memory,oldBitmap);DeleteObject(bitmap);DeleteDC(memory);
+    SelectObject(memory,oldFont);
+    // Owned resources survive this frame and are released on display change
+    // or shutdown, not destroyed while still selected in the memory DC.
 }
 LRESULT CALLBACK procedure(HWND hwnd,UINT message,WPARAM wp,LPARAM lp){
     switch(message){
         case WM_CREATE: SetTimer(hwnd,1,50,nullptr);return 0;
+        case WM_SIZE:
+            if(wp==SIZE_MINIMIZED || LOWORD(lp)==0 || HIWORD(lp)==0)
+                paintResources.release_surface();
+            InvalidateRect(hwnd,nullptr,FALSE);
+            return 0;
+        case WM_DISPLAYCHANGE:
+            paintResources.reset();
+            InvalidateRect(hwnd,nullptr,FALSE);
+            return 0;
         case WM_TIMER:
             if(wp==1)InvalidateRect(hwnd,nullptr,FALSE);return 0;
         case WM_KEYDOWN:
@@ -171,7 +182,11 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT message,WPARAM wp,LPARAM lp){
             if(dc)paint(hwnd,dc);
             EndPaint(hwnd,&p);return 0;
         }
-        case WM_DESTROY:KillTimer(hwnd,1);PostQuitMessage(0);return 0;
+        case WM_DESTROY:
+            KillTimer(hwnd,1);
+            paintResources.reset();
+            PostQuitMessage(0);
+            return 0;
         default:return DefWindowProcW(hwnd,message,wp,lp);
     }
 }

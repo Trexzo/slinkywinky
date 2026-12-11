@@ -64,6 +64,76 @@ jobs:
           # exact-accent assertion, without touching any real game display.
           SLINKYWINKY_R207_ARRAYLIST_PPM: wgl-arraylist-ci.ppm
         run: ctest --test-dir build -C ${{ matrix.build }} --output-on-failure --no-tests=error
+      - name: Representative offline GDI ownership sample (non-gating)
+        if: matrix.os == 'windows-latest' && matrix.build == 'Release'
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          # Uses the existing desktop executables, not a game/JVM/injector.
+          # Hosted desktop availability is not guaranteed. Paint requests
+          # are counted; exact completed paint count is not instrumented.
+          $native = @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class PreviewGdiSample {
+            [DllImport("user32.dll", EntryPoint="FindWindowW", CharSet=CharSet.Unicode)]
+            public static extern IntPtr FindWindow(string className,string title);
+            [DllImport("user32.dll")]
+            public static extern bool InvalidateRect(IntPtr h,IntPtr rect,bool erase);
+            [DllImport("user32.dll")]
+            public static extern bool UpdateWindow(IntPtr h);
+            [DllImport("user32.dll")]
+            public static extern bool PostMessage(IntPtr h,uint msg,IntPtr w,IntPtr l);
+            [DllImport("user32.dll")]
+            public static extern int GetGuiResources(IntPtr p,int kind);
+          }
+          '@
+          Add-Type -TypeDefinition $native -ErrorAction Stop
+          $apps = @(
+            @{ name='menu'; exe='slinkywinky_menu_preview.exe'; class='SlinkyWinkyMenuPreview' },
+            @{ name='hud'; exe='slinkywinky_hud_preview.exe'; class='SlinkyWinkyNativeHudPreview' }
+          )
+          foreach ($app in $apps) {
+            $exe = Join-Path (Get-Location) ("build/Release/" + $app.exe)
+            if (-not (Test-Path -LiteralPath $exe)) { throw "Missing desktop executable: $exe" }
+            $proc = Start-Process -FilePath $exe -PassThru
+            $h = [IntPtr]::Zero
+            try {
+              for ($attempt=0; $attempt -lt 50; $attempt++) {
+                if ($proc.HasExited) { throw "Preview exited during admission" }
+                $h = [PreviewGdiSample]::FindWindow($app.class,$null)
+                if ($h -ne [IntPtr]::Zero) { break }
+                Start-Sleep -Milliseconds 100
+              }
+              if ($h -eq [IntPtr]::Zero) { throw "No hosted desktop HWND for $($app.name)" }
+              for ($i=0; $i -lt 32; $i++) {
+                [PreviewGdiSample]::InvalidateRect($h,[IntPtr]::Zero,$false) | Out-Null
+                [PreviewGdiSample]::UpdateWindow($h) | Out-Null
+              }
+              $proc.Refresh()
+              $startCpu = $proc.TotalProcessorTime.TotalMilliseconds
+              $gdiBefore = [PreviewGdiSample]::GetGuiResources($proc.Handle,0)
+              $userBefore = [PreviewGdiSample]::GetGuiResources($proc.Handle,1)
+              $watch = [Diagnostics.Stopwatch]::StartNew()
+              for ($i=0; $i -lt 512; $i++) {
+                [PreviewGdiSample]::InvalidateRect($h,[IntPtr]::Zero,$false) | Out-Null
+                [PreviewGdiSample]::UpdateWindow($h) | Out-Null
+              }
+              $watch.Stop()
+              $proc.Refresh()
+              $gdiAfter = [PreviewGdiSample]::GetGuiResources($proc.Handle,0)
+              $userAfter = [PreviewGdiSample]::GetGuiResources($proc.Handle,1)
+              $cpuMs = [math]::Round($proc.TotalProcessorTime.TotalMilliseconds-$startCpu,3)
+              $wallMs = [math]::Round($watch.Elapsed.TotalMilliseconds,3)
+              Write-Output "STANDALONE_GDI_WORKLOAD app=$($app.name) requested_paints=512 wall_ms=$wallMs cpu_ms=$cpuMs gdi_before=$gdiBefore gdi_after=$gdiAfter user_before=$userBefore user_after=$userAfter private_bytes=$($proc.PrivateMemorySize64) peak_working_set_bytes=$($proc.PeakWorkingSet64) actual_completed_paints=UNOBSERVED"
+            } finally {
+              if ($h -ne [IntPtr]::Zero) {
+                [PreviewGdiSample]::PostMessage($h,0x0010,[IntPtr]::Zero,[IntPtr]::Zero) | Out-Null
+              }
+              if (-not $proc.WaitForExit(3000)) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+              $proc.Dispose()
+            }
+          }
       - name: R218 inspect failed Windows ArrayList pixels (read-only)
         if: ${{ failure() && runner.os == 'Windows' }}
         shell: pwsh

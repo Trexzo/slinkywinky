@@ -8,6 +8,7 @@
 #include "slinkywinky/menu.hpp"
 #include "slinkywinky/menu_profile.hpp"
 #include "slinkywinky/menu_render.hpp"
+#include "slinkywinky/windows_preview_gdi_resources.hpp"
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -56,82 +57,16 @@ std::wstring widen(const std::string& v) {
     return std::wstring(v.begin(),v.end()); // public catalog is ASCII
 }
 void rect(HDC dc,int x,int y,int w,int h,COLORREF shade) {
-    RECT r{x,y,x+w,y+h};
-    // DC_BRUSH is a borrowed stock object; its color belongs to this DC.
-    const auto brush=static_cast<HBRUSH>(GetStockObject(DC_BRUSH));
-    if(brush && SetDCBrushColor(dc,shade)!=CLR_INVALID)FillRect(dc,&r,brush);
+    slinkywinky::fill_preview_rect(dc,{x,y,x+w,y+h},shade);
 }
-HFONT font(int size,int weight) {
-    return CreateFontW(-size,0,0,0,weight,FALSE,FALSE,FALSE,
-        DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,
-        CLEARTYPE_QUALITY,DEFAULT_PITCH|FF_SWISS,L"Segoe UI");
-}
-// Single UI-thread owner for the offline GDI window. Keep a compatible
-// drawing surface and immutable font handles across paints; never retain
-// the borrowed BeginPaint DC. Failed replacement leaves the old surface
-// intact, but it is not admitted for a different client size.
-class PreviewGdiResources final {
-    HDC dc_=nullptr;
-    HBITMAP bitmap_=nullptr;
-    HGDIOBJ previous_=nullptr;
-    int width_=0,height_=0;
-    std::array<HFONT,4> fonts_{};
-public:
-    PreviewGdiResources()=default;
-    PreviewGdiResources(const PreviewGdiResources&)=delete;
-    PreviewGdiResources& operator=(const PreviewGdiResources&)=delete;
-    ~PreviewGdiResources(){reset();}
-    void release_surface() noexcept {
-        if(dc_) {
-            if(previous_)SelectObject(dc_,previous_);
-            DeleteDC(dc_);
-        }
-        if(bitmap_)DeleteObject(bitmap_);
-        dc_=nullptr;bitmap_=nullptr;previous_=nullptr;
-        width_=height_=0;
-    }
-    void reset() noexcept {
-        release_surface();
-        for(auto& handle:fonts_) {
-            if(handle)DeleteObject(handle);
-            handle=nullptr;
-        }
-    }
-    bool ensure(HDC target,int width,int height) noexcept {
-        if(!target || width<320 || height<240 || width>8192 || height>8192)
-            return false;
-        if(!fonts_[0]) {
-            std::array<HFONT,4> pending{font(24,FW_SEMIBOLD),
-                font(17,FW_NORMAL),font(13,FW_NORMAL),font(16,FW_SEMIBOLD)};
-            for(const auto handle:pending) {
-                if(!handle) {
-                    for(const auto created:pending)if(created)DeleteObject(created);
-                    return false;
-                }
-            }
-            fonts_=pending;
-        }
-        if(dc_ && width_==width && height_==height)return true;
-        const HDC next=CreateCompatibleDC(target);
-        if(!next)return false;
-        const HBITMAP bitmap=CreateCompatibleBitmap(target,width,height);
-        if(!bitmap){DeleteDC(next);return false;}
-        const HGDIOBJ previous=SelectObject(next,bitmap);
-        if(!previous || previous==HGDI_ERROR) {
-            DeleteDC(next);DeleteObject(bitmap);return false;
-        }
-        release_surface();
-        dc_=next;bitmap_=bitmap;previous_=previous;
-        width_=width;height_=height;
-        return true;
-    }
-    HDC dc() const noexcept {return dc_;}
-    HFONT heading() const noexcept {return fonts_[0];}
-    HFONT body() const noexcept {return fonts_[1];}
-    HFONT small() const noexcept {return fonts_[2];}
-    HFONT name() const noexcept {return fonts_[3];}
-};
-PreviewGdiResources paintResources;
+// Maintain the original height signs and font-family settings.
+constexpr std::array<slinkywinky::PreviewFontSpec,4> kMenuFonts{{
+    {-24,FW_SEMIBOLD,DEFAULT_PITCH|FF_SWISS},
+    {-17,FW_NORMAL,DEFAULT_PITCH|FF_SWISS},
+    {-13,FW_NORMAL,DEFAULT_PITCH|FF_SWISS},
+    {-16,FW_SEMIBOLD,DEFAULT_PITCH|FF_SWISS}
+}};
+slinkywinky::WindowsPreviewGdiResources<4> paintResources;
 
 void draw(HDC dc,const std::wstring& s,int x,int y,int w,int h,COLORREF shade,
           UINT align=DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS) {
@@ -154,7 +89,7 @@ void redraw(HWND hwnd,HDC target) {
     if(!frame || frame->viewport_width!=static_cast<unsigned>(client.right) ||
        frame->viewport_height!=static_cast<unsigned>(client.bottom))
         return;
-    if(!paintResources.ensure(target,client.right,client.bottom))return;
+    if(!paintResources.ensure(target,client.right,client.bottom,kMenuFonts))return;
     const HDC buffer=paintResources.dc();
     const COLORREF bg=RGB(22,22,23),panel=RGB(28,28,29),
                    subtle=RGB(37,37,38),muted=RGB(151,151,153),
@@ -163,8 +98,8 @@ void redraw(HWND hwnd,HDC target) {
     const int w=client.right;
     rect(buffer,0,0,w,client.bottom,bg);
     rect(buffer,0,0,w,4,accent);
-    const HFONT heading=paintResources.heading(),body=paintResources.body(),
-                small=paintResources.small(),nameFont=paintResources.name();
+    const HFONT heading=paintResources.font(0),body=paintResources.font(1),
+                small=paintResources.font(2),nameFont=paintResources.font(3);
     const HGDIOBJ prevFont=SelectObject(buffer,heading);
     if(!prevFont || prevFont==HGDI_ERROR)return;
     draw(buffer,L"SLINKYWINKY",21,15,w-40,37,bright);

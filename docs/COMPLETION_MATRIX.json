@@ -5210,6 +5210,13 @@
       "scope": "Six core jobs successful. Exact Linux 133/133 and Windows 138/138 Release test names equal prior f4f7ba1d. Windows JNI 184/184. Direct push gave 15 distinct successful workflow names plus 3 overlapping PR workflows (one success, two cancelled). Intermittent prior failures not proven permanently fixed.",
       "originalParity": false,
       "url": "https://github.com/Trexzo/slinkywinky/commit/2208535c7462434a701968298e9f0589ee6fbd57"
+    },
+    {
+      "head": "2dbc86f51ba6e57c90a38d88f1fb229377106cdb",
+      "result": "13/13 PR SUCCESS; 19/19 PUSH SUCCESS; 0 FAILED; 0 PENDING",
+      "scope": "Second CMake/CI batch exact-head acceptance; all 13 pull-request and 19 distinct push workflows succeeded. Previous overlapping push/PR checks no longer repeated on feature branch. Former R1050 and Windows lifecycle intermittent defects did not recur; no permanent root-cause resolution established.",
+      "originalParity": false,
+      "url": "https://github.com/Trexzo/slinkywinky/commit/2dbc86f51ba6e57c90a38d88f1fb229377106cdb"
     }
   ],
   "independent_architecture_progress": {
@@ -5441,7 +5448,8 @@
           "gl11": "examples/windows_gl11_menu_preview.cpp (independent desktop WGL context and animation owner; existing maintained preview)",
           "model": "src/menu.cpp (local UI state), src/menu_render.cpp (immutable render snapshots), src/menu_navigation.cpp (local navigation)",
           "settings": "src/menu_profile.cpp and src/menu_prefs.cpp (existing model/appearance persistence); src/settings.cpp (existing typed settings); src/prefs_file_io.hpp (bounded file publication)",
-          "documents": "src/menu_preview_document.cpp and examples/preview_document_cli.cpp (existing offline exchange, no expansion)"
+          "documents": "src/menu_preview_document.cpp and examples/preview_document_cli.cpp (existing offline exchange, no expansion)",
+          "shared_gdi": "include/slinkywinky/windows_preview_gdi_resources.hpp: canonical Windows-only GDI backbuffer/font/stock-brush lifetime used by both existing standalone GDI menu and HUD previews; separate WGL context ownership remains unchanged."
         },
         "java": "No separately controlled standalone Java desktop product established. Existing main Java, agent and experimental game integration are not independent desktop ownership evidence.",
         "shared_boundary": "Core target includes other responsibilities; no shared game or loader target changed in this batch.",
@@ -5531,22 +5539,19 @@
         },
         "interpretation": "Historical assessment, not current exact-head summary. TESTED denotes specific isolated Forge evidence; no original commercial parity."
       },
-      "recent_commit": "2208535c7462434a701968298e9f0589ee6fbd57",
+      "recent_commit": "2dbc86f51ba6e57c90a38d88f1fb229377106cdb",
       "ci_at_review": {
-        "success": 29,
+        "success": 32,
         "failure": 0,
-        "cancelled": 2,
+        "cancelled": 0,
         "in_progress": 0,
         "pr_success": 13,
         "pr_total": 13,
-        "push_success": 16,
-        "push_cancelled": 2,
-        "core_run": 48674141448,
-        "windows_jni_run": 48674141423,
-        "standalone_build_run": 48674141299
+        "push_success": 19,
+        "push_total": 19
       },
       "new_independent_acceptance": "GDI desktop preview compiled in Windows Release core job; 138/138 existing tests passed. Interactive rendering and retained resource measurements are unverified.",
-      "current_failure": "None of the completed checks at this exact head failed; two duplicate push checks were cancelled. Earlier R1050 and Windows isolated/runtime failures and transient R1205 HTTP 429 are not permanently resolved.",
+      "current_failure": "None at this exact head. Earlier R1050 two-world and Windows isolated lifecycle failures, and transient R1205 HTTP 429, remain without established permanent root causes.",
       "original_reference_parity_accepted": 0,
       "original_reference_targets": 66,
       "original_source_semantic_equivalence_percent": null,
@@ -5580,13 +5585,13 @@
         }
       },
       "isolated_runtime": {
-        "basis": "2208535c7462434a701968298e9f0589ee6fbd57",
+        "basis": "2dbc86f51ba6e57c90a38d88f1fb229377106cdb",
         "workflows": {
-          "success": 29,
+          "success": 32,
           "failure": 0,
-          "cancelled": 2,
+          "cancelled": 0,
           "pending": 0,
-          "scope": "13 PR and 18 push executions; workflow counts include duplicates."
+          "scope": "13 PR and 19 distinct push workflows; no same-name overlap."
         },
         "module_snapshot_basis": "b1b460c12625dcc1e1ecbe38a964bfa99a586a70"
       },
@@ -5864,6 +5869,24 @@
           "windows_release_job": 149602263294,
           "windows_release_tests": 138
         }
+      },
+      "shared_windows_gdi_owner": {
+        "status": "IMPLEMENTED_PENDING_CI",
+        "paths": [
+          "include/slinkywinky/windows_preview_gdi_resources.hpp",
+          "examples/windows_menu_preview.cpp",
+          "examples/windows_hud_preview.cpp",
+          ".github/workflows/core.yml"
+        ],
+        "ownership": "One Windows-only window-thread GDI resource owner for two existing offline desktop preview processes: holds compatible HDC/HBITMAP and immutable fonts across valid same-size paints, never retains BeginPaint HDC, restores original bitmap, releases fonts after DC, and transactionally admits resized surfaces.",
+        "production_effect_by_inspection": "HUD: removes explicit creation/deletion of one compatible DC, one bitmap, three fonts and multiple solid brushes on every valid same-size paint. Menu: centralizes previously optimized ownership without changing font dimensions. Drawing colors use DC_BRUSH. Pixel parity and runtime handle counts pending.",
+        "measurement": "Existing core Windows Release workflow requests 512 paintings of each existing offline desktop app and reports wall/CPU time, private/peak working set and GDI/USER handles. Hosted GUI availability may prevent measurement; non-gating, no new framework or source profiler.",
+        "limits": [
+          "Actual paint completion count is not instrumented; do not treat paint requests as measured frames.",
+          "Win32 CI compile and representative process measurements are pending.",
+          "No gaming, live integration or Java production source modified.",
+          "No evidence yet of a measured CPU/RAM/GDI improvement versus pre-change workload."
+        ]
       }
     },
     "limits": [
@@ -5981,7 +6004,7 @@
         "windows_names_equal_prior": true
       },
       "next_batch": {
-        "status": "IMPLEMENTED_PENDING_CI",
+        "status": "PR_AND_PUSH_CI_PASSED",
         "path": "cmake/StandalonePresentation.cmake",
         "metrics": {
           "root_lines_before": 3851,
@@ -6039,11 +6062,18 @@
             }
           ]
         },
-        "interpretation": "Five further registration groups, same root positions, no new test executable or test name. Core regression foreach remains unchanged and executed in caller's directory. Existing controller evidence sources untouched. No code change to game or loader."
+        "interpretation": "Five further registration groups, same root positions, no new test executable or test name. Core regression foreach remains unchanged and executed in caller's directory. Existing controller evidence sources untouched. No code change to game or loader.",
+        "accepted_evidence": {
+          "head": "2dbc86f51ba6e57c90a38d88f1fb229377106cdb",
+          "pr_runs": 13,
+          "push_runs": 19,
+          "failures": 0,
+          "cancelled": 0
+        }
       }
     },
     "ci_deduplication": {
-      "status": "IMPLEMENTED_PENDING_CI",
+      "status": "FEATURE_BRANCH_DUPLICATES_ABSENT_AT_EXACT_HEAD",
       "prior_head": "2208535c7462434a701968298e9f0589ee6fbd57",
       "observed_previous": {
         "pr_success": 13,
@@ -6063,17 +6093,29 @@
         "Exact change-based workflow count depends on path filters; new CI acceptance pending.",
         "Other unique push workflows not removed or merged.",
         "No original runtime parity inference."
-      ]
+      ],
+      "accepted_evidence": {
+        "head": "2dbc86f51ba6e57c90a38d88f1fb229377106cdb",
+        "pr": 13,
+        "push": 19,
+        "overlapping_names": 0
+      }
     },
     "dependency_acquisition": {
-      "status": "IMPLEMENTED_PENDING_CI",
+      "status": "WORKFLOW_PASSED_RETRY_PATH_UNEXERCISED",
       "basis": "R1205 at babd3dd0 previously observed curl HTTP 429 from exact Maven Central ASM 5.2 JAR.",
       "file": ".github/workflows/r1205-original-two-class.yml",
       "change": "Bounded curl retry-all-errors 4, retry delay 2 s, aggregate retry budget 120 s, connect timeout 20 s, per-attempt max time 45 s. Original URL and fail-closed SHA256 unchanged.",
       "limitations": [
         "Rate limit may persist beyond retries; no alternate mirror or checksum relaxation.",
         "No demonstration of permanent Java/game integration lifecycle fix."
-      ]
+      ],
+      "accepted_evidence": {
+        "head": "2dbc86f51ba6e57c90a38d88f1fb229377106cdb",
+        "r1205_run": 48677230220,
+        "status": "success",
+        "retry_occurred": "not verified"
+      }
     }
   }
 }
