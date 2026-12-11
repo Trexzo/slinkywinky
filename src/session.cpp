@@ -9,9 +9,16 @@ bool HostSession::attach() {
     coordinator_.reset_world();
     configured_=false;
     configured_document_.clear();
+    have_last_tick_=false;
+    last_elapsed_ms_=0;
     return true;
 }
-bool HostSession::start_world() {return mailbox_.begin_world();}
+bool HostSession::start_world() {
+    if(!mailbox_.begin_world())return false;
+    have_last_tick_=false;
+    last_elapsed_ms_=0;
+    return true;
+}
 std::optional<HostBatch> HostSession::configure(
         const ClientSettings& next,bool physical_left,bool physical_right) {
     // All profile validation, commit and epoch changes occur on the SAME
@@ -32,6 +39,8 @@ std::optional<HostBatch> HostSession::configure(
         // profile, even when the Minecraft world itself did not change.
         batch=release_state(physical_left,physical_right);
         if(!mailbox_.world_changed())return std::nullopt;
+        have_last_tick_=false;
+        last_elapsed_ms_=0;
     }
     held_.discard_all();
     configured_settings_=checked.settings;
@@ -59,18 +68,12 @@ HostBatch HostSession::tick_impl(TickSnapshot snapshot,const ClientSettings& set
     HostBatch batch;
     if(!mailbox_.on_owner_thread() || mailbox_.phase()!=RuntimePhase::running) return batch;
     const auto gen=mailbox_.generation();
-    if(snapshot.generation!=gen || !snapshot.world_valid) {
-        // An invalid source frame is a world-epoch boundary, not a harmless
-        // skipped tick. The old path omitted release_all and retained queued
-        // commands, allowing them to be replayed after a later valid frame.
-        // Reuse the canonical owner-thread disable/release transaction.
-        batch=release_state(snapshot.mouse_left,snapshot.mouse_right);
-        batch.valid=false; // no game-world action may be admitted
-        held_.discard_all();
-        // Clear all pending producer commands and rotate the generation.
-        // A subsequent world MUST explicitly call start_world() again.
-        if(!mailbox_.world_changed())batch.commands.clear();
-        return batch;
+    if(snapshot.generation!=gen || !snapshot.world_valid ||
+       (have_last_tick_ && snapshot.elapsed_ms<last_elapsed_ms_)) {
+        // Missing/stale world or a rewound source clock invalidates BOTH the
+        // pending command epoch and packet-release timestamps. No command
+        // from the rejected tick may cross a world generation boundary.
+        return retire_world(snapshot.mouse_left,snapshot.mouse_right,false);
     }
     batch.decision=coordinator_.tick(snapshot,settings.combat);
     auto submit=[&](CommandKind k,float a=0,float b=0){
@@ -85,19 +88,31 @@ HostBatch HostSession::tick_impl(TickSnapshot snapshot,const ClientSettings& set
     if(batch.decision.attempt_attack) submit(CommandKind::attack_pulse);
     batch.commands=mailbox_.drain();
     if(batch.emergency_release) {
-        batch.commands.clear();
-        batch.commands.push_back({CommandKind::release_all,gen,0,0,0});
-        batch.decision=coordinator_.disable(snapshot.mouse_left,snapshot.mouse_right);
-        held_.discard_all();
-        batch.valid=false;
-        return batch;
+        // Submitting a required command failed (e.g. mailbox saturation).
+        // Discard already-drained actions and retire the entire generation:
+        // continuing the same world after an emergency release could replay
+        // late producer submissions on the next tick.
+        return retire_world(snapshot.mouse_left,snapshot.mouse_right,false);
     }
     if(settings.backtrack_enabled) {
         batch.released_packet_notices=held_.expire(snapshot.elapsed_ms,settings.backtrack_ms,gen);
     } else {
         batch.released_packet_notices=held_.release_all(gen);
     }
-    batch.valid=!batch.emergency_release;
+    batch.valid=true;
+    have_last_tick_=true;
+    last_elapsed_ms_=snapshot.elapsed_ms;
+    return batch;
+}
+HostBatch HostSession::retire_world(bool left,bool right,bool explicit_leave) {
+    auto batch=release_state(left,right);
+    held_.discard_all();
+    have_last_tick_=false;
+    last_elapsed_ms_=0;
+    const bool rotated=mailbox_.world_changed();
+    // Never return a release for an unverified lifecycle transition.
+    if(!rotated)batch.commands.clear();
+    batch.valid=rotated && explicit_leave;
     return batch;
 }
 HostBatch HostSession::release_state(bool left,bool right) {
@@ -111,10 +126,7 @@ HostBatch HostSession::release_state(bool left,bool right) {
 HostBatch HostSession::leave_world(bool left,bool right) {
     HostBatch batch;
     if(!mailbox_.on_owner_thread() || mailbox_.phase()!=RuntimePhase::running) return batch;
-    batch=release_state(left,right);
-    held_.discard_all();
-    if(!mailbox_.world_changed()) batch.valid=false;
-    return batch;
+    return retire_world(left,right,true);
 }
 HostBatch HostSession::shutdown(bool left,bool right) {
     HostBatch batch;
@@ -127,6 +139,8 @@ HostBatch HostSession::shutdown(bool left,bool right) {
     else {
         configured_=false;
         configured_document_.clear();
+        have_last_tick_=false;
+        last_elapsed_ms_=0;
     }
     return batch;
 }

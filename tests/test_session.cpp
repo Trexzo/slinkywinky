@@ -87,6 +87,84 @@ int main(){
     CHECK(batch.valid && session.mailbox().phase()==RuntimePhase::stopped);
     CHECK(!session.start_world());
 
+    // A saturated concurrent-producer mailbox must fail CLOSED: release the
+    // previous generation exactly once, discard all queued commands and
+    // delayed packets, and refuse further actions until explicit rearm.
+    {
+        HostSession overloaded({13,17,19,23});
+        CHECK(overloaded.attach());
+        CHECK(overloaded.start_world());
+        ClientSettings enabled;
+        enabled.combat.auto_clicker_enabled=true;
+        enabled.combat.require_mouse_down=false;
+        TickSnapshot source;
+        source.world_valid=true;
+        source.holding_weapon=true;
+        source.elapsed_ms=1000;
+        source.generation=overloaded.mailbox().generation();
+        CHECK(overloaded.queue_packet_notice(201,999));
+        for(std::size_t i=0;i<512;++i)
+            CHECK(overloaded.mailbox().submit(CommandKind::set_block));
+        CHECK(overloaded.mailbox().queued()==512u);
+        CHECK(!overloaded.mailbox().submit(CommandKind::set_block));
+        const auto old_generation=source.generation;
+        const auto emergency=overloaded.tick(source,enabled);
+        CHECK(!emergency.valid && emergency.emergency_release);
+        CHECK(emergency.commands.size()==1u &&
+              emergency.commands[0].kind==CommandKind::release_all &&
+              emergency.commands[0].generation==old_generation);
+        CHECK(emergency.released_packet_notices.empty());
+        CHECK(overloaded.mailbox().phase()==RuntimePhase::attached);
+        CHECK(overloaded.mailbox().generation()==old_generation+1u);
+        CHECK(overloaded.mailbox().queued()==0u);
+        CHECK(!overloaded.queue_packet_notice(202,1000));
+        CHECK(!overloaded.mailbox().submit(CommandKind::set_attack));
+        CHECK(!overloaded.tick(source,enabled).valid);
+        CHECK(overloaded.start_world());
+        source.generation=overloaded.mailbox().generation();
+        source.elapsed_ms=10; // new world gets an independent clock
+        const auto resumed=overloaded.tick(source,enabled);
+        CHECK(resumed.valid && resumed.released_packet_notices.empty());
+        CHECK(overloaded.shutdown(false,false).valid);
+    }
+
+    // Within one accepted world epoch, a source-clock rewind must revoke
+    // delayed packet identities and pending commands rather than allow them
+    // to reappear when elapsed_ms later catches up.
+    {
+        HostSession rewound({29,31,37,41});
+        CHECK(rewound.attach() && rewound.start_world());
+        ClientSettings delayed;
+        delayed.backtrack_enabled=true;
+        delayed.backtrack_ms=1000;
+        TickSnapshot source;
+        source.world_valid=true;
+        source.generation=rewound.mailbox().generation();
+        source.elapsed_ms=1000;
+        CHECK(rewound.tick(source,delayed).valid);
+        CHECK(rewound.queue_packet_notice(301,1010));
+        source.elapsed_ms=1100;
+        CHECK(rewound.tick(source,delayed).valid);
+        CHECK(rewound.tick(source,delayed).valid); // equal time is allowed
+        CHECK(rewound.mailbox().submit(CommandKind::set_block));
+        const auto old_generation=source.generation;
+        source.elapsed_ms=999;
+        const auto emergency=rewound.tick(source,delayed);
+        CHECK(!emergency.valid && emergency.emergency_release);
+        CHECK(emergency.commands.size()==1u &&
+              emergency.commands[0].kind==CommandKind::release_all &&
+              emergency.commands[0].generation==old_generation);
+        CHECK(rewound.mailbox().phase()==RuntimePhase::attached);
+        CHECK(rewound.mailbox().queued()==0u);
+        CHECK(!rewound.queue_packet_notice(302,1000));
+        CHECK(rewound.start_world());
+        source.generation=rewound.mailbox().generation();
+        source.elapsed_ms=1;
+        const auto resumed=rewound.tick(source,delayed);
+        CHECK(resumed.valid && resumed.released_packet_notices.empty());
+        CHECK(rewound.shutdown(false,false).valid);
+    }
+
     // End-to-end independently specified standalone integration, using
     // the existing GUI source editor, strict persisted profile and native
     // host mailbox. No Minecraft API, synthetic injector or extra harness.
@@ -164,6 +242,20 @@ int main(){
     CHECK(disabled.valid && !disabled.decision.attempt_attack &&
           disabled.commands.empty() &&
           disabled.released_packet_notices.empty());
+    // Configured sessions retain the admitted profile, but NEVER implicitly
+    // resume their old mailbox generation after a clock rewind.
+    host.elapsed_ms=1199;
+    const auto configured_generation=managed.mailbox().generation();
+    const auto configured_rewind=managed.tick(host);
+    CHECK(!configured_rewind.valid && configured_rewind.emergency_release);
+    CHECK(configured_rewind.commands.size()==1u &&
+          configured_rewind.commands[0].generation==configured_generation);
+    CHECK(managed.mailbox().phase()==RuntimePhase::attached);
+    CHECK(!managed.tick(host).valid);
+    CHECK(managed.start_world());
+    host.generation=managed.mailbox().generation();
+    host.elapsed_ms=1;
+    CHECK(managed.tick(host).valid);
 
     int nonowner=0;
     std::thread foreign([&]{

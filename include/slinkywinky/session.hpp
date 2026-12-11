@@ -51,8 +51,17 @@ private:
     ClientSettings configured_settings_{};
     std::string configured_document_;
     bool configured_=false;
+    // Owner-thread source-clock fence. An elapsed-time rewind in a live
+    // generation invalidates queued commands and delayed packet identities.
+    std::uint64_t last_elapsed_ms_=0;
+    bool have_last_tick_=false;
     HostBatch tick_impl(TickSnapshot observation,
                         const ClientSettings& settings);
     HostBatch release_state(bool physical_left, bool physical_right);
+    // Canonical exit for explicit world leave and fail-closed invalid frames,
+    // time rewinds, or mailbox submission failures. Retires the command
+    // generation and requires an explicit start_world before new actions.
+    HostBatch retire_world(bool physical_left, bool physical_right,
+                           bool explicit_leave);
 };
 } // namespace slinkywinky
