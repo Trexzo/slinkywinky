@@ -152,7 +152,7 @@ int wmain(int argc,wchar_t** argv) try {
     CHECK(!publisher.publish({status,3}));
     reader.close();
     return 0;
- catch(const std::exception& e) {
+} catch(const std::exception& e) {
     // Surface the precise failed CHECK instead of losing it behind a
     // Windows runtime exception code in hosted CTest diagnostics.
     std::cerr<<"WINDOWS_HUD_IPC_TEST_FAILURE: "<<e.what()<<'\n';
