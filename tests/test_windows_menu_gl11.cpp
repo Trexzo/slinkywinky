@@ -221,6 +221,346 @@ bool save_gl_framebuffer_ppm(const char* output,
 }
 }
 
+// The recovered 900px WGL fixture owns large immutable frame snapshots.
+// Give it a separate call stack without changing the owner thread, WGL
+// context sequence, assertions, rendering or tested production code.
+static void run_wide_wgl_source_fixture() {
+        // R115: second disposable WGL context at the recovered 900px width.
+        // This proves native two-column layout, pixel output and hit areas
+        // without opening Minecraft or capturing another desktop window.
+        {
+            Context sourceWide(900u,630u);
+            glViewport(0,0,900,630);
+            const State wideBefore=snapshot();
+            REQUIRE(menu_module_columns(676.0f)==1u);
+            REQUIRE(menu_module_columns(900.0f)==2u);
+            REQUIRE(menu_module_columns(1500.0f)==3u);
+            MenuState sourceMenu;
+            MenuProfileBridge sourceProfile(sourceMenu);
+            MenuRenderSession sourceFrames;
+            REQUIRE(sourceFrames.attach(901,900,630));
+            auto sourceFrame=sourceFrames.next(sourceMenu,&sourceProfile);
+            REQUIRE(sourceFrame && sourceFrame->visible.size()==8);
+            const auto firstCard=menu_module_card_rect(*sourceFrame,900.0f,0);
+            const auto secondCard=menu_module_card_rect(*sourceFrame,900.0f,1);
+            REQUIRE(firstCard.x==8.0f && secondCard.x>firstCard.x+
+                    firstCard.width);
+            REQUIRE(firstCard.y==secondCard.y);
+            const auto secondToggle=hit_test_menu(*sourceFrame,
+                MenuPanelMode::StandalonePreview,
+                static_cast<int>(secondCard.x+secondCard.width-30.0f),
+                static_cast<int>(secondCard.y+17.0f));
+            REQUIRE(secondToggle && secondToggle->kind==MenuHitKind::Toggle &&
+                    secondToggle->catalog_index==1u);
+            REQUIRE(!hit_test_menu(*sourceFrame,
+                MenuPanelMode::StandalonePreview,
+                static_cast<int>(firstCard.x+firstCard.width+6.0f),
+                static_cast<int>(firstCard.y+17.0f)));
+            glClearColor(0.0f,0.0f,0.0f,1.0f);
+            glClear(GL_COLOR_BUFFER_BIT);
+            REQUIRE(draw_menu_gl11(*sourceFrame,sourceWide.gl,sourceWide.dc));
+            REQUIRE(glGetError()==GL_NO_ERROR);
+            same(wideBefore,snapshot());
+            if(const char* output=std::getenv("SLINKYWINKY_R115_900_COMBAT_PPM"))
+                REQUIRE(save_gl_framebuffer_ppm(output,900,630));
+
+            REQUIRE(sourceMenu.toggle_expanded(2));
+            const auto expanded=sourceFrames.next(sourceMenu,&sourceProfile);
+            REQUIRE(expanded && expanded->parameters.size()==1 &&
+                    expanded->parameters.front().numeric);
+            const auto thirdCard=menu_module_card_rect(*expanded,900.0f,2);
+            REQUIRE(thirdCard.height>menu_row_body_height(*expanded));
+            glClear(GL_COLOR_BUFFER_BIT);
+            REQUIRE(draw_menu_gl11(*expanded,sourceWide.gl,sourceWide.dc));
+            REQUIRE(glGetError()==GL_NO_ERROR);
+            same(wideBefore,snapshot());
+            if(const char* output=std::getenv("SLINKYWINKY_R115_900_SETTINGS_PPM"))
+                REQUIRE(save_gl_framebuffer_ppm(output,900,630));
+            REQUIRE(sourceMenu.select(MenuTab::Profiles));
+            const auto profilesFrame=sourceFrames.next(sourceMenu,&sourceProfile);
+            REQUIRE(profilesFrame && profilesFrame->profile_cards.size()==1);
+            glClear(GL_COLOR_BUFFER_BIT);
+            REQUIRE(draw_menu_gl11(*profilesFrame,sourceWide.gl,sourceWide.dc));
+            REQUIRE(glGetError()==GL_NO_ERROR);
+            same(wideBefore,snapshot());
+            REQUIRE(!hit_test_menu(*profilesFrame,
+                MenuPanelMode::StandalonePreview,150,82));
+            if(const char* output=std::getenv("SLINKYWINKY_R115_900_PROFILES_PPM"))
+                REQUIRE(save_gl_framebuffer_ppm(output,900,630));
+            // R116: four diverse control-kind fixtures rendered in the
+            // *actual* 900px WGL preview, with no game input or module
+            // activation. Dropdown/slider/bool, text/buttons, multiselect,
+            // and color are all present in recovered source records.
+            const auto renderSettings=[&](MenuTab tab,const char* name,
+                                          RecoveredWidgetKind expected,
+                                          const char* env) {
+                REQUIRE(sourceMenu.select(tab));
+                const auto& sourceCatalog=official_module_catalog();
+                std::size_t catalogIndex=sourceCatalog.size(),ordinal=0,total=0;
+                for(std::size_t idx=0;idx<sourceCatalog.size();++idx) {
+                    if(sourceCatalog[idx].tab!=tab)continue;
+                    if(std::string_view(sourceCatalog[idx].name)==name) {
+                        catalogIndex=idx;
+                        ordinal=total;
+                    }
+                    ++total;
+                }
+                REQUIRE(catalogIndex<sourceCatalog.size());
+                const std::size_t maxScroll=total>8?total-8:0;
+                const std::size_t desired=std::min(ordinal,maxScroll);
+                if(desired)
+                    REQUIRE(sourceMenu.scroll_by(static_cast<int>(desired)));
+                const auto page=sourceMenu.page();
+                bool displayed=false;
+                for(const auto& row:page)
+                    displayed=displayed||row.catalog_index==catalogIndex;
+                REQUIRE(displayed);
+                REQUIRE(recovered_widget_count(name)>0);
+                std::array<const RecoveredWidget*,5> preview{};
+                REQUIRE(recovered_widget_preview(name,preview)>0);
+                REQUIRE(preview[0] && preview[0]->kind==expected);
+                REQUIRE(sourceMenu.toggle_expanded(catalogIndex));
+                const auto snap=sourceFrames.next(sourceMenu,&sourceProfile);
+                REQUIRE(snap);
+                const auto found=std::find_if(snap->visible.begin(),
+                    snap->visible.end(),[&](const MenuItem& row) {
+                        return row.catalog_index==catalogIndex;
+                    });
+                REQUIRE(found!=snap->visible.end() && found->expanded);
+                const auto card=menu_module_card_rect(*snap,900.0f,
+                    static_cast<std::size_t>(
+                        std::distance(snap->visible.begin(),found)));
+                REQUIRE(!hit_test_menu(*snap,
+                    MenuPanelMode::StandalonePreview,
+                    static_cast<int>(card.x+card.width-24.0f),
+                    static_cast<int>(card.y+menu_row_body_height(*snap)+27.0f)));
+                glClear(GL_COLOR_BUFFER_BIT);
+                REQUIRE(draw_menu_gl11(*snap,sourceWide.gl,sourceWide.dc));
+                REQUIRE(glGetError()==GL_NO_ERROR);
+                same(wideBefore,snapshot());
+                if(env && std::getenv(env))
+                    REQUIRE(save_gl_framebuffer_ppm(std::getenv(env),900,630));
+                // An unsupported module can expose its reference settings
+                // for inspection, but still cannot toggle gameplay state.
+                if(!module_has_profile_setting(catalogIndex))
+                    REQUIRE(!sourceProfile.toggle(catalogIndex));
+                REQUIRE(sourceMenu.toggle_expanded(catalogIndex));
+            };
+            REQUIRE(sourceMenu.select(MenuTab::Combat));
+            REQUIRE(sourceMenu.toggle_expanded(2)); // previous R115 demo
+            renderSettings(MenuTab::Combat,"Aim Assist",
+                RecoveredWidgetKind::Dropdown,"SLINKYWINKY_R116_AIM_PPM");
+            {
+                std::array<const RecoveredWidget*,5> controls{};
+                REQUIRE(recovered_widget_preview("Backtrack",controls)>=3);
+                REQUIRE(controls[0] &&
+                        controls[0]->kind==RecoveredWidgetKind::Range);
+            }
+            renderSettings(MenuTab::Combat,"Backtrack",
+                RecoveredWidgetKind::Range,"SLINKYWINKY_R116_RANGE_PPM");
+            renderSettings(MenuTab::Utility,"Friends",
+                RecoveredWidgetKind::Boolean,"SLINKYWINKY_R116_FRIENDS_PPM");
+            renderSettings(MenuTab::Combat,"Piercing",
+                RecoveredWidgetKind::Dropdown,"SLINKYWINKY_R116_PIERCING_PPM");
+            // Retain actual GL multiselect coverage on another source
+            // metadata-only module; Piercing is not a multiselect.
+            renderSettings(MenuTab::Block,"Ghost Hand",
+                RecoveredWidgetKind::MultiSelect,nullptr);
+            renderSettings(MenuTab::Visual,"Item ESP",
+                RecoveredWidgetKind::Text,"SLINKYWINKY_R116_ITEM_ESP_PPM");
+            std::cout<<"R116_TYPED_RECOVERED_WIDGETS_FIVE_REAL_WGL_PREVIEWS_PASS\n";
+            // R117: page through every recovered Aim Assist control using
+            // the real, first-party, owner-thread native navigation model.
+            // All resulting screenshots are from this disposable WGL context.
+            REQUIRE(sourceMenu.select(MenuTab::Combat));
+            MenuNavigation pageNav(sourceMenu,sourceProfile);
+            REQUIRE(pageNav.visible_focus() && *pageNav.visible_focus()==0);
+            // The modal input-owner fixture uses the source-verified LWJGL2
+            // key codes. No actual Java/Minecraft hook is installed.
+            MenuKeyboardRouter pageKeys(pageNav);
+            REQUIRE(!pageKeys.begin(118,false,true));
+            REQUIRE(!pageKeys.begin(118,true,false));
+            REQUIRE(pageKeys.begin(118,true,true));
+            auto enter=pageKeys.event(28,true,true,true,true);
+            REQUIRE(enter.delivery==MenuKeyDelivery::MenuExclusive &&
+                    enter.action_applied);
+            REQUIRE(pageKeys.event(28,false,true,true,true).delivery==
+                    MenuKeyDelivery::MenuExclusive);
+            const auto pageCount=recovered_widget_visible_count(
+                "Aim Assist",static_cast<int>(sourceMenu.aim_preview_mode()),
+                static_cast<int>(sourceMenu.target_preview_mode()));
+            REQUIRE(pageCount>10);
+            const auto capturePage=[&](const char* env)->MenuRenderFrame {
+                const auto frame=sourceFrames.next(
+                    sourceMenu,&sourceProfile,&pageNav);
+                REQUIRE(frame && menu_settings_offsets_valid(*frame));
+                REQUIRE(!frame->visible.empty() &&
+                        frame->visible[0].expanded);
+                glClear(GL_COLOR_BUFFER_BIT);
+                REQUIRE(draw_menu_gl11(*frame,sourceWide.gl,sourceWide.dc));
+                REQUIRE(glGetError()==GL_NO_ERROR);
+                same(wideBefore,snapshot());
+                if(env && std::getenv(env))
+                    REQUIRE(save_gl_framebuffer_ppm(std::getenv(env),900,630));
+                return *frame;
+            };
+            const auto pageFirst=capturePage(
+                "SLINKYWINKY_R117_FIRST_PAGE_PPM");
+            REQUIRE(pageFirst.visible[0].settings_offset==0);
+            MenuMouseGesture heldClick;
+            REQUIRE(heldClick.press(pageFirst,
+                MenuPanelMode::StandalonePreview,40,30,100,true));
+            const auto pageDown=pageKeys.event(209,true,true,true,true);
+            REQUIRE(pageDown.delivery==MenuKeyDelivery::MenuExclusive &&
+                    pageDown.action_applied && !pageDown.request_close);
+            REQUIRE(!pageKeys.event(209,true,true,true,true).action_applied);
+            REQUIRE(pageKeys.event(209,false,true,true,true).delivery==
+                    MenuKeyDelivery::MenuExclusive);
+            const auto pageSecond=capturePage(
+                "SLINKYWINKY_R117_SECOND_PAGE_PPM");
+            REQUIRE(pageSecond.visible[0].settings_offset==5);
+            REQUIRE(!heldClick.release(pageSecond,
+                MenuPanelMode::StandalonePreview,40,30,120,true));
+            REQUIRE(!heldClick.pending());
+            std::size_t visitedPages=2;
+            while(true) {
+                const auto pressed=pageKeys.event(209,true,true,true,true);
+                REQUIRE(pressed.delivery==MenuKeyDelivery::MenuExclusive);
+                REQUIRE(pageKeys.event(209,false,true,true,true).delivery==
+                        MenuKeyDelivery::MenuExclusive);
+                if(!pressed.action_applied)break;
+                ++visitedPages;
+                REQUIRE(visitedPages<=100);
+            }
+            REQUIRE(visitedPages==(pageCount+4)/5);
+            const auto pageLast=capturePage(
+                "SLINKYWINKY_R117_LAST_PAGE_PPM");
+            REQUIRE(pageLast.visible[0].settings_offset==
+                    ((pageCount-1)/5)*5);
+            REQUIRE(!pageKeys.event(209,true,true,true,true).action_applied);
+            REQUIRE(pageKeys.event(209,false,true,true,true).delivery==
+                    MenuKeyDelivery::MenuExclusive);
+            auto tampered=pageLast;
+            tampered.visible[0].settings_offset=pageCount+500;
+            REQUIRE(!draw_menu_gl11(tampered,sourceWide.gl,sourceWide.dc));
+            REQUIRE(!hit_test_menu(tampered,
+                MenuPanelMode::StandalonePreview,40,30));
+            tampered=pageLast;
+            tampered.visible[0].settings_offset=7;
+            REQUIRE(!draw_menu_gl11(tampered,sourceWide.gl,sourceWide.dc));
+            REQUIRE(!hit_test_menu(tampered,
+                MenuPanelMode::StandalonePreview,40,30));
+            const auto up=pageKeys.event(201,true,true,true,true);
+            REQUIRE(up.delivery==MenuKeyDelivery::MenuExclusive &&
+                    up.action_applied);
+            REQUIRE(pageKeys.event(201,false,true,true,true).delivery==
+                    MenuKeyDelivery::MenuExclusive);
+            REQUIRE(sourceMenu.settings_offset(0)==
+                    pageLast.visible[0].settings_offset-5);
+            REQUIRE(pageKeys.event(28,true,true,true,true).action_applied);
+            REQUIRE(pageKeys.event(28,false,true,true,true).delivery==
+                    MenuKeyDelivery::MenuExclusive);
+            REQUIRE(sourceMenu.settings_offset(0)==0);
+            REQUIRE(!pageKeys.event(209,true,true,true,true).action_applied);
+            REQUIRE(pageKeys.event(209,false,true,true,true).delivery==
+                    MenuKeyDelivery::MenuExclusive);
+            const auto close=pageKeys.event(1,true,true,true,true);
+            REQUIRE(close.delivery==MenuKeyDelivery::MenuExclusive &&
+                    close.request_close && !close.action_applied);
+            REQUIRE(pageKeys.end());
+            REQUIRE(pageKeys.event(1,false,true,true,false).delivery==
+                    MenuKeyDelivery::Quarantined);
+            REQUIRE(!pageKeys.active() && !pageKeys.revoked());
+            // R123: render every Aim Assist branch in the ACTUAL WGL
+            // context. These transitions are owner-scoped preview-only
+            // navigation, not a live Minecraft keyboard hook.
+            REQUIRE(pageNav.apply(MenuNavAction::ExpandFocused));
+            const auto regular=capturePage(nullptr);
+            REQUIRE(regular.aim_preview_mode==0);
+            REQUIRE(recovered_widget_visible_count("Aim Assist",0,0)==18);
+            REQUIRE(pageNav.apply(MenuNavAction::NextSettingsPage));
+            REQUIRE(sourceMenu.settings_offset(0)==5);
+            MenuMouseGesture modeHeld;
+            const auto beforeMode=capturePage(nullptr);
+            REQUIRE(modeHeld.press(beforeMode,
+                MenuPanelMode::StandalonePreview,40,30,300,true));
+            REQUIRE(pageNav.apply(MenuNavAction::NextAimPreviewMode));
+            const auto linear=capturePage(nullptr);
+            REQUIRE(linear.aim_preview_mode==1 &&
+                    linear.visible[0].settings_offset==0);
+            REQUIRE(!modeHeld.release(linear,
+                MenuPanelMode::StandalonePreview,40,30,310,true));
+            REQUIRE(pageNav.apply(MenuNavAction::NextAimPreviewMode));
+            const auto locked=capturePage("SLINKYWINKY_R123_LOCKON_PPM");
+            REQUIRE(locked.aim_preview_mode==2 &&
+                    recovered_widget_visible_count("Aim Assist",2,0)==17);
+            REQUIRE(pageNav.apply(MenuNavAction::NextAimPreviewMode));
+            const auto silent=capturePage("SLINKYWINKY_R123_SILENT_PPM");
+            REQUIRE(silent.aim_preview_mode==3 &&
+                    recovered_widget_visible_count("Aim Assist",3,0)==19);
+            REQUIRE(pageNav.apply(MenuNavAction::NextAimPreviewMode));
+            REQUIRE(capturePage(nullptr).aim_preview_mode==0);
+            REQUIRE(pageNav.apply(MenuNavAction::NextTargetPreviewMode));
+            const auto switched=capturePage("SLINKYWINKY_R123_SWITCH_PPM");
+            REQUIRE(switched.target_preview_mode==1);
+            REQUIRE(pageNav.apply(MenuNavAction::NextTargetPreviewMode));
+            REQUIRE(capturePage(nullptr).target_preview_mode==0);
+            tampered=switched;
+            tampered.aim_preview_mode=99;
+            REQUIRE(!draw_menu_gl11(tampered,sourceWide.gl,sourceWide.dc));
+            REQUIRE(!hit_test_menu(tampered,
+                MenuPanelMode::StandalonePreview,40,30));
+            tampered=switched;
+            tampered.target_preview_mode=99;
+            REQUIRE(!draw_menu_gl11(tampered,sourceWide.gl,sourceWide.dc));
+            REQUIRE(!hit_test_menu(tampered,
+                MenuPanelMode::StandalonePreview,40,30));
+            REQUIRE(pageNav.apply(MenuNavAction::ExpandFocused));
+            REQUIRE(sourceMenu.settings_offset(0)==0);
+            std::cout<<"R123_EIGHT_SOURCE_CONDITIONAL_AIM_WGL_STATES_PASS\n";
+            std::cout<<"R123_STALE_MODAL_SELECTION_AND_FORGED_FRAME_DENIAL_PASS\n";
+            // R124: a real isolated WGL context paints first-party
+            // Piercing preview switches and dropdown mutations. No game hook.
+            REQUIRE(sourceMenu.scroll_by(4));
+            REQUIRE(pageNav.focus_visible_row(11));
+            REQUIRE(pageNav.apply(MenuNavAction::ExpandFocused));
+            const auto piercingStart=sourceFrames.next(
+                sourceMenu,&sourceProfile,&pageNav);
+            REQUIRE(piercingStart && piercingStart->piercing_preview.sort==0);
+            REQUIRE(draw_menu_gl11(*piercingStart,
+                sourceWide.gl,sourceWide.dc));
+            same(wideBefore,snapshot());
+            REQUIRE(pageNav.apply(MenuNavAction::ActivatePiercingControl));
+            const auto piercingChanged=sourceFrames.next(
+                sourceMenu,&sourceProfile,&pageNav);
+            REQUIRE(piercingChanged && piercingChanged->piercing_preview.sort==1);
+            REQUIRE(piercingStart->piercing_preview.sort==0);
+            REQUIRE(draw_menu_gl11(*piercingChanged,
+                sourceWide.gl,sourceWide.dc));
+            same(wideBefore,snapshot());
+            REQUIRE(pageNav.apply(MenuNavAction::NextPiercingControl));
+            REQUIRE(pageNav.apply(MenuNavAction::ActivatePiercingControl));
+            const auto toggled=sourceFrames.next(
+                sourceMenu,&sourceProfile,&pageNav);
+            REQUIRE(toggled && toggled->piercing_selected==1 &&
+                    toggled->piercing_preview.enabled[0]);
+            REQUIRE(draw_menu_gl11(*toggled,
+                sourceWide.gl,sourceWide.dc));
+            same(wideBefore,snapshot());
+            auto forgedPiercing=*toggled;
+            forgedPiercing.piercing_preview.sort=2;
+            REQUIRE(!draw_menu_gl11(forgedPiercing,
+                sourceWide.gl,sourceWide.dc));
+            REQUIRE(!hit_test_menu(forgedPiercing,
+                MenuPanelMode::StandalonePreview,40,30));
+            std::cout<<"R124_ISOLATED_PIERCING_EDIT_RENDER_AND_GL_RESTORE_PASS\n";
+            std::cout<<"R118_SYNTHETIC_LWJGL2_PAGE_KEYS_TO_REAL_WGL_PAGES_PASS\n";
+            std::cout<<"R117_ALL_RECOVERED_AIM_SETTINGS_PAGED_AND_WGL_RESTORED_PASS\n";
+            std::cout<<"R117_STALE_MOUSE_AND_FORGED_PAGE_REFUSAL_PASS\n";
+            REQUIRE(sourceFrames.detach());
+        }
+}
+
 int main() {
     try {
         // R95 pure focus/key-edge policy: no SendInput, hooks or real keypress.
@@ -1278,340 +1618,8 @@ int main() {
                 GameWindowFocus::Refused);
         REQUIRE(SetWindowTextW(context.hwnd,L"R67 isolated GL fixture"));
         same(before,snapshot());
-        // R115: second disposable WGL context at the recovered 900px width.
-        // This proves native two-column layout, pixel output and hit areas
-        // without opening Minecraft or capturing another desktop window.
-        {
-            Context sourceWide(900u,630u);
-            glViewport(0,0,900,630);
-            const State wideBefore=snapshot();
-            REQUIRE(menu_module_columns(676.0f)==1u);
-            REQUIRE(menu_module_columns(900.0f)==2u);
-            REQUIRE(menu_module_columns(1500.0f)==3u);
-            MenuState sourceMenu;
-            MenuProfileBridge sourceProfile(sourceMenu);
-            MenuRenderSession sourceFrames;
-            REQUIRE(sourceFrames.attach(901,900,630));
-            auto sourceFrame=sourceFrames.next(sourceMenu,&sourceProfile);
-            REQUIRE(sourceFrame && sourceFrame->visible.size()==8);
-            const auto firstCard=menu_module_card_rect(*sourceFrame,900.0f,0);
-            const auto secondCard=menu_module_card_rect(*sourceFrame,900.0f,1);
-            REQUIRE(firstCard.x==8.0f && secondCard.x>firstCard.x+
-                    firstCard.width);
-            REQUIRE(firstCard.y==secondCard.y);
-            const auto secondToggle=hit_test_menu(*sourceFrame,
-                MenuPanelMode::StandalonePreview,
-                static_cast<int>(secondCard.x+secondCard.width-30.0f),
-                static_cast<int>(secondCard.y+17.0f));
-            REQUIRE(secondToggle && secondToggle->kind==MenuHitKind::Toggle &&
-                    secondToggle->catalog_index==1u);
-            REQUIRE(!hit_test_menu(*sourceFrame,
-                MenuPanelMode::StandalonePreview,
-                static_cast<int>(firstCard.x+firstCard.width+6.0f),
-                static_cast<int>(firstCard.y+17.0f)));
-            glClearColor(0.0f,0.0f,0.0f,1.0f);
-            glClear(GL_COLOR_BUFFER_BIT);
-            REQUIRE(draw_menu_gl11(*sourceFrame,sourceWide.gl,sourceWide.dc));
-            REQUIRE(glGetError()==GL_NO_ERROR);
-            same(wideBefore,snapshot());
-            if(const char* output=std::getenv("SLINKYWINKY_R115_900_COMBAT_PPM"))
-                REQUIRE(save_gl_framebuffer_ppm(output,900,630));
+        run_wide_wgl_source_fixture();
 
-            REQUIRE(sourceMenu.toggle_expanded(2));
-            const auto expanded=sourceFrames.next(sourceMenu,&sourceProfile);
-            REQUIRE(expanded && expanded->parameters.size()==1 &&
-                    expanded->parameters.front().numeric);
-            const auto thirdCard=menu_module_card_rect(*expanded,900.0f,2);
-            REQUIRE(thirdCard.height>menu_row_body_height(*expanded));
-            glClear(GL_COLOR_BUFFER_BIT);
-            REQUIRE(draw_menu_gl11(*expanded,sourceWide.gl,sourceWide.dc));
-            REQUIRE(glGetError()==GL_NO_ERROR);
-            same(wideBefore,snapshot());
-            if(const char* output=std::getenv("SLINKYWINKY_R115_900_SETTINGS_PPM"))
-                REQUIRE(save_gl_framebuffer_ppm(output,900,630));
-            REQUIRE(sourceMenu.select(MenuTab::Profiles));
-            const auto profilesFrame=sourceFrames.next(sourceMenu,&sourceProfile);
-            REQUIRE(profilesFrame && profilesFrame->profile_cards.size()==1);
-            glClear(GL_COLOR_BUFFER_BIT);
-            REQUIRE(draw_menu_gl11(*profilesFrame,sourceWide.gl,sourceWide.dc));
-            REQUIRE(glGetError()==GL_NO_ERROR);
-            same(wideBefore,snapshot());
-            REQUIRE(!hit_test_menu(*profilesFrame,
-                MenuPanelMode::StandalonePreview,150,82));
-            if(const char* output=std::getenv("SLINKYWINKY_R115_900_PROFILES_PPM"))
-                REQUIRE(save_gl_framebuffer_ppm(output,900,630));
-            // R116: four diverse control-kind fixtures rendered in the
-            // *actual* 900px WGL preview, with no game input or module
-            // activation. Dropdown/slider/bool, text/buttons, multiselect,
-            // and color are all present in recovered source records.
-            const auto renderSettings=[&](MenuTab tab,const char* name,
-                                          RecoveredWidgetKind expected,
-                                          const char* env) {
-                REQUIRE(sourceMenu.select(tab));
-                const auto& sourceCatalog=official_module_catalog();
-                std::size_t catalogIndex=sourceCatalog.size(),ordinal=0,total=0;
-                for(std::size_t idx=0;idx<sourceCatalog.size();++idx) {
-                    if(sourceCatalog[idx].tab!=tab)continue;
-                    if(std::string_view(sourceCatalog[idx].name)==name) {
-                        catalogIndex=idx;
-                        ordinal=total;
-                    }
-                    ++total;
-                }
-                REQUIRE(catalogIndex<sourceCatalog.size());
-                const std::size_t maxScroll=total>8?total-8:0;
-                const std::size_t desired=std::min(ordinal,maxScroll);
-                if(desired)
-                    REQUIRE(sourceMenu.scroll_by(static_cast<int>(desired)));
-                const auto page=sourceMenu.page();
-                bool displayed=false;
-                for(const auto& row:page)
-                    displayed=displayed||row.catalog_index==catalogIndex;
-                REQUIRE(displayed);
-                REQUIRE(recovered_widget_count(name)>0);
-                std::array<const RecoveredWidget*,5> preview{};
-                REQUIRE(recovered_widget_preview(name,preview)>0);
-                REQUIRE(preview[0] && preview[0]->kind==expected);
-                REQUIRE(sourceMenu.toggle_expanded(catalogIndex));
-                const auto snap=sourceFrames.next(sourceMenu,&sourceProfile);
-                REQUIRE(snap);
-                const auto found=std::find_if(snap->visible.begin(),
-                    snap->visible.end(),[&](const MenuItem& row) {
-                        return row.catalog_index==catalogIndex;
-                    });
-                REQUIRE(found!=snap->visible.end() && found->expanded);
-                const auto card=menu_module_card_rect(*snap,900.0f,
-                    static_cast<std::size_t>(
-                        std::distance(snap->visible.begin(),found)));
-                REQUIRE(!hit_test_menu(*snap,
-                    MenuPanelMode::StandalonePreview,
-                    static_cast<int>(card.x+card.width-24.0f),
-                    static_cast<int>(card.y+menu_row_body_height(*snap)+27.0f)));
-                glClear(GL_COLOR_BUFFER_BIT);
-                REQUIRE(draw_menu_gl11(*snap,sourceWide.gl,sourceWide.dc));
-                REQUIRE(glGetError()==GL_NO_ERROR);
-                same(wideBefore,snapshot());
-                if(env && std::getenv(env))
-                    REQUIRE(save_gl_framebuffer_ppm(std::getenv(env),900,630));
-                // An unsupported module can expose its reference settings
-                // for inspection, but still cannot toggle gameplay state.
-                if(!module_has_profile_setting(catalogIndex))
-                    REQUIRE(!sourceProfile.toggle(catalogIndex));
-                REQUIRE(sourceMenu.toggle_expanded(catalogIndex));
-            };
-            REQUIRE(sourceMenu.select(MenuTab::Combat));
-            REQUIRE(sourceMenu.toggle_expanded(2)); // previous R115 demo
-            renderSettings(MenuTab::Combat,"Aim Assist",
-                RecoveredWidgetKind::Dropdown,"SLINKYWINKY_R116_AIM_PPM");
-            {
-                std::array<const RecoveredWidget*,5> controls{};
-                REQUIRE(recovered_widget_preview("Backtrack",controls)>=3);
-                REQUIRE(controls[0] &&
-                        controls[0]->kind==RecoveredWidgetKind::Range);
-            }
-            renderSettings(MenuTab::Combat,"Backtrack",
-                RecoveredWidgetKind::Range,"SLINKYWINKY_R116_RANGE_PPM");
-            renderSettings(MenuTab::Utility,"Friends",
-                RecoveredWidgetKind::Boolean,"SLINKYWINKY_R116_FRIENDS_PPM");
-            renderSettings(MenuTab::Combat,"Piercing",
-                RecoveredWidgetKind::Dropdown,"SLINKYWINKY_R116_PIERCING_PPM");
-            // Retain actual GL multiselect coverage on another source
-            // metadata-only module; Piercing is not a multiselect.
-            renderSettings(MenuTab::Block,"Ghost Hand",
-                RecoveredWidgetKind::MultiSelect,nullptr);
-            renderSettings(MenuTab::Visual,"Item ESP",
-                RecoveredWidgetKind::Text,"SLINKYWINKY_R116_ITEM_ESP_PPM");
-            std::cout<<"R116_TYPED_RECOVERED_WIDGETS_FIVE_REAL_WGL_PREVIEWS_PASS\n";
-            // R117: page through every recovered Aim Assist control using
-            // the real, first-party, owner-thread native navigation model.
-            // All resulting screenshots are from this disposable WGL context.
-            REQUIRE(sourceMenu.select(MenuTab::Combat));
-            MenuNavigation pageNav(sourceMenu,sourceProfile);
-            REQUIRE(pageNav.visible_focus() && *pageNav.visible_focus()==0);
-            // The modal input-owner fixture uses the source-verified LWJGL2
-            // key codes. No actual Java/Minecraft hook is installed.
-            MenuKeyboardRouter pageKeys(pageNav);
-            REQUIRE(!pageKeys.begin(118,false,true));
-            REQUIRE(!pageKeys.begin(118,true,false));
-            REQUIRE(pageKeys.begin(118,true,true));
-            auto enter=pageKeys.event(28,true,true,true,true);
-            REQUIRE(enter.delivery==MenuKeyDelivery::MenuExclusive &&
-                    enter.action_applied);
-            REQUIRE(pageKeys.event(28,false,true,true,true).delivery==
-                    MenuKeyDelivery::MenuExclusive);
-            const auto pageCount=recovered_widget_visible_count(
-                "Aim Assist",static_cast<int>(sourceMenu.aim_preview_mode()),
-                static_cast<int>(sourceMenu.target_preview_mode()));
-            REQUIRE(pageCount>10);
-            const auto capturePage=[&](const char* env)->MenuRenderFrame {
-                const auto frame=sourceFrames.next(
-                    sourceMenu,&sourceProfile,&pageNav);
-                REQUIRE(frame && menu_settings_offsets_valid(*frame));
-                REQUIRE(!frame->visible.empty() &&
-                        frame->visible[0].expanded);
-                glClear(GL_COLOR_BUFFER_BIT);
-                REQUIRE(draw_menu_gl11(*frame,sourceWide.gl,sourceWide.dc));
-                REQUIRE(glGetError()==GL_NO_ERROR);
-                same(wideBefore,snapshot());
-                if(env && std::getenv(env))
-                    REQUIRE(save_gl_framebuffer_ppm(std::getenv(env),900,630));
-                return *frame;
-            };
-            const auto pageFirst=capturePage(
-                "SLINKYWINKY_R117_FIRST_PAGE_PPM");
-            REQUIRE(pageFirst.visible[0].settings_offset==0);
-            MenuMouseGesture heldClick;
-            REQUIRE(heldClick.press(pageFirst,
-                MenuPanelMode::StandalonePreview,40,30,100,true));
-            const auto pageDown=pageKeys.event(209,true,true,true,true);
-            REQUIRE(pageDown.delivery==MenuKeyDelivery::MenuExclusive &&
-                    pageDown.action_applied && !pageDown.request_close);
-            REQUIRE(!pageKeys.event(209,true,true,true,true).action_applied);
-            REQUIRE(pageKeys.event(209,false,true,true,true).delivery==
-                    MenuKeyDelivery::MenuExclusive);
-            const auto pageSecond=capturePage(
-                "SLINKYWINKY_R117_SECOND_PAGE_PPM");
-            REQUIRE(pageSecond.visible[0].settings_offset==5);
-            REQUIRE(!heldClick.release(pageSecond,
-                MenuPanelMode::StandalonePreview,40,30,120,true));
-            REQUIRE(!heldClick.pending());
-            std::size_t visitedPages=2;
-            while(true) {
-                const auto pressed=pageKeys.event(209,true,true,true,true);
-                REQUIRE(pressed.delivery==MenuKeyDelivery::MenuExclusive);
-                REQUIRE(pageKeys.event(209,false,true,true,true).delivery==
-                        MenuKeyDelivery::MenuExclusive);
-                if(!pressed.action_applied)break;
-                ++visitedPages;
-                REQUIRE(visitedPages<=100);
-            }
-            REQUIRE(visitedPages==(pageCount+4)/5);
-            const auto pageLast=capturePage(
-                "SLINKYWINKY_R117_LAST_PAGE_PPM");
-            REQUIRE(pageLast.visible[0].settings_offset==
-                    ((pageCount-1)/5)*5);
-            REQUIRE(!pageKeys.event(209,true,true,true,true).action_applied);
-            REQUIRE(pageKeys.event(209,false,true,true,true).delivery==
-                    MenuKeyDelivery::MenuExclusive);
-            auto tampered=pageLast;
-            tampered.visible[0].settings_offset=pageCount+500;
-            REQUIRE(!draw_menu_gl11(tampered,sourceWide.gl,sourceWide.dc));
-            REQUIRE(!hit_test_menu(tampered,
-                MenuPanelMode::StandalonePreview,40,30));
-            tampered=pageLast;
-            tampered.visible[0].settings_offset=7;
-            REQUIRE(!draw_menu_gl11(tampered,sourceWide.gl,sourceWide.dc));
-            REQUIRE(!hit_test_menu(tampered,
-                MenuPanelMode::StandalonePreview,40,30));
-            const auto up=pageKeys.event(201,true,true,true,true);
-            REQUIRE(up.delivery==MenuKeyDelivery::MenuExclusive &&
-                    up.action_applied);
-            REQUIRE(pageKeys.event(201,false,true,true,true).delivery==
-                    MenuKeyDelivery::MenuExclusive);
-            REQUIRE(sourceMenu.settings_offset(0)==
-                    pageLast.visible[0].settings_offset-5);
-            REQUIRE(pageKeys.event(28,true,true,true,true).action_applied);
-            REQUIRE(pageKeys.event(28,false,true,true,true).delivery==
-                    MenuKeyDelivery::MenuExclusive);
-            REQUIRE(sourceMenu.settings_offset(0)==0);
-            REQUIRE(!pageKeys.event(209,true,true,true,true).action_applied);
-            REQUIRE(pageKeys.event(209,false,true,true,true).delivery==
-                    MenuKeyDelivery::MenuExclusive);
-            const auto close=pageKeys.event(1,true,true,true,true);
-            REQUIRE(close.delivery==MenuKeyDelivery::MenuExclusive &&
-                    close.request_close && !close.action_applied);
-            REQUIRE(pageKeys.end());
-            REQUIRE(pageKeys.event(1,false,true,true,false).delivery==
-                    MenuKeyDelivery::Quarantined);
-            REQUIRE(!pageKeys.active() && !pageKeys.revoked());
-            // R123: render every Aim Assist branch in the ACTUAL WGL
-            // context. These transitions are owner-scoped preview-only
-            // navigation, not a live Minecraft keyboard hook.
-            REQUIRE(pageNav.apply(MenuNavAction::ExpandFocused));
-            const auto regular=capturePage(nullptr);
-            REQUIRE(regular.aim_preview_mode==0);
-            REQUIRE(recovered_widget_visible_count("Aim Assist",0,0)==18);
-            REQUIRE(pageNav.apply(MenuNavAction::NextSettingsPage));
-            REQUIRE(sourceMenu.settings_offset(0)==5);
-            MenuMouseGesture modeHeld;
-            const auto beforeMode=capturePage(nullptr);
-            REQUIRE(modeHeld.press(beforeMode,
-                MenuPanelMode::StandalonePreview,40,30,300,true));
-            REQUIRE(pageNav.apply(MenuNavAction::NextAimPreviewMode));
-            const auto linear=capturePage(nullptr);
-            REQUIRE(linear.aim_preview_mode==1 &&
-                    linear.visible[0].settings_offset==0);
-            REQUIRE(!modeHeld.release(linear,
-                MenuPanelMode::StandalonePreview,40,30,310,true));
-            REQUIRE(pageNav.apply(MenuNavAction::NextAimPreviewMode));
-            const auto locked=capturePage("SLINKYWINKY_R123_LOCKON_PPM");
-            REQUIRE(locked.aim_preview_mode==2 &&
-                    recovered_widget_visible_count("Aim Assist",2,0)==17);
-            REQUIRE(pageNav.apply(MenuNavAction::NextAimPreviewMode));
-            const auto silent=capturePage("SLINKYWINKY_R123_SILENT_PPM");
-            REQUIRE(silent.aim_preview_mode==3 &&
-                    recovered_widget_visible_count("Aim Assist",3,0)==19);
-            REQUIRE(pageNav.apply(MenuNavAction::NextAimPreviewMode));
-            REQUIRE(capturePage(nullptr).aim_preview_mode==0);
-            REQUIRE(pageNav.apply(MenuNavAction::NextTargetPreviewMode));
-            const auto switched=capturePage("SLINKYWINKY_R123_SWITCH_PPM");
-            REQUIRE(switched.target_preview_mode==1);
-            REQUIRE(pageNav.apply(MenuNavAction::NextTargetPreviewMode));
-            REQUIRE(capturePage(nullptr).target_preview_mode==0);
-            tampered=switched;
-            tampered.aim_preview_mode=99;
-            REQUIRE(!draw_menu_gl11(tampered,sourceWide.gl,sourceWide.dc));
-            REQUIRE(!hit_test_menu(tampered,
-                MenuPanelMode::StandalonePreview,40,30));
-            tampered=switched;
-            tampered.target_preview_mode=99;
-            REQUIRE(!draw_menu_gl11(tampered,sourceWide.gl,sourceWide.dc));
-            REQUIRE(!hit_test_menu(tampered,
-                MenuPanelMode::StandalonePreview,40,30));
-            REQUIRE(pageNav.apply(MenuNavAction::ExpandFocused));
-            REQUIRE(sourceMenu.settings_offset(0)==0);
-            std::cout<<"R123_EIGHT_SOURCE_CONDITIONAL_AIM_WGL_STATES_PASS\n";
-            std::cout<<"R123_STALE_MODAL_SELECTION_AND_FORGED_FRAME_DENIAL_PASS\n";
-            // R124: a real isolated WGL context paints first-party
-            // Piercing preview switches and dropdown mutations. No game hook.
-            REQUIRE(sourceMenu.scroll_by(4));
-            REQUIRE(pageNav.focus_visible_row(11));
-            REQUIRE(pageNav.apply(MenuNavAction::ExpandFocused));
-            const auto piercingStart=sourceFrames.next(
-                sourceMenu,&sourceProfile,&pageNav);
-            REQUIRE(piercingStart && piercingStart->piercing_preview.sort==0);
-            REQUIRE(draw_menu_gl11(*piercingStart,
-                sourceWide.gl,sourceWide.dc));
-            same(wideBefore,snapshot());
-            REQUIRE(pageNav.apply(MenuNavAction::ActivatePiercingControl));
-            const auto piercingChanged=sourceFrames.next(
-                sourceMenu,&sourceProfile,&pageNav);
-            REQUIRE(piercingChanged && piercingChanged->piercing_preview.sort==1);
-            REQUIRE(piercingStart->piercing_preview.sort==0);
-            REQUIRE(draw_menu_gl11(*piercingChanged,
-                sourceWide.gl,sourceWide.dc));
-            same(wideBefore,snapshot());
-            REQUIRE(pageNav.apply(MenuNavAction::NextPiercingControl));
-            REQUIRE(pageNav.apply(MenuNavAction::ActivatePiercingControl));
-            const auto toggled=sourceFrames.next(
-                sourceMenu,&sourceProfile,&pageNav);
-            REQUIRE(toggled && toggled->piercing_selected==1 &&
-                    toggled->piercing_preview.enabled[0]);
-            REQUIRE(draw_menu_gl11(*toggled,
-                sourceWide.gl,sourceWide.dc));
-            same(wideBefore,snapshot());
-            auto forgedPiercing=*toggled;
-            forgedPiercing.piercing_preview.sort=2;
-            REQUIRE(!draw_menu_gl11(forgedPiercing,
-                sourceWide.gl,sourceWide.dc));
-            REQUIRE(!hit_test_menu(forgedPiercing,
-                MenuPanelMode::StandalonePreview,40,30));
-            std::cout<<"R124_ISOLATED_PIERCING_EDIT_RENDER_AND_GL_RESTORE_PASS\n";
-            std::cout<<"R118_SYNTHETIC_LWJGL2_PAGE_KEYS_TO_REAL_WGL_PAGES_PASS\n";
-            std::cout<<"R117_ALL_RECOVERED_AIM_SETTINGS_PAGED_AND_WGL_RESTORED_PASS\n";
-            std::cout<<"R117_STALE_MOUSE_AND_FORGED_PAGE_REFUSAL_PASS\n";
-            REQUIRE(sourceFrames.detach());
-        }
         REQUIRE(wglMakeCurrent(context.dc,context.gl));
         REQUIRE(glGetError()==GL_NO_ERROR);
         same(before,snapshot());
