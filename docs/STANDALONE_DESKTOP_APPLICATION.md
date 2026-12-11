@@ -131,3 +131,28 @@ These checks establish cooperating desktop-process serialization only.
 Noncooperating writers and malicious writable parent directories remain
 outside the supported provenance/trust boundary. No game runtime
 activation, original source fidelity or authenticated parity is implied.
+
+## Preview-document commit and ABI-neutral popup ownership
+
+A real model-lifecycle defect remained after the desktop shutdown fixes.
+`MenuState::restore_local_preview` staged a validated value copy and
+atomically adopted it, but the active color-picker object and dropdown
+search buffer are stored in pointer-keyed ABI-neutral maps in
+`src/menu.cpp`. Adopting a copy resets the popup descriptor without
+destroying the original owner's sidecars. A previously open color picker
+can therefore remain active while invisible, and a subsequent legitimate
+attempt to reopen the picker is refused. The orphaned search buffer may
+also retain text longer than the current popup lifetime.
+
+The model now has one private `clear_transient_popup_sidecars` owner
+method used by both its destructor and **successful** preview-document
+adoption. Staged parsing, admission and allocation finish before these
+sidecars are retired; a refused import leaves existing picker and text
+edits untouched. Immediately after cleanup, the existing statically
+verified no-throw assignment commits the staged model. The compiled
+`MenuState` layout and saved document schema remain unchanged.
+
+The existing R324 portable document acceptance includes an actual open
+GUI color picker, rejected import retaining its active state, successful
+import retiring it and subsequent picker reopening. No additional replay
+framework, Minecraft access or new configuration authority is involved.

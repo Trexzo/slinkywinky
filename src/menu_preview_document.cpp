@@ -380,6 +380,12 @@ if(!staged.select(staged.selected_))return false;
         staged.settings_offsets_.fill(0);
         static_assert(std::is_nothrow_move_assignable<MenuState>::value,
                       "preview publication must be nonthrowing");
+        // The staged value does not own this object's ABI-neutral picker
+        // or popup-search sidecars. Only retire them after all validation
+        // and allocations succeed, immediately before no-throw publication.
+        // Otherwise an import can leave an invisible still-open picker that
+        // permanently refuses the next color-popup open on this owner.
+        clear_transient_popup_sidecars();
         *this=std::move(staged);
         return true;
     }catch(...){return false;}

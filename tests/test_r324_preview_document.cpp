@@ -116,6 +116,45 @@ int main(){
     CHECK(menu.append_profile_name_preview("X"));
     CHECK(menu.restore_local_preview(*parsed));
     CHECK(!menu.profile_name_focused() && menu.profile_name_draft().empty());
+    // ABI-neutral active color modal state is keyed by the original MenuState
+    // address, not contained in its staged value copy. A valid import must
+    // retire that picker so a later popup can open; a rejected import must
+    // leave the current picker and all pending user edits intact.
+    {
+        MenuState pickerOwner;
+        const auto& widgets=recovered_widget_catalog();
+        std::size_t accent=widgets.size();
+        for(std::size_t i=0;i<widgets.size();++i)
+            if(widgets[i].kind==RecoveredWidgetKind::Color &&
+               std::string_view(widgets[i].module)=="GUI" &&
+               std::string_view(widgets[i].label)=="Accent color")
+                accent=i;
+        CHECK(accent<widgets.size());
+        CHECK(pickerOwner.select(MenuTab::Visual));
+        CHECK(pickerOwner.scroll_by(5)); // Visual GUI card #32 is now visible.
+        CHECK(pickerOwner.page().front().catalog_index==32u);
+        CHECK(pickerOwner.toggle_expanded(32u));
+        CHECK(pickerOwner.open_recovered_color_popup(32u,accent));
+        CHECK(pickerOwner.color_popup_model() &&
+              pickerOwner.color_popup_model()->active());
+        auto malformed=*parsed;
+        malformed.accent_rgb=0x1000000u;
+        CHECK(!pickerOwner.restore_local_preview(malformed));
+        CHECK(pickerOwner.modal_input_owned() &&
+              pickerOwner.color_popup_model() &&
+              pickerOwner.color_popup_model()->active());
+        CHECK(pickerOwner.restore_local_preview(*parsed));
+        CHECK(!pickerOwner.dropdown_preview() &&
+              !pickerOwner.color_popup_model() &&
+              !pickerOwner.color_popup_owner() &&
+              !pickerOwner.modal_input_owned());
+        CHECK(pickerOwner.select(MenuTab::Visual));
+        CHECK(pickerOwner.scroll_by(5));
+        if(!pickerOwner.expanded(32u))
+            CHECK(pickerOwner.toggle_expanded(32u));
+        CHECK(pickerOwner.open_recovered_color_popup(32u,accent));
+        CHECK(pickerOwner.close_color_popup(false));
+    }
     // A malformed import never partially changes the visible state.
     auto reject=[&](const MenuPreviewDocument& invalid){
         CHECK(!menu_preview_document_valid(invalid));

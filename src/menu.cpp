@@ -54,10 +54,13 @@ std::unordered_map<const MenuState*,MenuColorPopupPreview>
 std::unordered_map<const MenuState*,std::string> popup_search_sidecars;
 } // namespace
 
-MenuState::~MenuState() noexcept {
+void MenuState::clear_transient_popup_sidecars() noexcept {
     std::lock_guard<std::mutex> lock(color_sidecar_mutex);
     color_sidecars.erase(this);
     popup_search_sidecars.erase(this);
+}
+MenuState::~MenuState() noexcept {
+    clear_transient_popup_sidecars();
 }
 const std::array<MenuModule,67>& official_module_catalog() noexcept {return catalog;}
 

@@ -444,6 +444,10 @@ public:
     std::size_t tab_count(MenuTab tab) const noexcept;
     std::vector<MenuItem> page(std::size_t maximum=8) const;
 private:
+    // The popup picker and search text live in ABI-neutral per-instance
+    // sidecars, not in the value-copied MenuState. Dispose of both whenever
+    // a staged document replaces this model, and at final destruction.
+    void clear_transient_popup_sidecars() noexcept;
     MenuTab selected_=MenuTab::Combat;
     std::size_t scroll_=0;
     MenuAppearance appearance_{};
