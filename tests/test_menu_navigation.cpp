@@ -70,6 +70,29 @@ int main() {
     CHECK(menu.scroll()==0);
     CHECK(!input.apply(MenuNavAction::PreviousRow));
 
+    // Mouse-wheel scrolling invalidates an old keyboard focus. The next
+    // arrow selects the current visible edge instead of jumping to row 0.
+    MenuState scrolledMenu;
+    MenuProfileBridge scrolledProfile(scrolledMenu);
+    MenuNavigation scrolledNav(scrolledMenu,scrolledProfile);
+    CHECK(scrolledProfile.scroll_by(9));
+    CHECK(scrolledMenu.scroll()==9 && !scrolledNav.visible_focus());
+    CHECK(scrolledNav.apply(MenuNavAction::NextRow));
+    CHECK(scrolledNav.visible_focus() && *scrolledNav.visible_focus()==9);
+    CHECK(scrolledMenu.scroll()==9);
+    CHECK(scrolledNav.clear_focus());
+    CHECK(scrolledNav.apply(MenuNavAction::PreviousRow));
+    CHECK(scrolledNav.visible_focus() && *scrolledNav.visible_focus()==16);
+    CHECK(!scrolledNav.apply(MenuNavAction::NextRow));
+    CHECK(scrolledProfile.scroll_by(-3));
+    CHECK(scrolledMenu.scroll()==6 && !scrolledNav.visible_focus());
+    CHECK(scrolledNav.apply(MenuNavAction::NextRow));
+    CHECK(scrolledNav.visible_focus() && *scrolledNav.visible_focus()==6);
+    CHECK(scrolledMenu.scroll()==6);
+    CHECK(scrolledNav.focus_visible_row(9));
+    CHECK(scrolledNav.apply(MenuNavAction::NextRow));
+    CHECK(scrolledNav.visible_focus() && *scrolledNav.visible_focus()==10);
+
     CHECK(input.apply(MenuNavAction::NextTab));
     CHECK(menu.tab()==MenuTab::Move && menu.scroll()==0);
     CHECK(input.visible_focus() && *input.visible_focus()==17);

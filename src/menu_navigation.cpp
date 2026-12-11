@@ -97,18 +97,23 @@ bool MenuNavigation::move_row(int direction) {
     if(direction!=1 && direction!=-1)return false;
     const auto indices=indices_for(menu_.tab());
     if(indices.empty())return false;
-    const auto it=focused_?
-        std::find(indices.begin(),indices.end(),*focused_):indices.end();
-    std::size_t ordinal=0;
+    const auto visible=menu_.page();
+    if(visible.empty())return false;
+    // Mouse scrolling or focus loss can leave the stored row off-screen.
+    // Reacquire from the CURRENT viewport; never jump to the first tab row.
+    const auto current=visible_focus();
+    const auto it=current?
+        std::find(indices.begin(),indices.end(),*current):indices.end();
     if(it==indices.end()) {
-        ordinal=0;
-    } else {
-        ordinal=static_cast<std::size_t>(it-indices.begin());
-        if((direction<0 && ordinal==0) ||
-           (direction>0 && ordinal+1==indices.size()))
-            return false;
-        ordinal=direction>0?ordinal+1:ordinal-1;
+        focused_=direction>0?visible.front().catalog_index:
+                             visible.back().catalog_index;
+        return true;
     }
+    std::size_t ordinal=static_cast<std::size_t>(it-indices.begin());
+    if((direction<0 && ordinal==0) ||
+       (direction>0 && ordinal+1==indices.size()))
+        return false;
+    ordinal=direction>0?ordinal+1:ordinal-1;
     const auto next=indices[ordinal];
     const auto currentScroll=menu_.scroll();
     const std::size_t desiredScroll=
@@ -118,8 +123,14 @@ bool MenuNavigation::move_row(int direction) {
        !profile_.scroll_by(static_cast<int>(desiredScroll)-
                            static_cast<int>(currentScroll)))
         return false;
+    // Commit focus only if the requested row really survived pagination.
+    const auto page=menu_.page();
+    if(std::none_of(page.begin(),page.end(),
+                    [next](const MenuItem& row) {
+                        return row.catalog_index==next;
+                    }))return false;
     focused_=next;
-    return visible_focus()==focused_;
+    return true;
 }
 bool MenuNavigation::apply(MenuNavAction action) {
     if(!owner_thread() || !profile_.owns(menu_) ||

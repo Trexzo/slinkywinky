@@ -163,7 +163,8 @@ bool StandalonePreviewApplication::save_document(DocumentKind kind) {
             break;
     }
     if(!path || path->empty() || !revision)return false;
-    revision->conflict=false;
+    // A failed retry must not erase a previously detected disk conflict.
+    // Only successful publication or explicit reload resolves it.
     if(intended.empty() || intended.size()>maxBytes)return false;
     DocumentWriteGate gate;
     if(!gate.acquired)return false;
@@ -196,7 +197,9 @@ bool StandalonePreviewApplication::save_document(DocumentKind kind) {
     } catch(...) {return false;} // A filesystem/serialization failure is not a UI crash.
 }
 bool StandalonePreviewApplication::reload_document(DocumentKind kind) {
-    if(!owned() || !running())return false;
+    // All three documents respect the same active editor/modal fence.
+    // Appearance otherwise bypasses the setter-level modal admission.
+    if(!owned() || !running() || menu_.modal_input_owned())return false;
     try {
     const std::filesystem::path* path=nullptr;
     Revision* revision=nullptr;

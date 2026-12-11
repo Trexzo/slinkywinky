@@ -89,6 +89,22 @@ int main(int argc,char** argv){
     const auto appearanceBytes=read(appearanceFile);
     const auto piercingBytes=read(piercingFile);
     CHECK(!profileBytes.empty() && !appearanceBytes.empty() && !piercingBytes.empty());
+    // An external appearance edit must not be imported through an active
+    // local popup while numeric/color/profile input remains modal-owned.
+    auto changedAppearance=gl.menu().appearance();
+    changedAppearance.accent_rgb=0xE04060u;
+    write(appearanceFile,serialize_menu_appearance(changedAppearance));
+    CHECK(gl.menu().toggle_expanded(0u));
+    CHECK(gl.menu().open_preview_dropdown(MenuDropdownKind::AimMode,0u));
+    CHECK(!gl.reload_appearance() && !gl.reload_profile() &&
+          !gl.reload_piercing());
+    CHECK(gl.menu().appearance().accent_rgb==0x779ADBu);
+    CHECK(gl.menu().close_preview_dropdown());
+    CHECK(gl.reload_appearance() &&
+          gl.menu().appearance().accent_rgb==0xE04060u);
+    write(appearanceFile,appearanceBytes);
+    CHECK(gl.reload_appearance() &&
+          gl.menu().appearance().accent_rgb==0x779ADBu);
     CHECK(gl.start(root.path,PreviewRenderer::Gl11)==PreviewStartResult::already_started);
     bool foreign=false;
     const ClientSettings capturedSettings=gl.profile().settings();
@@ -167,6 +183,11 @@ int main(int argc,char** argv){
     CHECK(!second.save_profile() && second.profile_conflict());
     CHECK(!second.reload_profile() && second.profile_conflict());
     CHECK(read(profileFile)=="version=bad\n");
+    // A subsequent I/O failure cannot clear the earlier CAS conflict.
+    CHECK(std::filesystem::remove(profileFile));
+    CHECK(std::filesystem::create_directory(profileFile));
+    CHECK(!second.save_profile() && second.profile_conflict());
+    CHECK(std::filesystem::remove(profileFile));
     write(profileFile,restoredBytes);
     CHECK(second.reload_profile());
     CHECK(first.shutdown() && second.shutdown());
