@@ -31,6 +31,7 @@ struct TestRoot {
     }
 };
 struct Child {
+    std::string label;
     PROCESS_INFORMATION process{};
     HWND hwnd=nullptr;
     ~Child(){
@@ -46,6 +47,7 @@ struct Child {
     }
     bool run(const std::filesystem::path& executable,
              const std::filesystem::path& settingsRoot) {
+        label=executable.filename().string();
         wchar_t priorBuffer[32768]{};
         const DWORD count=GetEnvironmentVariableW(L"LOCALAPPDATA",priorBuffer,32768u);
         CHECK(count<32768u);
@@ -69,11 +71,18 @@ struct Child {
         return true;
     }
     bool close(){
-        if(hwnd && IsWindow(hwnd))CHECK(PostMessageW(hwnd,WM_CLOSE,0,0));
-        CHECK(WaitForSingleObject(process.hProcess,10000u)==WAIT_OBJECT_0);
-        DWORD code=999;
-        CHECK(GetExitCodeProcess(process.hProcess,&code));
-        return code==0;
+        const bool available=hwnd && IsWindow(hwnd);
+        const bool posted=available && PostMessageW(hwnd,WM_CLOSE,0,0)!=0;
+        const DWORD wait=WaitForSingleObject(process.hProcess,10000u);
+        DWORD code=999u;
+        const bool read=GetExitCodeProcess(process.hProcess,&code)!=0;
+        std::fprintf(stderr,
+            "STANDALONE_CHILD_EXIT executable=%s pid=%lu hwnd=%d posted=%d wait=%lu code=0x%08lx read=%d\n",
+            label.c_str(),static_cast<unsigned long>(process.dwProcessId),
+            available?1:0,posted?1:0,static_cast<unsigned long>(wait),
+            static_cast<unsigned long>(code),read?1:0);
+        return (posted || !available) && wait==WAIT_OBJECT_0 &&
+               read && code==0u;
     }
 };
 HWND child_window(const Child& child,const wchar_t* cls,
