@@ -1,5 +1,8 @@
 #include "slinkywinky/standalone_preview_application.hpp"
+#include "prefs_file_io.hpp"
+#include <mutex>
 #include <system_error>
+#include <utility>
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -22,6 +25,48 @@ DiskState probe(const std::filesystem::path& path) {
     if(ec || !std::filesystem::is_regular_file(status))
         return DiskState::invalid;
     return DiskState::readable;
+}
+// Cooperating Windows preview PROCESSES serialize profile read/CAS/save.
+// Named mutex release on crash preserves recovery. This is not a security
+// boundary against unrelated writers or hostile filesystem directories.
+struct ProfileWriteGate {
+#ifdef _WIN32
+    HANDLE handle=nullptr;
+    bool acquired=false;
+    ProfileWriteGate() noexcept {
+        handle=CreateMutexW(nullptr,FALSE,
+            L"Local\\SlinkyWinky-Standalone-Preview-Profile-v1");
+        if(handle){
+            const auto code=WaitForSingleObject(handle,2000u);
+            acquired=(code==WAIT_OBJECT_0 || code==WAIT_ABANDONED);
+        }
+    }
+    ~ProfileWriteGate() noexcept {
+        if(acquired)ReleaseMutex(handle);
+        if(handle)CloseHandle(handle);
+    }
+#else
+    static std::mutex in_process;
+    std::unique_lock<std::mutex> guard;
+    ProfileWriteGate():guard(in_process){}
+    bool acquired=true;
+#endif
+    ProfileWriteGate(const ProfileWriteGate&)=delete;
+    ProfileWriteGate& operator=(const ProfileWriteGate&)=delete;
+};
+#ifndef _WIN32
+std::mutex ProfileWriteGate::in_process;
+#endif
+// Store EXACT original file bytes, including formatting. This detects a
+// changed document even if the typed profile happens to parse identically.
+bool profile_snapshot(const std::filesystem::path& path,
+                      std::string& contents,bool& present) {
+    contents.clear();
+    const auto state=probe(path);
+    if(state==DiskState::invalid)return false;
+    present=(state==DiskState::readable);
+    if(!present)return true;
+    return prefs_file_io::read(path,65536u,contents);
 }
 PreviewFileSet paths(const std::filesystem::path& root,PreviewRenderer renderer) {
     const auto dir=root/"SlinkyWinky";
@@ -56,11 +101,12 @@ PreviewStartResult StandalonePreviewApplication::start(
            (appearanceDisk==DiskState::readable &&
             !load_menu_appearance(candidate.appearance,appearance)))
             return PreviewStartResult::invalid_appearance;
-        const auto profileDisk=probe(candidate.profile);
-        if(profileDisk==DiskState::invalid)
+        std::string originalProfile;
+        bool profilePresent=false;
+        if(!profile_snapshot(candidate.profile,originalProfile,profilePresent))
             return PreviewStartResult::invalid_profile;
-        if(profileDisk==DiskState::readable){
-            const auto loaded=load_settings(candidate.profile);
+        if(profilePresent){
+            const auto loaded=parse_settings(originalProfile);
             if(!loaded.valid)return PreviewStartResult::invalid_profile;
             settings=loaded.settings;
         }
@@ -75,6 +121,9 @@ PreviewStartResult StandalonePreviewApplication::start(
             return PreviewStartResult::adoption_refused;
         menu_.set_appearance(appearance);
         files_=candidate;
+        profile_baseline_=std::move(originalProfile);
+        profile_was_present_=profilePresent;
+        profile_conflict_=false;
         ready_=true;
         return PreviewStartResult::ready;
     } catch(...) {return PreviewStartResult::no_storage_root;}
@@ -84,12 +133,42 @@ bool StandalonePreviewApplication::save_appearance() {
            save_menu_appearance(files_.appearance,menu_.appearance());
 }
 bool StandalonePreviewApplication::save_profile() {
-    return owned() && running() && !files_.profile.empty() &&
-           profile_.save(files_.profile);
+    if(!owned() || !running() || files_.profile.empty())return false;
+    profile_conflict_=false;
+    ProfileWriteGate gate;
+    if(!gate.acquired)return false;
+    std::string current;
+    bool present=false;
+    if(!profile_snapshot(files_.profile,current,present))return false;
+    if(present!=profile_was_present_ || current!=profile_baseline_){
+        profile_conflict_=true;
+        return false;
+    }
+    const std::string intended=serialize_settings(profile_.settings());
+    // Existing writer validates v1, publishes a backup and atomically
+    // replaces the file. The CAS + publication share the same OS mutex.
+    if(!profile_.save(files_.profile))return false;
+    std::string published;
+    if(!profile_snapshot(files_.profile,published,present) ||
+       !present || published!=intended)return false;
+    profile_baseline_=std::move(published);
+    profile_was_present_=true;
+    return true;
 }
 bool StandalonePreviewApplication::reload_profile() {
-    return owned() && running() && !files_.profile.empty() &&
-           profile_.load(files_.profile);
+    if(!owned() || !running() || files_.profile.empty())return false;
+    ProfileWriteGate gate;
+    if(!gate.acquired)return false;
+    std::string contents;
+    bool present=false;
+    if(!profile_snapshot(files_.profile,contents,present) || !present)
+        return false;
+    const auto parsed=parse_settings(contents);
+    if(!parsed.valid || !profile_.adopt(parsed.settings))return false;
+    profile_baseline_=std::move(contents);
+    profile_was_present_=true;
+    profile_conflict_=false;
+    return true;
 }
 bool StandalonePreviewApplication::save_piercing() {
     return owned() && running() && !files_.piercing.empty() &&

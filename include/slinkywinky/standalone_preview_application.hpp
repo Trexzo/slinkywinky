@@ -2,6 +2,7 @@
 #include "slinkywinky/menu_profile.hpp"
 #include "slinkywinky/menu_navigation.hpp"
 #include <filesystem>
+#include <string>
 #include <thread>
 
 namespace slinkywinky {
@@ -23,8 +24,10 @@ public:
     PreviewStartResult start(const std::filesystem::path& local_data_root,
                              PreviewRenderer renderer);
     bool save_appearance();
+    // Refuse to overwrite a saved profile newer than this window's copy.
     bool save_profile();
     bool reload_profile();
+    bool profile_conflict() const noexcept {return profile_conflict_;}
     bool save_piercing();
     bool reload_piercing();
     bool shutdown() noexcept;
@@ -40,6 +43,9 @@ private:
     MenuProfileBridge profile_;
     MenuNavigation navigation_;
     PreviewFileSet files_;
+    std::string profile_baseline_;
+    bool profile_was_present_=false;
+    bool profile_conflict_=false;
     bool ready_=false,closed_=false;
 };
 std::filesystem::path preview_local_app_data_root();

@@ -73,6 +73,11 @@ jobs:
           # Actual process rendering latency and FPS remain unmeasured.
           & ./build/Release/slinkywinky_preview_gdi_resource_tests.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Dedicated WGL process reports real CPU, wall, allocation,
+          # private memory and graphics handle receipts for this build.
+          # It does not rerun the suite or measure interactive game FPS.
+          & ./build/Release/slinkywinky_desktop_application_metrics_tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: R218 inspect failed Windows ArrayList pixels (read-only)
         if: ${{ failure() && runner.os == 'Windows' }}
         shell: pwsh

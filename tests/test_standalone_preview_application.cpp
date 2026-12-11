@@ -1,4 +1,11 @@
 #include "slinkywinky/standalone_preview_application.hpp"
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -36,7 +43,19 @@ struct TempRoot {
     }
 };
 }
-int main(){
+int main(int argc,char** argv){
+#ifdef _WIN32
+    if(argc==3 && std::string(argv[1])=="--child-save") {
+        StandalonePreviewApplication child;
+        if(child.start(std::filesystem::path(argv[2]),PreviewRenderer::Gdi)
+               !=PreviewStartResult::ready)return 5;
+        if(!child.profile().toggle(2) || !child.save_profile() ||
+           !child.shutdown())return 6;
+        return 0;
+    }
+#else
+    (void)argc;(void)argv;
+#endif
     TempRoot root;
     StandalonePreviewApplication gl;
     CHECK(!gl.running());
@@ -104,4 +123,73 @@ int main(){
     write(piercingFile,piercingBytes);
     CHECK(invalid.start(root.path,PreviewRenderer::Gl11)==PreviewStartResult::ready);
     CHECK(invalid.profile().enabled(2) && invalid.shutdown());
+
+    // Two separate windows share one persisted profile and MUST reject
+    // attempts to overwrite any newer disk generation, preserving .bak.
+    StandalonePreviewApplication first,second;
+    CHECK(first.start(root.path,PreviewRenderer::Gl11)==PreviewStartResult::ready);
+    CHECK(second.start(root.path,PreviewRenderer::Gdi)==PreviewStartResult::ready);
+    CHECK(first.profile().enabled(2) && second.profile().enabled(2));
+    CHECK(first.profile().toggle(2));
+    CHECK(first.save_profile() && !first.profile_conflict());
+    const auto newerBytes=read(profileFile);
+    const auto backupFile=std::filesystem::path(profileFile.string()+".bak");
+    const auto newerBackup=read(backupFile);
+    CHECK(second.profile().toggle(2));
+    CHECK(!second.save_profile() && second.profile_conflict());
+    CHECK(read(profileFile)==newerBytes && read(backupFile)==newerBackup);
+    CHECK(second.reload_profile() && !second.profile_conflict());
+    CHECK(!second.profile().enabled(2));
+    CHECK(second.profile().toggle(2) && second.save_profile());
+    const auto restoredBytes=read(profileFile);
+    CHECK(restoredBytes==profileBytes);
+    CHECK(!first.save_profile() && first.profile_conflict());
+    CHECK(first.reload_profile() && first.profile().enabled(2));
+    // A changed but malformed document is never overwritten by a stale UI.
+    write(profileFile,"version=bad\n");
+    CHECK(!second.save_profile() && second.profile_conflict());
+    CHECK(!second.reload_profile() && second.profile_conflict());
+    CHECK(read(profileFile)=="version=bad\n");
+    write(profileFile,restoredBytes);
+    CHECK(second.reload_profile());
+    CHECK(first.shutdown() && second.shutdown());
+
+    // A pair of first-run windows both observing an absent profile cannot
+    // both create the same initial document without an explicit reload.
+    TempRoot virgin;
+    StandalonePreviewApplication initialA,initialB;
+    CHECK(initialA.start(virgin.path,PreviewRenderer::Gl11)==PreviewStartResult::ready);
+    CHECK(initialB.start(virgin.path,PreviewRenderer::Gdi)==PreviewStartResult::ready);
+    CHECK(initialA.save_profile());
+    CHECK(!initialB.save_profile() && initialB.profile_conflict());
+    CHECK(initialB.reload_profile() && initialB.save_profile());
+    CHECK(initialA.shutdown() && initialB.shutdown());
+
+#ifdef _WIN32
+    // Real separate Win32 process updates the common profile. The original
+    // long-lived editor then refuses to clobber that newer file.
+    StandalonePreviewApplication stale;
+    CHECK(stale.start(root.path,PreviewRenderer::Gl11)==PreviewStartResult::ready);
+    wchar_t executable[32768]{};
+    const DWORD size=GetModuleFileNameW(nullptr,executable,32768u);
+    CHECK(size>0u && size<32768u);
+    const std::wstring command=std::wstring(L"\"")+executable+
+        L"\" --child-save \""+root.path.wstring()+L"\"";
+    std::wstring writableCommand=command;
+    STARTUPINFOW startup{};startup.cb=sizeof(startup);
+    PROCESS_INFORMATION process{};
+    CHECK(CreateProcessW(executable,writableCommand.data(),nullptr,nullptr,
+                         FALSE,CREATE_NO_WINDOW,nullptr,nullptr,&startup,&process));
+    const auto done=WaitForSingleObject(process.hProcess,15000u);
+    DWORD code=999u;
+    CHECK(done==WAIT_OBJECT_0 && GetExitCodeProcess(process.hProcess,&code) && code==0);
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    const auto childBytes=read(profileFile);
+    CHECK(childBytes!=restoredBytes);
+    CHECK(!stale.save_profile() && stale.profile_conflict());
+    CHECK(read(profileFile)==childBytes);
+    CHECK(stale.reload_profile() && !stale.profile().enabled(2));
+    CHECK(stale.shutdown());
+#endif
 }

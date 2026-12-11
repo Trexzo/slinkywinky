@@ -47,3 +47,34 @@ completion matrix remains at 0/66 accepted authenticated original parity.
 This independently implemented desktop batch changes no module status.
 
 Exact-head CI must complete before interpreting the new measurement output.
+
+## Cross-window profile persistence ownership
+
+GDI and GL11 both load the same `module-profile-preview.conf`, so
+independent windows previously could overwrite each other's changes without
+notice. The application owner now captures the **exact on-disk bytes**
+during startup or explicit reload. A Save rejects any newer, deleted or
+newly created profile rather than overwriting it. The operator is shown a
+specific conflict message; current unsaved values remain in memory until
+they choose Reload (L) or exit. A successful Save advances its baseline.
+
+Cooperating Windows preview processes serialize the compare-and-save
+transaction through a named Windows session mutex. This mutex is
+automatically released if a process terminates; the next writer still
+checks the file. The Linux portable test uses in-process locking, not a
+claim of cross-process filesystem locking for Linux. Other tools that
+ignore the mutex, symlink changes and hostile writable directories are
+outside this supported trust boundary. The existing `.bak` publication
+continues to preserve the preceding valid version on accepted saves.
+No module/game action authority is introduced.
+
+The native tests now exercise simultaneous windows with stale settings,
+first-run file creation conflicts, explicit reload recovery, malformed
+external changes, backup preservation and an actual child Windows
+process writing between the parent editor's load and save.
+
+The Windows Release job also runs the previously accepted standalone WGL
+measurement program separately from CTest, exposing its CPU, wall,
+requested C++ allocation, private memory and GDI/USER-handle numbers in
+logs. This deliberately does not repeat the complete test suite or
+infer an interactive FPS improvement.

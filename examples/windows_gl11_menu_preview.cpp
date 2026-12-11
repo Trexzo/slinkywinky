@@ -1252,7 +1252,10 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             // configuration document. No module action is dispatched to MC.
             if(wp==L'P') {
                 if(!application.save_profile())
-                    MessageBoxW(hwnd,L"Local profile save failed.",title,MB_OK|MB_ICONERROR);
+                    MessageBoxW(hwnd,application.profile_conflict()?
+                        L"Another preview changed the saved profile. Your unsaved values remain here. Reload with L before saving again.":
+                        L"Local profile save failed. Current values remain in memory.",
+                        title,MB_OK|MB_ICONERROR);
             }
             if(wp==L'L') {
                 if(!application.reload_profile())

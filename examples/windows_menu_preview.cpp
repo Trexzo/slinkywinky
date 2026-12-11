@@ -248,7 +248,9 @@ LRESULT CALLBACK wndproc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             if(step && focusedParameter)
                 profile.adjust_primary(*focusedParameter,step);
             if(wp==L'P' && !application.save_profile())
-                MessageBoxW(hwnd,L"Local profile save failed.",
+                MessageBoxW(hwnd,application.profile_conflict()?
+                            L"Another preview changed the saved profile. Unsaved values remain here. Reload with L before saving again.":
+                            L"Local profile save failed. Current values remain in memory.",
                             L"SlinkyWinky standalone preview",MB_OK|MB_ICONERROR);
             if(wp==L'L' && !application.reload_profile())
                 MessageBoxW(hwnd,L"Local profile load failed. Current values were retained.",
