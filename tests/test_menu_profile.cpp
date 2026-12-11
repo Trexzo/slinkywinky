@@ -14,7 +14,8 @@ int main() {
     MenuProfileBridge profile(menu);
     for(std::size_t i=0;i<official_module_catalog().size();++i) {
         const bool expected=(i==0||i==1||i==2||i==4||i==6||i==12||
-                             i==15||i==17||i==24||i==25||i==26);
+                             i==15||i==17||i==18||i==20||i==23||
+                             i==24||i==25||i==26);
         CHECK(module_has_profile_setting(i)==expected);
         CHECK(!profile.enabled(i));
     }
@@ -50,7 +51,8 @@ int main() {
     CHECK(profile.select(MenuTab::Move));
     CHECK(profile.toggle(17)); // First-party Fast Accel profile-only.
     CHECK(profile.enabled(17) && menu.page()[0].preview_enabled);
-    CHECK(!profile.toggle(18)); // Instant Stop remains unsupported.
+    CHECK(profile.toggle(18)); // First-party Instant Stop profile only.
+    CHECK(!profile.toggle(19)); // Inv Walk remains unsupported.
     CHECK(profile.select(MenuTab::Combat));
     CHECK(profile.scroll_by(9));
     CHECK(menu.page()[3].preview_enabled && menu.page()[6].preview_enabled);

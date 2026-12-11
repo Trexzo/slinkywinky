@@ -34,6 +34,13 @@ bool same_release(const Command& a,const Command& b) noexcept {
 HostSession::HostSession(std::array<std::uint32_t,4> seed) : coordinator_(seed) {}
 void HostSession::reset_movement() noexcept {
     strafe_model_.reset();
+    null_move_model_.reset();
+    instant_stop_model_.reset();
+    keep_sprint_model_.reset();
+    last_input_event0_sequence_=0;
+    last_keep_attack_sequence_=0;
+    last_keep_post_sequence_=0;
+    last_keep_update_sequence_=0;
     observed_sprint_sequence_=0;
     last_event22_sequence_=0;
     last_safe_walk_sequence_=0;
@@ -221,6 +228,101 @@ std::optional<SafeWalkDecision> HostSession::evaluate_safe_walk_event0(
     auto typed=input;
     typed.settings=configured_settings_.safe_walk;
     return safe_walk_model_.evaluate(typed);
+}
+std::optional<HostInputProposal> HostSession::evaluate_input_event0(
+        const HostInputEvent0& source) {
+    if(!configured_ || !admitted_running_world() ||
+       !source.world_valid || !source.player_valid ||
+       source.generation!=admitted_world_generation_ ||
+       source.sequence==0 ||
+       source.sequence<=last_input_event0_sequence_)return std::nullopt;
+    const auto& a=source.null_move;
+    const auto& b=source.instant_stop;
+    if(!a.in_game || !b.in_game || a.ticks_existed<0 ||
+       a.game_pressed[static_cast<unsigned>(MoveKey::forward)]!=
+           b.forward_pressed ||
+       a.physically_held!=b.physically_held ||
+       !std::isfinite(b.motion_x) || !std::isfinite(b.motion_z) ||
+       !std::isfinite(b.yaw_degrees) ||
+       !std::isfinite(b.land_movement_factor) ||
+       std::abs(b.motion_x)>1024.0 || std::abs(b.motion_z)>1024.0 ||
+       b.land_movement_factor<0.f || b.land_movement_factor>1.f)
+        return std::nullopt;
+    // Evaluate a single source event transactionally. A conflicting pair
+    // of key states is REFUSED, not won by an invented original priority.
+    // Copying these bounded state machines makes rejection nonmutating.
+    auto nextNull=null_move_model_;
+    auto nextStop=instant_stop_model_;
+    HostInputProposal combined;
+    if(configured_settings_.null_move_enabled) {
+        const auto candidate=nextNull.evaluate(a);
+        combined.key_overrides=candidate.overrides;
+        combined.null_move_consulted=true;
+    }
+    if(configured_settings_.instant_stop_enabled) {
+        const auto candidate=nextStop.evaluate(b);
+        combined.instant_stop_choice=candidate.choice;
+        combined.instant_stop_consulted=true;
+        for(std::size_t key=0;key<kMovementKeys;++key) {
+            if(!candidate.overrides[key])continue;
+            if(combined.key_overrides[key] &&
+               combined.key_overrides[key]!=candidate.overrides[key])
+                return std::nullopt; // no partial key or phase commit
+            combined.key_overrides[key]=candidate.overrides[key];
+        }
+    }
+    null_move_model_=nextNull;
+    instant_stop_model_=nextStop;
+    last_input_event0_sequence_=source.sequence;
+    return combined;
+}
+std::optional<KeepSprintAttackDecision> HostSession::keep_sprint_event14(
+        std::uint64_t gen,std::uint64_t seq,
+        const KeepSprintAttackInput& source) {
+    if(!configured_ || !admitted_running_world() ||
+       gen!=admitted_world_generation_ || !source.in_game ||
+       !source.player_present || seq==0 ||
+       seq<=last_keep_attack_sequence_ ||
+       seq<last_keep_post_sequence_ ||
+       seq<last_keep_update_sequence_)
+        return std::nullopt;
+    last_keep_attack_sequence_=seq;
+    if(!configured_settings_.keep_sprint_enabled)
+        return KeepSprintAttackDecision{};
+    return keep_sprint_model_.on_attack(source);
+}
+std::optional<KeepSprintPostDecision> HostSession::keep_sprint_event15(
+        std::uint64_t gen,std::uint64_t seq,
+        const KeepSprintPostInput& source) {
+    if(!configured_ || !admitted_running_world() ||
+       gen!=admitted_world_generation_ || !source.player_present ||
+       seq==0 || last_keep_attack_sequence_==0 ||
+       seq<last_keep_attack_sequence_ ||
+       seq<=last_keep_post_sequence_ ||
+       seq<last_keep_update_sequence_)
+        return std::nullopt;
+    last_keep_post_sequence_=seq;
+    if(!configured_settings_.keep_sprint_enabled)
+        return KeepSprintPostDecision{};
+    auto checked=source;
+    checked.require_on_ground=configured_settings_.keep_sprint_require_ground;
+    checked.allow_reduce=configured_settings_.keep_sprint_allow_reduce;
+    checked.motion_multiplier=configured_settings_.keep_sprint_multiplier;
+    return keep_sprint_model_.on_attack_post(checked);
+}
+std::optional<KeepSprintUpdateDecision> HostSession::keep_sprint_event17(
+        std::uint64_t gen,std::uint64_t seq,
+        const KeepSprintUpdateInput& source) {
+    if(!configured_ || !admitted_running_world() ||
+       gen!=admitted_world_generation_ || seq==0 ||
+       last_keep_post_sequence_==0 ||
+       seq<last_keep_post_sequence_ ||
+       seq<=last_keep_update_sequence_)
+        return std::nullopt;
+    last_keep_update_sequence_=seq;
+    if(!configured_settings_.keep_sprint_enabled)
+        return KeepSprintUpdateDecision{};
+    return keep_sprint_model_.on_player_update(source);
 }
 bool HostSession::queue_packet_notice(std::uint32_t id,std::uint64_t received_ms) {
     return queue_packet_notice_for_generation(

@@ -79,6 +79,27 @@ int main() {
     CHECK(!parse_settings("version=1\nstrafe_ground=NaN\n").valid);
     CHECK(!parse_settings("version=1\nsafe_walk_multiplier=-1\n").valid);
     CHECK(!parse_settings("version=1\nstrafe_enabled=true\nstrafe_enabled=false\n").valid);
+    // Independent input and Keep Sprint profile controls are inert by
+    // default. Reject non-finite/out-of-range profile motion factors.
+    CHECK(!movementParsed.settings.null_move_enabled &&
+          !movementParsed.settings.instant_stop_enabled &&
+          !movementParsed.settings.keep_sprint_enabled);
+    auto inputPolicies=movementParsed.settings;
+    inputPolicies.null_move_enabled=true;
+    inputPolicies.instant_stop_enabled=true;
+    inputPolicies.keep_sprint_enabled=true;
+    inputPolicies.keep_sprint_multiplier=0.95f;
+    inputPolicies.keep_sprint_require_ground=true;
+    auto verifiedInput=parse_settings(serialize_settings(inputPolicies));
+    CHECK(verifiedInput.valid &&
+          verifiedInput.settings.null_move_enabled &&
+          verifiedInput.settings.instant_stop_enabled &&
+          verifiedInput.settings.keep_sprint_enabled &&
+          verifiedInput.settings.keep_sprint_require_ground &&
+          verifiedInput.settings.keep_sprint_multiplier==0.95f);
+    CHECK(!parse_settings("version=1\nkeep_sprint_multiplier=NaN\n").valid);
+    CHECK(!parse_settings("version=1\nkeep_sprint_multiplier=3\n").valid);
+    CHECK(!parse_settings("version=1\nnull_move_enabled=true\nnull_move_enabled=false\n").valid);
     CHECK(!parse_settings("version=2\n").valid);
     ClientSettings future_schema=cfg;
     future_schema.version=2;

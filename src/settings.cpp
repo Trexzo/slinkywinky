@@ -110,6 +110,12 @@ SettingsResult parse_settings(const std::string& text) {
             else if(name=="safe_walk_no_forward") parsed.safe_walk.require_not_forward=parse_bool(value);
             else if(name=="safe_walk_blocks") parsed.safe_walk.require_holding_blocks=parse_bool(value);
             else if(name=="safe_walk_multiplier") parsed.safe_walk.motion_multiplier=parse_float(value,0,1);
+            else if(name=="null_move_enabled") parsed.null_move_enabled=parse_bool(value);
+            else if(name=="instant_stop_enabled") parsed.instant_stop_enabled=parse_bool(value);
+            else if(name=="keep_sprint_enabled") parsed.keep_sprint_enabled=parse_bool(value);
+            else if(name=="keep_sprint_require_ground") parsed.keep_sprint_require_ground=parse_bool(value);
+            else if(name=="keep_sprint_allow_reduce") parsed.keep_sprint_allow_reduce=parse_bool(value);
+            else if(name=="keep_sprint_multiplier") parsed.keep_sprint_multiplier=parse_float(value,0,2);
             else if(name=="backtrack_enabled") parsed.backtrack_enabled=parse_bool(value);
             else if(name=="backtrack_ms") parsed.backtrack_ms=parse_uint(value,0,1000);
             // Unknown keys deliberately ignored and never silently materialized.
@@ -171,6 +177,12 @@ std::string serialize_settings(const ClientSettings& s) {
     put_bool(out,"safe_walk_no_forward",s.safe_walk.require_not_forward);
     put_bool(out,"safe_walk_blocks",s.safe_walk.require_holding_blocks);
     put_float(out,"safe_walk_multiplier",s.safe_walk.motion_multiplier);
+    put_bool(out,"null_move_enabled",s.null_move_enabled);
+    put_bool(out,"instant_stop_enabled",s.instant_stop_enabled);
+    put_bool(out,"keep_sprint_enabled",s.keep_sprint_enabled);
+    put_bool(out,"keep_sprint_require_ground",s.keep_sprint_require_ground);
+    put_bool(out,"keep_sprint_allow_reduce",s.keep_sprint_allow_reduce);
+    put_float(out,"keep_sprint_multiplier",s.keep_sprint_multiplier);
     put_bool(out,"backtrack_enabled",s.backtrack_enabled);
     out<<"backtrack_ms="<<s.backtrack_ms<<'\n';
     return out.str();

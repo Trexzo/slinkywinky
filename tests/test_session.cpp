@@ -703,6 +703,151 @@ int main(){
         std::cout<<"HOST_THREE_MOVEMENT_POLICY_OWNER_PASS\n";
     }
 
+    // Second independently supported maintained movement group. One
+    // canonical HostSession owns input conflict rejection and cross-event
+    // Keep Sprint lifecycle, never physical key or game-state actions.
+    {
+        MenuState menu;
+        MenuProfileBridge profile(menu);
+        CHECK(profile.select(MenuTab::Move));
+        CHECK(profile.toggle(18)); // Instant Stop
+        CHECK(profile.toggle(20)); // Keep Sprint
+        CHECK(profile.toggle(23)); // Null Move
+        CHECK(menu.toggle_expanded(20));
+        CHECK(profile.adjust_primary(20,-1));
+        const auto verified=parse_settings(
+            serialize_settings(profile.settings()));
+        CHECK(verified.valid &&
+              verified.settings.instant_stop_enabled &&
+              verified.settings.keep_sprint_enabled &&
+              verified.settings.null_move_enabled &&
+              std::abs(verified.settings.keep_sprint_multiplier-0.95f)<0.0001f);
+        HostSession owner({22,33,44,55});
+        CHECK(owner.attach());
+        CHECK(owner.configure(verified.settings,false,false));
+        CHECK(owner.start_world());
+        const auto gen=owner.mailbox().generation();
+        HostInputEvent0 e{};
+        e.generation=gen;e.sequence=1;
+        e.world_valid=e.player_valid=true;
+        e.null_move.in_game=e.instant_stop.in_game=true;
+        e.null_move.ticks_existed=1;
+        e.null_move.game_pressed[0]=true;
+        e.null_move.physically_held[0]=true;
+        e.instant_stop.forward_pressed=true;
+        e.instant_stop.physically_held=e.null_move.physically_held;
+        e.instant_stop.on_ground=true;
+        e.instant_stop.motion_x=0.25;
+        e.instant_stop.motion_z=0.1;
+        e.instant_stop.land_movement_factor=0.3f;
+        const auto watched=owner.evaluate_input_event0(e);
+        CHECK(watched && watched->null_move_consulted &&
+              watched->instant_stop_consulted &&
+              watched->instant_stop_choice==InstantStopChoice::none);
+        CHECK(!owner.evaluate_input_event0(e)); // duplicate source receipt
+        // Event 2 induces a real model conflict: a newly pressed Left
+        // cancels Right in Null Move while Instant Stop proposes Right.
+        // Neither state machine nor the source sequence may advance.
+        e.sequence=2;e.null_move.ticks_existed=2;
+        e.null_move.game_pressed.fill(false);
+        e.null_move.game_pressed[1]=true;
+        e.null_move.game_pressed[3]=true;
+        e.null_move.physically_held.fill(false);
+        e.null_move.physically_held[1]=true;
+        e.null_move.physically_held[3]=true;
+        e.instant_stop.forward_pressed=false;
+        e.instant_stop.physically_held=e.null_move.physically_held;
+        CHECK(!owner.evaluate_input_event0(e));
+        // Retry same source sequence from a coherent non-conflicting
+        // input snapshot; refusal did not mutate the watch phase.
+        e.null_move.game_pressed.fill(false);
+        e.null_move.physically_held.fill(false);
+        e.instant_stop.physically_held=e.null_move.physically_held;
+        const auto counter=owner.evaluate_input_event0(e);
+        CHECK(counter && counter->instant_stop_choice==
+              InstantStopChoice::back_right);
+        CHECK(counter->key_overrides[2] &&
+              *counter->key_overrides[2] &&
+              counter->key_overrides[3] &&
+              *counter->key_overrides[3]);
+        e.sequence=3;e.null_move.ticks_existed=3;
+        const auto restored=owner.evaluate_input_event0(e);
+        CHECK(restored && restored->key_overrides[2] &&
+              !*restored->key_overrides[2]);
+        CHECK(!owner.evaluate_input_event0(e));
+        e.sequence=4;
+        e.instant_stop.physically_held[1]=true; // mismatched producer
+        CHECK(!owner.evaluate_input_event0(e));
+        e.instant_stop.physically_held[1]=false;
+        e.generation=gen+1;
+        CHECK(!owner.evaluate_input_event0(e)); // wrong epoch
+        e.generation=gen;
+
+        KeepSprintPostInput post{};
+        post.phase_active=post.player_present=post.on_ground=true;
+        post.ticks_existed=post.last_attacker_time=10;
+        CHECK(!owner.keep_sprint_event15(gen,5,post)); // no attack yet
+        KeepSprintAttackInput attack{};
+        attack.phase_active=attack.in_game=attack.player_present=true;
+        attack.sprinting=attack.chance_succeeded=true;
+        attack.motion={0.3,0.2,0.4};
+        auto armed=owner.keep_sprint_event14(gen,5,attack);
+        CHECK(armed && armed->armed);
+        CHECK(!owner.keep_sprint_event14(gen,5,attack));
+        auto after=owner.keep_sprint_event15(gen,6,post);
+        CHECK(after && after->sprint_reapply_pending &&
+              after->proposed_motion &&
+              std::abs(after->proposed_motion->x-0.285)<0.000001);
+        CHECK(!owner.keep_sprint_event15(gen,6,post));
+        const auto update=owner.keep_sprint_event17(
+            gen,7,KeepSprintUpdateInput{true});
+        CHECK(update && update->propose_set_sprinting);
+        CHECK(!owner.keep_sprint_event17(gen,7,
+            KeepSprintUpdateInput{true}));
+        CHECK(!owner.keep_sprint_event14(gen-1,8,attack));
+        bool foreignDenied=false;
+        std::thread foreign([&]{
+            foreignDenied=!owner.evaluate_input_event0(e) &&
+                !owner.keep_sprint_event14(gen,8,attack) &&
+                !owner.keep_sprint_event15(gen,8,post) &&
+                !owner.keep_sprint_event17(gen,8,
+                    KeepSprintUpdateInput{true});
+        });
+        foreign.join();
+        CHECK(foreignDenied);
+        auto off=verified.settings;
+        off.null_move_enabled=off.instant_stop_enabled=
+            off.keep_sprint_enabled=false;
+        const auto closing=owner.configure(off,false,false);
+        CHECK(closing && closing->emergency_release &&
+              closing->commands.size()==1u &&
+              closing->commands.front().generation==gen);
+        CHECK(!owner.evaluate_input_event0(e));
+        CHECK(!owner.keep_sprint_event14(gen,8,attack));
+        CHECK(!owner.start_world());
+        CHECK(owner.acknowledge_release_applied(
+            closing->commands.front()));
+        CHECK(owner.start_world());
+        e.generation=owner.mailbox().generation();e.sequence=1;
+        const auto disabledInput=owner.evaluate_input_event0(e);
+        CHECK(disabledInput && !disabledInput->null_move_consulted &&
+              !disabledInput->instant_stop_consulted);
+        for(const auto& key:disabledInput->key_overrides)CHECK(!key);
+        auto disabledAttack=owner.keep_sprint_event14(
+            e.generation,1,attack);
+        CHECK(disabledAttack && !disabledAttack->armed);
+        auto disabledPost=owner.keep_sprint_event15(
+            e.generation,2,post);
+        CHECK(disabledPost && !disabledPost->proposed_motion);
+        auto disabledUpdate=owner.keep_sprint_event17(
+            e.generation,3,KeepSprintUpdateInput{true});
+        CHECK(disabledUpdate && !disabledUpdate->propose_set_sprinting);
+        CHECK(owner.shutdown(false,false).valid);
+        CHECK(!owner.evaluate_input_event0(e));
+        CHECK(!owner.keep_sprint_event14(e.generation,4,attack));
+        std::cout<<"HOST_INPUT_AND_KEEP_SPRINT_OWNER_PASS\n";
+    }
+
     std::cout<<"PASS host session, GUI persisted profile to owner-only "
                 "dispatch, release acknowledgements before rearm, "
                 "idempotent admission, atomic profile switch, "

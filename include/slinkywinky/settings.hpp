@@ -19,6 +19,14 @@ struct ClientSettings {
     FastAccelSettings fast_accel{};
     bool safe_walk_enabled = false;
     SafeWalkSettings safe_walk{};
+    // First-party source-input/sprint policies. Defaults preserve the
+    // previously supported no-key-write/no-game-action standalone mode.
+    bool null_move_enabled = false;
+    bool instant_stop_enabled = false;
+    bool keep_sprint_enabled = false;
+    bool keep_sprint_require_ground = false;
+    bool keep_sprint_allow_reduce = false;
+    float keep_sprint_multiplier = 1.f;
     bool backtrack_enabled = false;
     unsigned backtrack_ms = 100;
 };

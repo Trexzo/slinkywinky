@@ -978,6 +978,14 @@ int main() {
         commandNative(4,5,true); // Expand index 1
         commandNative(5,6,true); // Local preview toggle only
         commandNative(0,1,true); // NextTab (Move, focus index 17)
+        // Three maintained first-party Move profiles are now supported
+        // without granting in-game key or native module ownership. Assert
+        // real JNI operator ACKs, then preserve refusal on still-unsupported
+        // Inv Walk (catalog index 19).
+        commandNative(5,6,true); // Fast Accel: local profile accept
+        commandNative(2,3,true); // NextRow (index 18: Instant Stop)
+        commandNative(5,6,true); // Instant Stop: local profile accept
+        commandNative(2,3,true); // NextRow (index 19: Inv Walk)
         commandNative(5,15,false); // Unsupported row denied + refused ACK
         commandNative(8,9,true); // Cooperative operator stop
         // R222: a poisoned session must not dequeue or acknowledge
@@ -1130,7 +1138,6 @@ int main() {
         REQUIRE(focusHost.close());
         same(focusBefore,snapshot());
         REQUIRE(focusSession.detach());
-
         // R114: the live preview model contains only its actual first-party
         // Default card. Additional cards below are explicitly disposable
         // screenshot fixtures: never populated by filesystem or Minecraft.
@@ -1195,7 +1202,6 @@ int main() {
         REQUIRE(profilesSession.detach());
         std::cout<<"R114_PROFILE_GRID_ACTUAL_DEFAULT_AND_DEMO_GALLERY_PASS\\n";
         std::cout<<"R114_PROFILE_ICONS_NONINTERACTIVE_AND_FORGED_DATA_REFUSED_PASS\\n";
-
         // R114 screenshot of the source-style "In-game" settings heading for
         // the existing first-party Auto Clicker rate parameter. No new
         // click pattern enum or gameplay operation is falsely implemented.
@@ -1215,7 +1221,6 @@ int main() {
             REQUIRE(save_gl_framebuffer_ppm(output));
         REQUIRE(clicksSession.detach());
         std::cout<<"R114_AUTO_CLICKER_GROUPED_NATIVE_RATE_CONTROL_PASS\\n";
-
         // R97: use the exact GL11 compact transform for client-space input.
         // These pixels come from the real native renderer and are sampled
         // without any keyboard/mouse message sent to Minecraft or Windows.
@@ -1257,7 +1262,6 @@ int main() {
         same(focusBefore,snapshot());
         std::cout<<"R97_COMPACT_PIXEL_TO_CLIENT_HIT_ALIGNMENT_PASS\\n";
         std::cout<<"R96_FOCUSED_ROW_GL11_PIXELS_OWNER_AND_RESTORE_PASS\\n";
-
         // R99: a genuine, per-frame current-WGL renderer whose inert menu
         // navigation survives across draws instead of resetting each frame.
         // No Minecraft JVM, hooks, OS keys or combat module execution.
@@ -1338,7 +1342,6 @@ int main() {
         REQUIRE(!retained.close());
         same(r99Before,snapshot());
         std::cout<<"R99_RETAINED_WGL_MENU_STATE_THREE_FRAMES_AND_OWNER_RESTORE_PASS\\n";
-
         // R210: source-focused and actually painted WGL menu is the only
         // sender of a Sprint request. No hardware click or game toggle here.
         // Keep the second retained model off the already large WGL test stack.
@@ -1391,7 +1394,6 @@ int main() {
         REQUIRE(!foreignAccepted);
         same(before,snapshot());
         REQUIRE(admitted.detach());
-
         // R70: integrate the model, owner session, and GL draw through a
         // single admission boundary, without any attached game process.
         WglMenuOverlayHost host;

@@ -22,6 +22,23 @@ struct HostMotionDecision {
     HostMotionOwner owner=HostMotionOwner::None;
     std::optional<StrafeMotionProposal> proposed_motion{};
 };
+// One first-party, value-only observed movement-key event. The two
+// independent candidate controllers cannot claim different source key
+// baselines or silently overwrite each other's proposals.
+struct HostInputEvent0 {
+    std::uint64_t generation=0;
+    std::uint64_t sequence=0;
+    bool world_valid=false;
+    bool player_valid=false;
+    NullMoveInput null_move{};
+    InstantStopInput instant_stop{};
+};
+struct HostInputProposal {
+    std::array<std::optional<bool>,kMovementKeys> key_overrides{};
+    InstantStopChoice instant_stop_choice=InstantStopChoice::none;
+    bool null_move_consulted=false;
+    bool instant_stop_consulted=false;
+};
 struct HostBatch {
     CombatResult decision;
     std::vector<Command> commands;
@@ -74,6 +91,25 @@ public:
                                 std::uint64_t generation,
                                 std::uint64_t sequence,
                                 const SafeWalkInput& input);
+    // Canonical source-event-0 input ownership: combines Null Move and
+    // Instant Stop without choosing an invented conflict priority.
+    // On a conflict, neither stateful controller advances.
+    std::optional<HostInputProposal> evaluate_input_event0(
+                                const HostInputEvent0& source);
+    // Keep Sprint's distinct source event-14, -15, -17 callback phases.
+    // Same owner, world and monotonic source sequence, no game action.
+    std::optional<KeepSprintAttackDecision> keep_sprint_event14(
+                                std::uint64_t generation,
+                                std::uint64_t sequence,
+                                const KeepSprintAttackInput& source);
+    std::optional<KeepSprintPostDecision> keep_sprint_event15(
+                                std::uint64_t generation,
+                                std::uint64_t sequence,
+                                const KeepSprintPostInput& source);
+    std::optional<KeepSprintUpdateDecision> keep_sprint_event17(
+                                std::uint64_t generation,
+                                std::uint64_t sequence,
+                                const KeepSprintUpdateInput& source);
     bool queue_packet_notice(std::uint32_t id, std::uint64_t received_ms);
     bool queue_packet_notice_for_generation(std::uint64_t source_generation,
                                              std::uint32_t id,
@@ -88,6 +124,13 @@ private:
     StrafeController strafe_model_{};
     FastAccelController accel_model_{};
     SafeWalkController safe_walk_model_{};
+    NullMoveController null_move_model_{};
+    InstantStopController instant_stop_model_{};
+    KeepSprintController keep_sprint_model_{};
+    std::uint64_t last_input_event0_sequence_=0;
+    std::uint64_t last_keep_attack_sequence_=0;
+    std::uint64_t last_keep_post_sequence_=0;
+    std::uint64_t last_keep_update_sequence_=0;
     std::uint64_t observed_sprint_sequence_=0;
     std::uint64_t last_event22_sequence_=0;
     std::uint64_t last_safe_walk_sequence_=0;

@@ -289,3 +289,62 @@ normal original ClickGUI settings/application/disable acceptance; executable
 game-side motion/edge-guard effects and cleanup; same-commit original-reference
 comparison and reviewer signoff. No completion percentage or original parity
 promotion is justified by this batch.
+
+
+## Maintained independent input/sprint owner ? Null Move, Instant Stop and Keep Sprint (2026-12-11)
+
+This is a second **independent** maintained C++ application-completeness
+batch, not authenticated original source reconstruction or game integration.
+The existing 66-target completion matrix, its 20 foundations and the
+R311 reference inventory remain authoritative and unchanged.
+
+- The pre-existing first-party Null Move, Instant Stop and Keep Sprint
+  header-only models now join the same canonical maintained
+  include/slinkywinky/source_movement.hpp as the first movement batch.
+  Original source and exact original event behavior remain unverified.
+  Historical compatibility headers retain all previous public names
+  and delegate to the single maintained model.
+- Version-1 ClientSettings adds strict optional/default-OFF flags plus
+  bounded Keep Sprint policy settings. MenuProfileBridge exposes three
+  new **offline profile** controls at immutable catalog indices 18, 20
+  and 23, without granting in-game movement, input, or network authority.
+- HostSession owns one admitted-world, source-sequenced key proposal
+  transaction for event 0. Null Move and Instant Stop must read identical
+  physical and effective forward-key observations. Proposed overrides
+  cannot silently conflict: any disagreement rejects both model updates
+  and leaves the source event available for revalidation. There is NO
+  invented commercial movement arbitration priority or key application.
+- Keep Sprint retains its existing independent event-14 attack, event-15
+  post-attack, and event-17 update policy phases under owner, generation,
+  and sequence admission. Settings values belong to the already admitted
+  profile rather than to untrusted per-event client parameters. Disabled
+  profiles can yield empty proposals but never mutate player state.
+- Changes to settings, approved world generation, release-before-rearm
+  and shutdown reset both state machines. No separate dispatcher, input
+  executor, packet-transport layer or fixture replay subsystem is added.
+- The previous exact GitHub head 976e6f51 completed 11/13 workflows:
+  Windows JNI and injectable both failed the same JNI WGL R100 operator
+  test because it still expected Fast Accel to be unsupported. That test
+  now exercises the first-party profile acceptance and instead rejects
+  an actually unsupported Move row. A real Windows Java8/JNI-enabled
+  Release target already verified the earlier Fast Accel expectation fix;
+  the expanded Fast Accel/Instant Stop accept and unsupported Inv Walk
+  refusal sequence was then executed successfully in a **clean-first**
+  MSVC Release Java8/JNI build (isolated_wgl_menu_state_restore: PASS).
+  The earlier incremental JNI build incorrectly mixed native object
+  layouts after the ClientSettings extension: its retained preview
+  returned a valid draw but exposed active=false / frames=0 across
+  translation units. After rebuilding all dependencies from clean state
+  the exact same test passed. This is a local build-integrity finding,
+  not proof of original game parity. New exact-head GitHub CI remains
+  required before accepting the published batch.
+- The unchanged intermittent R1050 two-WorldClient runtime check passed
+  on 976e6f51; this does not establish a permanent fix.
+
+Remaining: original private dispatcher authentication and use rights,
+original game-thread event source, JNI/GUI runtime activation and native
+disable/restore, direct game effects, world unload correctness, current
+original standalone executable acceptance, and per-target authenticated
+parity comparison. NONE of the 66 targets is promoted from its recorded
+completion or original-parity status because these source-level policies
+compile or produce independently tested offline values.

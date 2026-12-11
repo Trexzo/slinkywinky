@@ -24,6 +24,9 @@ auto setting(ProfileSettings& settings, std::size_t index) noexcept
         case 15: return &settings.velocity.enabled;
         case 25: return &settings.sprint.enabled;
         case 17: return &settings.fast_accel_enabled;
+        case 18: return &settings.instant_stop_enabled;
+        case 20: return &settings.keep_sprint_enabled;
+        case 23: return &settings.null_move_enabled;
         case 24: return &settings.safe_walk_enabled;
         case 26: return &settings.strafe_enabled;
         default: return nullptr;
@@ -115,7 +118,8 @@ NativeBoolean bound_boolean(std::size_t index) noexcept {
 bool module_has_profile_setting(std::size_t index) noexcept {
     return index==0 || index==1 || index==2 || index==4 ||
            index==6 || index==12 || index==15 || index==25 ||
-           index==17 || index==24 || index==26;
+           index==17 || index==18 || index==20 ||
+           index==23 || index==24 || index==26;
 }
 
 MenuProfileBridge::MenuProfileBridge(MenuState& menu)
@@ -338,6 +342,7 @@ std::optional<MenuPrimaryParameter> MenuProfileBridge::primary(
         case 12: return MenuPrimaryParameter{"Distance",c.reach.distance,0.f,6.f,0.1f,false};
         case 15: return MenuPrimaryParameter{"Velocity H",settings_.velocity.horizontal,0.f,1.f,0.05f,false};
         case 17: return MenuPrimaryParameter{"Boost",settings_.fast_accel.acceleration,0.f,1.f,0.05f,false};
+        case 20: return MenuPrimaryParameter{"Motion multiplier",settings_.keep_sprint_multiplier,0.f,2.f,0.05f,false};
         case 24: return MenuPrimaryParameter{"Movement multiplier",settings_.safe_walk.motion_multiplier,0.f,1.f,0.05f,false};
         case 26: return MenuPrimaryParameter{"Ground strength",static_cast<float>(settings_.strafe.strength_ground),0.f,1.f,0.05f,false};
         default: return std::nullopt;
@@ -370,6 +375,7 @@ bool MenuProfileBridge::adjust_primary(std::size_t index,int direction) {
         case 12: updated.combat.reach.distance=next;break;
         case 15: updated.velocity.horizontal=next;break;
         case 17: updated.fast_accel.acceleration=next;break;
+        case 20: updated.keep_sprint_multiplier=next;break;
         case 24: updated.safe_walk.motion_multiplier=next;break;
         case 26: updated.strafe.strength_ground=next;break;
         default:return false;
