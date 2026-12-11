@@ -20,6 +20,24 @@ if(BUILD_TESTING)
   add_test(NAME standalone_host_trace_reject_malformed_tick
     COMMAND $<TARGET_FILE:slinkywinky_offline_demo> --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/standalone_host_malformed.csv")
   set_tests_properties(standalone_host_trace_reject_malformed_tick PROPERTIES WILL_FAIL TRUE)
+  add_test(NAME standalone_host_profile_and_packet_lifecycle
+    COMMAND $<TARGET_FILE:slinkywinky_offline_demo>
+      --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/standalone_host_profile_packet.csv"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/standalone_host_backtrack.conf")
+  set_tests_properties(standalone_host_profile_and_packet_lifecycle PROPERTIES
+    PASS_REGULAR_EXPRESSION "TRACE_REPLAY_PASS ticks=6 starts=2 releases=2 attacks=2 refused=1 profiles=2 profile_restarts=1 packets_queued=2 packets_released=2")
+  add_test(NAME standalone_host_trace_reject_unstarted_packet
+    COMMAND $<TARGET_FILE:slinkywinky_offline_demo>
+      --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/standalone_host_unstarted_packet.csv")
+  set_tests_properties(standalone_host_trace_reject_unstarted_packet PROPERTIES WILL_FAIL TRUE)
+  add_test(NAME standalone_host_trace_reject_unsafe_profile
+    COMMAND $<TARGET_FILE:slinkywinky_offline_demo>
+      --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/standalone_host_unsafe_profile.csv")
+  set_tests_properties(standalone_host_trace_reject_unsafe_profile PROPERTIES WILL_FAIL TRUE)
+  add_test(NAME standalone_host_trace_reject_oversized_line
+    COMMAND $<TARGET_FILE:slinkywinky_offline_demo>
+      --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/standalone_host_oversized.csv")
+  set_tests_properties(standalone_host_trace_reject_oversized_line PROPERTIES WILL_FAIL TRUE)
   add_test(NAME standalone_host_trace_reject_duplicate_start
     COMMAND $<TARGET_FILE:slinkywinky_offline_demo> --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/standalone_host_invalid.csv")
   set_tests_properties(standalone_host_trace_reject_duplicate_start PROPERTIES WILL_FAIL TRUE)

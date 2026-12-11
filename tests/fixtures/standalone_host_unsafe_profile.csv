@@ -1,0 +1,4 @@
+start
+profile,../unrelated.conf
+tick,100,1,0,1,0,1,0,0,0,0,0,2.0,1,1
+shutdown

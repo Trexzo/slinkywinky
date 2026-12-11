@@ -1,0 +1,14 @@
+# Real HostSession profile epoch transitions, not gameplay.
+start
+profile,standalone_host_backtrack.conf
+packet,41,100
+tick,150,1,0,1,0,1,0,0,0,0,0,2.0,1,1
+tick,200,1,0,1,0,1,0,0,0,0,0,2.0,1,1
+tick,400,1,0,1,0,1,0,0,0,0,0,2.0,1,1
+profile,standalone_host_disabled.conf
+tick,410,1,0,1,0,1,0,0,0,0,0,2.0,1,1
+start
+packet,42,5
+tick,10,1,0,1,0,1,0,0,0,0,0,2.0,1,1
+tick,300,1,0,1,0,1,0,0,0,0,0,2.0,1,1
+shutdown

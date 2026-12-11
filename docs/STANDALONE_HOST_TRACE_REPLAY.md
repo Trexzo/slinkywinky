@@ -46,3 +46,35 @@ runs a game, adds a dispatcher or grants module authority.
 This improves reproducibility for independent supported standalone C++ code;
 it does not replace Java8, JNI, live original-game, provenance or 66-module
 original-parity acceptance gates.
+
+## Explicit profile and delayed-packet transactions
+
+The replay grammar also accepts these offline-only records:
+
+~~~text
+profile,standalone_host_disabled.conf
+packet,41,100
+~~~
+
+`profile` loads a strictly validated version-1 settings document from the
+**same directory as the trace**. Only ASCII filenames of at most 96 characters
+(letters, digits, dot, underscore and hyphen) are admitted. Path separators,
+traversal and absolute paths are refused. An unchanged profile is idempotent.
+A changed profile during a running world produces one old-generation release
+and requires an explicit `start` before further active ticks. The profile event
+does not save or modify any file.
+
+`packet` queues only a nonzero 32-bit identity and an unsigned receipt
+timestamp in the existing bounded `PacketHoldQueue`; no packet contents are
+read, retained, transmitted or intercepted. A packet record requires a
+running world. Subsequent tick rows report `packet_releases`, and the final
+summary reports accepted profile requests, profile-triggered restarts,
+queued packet identities and expired/released identities. Packet notices
+remaining at world retirement are discarded rather than replayed.
+
+Trace lines are read with a fixed-size buffer, so even malformed oversized
+input is rejected **before** any unbounded line allocation. The added
+standalone fixtures exercise idempotent profiles, profile-switch retirement,
+packet delay/expiry, refused ticks before explicit restart, unsafe filenames,
+invalid event phase and oversized lines. These are native decision receipts,
+not genuine network or gameplay operations.

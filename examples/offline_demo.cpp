@@ -1,7 +1,10 @@
 // Independent standalone host-session runner. Only local profiles and
 // offline source snapshots are accepted; no game APIs or injected actions.
 #include "slinkywinky/session.hpp"
+#include <array>
 #include <charconv>
+#include <cctype>
+#include <limits>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -112,6 +115,18 @@ TickSnapshot parse_tick(const std::vector<std::string_view>& f,
         throw std::runtime_error("target flags without target distance");
     return s;
 }
+// A profile change in an offline trace refers only to a neighbouring
+// filename. Reject absolute paths, traversal, control characters and OS
+// separators: these replay inputs should never read unrelated local files.
+bool profile_filename(std::string_view item) noexcept {
+    if(item.empty() || item.size()>96 || item.front()=='.')
+        return false;
+    for(const unsigned char c:item)
+        if(!((c>='a'&&c<='z') || (c>='A'&&c<='Z') ||
+             (c>='0'&&c<='9') || c=='_' || c=='-' || c=='.'))
+            return false;
+    return item.find("..")==std::string_view::npos;
+}
 std::size_t releases(const HostBatch& batch) {
     std::size_t count=0;
     for(const auto& command:batch.commands)
@@ -123,7 +138,8 @@ void print(std::string_view name,std::uint64_t time,
     std::cout<<name<<','<<time<<','<<generation<<','
              <<batch.valid<<','<<batch.emergency_release<<','
              <<batch.decision.attempt_attack<<','
-             <<batch.commands.size()<<','<<releases(batch)<<'\n';
+             <<batch.commands.size()<<','<<releases(batch)<<','
+             <<batch.released_packet_notices.size()<<'\n';
 }
 int replay(const std::filesystem::path& path,const ClientSettings& settings) {
     std::ifstream input(path);
@@ -131,15 +147,21 @@ int replay(const std::filesystem::path& path,const ClientSettings& settings) {
     HostSession host({1,2,3,4});
     if(!host.attach() || !host.configure(settings,false,false))
         throw std::runtime_error("cannot configure offline host");
-    std::cout<<"event,time_ms,generation,valid,emergency,attack,commands,releases\n";
-    std::string line;
+    std::cout<<"event,time_ms,generation,valid,emergency,attack,commands,releases,packet_releases\n";
     std::size_t line_no=0,ticks=0,starts=0,release_count=0,attacks=0,refused=0;
+    std::size_t packet_queued=0,packet_released=0,profile_requests=0,profile_restarts=0;
     bool closed=false;
-    while(std::getline(input,line)) {
+    // The limit is enforced by istream BEFORE allocating an arbitrary-length
+    // std::string. 513 chars cover 512 bytes plus optional CR on Windows.
+    std::array<char,514> buffer{};
+    while(input.getline(buffer.data(),static_cast<std::streamsize>(buffer.size()))) {
         ++line_no;
-        if(line_no>10000 || line.size()>512)
-            throw std::runtime_error("trace exceeds 10000 rows or 512 bytes/row");
+        if(line_no>10000)
+            throw std::runtime_error("trace exceeds 10000 lines");
+        std::string line(buffer.data());
         if(!line.empty() && line.back()=='\r')line.pop_back();
+        if(line.size()>512)
+            throw std::runtime_error("trace line exceeds 512 bytes");
         if(line.empty() || line[0]=='#')continue;
         if(closed)
             throw std::runtime_error("trace continues after shutdown");
@@ -157,6 +179,31 @@ int replay(const std::filesystem::path& path,const ClientSettings& settings) {
                 if(!batch.valid)throw std::runtime_error("leave without world");
                 release_count+=releases(batch);
                 print("leave",0,gen,batch);
+            } else if(f.size()==2 && f[0]=="profile") {
+                if(!profile_filename(f[1]))
+                    throw std::runtime_error("unsafe profile filename");
+                const auto loaded=load_settings(
+                    path.parent_path()/std::string(f[1]));
+                if(!loaded.valid)
+                    throw std::runtime_error("invalid trace profile: "+loaded.error);
+                const auto gen=host.mailbox().generation();
+                const auto configured=host.configure(
+                    loaded.settings,false,false);
+                if(!configured || !configured->valid)
+                    throw std::runtime_error("profile admission refused");
+                ++profile_requests;
+                release_count+=releases(*configured);
+                if(configured->emergency_release)++profile_restarts;
+                print("profile",0,gen,*configured);
+            } else if(f.size()==3 && f[0]=="packet") {
+                const auto id=integer(f[1]),timestamp=integer(f[2]);
+                if(id==0 || id>std::numeric_limits<std::uint32_t>::max() ||
+                   !host.queue_packet_notice(
+                       static_cast<std::uint32_t>(id),timestamp))
+                    throw std::runtime_error("packet identity admission refused");
+                ++packet_queued;
+                HostBatch admitted;admitted.valid=true;
+                print("packet",timestamp,host.mailbox().generation(),admitted);
             } else if(f.size()==1 && f[0]=="shutdown") {
                 const auto gen=host.mailbox().generation();
                 const auto batch=host.shutdown(false,false);
@@ -172,6 +219,7 @@ int replay(const std::filesystem::path& path,const ClientSettings& settings) {
                 if(!batch.valid)++refused;
                 if(batch.decision.attempt_attack)++attacks;
                 release_count+=releases(batch);
+                packet_released+=batch.released_packet_notices.size();
                 print("tick",snapshot.elapsed_ms,gen,batch);
             } else throw std::runtime_error("unknown trace record");
         } catch(const std::exception& e) {
@@ -179,11 +227,17 @@ int replay(const std::filesystem::path& path,const ClientSettings& settings) {
                                      ": "+e.what());
         }
     }
-    if(!input.eof() || !closed || starts==0 || ticks==0)
+    if(input.bad() || (input.fail() && !input.eof()))
+        throw std::runtime_error("trace contains an oversized or unreadable line");
+    if(!closed || starts==0 || ticks==0)
         throw std::runtime_error("incomplete trace: start, tick and shutdown required");
     std::cout<<"TRACE_REPLAY_PASS ticks="<<ticks<<" starts="<<starts
              <<" releases="<<release_count<<" attacks="<<attacks
-             <<" refused="<<refused<<'\n';
+             <<" refused="<<refused
+             <<" profiles="<<profile_requests
+             <<" profile_restarts="<<profile_restarts
+             <<" packets_queued="<<packet_queued
+             <<" packets_released="<<packet_released<<'\n';
     return 0;
 }
 void usage() {
