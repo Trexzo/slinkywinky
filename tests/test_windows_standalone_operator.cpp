@@ -32,6 +32,7 @@ struct TestRoot {
 };
 struct Child {
     std::string label;
+    const char* stage="unknown";
     PROCESS_INFORMATION process{};
     HWND hwnd=nullptr;
     ~Child(){
@@ -77,8 +78,8 @@ struct Child {
         DWORD code=999u;
         const bool read=GetExitCodeProcess(process.hProcess,&code)!=0;
         std::fprintf(stderr,
-            "STANDALONE_CHILD_EXIT executable=%s pid=%lu hwnd=%d posted=%d wait=%lu code=0x%08lx read=%d\n",
-            label.c_str(),static_cast<unsigned long>(process.dwProcessId),
+            "STANDALONE_CHILD_EXIT stage=%s executable=%s pid=%lu hwnd=%d posted=%d wait=%lu code=0x%08lx read=%d\n",
+            stage,label.c_str(),static_cast<unsigned long>(process.dwProcessId),
             available?1:0,posted?1:0,static_cast<unsigned long>(wait),
             static_cast<unsigned long>(code),read?1:0);
         return (posted || !available) && wait==WAIT_OBJECT_0 &&
@@ -183,10 +184,13 @@ int main(int argc,char** argv){
         bool backgroundFenced=false;
         {
             Child child;
+            child.stage="gdi_no_print";
             CHECK(child.run(gdiExe,dir.root));
             child.hwnd=child_window(child,L"SlinkyWinkyMenuPreview");
             CHECK(child.hwnd!=nullptr);
-            gdiVisual=visible_client_accent(child.hwnd,RGB(0xF3,0x5D,0x12));
+            // First prove normal startup, input and WM_CLOSE without asking
+            // Windows to paint a cross-process print DC. This isolates an
+            // existing teardown bug from a WM_PRINTCLIENT lifecycle defect.
             gdiInput=acquire_focus(child.hwnd);
             if(gdiInput) {
                 CHECK(deliver(child.hwnd,WM_KEYDOWN,L'G'));
@@ -222,7 +226,18 @@ int main(int argc,char** argv){
             CHECK(child.close());
         }
         {
+            Child printed;
+            printed.stage="gdi_print_client";
+            CHECK(printed.run(gdiExe,dir.root));
+            printed.hwnd=child_window(printed,L"SlinkyWinkyMenuPreview");
+            CHECK(printed.hwnd!=nullptr);
+            gdiVisual=visible_client_accent(printed.hwnd,gdiInput?
+                RGB(0x77,0x9A,0xDB):RGB(0xF3,0x5D,0x12));
+            CHECK(printed.close());
+        }
+        {
             Child reopened;
+            reopened.stage="gdi_reopened";
             CHECK(reopened.run(gdiExe,dir.root));
             reopened.hwnd=child_window(reopened,L"SlinkyWinkyMenuPreview");
             CHECK(reopened.hwnd!=nullptr);
@@ -235,6 +250,7 @@ int main(int argc,char** argv){
         // typed profile, its own appearance document and owned WGL context.
         {
             Child gl;
+            gl.stage="gl11";
             CHECK(gl.run(glExe,dir.root));
             gl.hwnd=child_window(gl,L"SlinkyWinkyGL11Preview",15000u);
             CHECK(gl.hwnd!=nullptr);
