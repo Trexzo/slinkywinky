@@ -21,7 +21,11 @@ class HostSession {
 public:
     explicit HostSession(std::array<std::uint32_t,4> seed);
     bool attach();
+    // A retired epoch cannot be rearmed while its release_all receipt is
+    // outstanding. A controlled host must FIRST apply the returned release
+    // to its own state, THEN explicitly acknowledge that exact command.
     bool start_world();
+    bool acknowledge_release_applied(const Command& applied_release);
     // Independently specified, owner-thread-only profile transaction.
     // The caller MUST transfer a value-copy from its GUI/settings owner,
     // never a live MenuState reference. Profiles are validated once at
@@ -29,8 +33,10 @@ public:
     //
     // A changed profile in an active world returns exactly one release_all
     // for the previous generation, retires all pending state, and requires
-    // explicit start_world() to resume. The caller must execute that
-    // release on its admitted client thread before starting a new epoch.
+    // explicit, acknowledged release before start_world() can resume.
+    // The host is responsible for executing the returned release on its
+    // admitted thread. This model can validate a host-supplied receipt,
+    // not independently attest physical input or gameplay state.
     // nullopt means invalid profile or non-owner/invalid lifecycle phase;
     // on refusal, neither the profile nor the world state is changed.
     std::optional<HostBatch> configure(const ClientSettings& next,
@@ -51,6 +57,10 @@ private:
     ClientSettings configured_settings_{};
     std::string configured_document_;
     bool configured_=false;
+    // Exclusive owner-thread release transaction. Tracks the OLD world
+    // generation returned by release_all until a host-applied receipt.
+    // This is local standalone state, never a game or JNI authority.
+    std::optional<std::uint64_t> pending_release_generation_;
     // Owner-thread source-clock fence. An elapsed-time rewind in a live
     // generation invalidates queued commands and delayed packet identities.
     std::uint64_t last_elapsed_ms_=0;
@@ -58,6 +68,7 @@ private:
     HostBatch tick_impl(TickSnapshot observation,
                         const ClientSettings& settings);
     HostBatch release_state(bool physical_left, bool physical_right);
+    bool retire_generation(std::uint64_t released_generation);
     // Canonical exit for explicit world leave and fail-closed invalid frames,
     // time rewinds, or mailbox submission failures. Retires the command
     // generation and requires an explicit start_world before new actions.

@@ -5,6 +5,7 @@
 #include <charconv>
 #include <cctype>
 #include <limits>
+#include <optional>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -150,6 +151,15 @@ int replay(const std::filesystem::path& path,const ClientSettings& settings) {
     std::cout<<"event,time_ms,generation,valid,emergency,attack,commands,releases,packet_releases\n";
     std::size_t line_no=0,ticks=0,starts=0,release_count=0,attacks=0,refused=0;
     std::size_t packet_queued=0,packet_released=0,profile_requests=0,profile_restarts=0;
+    // Keep the exact release command produced by this SAME existing
+    // HostSession. The explicit offline "ack-release" record means the
+    // synthetic host has accepted/applied that release, not a game action.
+    std::optional<Command> pending_release;
+    const auto retain_release=[&](const HostBatch& batch) {
+        if(batch.commands.size()==1u &&
+           batch.commands.front().kind==CommandKind::release_all)
+            pending_release=batch.commands.front();
+    };
     bool closed=false;
     // The limit is enforced by istream BEFORE allocating an arbitrary-length
     // std::string. 513 chars cover 512 bytes plus optional CR on Windows.
@@ -178,7 +188,17 @@ int replay(const std::filesystem::path& path,const ClientSettings& settings) {
                 const auto batch=host.leave_world(false,false);
                 if(!batch.valid)throw std::runtime_error("leave without world");
                 release_count+=releases(batch);
+                retain_release(batch);
                 print("leave",0,gen,batch);
+            } else if(f.size()==1 && f[0]=="ack-release") {
+                if(!pending_release ||
+                   !host.acknowledge_release_applied(*pending_release))
+                    throw std::runtime_error(
+                        "release acknowledgement requires pending owner receipt");
+                const auto released_generation=pending_release->generation;
+                pending_release.reset();
+                HostBatch accepted;accepted.valid=true;
+                print("ack-release",0,released_generation,accepted);
             } else if(f.size()==2 && f[0]=="profile") {
                 if(!profile_filename(f[1]))
                     throw std::runtime_error("unsafe profile filename");
@@ -193,6 +213,7 @@ int replay(const std::filesystem::path& path,const ClientSettings& settings) {
                     throw std::runtime_error("profile admission refused");
                 ++profile_requests;
                 release_count+=releases(*configured);
+                retain_release(*configured);
                 if(configured->emergency_release)++profile_restarts;
                 print("profile",0,gen,*configured);
             } else if(f.size()==3 && f[0]=="packet") {
@@ -220,6 +241,7 @@ int replay(const std::filesystem::path& path,const ClientSettings& settings) {
                 if(batch.decision.attempt_attack)++attacks;
                 release_count+=releases(batch);
                 packet_released+=batch.released_packet_notices.size();
+                retain_release(batch);
                 print("tick",snapshot.elapsed_ms,gen,batch);
             } else throw std::runtime_error("unknown trace record");
         } catch(const std::exception& e) {

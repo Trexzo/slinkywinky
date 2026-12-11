@@ -1,0 +1,7 @@
+# A pending old-generation release cannot be skipped by the next start.
+start
+tick,100,1,0,1,0,1,0,0,0,0,0,2.0,1,1
+leave
+start
+tick,10,1,0,1,0,1,0,0,0,0,0,2.0,1,1
+shutdown

@@ -17,7 +17,8 @@ Existing default use retains the original 30-row time/attack/edge/rotation CSV
 contract, but now exercises the configured HostSession instead of bypassing it.
 
 Trace grammar: one ASCII record per line, comments beginning with #, no quoting.
-Event records are exactly "start", "leave" or "shutdown". Tick records are:
+Event records are exactly "start", "leave", "ack-release" or
+"shutdown". Tick records are:
 
 ~~~text
 tick,time_ms,world_valid,gui_open,mouse_left,mouse_right,holding_weapon,sprinting,hurt_time,last_attacker_time,yaw,pitch,target_distance,target_visible,target_alive
@@ -33,7 +34,13 @@ decision model; this does not read a Minecraft entity.
 The runner requires an explicit start, at least one tick and final shutdown.
 Leave and shutdown emit release receipts without executing commands. A
 source-clock rewind or missing world causes the canonical host to fail
-closed; further active ticks require another explicit start. Per-event CSV
+closed. Any nonterminal release from a world leave, changed profile or
+fail-closed tick must be explicitly followed by `ack-release` before
+a new `start` is accepted. A trace `ack-release` is an explicit controlled
+**offline host assertion** that the preceding release receipt was consumed;
+the runner does not execute OS input or game actions, so the record does
+not attest physical release. Missing, duplicate or unpaired acknowledgements
+are rejected rather than silently accepting a new epoch. Per-event CSV
 reports validity, generation, attack proposal, command count and release
 count. Summary TRACE_REPLAY_PASS displays ticks, starts, release receipts,
 attack proposals and refused ticks, not externally observed actions.
@@ -61,7 +68,7 @@ packet,41,100
 (letters, digits, dot, underscore and hyphen) are admitted. Path separators,
 traversal and absolute paths are refused. An unchanged profile is idempotent.
 A changed profile during a running world produces one old-generation release
-and requires an explicit `start` before further active ticks. The profile event
+and requires an explicit `ack-release` and then `start` before further active ticks. The profile event
 does not save or modify any file.
 
 `packet` queues only a nonzero 32-bit identity and an unsigned receipt
@@ -78,3 +85,28 @@ standalone fixtures exercise idempotent profiles, profile-switch retirement,
 packet delay/expiry, refused ticks before explicit restart, unsafe filenames,
 invalid event phase and oversized lines. These are native decision receipts,
 not genuine network or gameplay operations.
+
+## Canonical release-before-rearm transaction
+
+`HostSession` alone owns its pending old-generation `release_all` receipt,
+independent of the low-level, separately synchronized `RuntimeMailbox`.
+Every retire path (explicit leave, source-clock rewind, invalid world,
+command saturation and running-profile replacement) records exactly one
+pending release generation. No host start, profile change, tick or packet
+notice can proceed until the same owner explicitly calls
+`acknowledge_release_applied` with that exact returned `Command` (kind,
+generation, zero sequence and zero payload). Wrong-thread, stale-generation,
+duplicate and malformed acknowledgements are refused without advancing
+the profile or generation.
+
+Shutdown is always available as terminal recovery and preserves the
+unacknowledged old-generation release identity; it invalidates outstanding
+acknowledgements across reattachment. The running epoch is never implicitly
+reactivated by changing settings. This is a first-party standalone contract,
+not proof of physical key release or a connection to Minecraft gameplay.
+
+The existing `standalone_host_trace_replay`, profile+packet, rewind and
+negative CTests exercise the exact executable runner with the new explicit
+`ack-release` record. `tests/test_session.cpp` also tests wrong owner,
+wrong type/sequence/generation, replay, terminal shutdown and a low-level
+mailbox misuse without allowing a HostSession tick or packet operation.

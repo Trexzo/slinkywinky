@@ -43,6 +43,28 @@ int main(){
     CHECK(batch.valid && batch.emergency_release);
     CHECK(batch.commands.size()==1 && batch.commands[0].kind==CommandKind::release_all);
     CHECK(!session.queue_packet_notice(63,202));
+    CHECK(!session.start_world()); // no implicit release acknowledgement
+    auto forged=batch.commands.front();
+    forged.generation++;
+    CHECK(!session.acknowledge_release_applied(forged));
+    forged=batch.commands.front();
+    forged.kind=CommandKind::set_attack;
+    CHECK(!session.acknowledge_release_applied(forged));
+    forged=batch.commands.front();
+    forged.sequence=1;
+    CHECK(!session.acknowledge_release_applied(forged));
+    forged=batch.commands.front();
+    forged.first=1.f;
+    CHECK(!session.acknowledge_release_applied(forged));
+    bool otherOwnerAck=false;
+    const auto releaseForOther=batch.commands.front();
+    std::thread otherOwner([&]{
+        otherOwnerAck=session.acknowledge_release_applied(releaseForOther);
+    });
+    otherOwner.join();
+    CHECK(!otherOwnerAck && !session.start_world());
+    CHECK(session.acknowledge_release_applied(batch.commands.front()));
+    CHECK(!session.acknowledge_release_applied(batch.commands.front()));
     CHECK(session.start_world());
     snap.generation=session.mailbox().generation();snap.elapsed_ms=1000;
     batch=session.tick(snap,settings);
@@ -60,6 +82,8 @@ int main(){
     CHECK(session.mailbox().generation()==stale_generation+1);
     CHECK(session.mailbox().queued()==0);
     CHECK(!session.queue_packet_notice(64,1002));
+    CHECK(!session.start_world());
+    CHECK(session.acknowledge_release_applied(batch.commands.front()));
     CHECK(session.start_world());
     snap.generation=session.mailbox().generation();
     // An absent world has the same fail-closed release and epoch rotation.
@@ -72,6 +96,8 @@ int main(){
     CHECK(batch.commands[0].generation==missing_world_generation);
     CHECK(session.mailbox().phase()==RuntimePhase::attached &&
           session.mailbox().generation()==missing_world_generation+1);
+    CHECK(!session.start_world());
+    CHECK(session.acknowledge_release_applied(batch.commands.front()));
     CHECK(session.start_world());
     snap.world_valid=true;
     snap.generation=session.mailbox().generation();
@@ -120,6 +146,9 @@ int main(){
         CHECK(!overloaded.queue_packet_notice(202,1000));
         CHECK(!overloaded.mailbox().submit(CommandKind::set_attack));
         CHECK(!overloaded.tick(source,enabled).valid);
+        CHECK(!overloaded.start_world());
+        CHECK(overloaded.acknowledge_release_applied(
+            emergency.commands.front()));
         CHECK(overloaded.start_world());
         source.generation=overloaded.mailbox().generation();
         source.elapsed_ms=10; // new world gets an independent clock
@@ -157,12 +186,55 @@ int main(){
         CHECK(rewound.mailbox().phase()==RuntimePhase::attached);
         CHECK(rewound.mailbox().queued()==0u);
         CHECK(!rewound.queue_packet_notice(302,1000));
+        CHECK(!rewound.start_world());
+        CHECK(rewound.acknowledge_release_applied(
+            emergency.commands.front()));
         CHECK(rewound.start_world());
         source.generation=rewound.mailbox().generation();
         source.elapsed_ms=1;
         const auto resumed=rewound.tick(source,delayed);
         CHECK(resumed.valid && resumed.released_packet_notices.empty());
         CHECK(rewound.shutdown(false,false).valid);
+    }
+
+    // A terminal close may supersede a pending old-epoch release. It must
+    // retain the ORIGINAL release identity and invalidate its receipt on
+    // a later attach, instead of mislabelling the attached generation.
+    {
+        HostSession stoppedPending({43,47,53,59});
+        CHECK(stoppedPending.attach() && stoppedPending.start_world());
+        const auto old_generation=stoppedPending.mailbox().generation();
+        auto oldRelease=stoppedPending.leave_world(false,false);
+        CHECK(oldRelease.valid && oldRelease.commands.size()==1u);
+        CHECK(!stoppedPending.start_world());
+        const auto terminal=stoppedPending.shutdown(false,false);
+        CHECK(terminal.valid && terminal.emergency_release &&
+              terminal.commands.size()==1u &&
+              terminal.commands[0].kind==CommandKind::release_all &&
+              terminal.commands[0].generation==old_generation);
+        CHECK(!stoppedPending.acknowledge_release_applied(
+            oldRelease.commands.front()));
+        CHECK(stoppedPending.attach() && stoppedPending.start_world());
+        CHECK(!stoppedPending.acknowledge_release_applied(
+            oldRelease.commands.front()));
+        CHECK(stoppedPending.shutdown(false,false).valid);
+    }
+    // Even a direct legacy use of the low-level mailbox cannot bypass
+    // HostSession dispatch while its prior release remains outstanding.
+    {
+        HostSession bypassed({61,67,71,73});
+        CHECK(bypassed.attach() && bypassed.start_world());
+        const auto prior=bypassed.leave_world(false,false);
+        CHECK(prior.valid && prior.commands.size()==1u);
+        CHECK(bypassed.mailbox().begin_world()); // unsupported raw bypass
+        TickSnapshot source;
+        source.world_valid=true;
+        source.generation=bypassed.mailbox().generation();
+        CHECK(!bypassed.tick(source,ClientSettings{}).valid);
+        CHECK(!bypassed.queue_packet_notice(501,1));
+        CHECK(!bypassed.acknowledge_release_applied(
+            prior.commands.front())); // wrong mailbox phase
+        CHECK(bypassed.shutdown(false,false).valid);
     }
 
     // End-to-end independently specified standalone integration, using
@@ -235,6 +307,10 @@ int main(){
           managed.mailbox().phase()==RuntimePhase::attached);
     CHECK(!managed.queue_packet_notice(91,1002));
     CHECK(!managed.tick(host).valid);
+    CHECK(!managed.start_world());
+    CHECK(!managed.configure(loaded.settings(),false,false));
+    CHECK(managed.acknowledge_release_applied(retired->commands.front()));
+    CHECK(!managed.acknowledge_release_applied(retired->commands.front()));
     CHECK(managed.start_world());
     host.generation=managed.mailbox().generation();
     host.elapsed_ms=1200;
@@ -252,6 +328,9 @@ int main(){
           configured_rewind.commands[0].generation==configured_generation);
     CHECK(managed.mailbox().phase()==RuntimePhase::attached);
     CHECK(!managed.tick(host).valid);
+    CHECK(!managed.start_world());
+    CHECK(managed.acknowledge_release_applied(
+        configured_rewind.commands.front()));
     CHECK(managed.start_world());
     host.generation=managed.mailbox().generation();
     host.elapsed_ms=1;
@@ -280,6 +359,7 @@ int main(){
     std::filesystem::remove(file.string()+".tmp",cleanup_error);
 
     std::cout<<"PASS host session, GUI persisted profile to owner-only "
-                "dispatch, idempotent admission, atomic profile switch, "
+                "dispatch, release acknowledgements before rearm, "
+                "idempotent admission, atomic profile switch, "
                 "input release, stale command purge, shutdown\n";
 }

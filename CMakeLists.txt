@@ -41,6 +41,11 @@ if(BUILD_TESTING)
   add_test(NAME standalone_host_trace_reject_duplicate_start
     COMMAND $<TARGET_FILE:slinkywinky_offline_demo> --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/standalone_host_invalid.csv")
   set_tests_properties(standalone_host_trace_reject_duplicate_start PROPERTIES WILL_FAIL TRUE)
+  # A release command by itself is not a host acknowledgement. Keep the
+  # executable failure gate separate from first-party unit-model tests.
+  add_test(NAME standalone_host_trace_reject_unacknowledged_release
+    COMMAND $<TARGET_FILE:slinkywinky_offline_demo> --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/standalone_host_missing_release_ack.csv")
+  set_tests_properties(standalone_host_trace_reject_unacknowledged_release PROPERTIES WILL_FAIL TRUE)
 endif()
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/StandalonePresentation.cmake")
 if(BUILD_TESTING)
