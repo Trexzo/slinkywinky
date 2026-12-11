@@ -58,8 +58,9 @@ bool MenuNavigation::focused_visible(std::size_t* index) const {
     return true;
 }
 bool MenuNavigation::select_tab(MenuTab tab) {
-    if(menu_.modal_input_owned() ||
-       !owner_thread() || !profile_.owns(menu_) ||
+    // Refuse foreign threads BEFORE inspecting mutable menu modal state.
+    if(!owner_thread() || !profile_.owns(menu_) ||
+       menu_.modal_input_owned() ||
        tab==MenuTab::Count || tab==MenuTab::Unload)return false;
     if(!profile_.select(tab))return false;
     const auto visible=menu_.page();
@@ -73,8 +74,8 @@ bool MenuNavigation::clear_focus() noexcept {
     return true;
 }
 bool MenuNavigation::focus_visible_row(std::size_t catalog_index) {
-    if(menu_.modal_input_owned() ||
-       !owner_thread() || !profile_.owns(menu_))return false;
+    if(!owner_thread() || !profile_.owns(menu_) ||
+       menu_.modal_input_owned())return false;
     const auto rows=menu_.page();
     const auto found=std::find_if(rows.begin(),rows.end(),
         [catalog_index](const MenuItem& row){

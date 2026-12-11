@@ -91,6 +91,18 @@ int main() {
     auto backup=path;backup += ".bak";
     CHECK(bytes(backup)==serial);
     CHECK(err.empty());
+    // Link creation can be unavailable on Windows without developer mode.
+    // Where supported, never load or publish through a linked document.
+    const auto link=dir/"profile-link.ini";
+    std::error_code linkError;
+    std::filesystem::create_symlink(path,link,linkError);
+    if(!linkError) {
+        const auto original=bytes(path);
+        const auto savedBackup=bytes(backup);
+        CHECK(!load_settings(link).valid);
+        CHECK(!save_settings(link,cfg,&err));
+        CHECK(bytes(path)==original && bytes(backup)==savedBackup);
+    }
     const auto current=bytes(path);
     auto temp=path;temp += ".tmp";
     write(temp,"unrelated preexisting temporary");

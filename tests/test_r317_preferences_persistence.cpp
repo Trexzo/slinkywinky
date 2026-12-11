@@ -76,6 +76,19 @@ int main(){
     const auto boundary=valid+"#"+std::string(4096-valid.size()-1,'x');
     write(appearance,boundary);
     check(load_menu_appearance(appearance,loaded)&&loaded.accent_rgb==one.accent_rgb,"exact bound");
+    const auto appearanceLink=temp.root/"appearance-link.ini";
+    std::error_code appearanceLinkError;
+    fs::create_symlink(appearance,appearanceLink,appearanceLinkError);
+    if(!appearanceLinkError) {
+        const auto originalBytes=read(appearance);
+        MenuAppearance fromLink=loaded;
+        check(!load_menu_appearance(appearanceLink,fromLink) &&
+              fromLink.accent_rgb==loaded.accent_rgb,
+              "appearance symbolic-link read refused");
+        check(!save_menu_appearance(appearanceLink,two) &&
+              read(appearance)==originalBytes,
+              "appearance symbolic-link write refused");
+    }
     const auto preview=temp.root/"preview.ini";
     PiercingPreview first{},second{};
     second.sort=1;second.enabled[0]=true;
@@ -87,6 +100,18 @@ int main(){
     write(preview,data+"#"+std::string(512,'x')+"\n");
     check(!load_piercing_preview(preview,copy)&&copy==second,"preview oversized");
     check(!parse_piercing_preview(data+"#"+std::string(1,'\0')+"\n",copy),"NUL preview");
+    write(preview,data);
+    const auto previewLink=temp.root/"preview-link.ini";
+    std::error_code previewLinkError;
+    fs::create_symlink(preview,previewLink,previewLinkError);
+    if(!previewLinkError) {
+        const auto previewBefore=read(preview);
+        check(!load_piercing_preview(previewLink,copy) && copy==second,
+              "piercing symbolic-link read refused");
+        check(!save_piercing_preview(previewLink,first) &&
+              read(preview)==previewBefore,
+              "piercing symbolic-link write refused");
+    }
     const auto blocked=temp.root/"directory.ini";
     fs::create_directory(blocked);
     check(!save_menu_appearance(blocked,one)&&fs::is_directory(blocked),"failed rename preserves directory");

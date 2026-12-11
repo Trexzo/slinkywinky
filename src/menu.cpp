@@ -1677,13 +1677,13 @@ bool MenuState::expanded(std::size_t index) const noexcept {
     return index<expanded_.size() && expanded_[index];
 }
 bool MenuState::set_scale(float value) noexcept {
-    if(modal_input_owned() || !std::isfinite(value) ||
+    if(!appearance_edit_admitted() || !std::isfinite(value) ||
        value<0.65f || value>1.8f)return false;
     appearance_.scale=value;
     return true;
 }
 bool MenuState::set_accent(std::uint32_t rgb) noexcept {
-    if(modal_input_owned() || rgb>0xffffffu)return false;
+    if(!appearance_edit_admitted() || rgb>0xffffffu)return false;
     appearance_.accent_rgb=rgb;
     return true;
 }

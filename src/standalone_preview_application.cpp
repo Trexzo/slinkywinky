@@ -92,6 +92,8 @@ bool StandalonePreviewApplication::owned() const noexcept {
 PreviewStartResult StandalonePreviewApplication::start(
         const std::filesystem::path& root,PreviewRenderer renderer) {
     if(!owned() || ready_ || closed_)return PreviewStartResult::already_started;
+    // Refuse startup while a transient UI editor would reject publication.
+    if(!menu_.appearance_edit_admitted())return PreviewStartResult::adoption_refused;
     if(root.empty())return PreviewStartResult::no_storage_root;
     try {
         const auto candidate=paths(root,renderer);
@@ -199,7 +201,8 @@ bool StandalonePreviewApplication::save_document(DocumentKind kind) {
 bool StandalonePreviewApplication::reload_document(DocumentKind kind) {
     // All three documents respect the same active editor/modal fence.
     // Appearance otherwise bypasses the setter-level modal admission.
-    if(!owned() || !running() || menu_.modal_input_owned())return false;
+    if(!owned() || !running() ||
+       !menu_.appearance_edit_admitted())return false;
     try {
     const std::filesystem::path* path=nullptr;
     Revision* revision=nullptr;

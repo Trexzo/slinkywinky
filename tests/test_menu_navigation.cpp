@@ -150,6 +150,7 @@ int main() {
         foreignNavigatorRefused=!outsider.owner_thread() &&
             !outsider.owns(menu,profile) &&
             !outsider.visible_focus() &&
+            !outsider.focus_visible_row(0u) &&
             !outsider.apply(MenuNavAction::NextRow) &&
             !outsider.select_tab(MenuTab::Move);
     });
@@ -161,6 +162,8 @@ int main() {
         const auto before=menu.scroll();
         refused=!input.owner_thread() &&
             !input.clear_focus() &&
+            !input.focus_visible_row(0u) &&
+            !input.select_tab(MenuTab::Move) &&
             !input.apply(MenuNavAction::NextRow) &&
             !input.visible_focus() && menu.scroll()==before;
     });

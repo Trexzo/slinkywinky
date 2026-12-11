@@ -1,4 +1,5 @@
 #include "slinkywinky/standalone_preview_application.hpp"
+#include "slinkywinky/recovered_settings.hpp"
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -12,6 +13,7 @@
 #include <iterator>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
 #define CHECK(x) do {if(!(x))throw std::runtime_error("standalone preview application: " #x);}while(false)
 
@@ -105,6 +107,20 @@ int main(int argc,char** argv){
     write(appearanceFile,appearanceBytes);
     CHECK(gl.reload_appearance() &&
           gl.menu().appearance().accent_rgb==0x779ADBu);
+    CHECK(gl.profile().select(MenuTab::Block));
+    CHECK(gl.menu().toggle_expanded(42u));
+    const auto& widgets=recovered_widget_catalog();
+    std::size_t toolSlider=widgets.size();
+    for(std::size_t i=0;i<widgets.size();++i)
+        if(std::string_view(widgets[i].module)=="Auto Tool" &&
+           widgets[i].kind==RecoveredWidgetKind::Slider)
+            {toolSlider=i;break;}
+    CHECK(toolSlider<widgets.size());
+    CHECK(gl.menu().begin_numeric_drag_preview(42u,toolSlider,0u));
+    CHECK(!gl.reload_appearance() && !gl.reload_profile() &&
+          !gl.reload_piercing());
+    CHECK(gl.menu().cancel_numeric_drag_preview());
+    CHECK(gl.profile().select(MenuTab::Combat));
     CHECK(gl.start(root.path,PreviewRenderer::Gl11)==PreviewStartResult::already_started);
     bool foreign=false;
     const ClientSettings capturedSettings=gl.profile().settings();

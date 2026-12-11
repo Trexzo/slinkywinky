@@ -19,11 +19,11 @@ namespace slinkywinky::prefs_file_io {
 // A bounded read also checks the actual stream length, not a stale file_size.
 inline bool read(const std::filesystem::path& path, std::size_t limit,
                  std::string& output) {
-    // Inspect the object before opening it: reading a FIFO, socket or
-    // device is not a bounded regular-file operation. The caller still
-    // owns the trusted directory; this is not a hostile-path race defense.
+    // Do not follow symlinks: readers admit the same regular-file object
+    // class as publication. This does not defend hostile parent-directory
+    // races, since admission and open are distinct operations.
     std::error_code status_error;
-    const auto status = std::filesystem::status(path, status_error);
+    const auto status = std::filesystem::symlink_status(path, status_error);
     if (status_error || !std::filesystem::is_regular_file(status)) return false;
     std::ifstream input(path, std::ios::binary);
     if (!input) return false;

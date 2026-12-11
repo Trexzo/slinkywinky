@@ -223,3 +223,18 @@ asserts source independence, destination reopening, discarded copied
 input leases, and the unchanged transactional import behavior. The
 accepted Windows desktop executable, JNI, ASan and resource probes remain
 the verification gates for this change.
+
+## Local file and input admission consistency
+
+A shared regular-file reader previously followed symbolic links while
+the publisher and desktop document owner rejected them. Direct
+profile/appearance/Piercing readers now use non-following object admission.
+This is a trusted-directory rule, not a claim against hostile parent
+directory replacement races or a crash-durable transaction.
+
+Appearance changes are also refused while a modal editor or a numeric
+pointer drag holds input geometry. Desktop startup and explicit reload
+observe the same admission rule; a refused reload cannot advance the
+document baseline without applying the model. Navigation rejects foreign
+threads before reading mutable modal state. Existing model layout, disk
+formats, gameplay integration and rendering ownership are unchanged.
