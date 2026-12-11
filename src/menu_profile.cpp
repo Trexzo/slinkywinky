@@ -115,7 +115,11 @@ bool module_has_profile_setting(std::size_t index) noexcept {
 }
 
 MenuProfileBridge::MenuProfileBridge(MenuState& menu)
-    : menu_(menu),owner_(std::this_thread::get_id()) {
+    : MenuProfileBridge(menu,false) {}
+MenuProfileBridge::MenuProfileBridge(MenuState& menu,
+                                     bool application_managed_storage)
+    : menu_(menu),owner_(std::this_thread::get_id()),
+      application_managed_storage_(application_managed_storage) {
     synchronize_visible();
 }
 bool* MenuProfileBridge::flag(std::size_t index) noexcept {
@@ -373,14 +377,17 @@ bool MenuProfileBridge::adopt(const ClientSettings& settings) {
     return true;
 }
 bool MenuProfileBridge::load(const std::filesystem::path& path) {
-    if(!owner_thread())return false; // Do not even begin foreign-thread I/O.
+    // The application owns its CAS revision: direct loads bypass Reload.
+    if(!owner_thread() || application_managed_storage_)return false; // Do not even begin foreign-thread I/O.
     const auto loaded=load_settings(path);
     return loaded.valid && adopt(loaded.settings);
 }
 bool MenuProfileBridge::save(const std::filesystem::path& path,
                              std::string* error) const {
-    if(!owner_thread()) {
-        if(error)*error="Profile save refused outside the application owner thread.";
+    if(!owner_thread() || application_managed_storage_) {
+        if(error)*error=application_managed_storage_?
+            "Application-managed profile must be saved through its versioned owner.":
+            "Profile save refused outside the application owner thread.";
         return false;
     }
     return save_settings(path,settings_,error);

@@ -206,6 +206,9 @@ int main(int argc,char** argv){
     CHECK(gl.files().appearance.filename()=="menu-gl-preview.conf");
     CHECK(gl.files().profile.filename()=="module-profile-preview.conf");
     CHECK(gl.files().piercing.filename()=="piercing-preview-only.conf");
+    // No direct bridge save can bypass the application CAS on first run.
+    CHECK(!gl.profile().save(gl.files().profile));
+    CHECK(!std::filesystem::exists(gl.files().profile));
     CHECK(gl.profile().toggle(2)); // Local GUI settings, no game action.
     gl.menu().set_compact(true);
     CHECK(gl.menu().set_accent(0x779ADBu));
@@ -216,6 +219,11 @@ int main(int argc,char** argv){
     const auto profileBytes=read(profileFile);
     const auto appearanceBytes=read(appearanceFile);
     const auto piercingBytes=read(piercingFile);
+    std::string bypassError;
+    CHECK(!gl.profile().save(profileFile,&bypassError));
+    CHECK(bypassError.find("Application-managed")!=std::string::npos);
+    CHECK(!gl.profile().load(profileFile));
+    CHECK(read(profileFile)==profileBytes);
     CHECK(!profileBytes.empty() && !appearanceBytes.empty() && !piercingBytes.empty());
     // Repeated Save must not replace any unchanged published file, create
     // profile .bak unnecessarily, or reset the operating system write time.
@@ -335,6 +343,11 @@ int main(int argc,char** argv){
     const auto newerBytes=read(profileFile);
     const auto backupFile=std::filesystem::path(profileFile.string()+".bak");
     const auto newerBackup=read(backupFile);
+    // A second window cannot bypass its stale revision through the
+    // public profile bridge. Only the versioned app Save/Reload may write.
+    CHECK(!second.profile().save(profileFile));
+    CHECK(!second.profile().load(profileFile));
+    CHECK(read(profileFile)==newerBytes && read(backupFile)==newerBackup);
     // A real changed save publishes the backup exactly once. An unchanged
     // second save keeps both its current file and the previous backup intact.
     const auto modifiedProfileTime=old_modtime(profileFile);

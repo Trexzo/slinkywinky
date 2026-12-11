@@ -31,6 +31,7 @@ struct MenuPrimaryParameter {
 // runtime integration; this controller does not activate any game module.
 class MenuProfileBridge {
 public:
+    // Preserve the established standalone bridge constructor ABI.
     explicit MenuProfileBridge(MenuState& menu);
     bool select(MenuTab tab);
     bool scroll_by(int delta);
@@ -71,11 +72,16 @@ public:
         return owner_thread() && &menu_==&menu;
     }
 private:
+    // Only the canonical application may opt into managed persistence.
+    // This does not claim that arbitrary external file utilities obey CAS.
+    friend class StandalonePreviewApplication;
+    MenuProfileBridge(MenuState& menu,bool application_managed_storage);
     bool* flag(std::size_t catalog_index) noexcept;
     const bool* flag(std::size_t catalog_index) const noexcept;
     void synchronize_visible();
     MenuState& menu_;
     const std::thread::id owner_;
+    const bool application_managed_storage_;
     ClientSettings settings_{};
 };
 } // namespace slinkywinky

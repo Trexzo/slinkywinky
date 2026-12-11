@@ -83,7 +83,7 @@ PreviewFileSet paths(const std::filesystem::path& root,PreviewRenderer renderer)
 }
 }
 StandalonePreviewApplication::StandalonePreviewApplication()
-    :menu_(),profile_(menu_),navigation_(menu_,profile_) {}
+    :menu_(),profile_(menu_,true),navigation_(menu_,profile_) {}
 bool StandalonePreviewApplication::owned() const noexcept {
     // Local file publication, navigation and profile all borrow one
     // canonical thread identity rather than independently pinning three.
@@ -268,7 +268,11 @@ bool StandalonePreviewApplication::save_document(DocumentKind kind) {
             break;
         case DocumentKind::Profile:
             // Preserve the existing validated .bak profile publication.
-            written=profile_.save(*path);
+            // The application already owns the disk revision and
+            // cooperative cross-process gate. Do not route through the
+            // public standalone bridge I/O, which intentionally refuses
+            // application-managed publication.
+            written=save_settings(*path,profile_.settings());
             break;
         case DocumentKind::Piercing:
             written=save_piercing_preview(*path,menu_.piercing_preview());
