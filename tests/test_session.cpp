@@ -1,6 +1,8 @@
 #include "slinkywinky/session.hpp"
 #include "slinkywinky/menu_profile.hpp"
+#include <array>
 #include <filesystem>
+#include <set>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -51,7 +53,11 @@ int main(){
     forged.kind=CommandKind::set_attack;
     CHECK(!session.acknowledge_release_applied(forged));
     forged=batch.commands.front();
-    forged.sequence=1;
+    CHECK(forged.sequence!=0u);
+    forged.sequence=0u;
+    CHECK(!session.acknowledge_release_applied(forged));
+    forged=batch.commands.front();
+    ++forged.sequence;
     CHECK(!session.acknowledge_release_applied(forged));
     forged=batch.commands.front();
     forged.first=1.f;
@@ -112,6 +118,75 @@ int main(){
     batch=session.shutdown(false,false);
     CHECK(batch.valid && session.mailbox().phase()==RuntimePhase::stopped);
     CHECK(!session.start_world());
+
+
+    // Two independent standalone sessions can have the SAME mailbox world
+    // generation. Their release receipts must nevertheless be distinct:
+    // accepting a different session's release would falsely rearm a host
+    // whose controls have not been independently confirmed as released.
+    {
+        HostSession one({79,83,89,97}),two({101,103,107,109});
+        CHECK(one.attach() && two.attach());
+        CHECK(one.start_world() && two.start_world());
+        CHECK(one.mailbox().generation()==two.mailbox().generation());
+        const auto first=one.leave_world(false,false);
+        const auto second=two.leave_world(false,false);
+        CHECK(first.valid && second.valid && first.commands.size()==1u &&
+              second.commands.size()==1u);
+        const auto& a=first.commands.front();
+        const auto& b=second.commands.front();
+        CHECK(a.kind==CommandKind::release_all &&
+              b.kind==CommandKind::release_all &&
+              a.generation==b.generation &&
+              a.sequence!=0u && b.sequence!=0u &&
+              a.sequence!=b.sequence);
+        CHECK(!one.acknowledge_release_applied(b));
+        CHECK(!two.acknowledge_release_applied(a));
+        CHECK(!one.start_world() && !two.start_world());
+        const auto terminal=two.shutdown(false,false);
+        CHECK(terminal.valid && terminal.commands.size()==1u &&
+              terminal.commands.front().generation==b.generation &&
+              terminal.commands.front().sequence==b.sequence);
+        CHECK(!two.acknowledge_release_applied(b));
+        CHECK(one.acknowledge_release_applied(a));
+        CHECK(!one.acknowledge_release_applied(a));
+        CHECK(one.start_world());
+        CHECK(!one.acknowledge_release_applied(a));
+        CHECK(one.shutdown(false,false).valid);
+        CHECK(two.attach() && two.start_world());
+        CHECK(!two.acknowledge_release_applied(b));
+        CHECK(two.shutdown(false,false).valid);
+
+        // Independent owner threads share no per-host receipt counter.
+        // Verify distinct nonzero receipt identities under concurrent
+        // retirement, without adding a second controller or runner.
+        std::array<Command,12> issued{};
+        std::array<bool,12> accepted{};
+        std::vector<std::thread> owners;
+        owners.reserve(issued.size());
+        for(std::size_t i=0;i<issued.size();++i) {
+            owners.emplace_back([&,i] {
+                HostSession owner({113,127,131,137});
+                if(!owner.attach() || !owner.start_world())return;
+                const auto release=owner.leave_world(false,false);
+                if(!release.valid || release.commands.size()!=1u)return;
+                issued[i]=release.commands.front();
+                accepted[i]=!owner.start_world() &&
+                    owner.acknowledge_release_applied(issued[i]) &&
+                    owner.start_world() &&
+                    owner.shutdown(false,false).valid;
+            });
+        }
+        for(auto& owner:owners)owner.join();
+        std::set<std::uint64_t> unique{a.sequence,b.sequence};
+        for(std::size_t i=0;i<issued.size();++i) {
+            CHECK(accepted[i] && issued[i].sequence!=0u &&
+                  issued[i].kind==CommandKind::release_all &&
+                  issued[i].generation==a.generation);
+            CHECK(unique.insert(issued[i].sequence).second);
+        }
+        std::cout<<"R_RELEASE_PER_HOST_RECEIPT_IDENTITY_PASS\n";
+    }
 
     // A saturated concurrent-producer mailbox must fail CLOSED: release the
     // previous generation exactly once, discard all queued commands and

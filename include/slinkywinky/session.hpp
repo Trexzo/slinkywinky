@@ -57,10 +57,11 @@ private:
     ClientSettings configured_settings_{};
     std::string configured_document_;
     bool configured_=false;
-    // Exclusive owner-thread release transaction. Tracks the OLD world
-    // generation returned by release_all until a host-applied receipt.
-    // This is local standalone state, never a game or JNI authority.
-    std::optional<std::uint64_t> pending_release_generation_;
+    // One canonical owner-thread release receipt (including its unique
+    // process-local sequence) until explicitly applied/acknowledged.
+    // Generation alone is not a receipt: unrelated host sessions can
+    // retire the same generation. This does not confer game authority.
+    std::optional<Command> pending_release_;
     // Owner-thread source-clock fence. An elapsed-time rewind in a live
     // generation invalidates queued commands and delayed packet identities.
     std::uint64_t last_elapsed_ms_=0;
@@ -68,7 +69,7 @@ private:
     HostBatch tick_impl(TickSnapshot observation,
                         const ClientSettings& settings);
     HostBatch release_state(bool physical_left, bool physical_right);
-    bool retire_generation(std::uint64_t released_generation);
+    bool retire_generation(const Command& release);
     // Canonical exit for explicit world leave and fail-closed invalid frames,
     // time rewinds, or mailbox submission failures. Retires the command
     // generation and requires an explicit start_world before new actions.

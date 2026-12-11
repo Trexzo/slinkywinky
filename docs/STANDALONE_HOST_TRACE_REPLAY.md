@@ -92,12 +92,13 @@ not genuine network or gameplay operations.
 independent of the low-level, separately synchronized `RuntimeMailbox`.
 Every retire path (explicit leave, source-clock rewind, invalid world,
 command saturation and running-profile replacement) records exactly one
-pending release generation. No host start, profile change, tick or packet
-notice can proceed until the same owner explicitly calls
-`acknowledge_release_applied` with that exact returned `Command` (kind,
-generation, zero sequence and zero payload). Wrong-thread, stale-generation,
-duplicate and malformed acknowledgements are refused without advancing
-the profile or generation.
+pending release `Command` (not merely its world generation). No host
+start, profile change, tick or packet notice can proceed until the same
+owner explicitly calls `acknowledge_release_applied` with the exact returned
+release identity (kind, old world generation, nonzero process-local sequence
+and zero payload). Wrong-thread, wrong-session, stale-generation, duplicate
+and malformed acknowledgements are refused without advancing the profile
+or generation.
 
 Shutdown is always available as terminal recovery and preserves the
 unacknowledged old-generation release identity; it invalidates outstanding
@@ -110,3 +111,30 @@ negative CTests exercise the exact executable runner with the new explicit
 `ack-release` record. `tests/test_session.cpp` also tests wrong owner,
 wrong type/sequence/generation, replay, terminal shutdown and a low-level
 mailbox misuse without allowing a HostSession tick or packet operation.
+
+## Cross-session release identity and owner lifetime
+
+A release previously carried sequence zero, so two independently controlled
+`HostSession` instances at the same mailbox generation produced identical
+`release_all` values. A receipt issued by the *other* host could satisfy
+the pending release of the first, even though no confirmation for its own
+release had been provided.
+
+The existing session now retains the entire immutable release `Command`,
+including a nonzero, monotonic **process-local** sequence assigned only
+when a new out-of-band release is produced. Assignment is synchronized
+across sessions and independent owner threads using a single local atomic
+counter. A retirement acknowledges only its own exact command. Terminal
+shutdown reuses any outstanding old-world receipt rather than minting a
+second receipt, and reattachment revokes the old one. A consumed receipt
+cannot rearm the same session twice. The counter refuses wraparound;
+exhaustion cannot silently rearm a host.
+
+This is a deterministic transaction identity for *cooperating standalone
+hosts in one process*, not a secret, authentication credential, cross-process
+identifier, or proof that OS/game input was physically released. The
+existing `tests/test_session.cpp` exercises two same-generation hosts,
+cross-host denial, replay, terminal identity preservation and concurrent
+owner-thread uniqueness. The existing offline trace runner continues to
+use the same returned `release_all` command, no new event type, sender,
+controller framework or gameplay mapping is introduced.

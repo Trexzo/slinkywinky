@@ -1,6 +1,35 @@
 #include "slinkywinky/session.hpp"
+#include <atomic>
+#include <limits>
 
 namespace slinkywinky {
+namespace {
+// Out-of-band release_all is never submitted through RuntimeMailbox, so
+// its normal per-mailbox command sequence cannot distinguish two hosts.
+// Assign a monotonic process-local receipt identity at the EXISTING session
+// owner. This is a correctness version, not an unguessable authorization
+// token. Saturate rather than wrapping into a reusable ID.
+std::uint64_t next_release_receipt() noexcept {
+    static std::atomic<std::uint64_t> next{1u};
+    auto current=next.load(std::memory_order_relaxed);
+    while(current!=0u &&
+          current!=std::numeric_limits<std::uint64_t>::max()) {
+        if(next.compare_exchange_weak(current,current+1u,
+                                      std::memory_order_relaxed))
+            return current;
+    }
+    return 0u; // exhausted: no acknowledgement can rearm this session
+}
+bool same_release(const Command& a,const Command& b) noexcept {
+    return a.kind==CommandKind::release_all &&
+           b.kind==CommandKind::release_all &&
+           a.generation==b.generation && a.sequence!=0u &&
+           a.sequence==b.sequence &&
+           a.first==0.f && a.second==0.f &&
+           b.first==0.f && b.second==0.f;
+}
+}
+
 HostSession::HostSession(std::array<std::uint32_t,4> seed) : coordinator_(seed) {}
 bool HostSession::attach() {
     if(!mailbox_.attach_owner())return false;
@@ -9,7 +38,7 @@ bool HostSession::attach() {
     coordinator_.reset_world();
     configured_=false;
     configured_document_.clear();
-    pending_release_generation_.reset();
+    pending_release_.reset();
     have_last_tick_=false;
     last_elapsed_ms_=0;
     return true;
@@ -17,7 +46,7 @@ bool HostSession::attach() {
 bool HostSession::start_world() {
     // A transition to Attached is NOT proof that the old synthetic
     // controls were released by the receiving standalone host.
-    if(!mailbox_.on_owner_thread() || pending_release_generation_ ||
+    if(!mailbox_.on_owner_thread() || pending_release_ ||
        !mailbox_.begin_world())return false;
     have_last_tick_=false;
     last_elapsed_ms_=0;
@@ -29,24 +58,25 @@ bool HostSession::acknowledge_release_applied(
     // this API nor the host model can observe a physical OS/game action.
     if(!mailbox_.on_owner_thread() ||
        mailbox_.phase()!=RuntimePhase::attached ||
-       !pending_release_generation_ ||
-       applied_release.kind!=CommandKind::release_all ||
-       applied_release.generation!=*pending_release_generation_ ||
-       applied_release.sequence!=0 ||
-       applied_release.first!=0.f || applied_release.second!=0.f)
+       !pending_release_ ||
+       !same_release(applied_release,*pending_release_))
         return false;
     const auto now=mailbox_.generation();
-    if(now<=*pending_release_generation_ ||
-       now-*pending_release_generation_!=1u)return false;
-    pending_release_generation_.reset();
+    if(now<=pending_release_->generation ||
+       now-pending_release_->generation!=1u)return false;
+    pending_release_.reset();
     return true;
 }
-bool HostSession::retire_generation(std::uint64_t released_generation) {
-    // Centralize world rotation + outstanding release identity for both
-    // profile changes and fail-closed world retirement.
-    if(pending_release_generation_ || !mailbox_.world_changed())
+bool HostSession::retire_generation(const Command& release) {
+    // Centralize world rotation + exclusive receipt identity for both
+    // profile changes and fail-closed world retirement. Never recycle
+    // another session's same-generation release acknowledgement.
+    if(pending_release_ ||
+       release.kind!=CommandKind::release_all ||
+       release.generation!=mailbox_.generation() ||
+       !mailbox_.world_changed())
         return false;
-    pending_release_generation_=released_generation;
+    pending_release_=release;
     have_last_tick_=false;
     last_elapsed_ms_=0;
     return true;
@@ -55,7 +85,7 @@ std::optional<HostBatch> HostSession::configure(
         const ClientSettings& next,bool physical_left,bool physical_right) {
     // All profile validation, commit and epoch changes occur on the SAME
     // host owner thread. The UI only supplies a value-copied snapshot.
-    if(!mailbox_.on_owner_thread() || pending_release_generation_)
+    if(!mailbox_.on_owner_thread() || pending_release_)
         return std::nullopt;
     const auto phase=mailbox_.phase();
     if(phase!=RuntimePhase::attached && phase!=RuntimePhase::running)
@@ -71,7 +101,7 @@ std::optional<HostBatch> HostSession::configure(
         // Never allow pre-profile queued actions to cross into a changed
         // profile, even when the Minecraft world itself did not change.
         batch=release_state(physical_left,physical_right);
-        if(!retire_generation(batch.commands.front().generation))
+        if(!retire_generation(batch.commands.front()))
             return std::nullopt;
     }
     held_.discard_all();
@@ -93,7 +123,7 @@ HostBatch HostSession::tick(TickSnapshot observation,
     return tick_impl(observation,settings);
 }
 bool HostSession::queue_packet_notice(std::uint32_t id,std::uint64_t received_ms) {
-    if(!mailbox_.on_owner_thread() || pending_release_generation_ ||
+    if(!mailbox_.on_owner_thread() || pending_release_ ||
        mailbox_.phase()!=RuntimePhase::running)return false;
     return held_.enqueue(id,received_ms,mailbox_.generation());
 }
@@ -101,7 +131,7 @@ HostBatch HostSession::tick_impl(TickSnapshot snapshot,const ClientSettings& set
     HostBatch batch;
     // Also fence the configured/legacy tick if an external user of the
     // low-level mailbox starts a new epoch without the HostSession receipt.
-    if(!mailbox_.on_owner_thread() || pending_release_generation_ ||
+    if(!mailbox_.on_owner_thread() || pending_release_ ||
        mailbox_.phase()!=RuntimePhase::running)return batch;
     const auto gen=mailbox_.generation();
     if(snapshot.generation!=gen || !snapshot.world_valid ||
@@ -145,7 +175,7 @@ HostBatch HostSession::retire_world(bool left,bool right,bool explicit_leave) {
     held_.discard_all();
     have_last_tick_=false;
     last_elapsed_ms_=0;
-    const bool rotated=retire_generation(batch.commands.front().generation);
+    const bool rotated=retire_generation(batch.commands.front());
     // Never return a release for an unverified lifecycle transition.
     if(!rotated)batch.commands.clear();
     batch.valid=rotated && explicit_leave;
@@ -156,7 +186,12 @@ HostBatch HostSession::release_state(bool left,bool right) {
     batch.decision=coordinator_.disable(left,right);
     batch.emergency_release=true;
     batch.valid=true;
-    batch.commands.push_back({CommandKind::release_all,mailbox_.generation(),0,0,0});
+    // Repeated terminal shutdown of a retired world must return the EXACT
+    // same receipt, not mint a different identity for its original epoch.
+    if(pending_release_)batch.commands.push_back(*pending_release_);
+    else batch.commands.push_back({
+        CommandKind::release_all,mailbox_.generation(),
+        next_release_receipt(),0,0});
     return batch;
 }
 HostBatch HostSession::leave_world(bool left,bool right) {
@@ -173,14 +208,12 @@ HostBatch HostSession::shutdown(bool left,bool right) {
     // been acknowledged, preserve THAT generation at terminal shutdown.
     // Do not silently substitute the newer Attached generation.
     batch=release_state(left,right);
-    if(pending_release_generation_)
-        batch.commands.front().generation=*pending_release_generation_;
     held_.discard_all();
     if(!mailbox_.shutdown())batch.valid=false;
     else {
         configured_=false;
         configured_document_.clear();
-        pending_release_generation_.reset();
+        pending_release_.reset();
         have_last_tick_=false;
         last_elapsed_ms_=0;
     }
