@@ -260,6 +260,38 @@ bool StandalonePreviewApplication::save_profile() {
 bool StandalonePreviewApplication::reload_profile() {
     return reload_document(DocumentKind::Profile);
 }
+std::optional<ClientSettings>
+StandalonePreviewApplication::committed_profile_snapshot() {
+    if(!owned() || !running() ||
+       !menu_.appearance_edit_admitted() ||
+       !profile_rev_.present || profile_rev_.conflict)
+        return std::nullopt;
+    try {
+        // This is the SAME cooperating-process transaction boundary used
+        // by Start, Reload and Save. No new profile publisher or writer.
+        DocumentWriteGate gate;
+        if(!gate.acquired)return std::nullopt;
+        std::string bytes;
+        bool present=false;
+        if(!document_snapshot(files_.profile,65536u,bytes,present))
+            return std::nullopt;
+        if(!present || bytes!=profile_rev_.bytes) {
+            profile_rev_.conflict=true;
+            return std::nullopt;
+        }
+        // An unchanged disk file does not prove that the local editor is
+        // unchanged. Compare typed canonical settings so a valid file
+        // with comments or sparse defaults is still exportable.
+        const auto stored=parse_settings(bytes);
+        if(!stored.valid)return std::nullopt;
+        const auto& working=profile_.settings(); // checked owner above
+        if(serialize_settings(stored.settings)!=serialize_settings(working))
+            return std::nullopt;
+        return working; // independent copy, no lifetime or file lease
+    } catch(...) {
+        return std::nullopt; // no change to the editor or disk on error
+    }
+}
 bool StandalonePreviewApplication::save_piercing() {
     return save_document(DocumentKind::Piercing);
 }

@@ -2,6 +2,7 @@
 #include "slinkywinky/menu_profile.hpp"
 #include "slinkywinky/menu_navigation.hpp"
 #include <filesystem>
+#include <optional>
 #include <string>
 
 namespace slinkywinky {
@@ -30,6 +31,13 @@ public:
     bool save_profile();
     bool reload_profile();
     bool profile_conflict() const noexcept {return profile_rev_.conflict;}
+    // Point-in-time, value-only export of the last committed profile.
+    // Requires an owned, running application, a fully saved local editor,
+    // a regular disk file still matching its exact loaded bytes, and no
+    // transient modal/drag input. Missing, stale, unsaved and conflicting
+    // profiles are refused. This does NOT configure a runtime or execute
+    // any game action; the caller must independently admit the value.
+    std::optional<ClientSettings> committed_profile_snapshot();
     bool save_piercing();
     bool reload_piercing();
     bool piercing_conflict() const noexcept {return piercing_rev_.conflict;}

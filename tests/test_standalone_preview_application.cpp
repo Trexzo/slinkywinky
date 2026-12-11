@@ -1,5 +1,6 @@
 #include "slinkywinky/standalone_preview_application.hpp"
 #include "slinkywinky/recovered_settings.hpp"
+#include "slinkywinky/session.hpp"
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -277,11 +278,130 @@ int main(int argc,char** argv){
     CHECK(a.reload_piercing() && !a.piercing_conflict());
     CHECK(a.shutdown() && b.shutdown() && gdiIndependent.shutdown());
 
+
+    // The local editor and the independent HostSession remain separately
+    // owned. Only a value COPY of an actually saved, unchanged profile
+    // may pass their boundary. No game APIs, JNI or additional dispatcher.
+    {
+        TempRoot committedRoot;
+        StandalonePreviewApplication editor;
+        CHECK(editor.start(committedRoot.path,PreviewRenderer::Gl11)==
+              PreviewStartResult::ready);
+        CHECK(!editor.committed_profile_snapshot()); // first-run, not saved
+        CHECK(editor.save_profile());
+        const auto initial=editor.committed_profile_snapshot();
+        CHECK(initial && !initial->combat.auto_clicker_enabled);
+        const auto persisted=editor.files().profile;
+        const auto pristine=read(persisted);
+
+        StandalonePreviewApplication secondWindow;
+        CHECK(secondWindow.start(committedRoot.path,PreviewRenderer::Gdi)==
+              PreviewStartResult::ready);
+        CHECK(secondWindow.committed_profile_snapshot());
+
+        HostSession controlled({79,83,89,97});
+        CHECK(controlled.attach());
+        const auto admitted=controlled.configure(*initial,false,false);
+        CHECK(admitted && admitted->valid && !admitted->emergency_release &&
+              admitted->commands.empty());
+        CHECK(controlled.start_world());
+        TickSnapshot observation;
+        observation.world_valid=true;
+        observation.holding_weapon=true;
+        observation.mouse_left=true;
+        observation.elapsed_ms=1000u;
+        observation.generation=controlled.mailbox().generation();
+        CHECK(controlled.tick(observation).valid);
+
+        CHECK(editor.profile().toggle(2));
+        CHECK(!editor.committed_profile_snapshot()); // local unsaved edits
+        const auto previouslySaved=read(persisted);
+        CHECK(previouslySaved==pristine);
+        CHECK(editor.save_profile());
+        const auto changed=editor.committed_profile_snapshot();
+        CHECK(changed && changed->combat.auto_clicker_enabled);
+        CHECK(!secondWindow.committed_profile_snapshot() &&
+              secondWindow.profile_conflict());
+        CHECK(secondWindow.reload_profile() &&
+              !secondWindow.profile_conflict());
+        CHECK(secondWindow.committed_profile_snapshot());
+
+        const auto oldGeneration=controlled.mailbox().generation();
+        const auto changedHost=controlled.configure(*changed,false,false);
+        CHECK(changedHost && changedHost->valid &&
+              changedHost->emergency_release &&
+              changedHost->commands.size()==1u &&
+              changedHost->commands.front().kind==CommandKind::release_all &&
+              changedHost->commands.front().generation==oldGeneration);
+        CHECK(!controlled.start_world()); // host has not confirmed release
+        CHECK(!controlled.configure(*changed,false,false));
+        auto invalidReceipt=changedHost->commands.front();
+        ++invalidReceipt.generation;
+        CHECK(!controlled.acknowledge_release_applied(invalidReceipt));
+        CHECK(controlled.acknowledge_release_applied(
+            changedHost->commands.front()));
+        CHECK(!controlled.acknowledge_release_applied(
+            changedHost->commands.front()));
+        CHECK(controlled.start_world());
+        observation.generation=controlled.mailbox().generation();
+        observation.elapsed_ms=1u;
+        CHECK(controlled.tick(observation).valid);
+
+        CHECK(editor.menu().toggle_expanded(0u));
+        CHECK(editor.menu().open_preview_dropdown(
+            MenuDropdownKind::AimMode,0u));
+        CHECK(!editor.committed_profile_snapshot());
+        CHECK(editor.menu().close_preview_dropdown());
+        CHECK(editor.committed_profile_snapshot());
+
+        bool foreignExport=true;
+        std::thread foreignReader([&]{
+            foreignExport=editor.committed_profile_snapshot().has_value();
+        });
+        foreignReader.join();
+        CHECK(!foreignExport && editor.committed_profile_snapshot());
+
+        // External changes are not silently re-exported, even when the
+        // typed in-memory values happen to be valid. Reload is explicit.
+        const auto saved=read(persisted);
+        write(persisted,"version=bad\n");
+        CHECK(!editor.committed_profile_snapshot() &&
+              editor.profile_conflict());
+        CHECK(!editor.reload_profile() && editor.profile_conflict());
+        write(persisted,saved);
+        CHECK(!editor.committed_profile_snapshot()); // sticky conflict
+        CHECK(editor.reload_profile() && !editor.profile_conflict());
+        CHECK(editor.committed_profile_snapshot());
+
+        CHECK(std::filesystem::remove(persisted));
+        CHECK(!editor.committed_profile_snapshot() &&
+              editor.profile_conflict());
+        write(persisted,saved);
+        CHECK(!editor.committed_profile_snapshot());
+        CHECK(editor.reload_profile() && editor.committed_profile_snapshot());
+
+        // A sparse, commented but valid saved document must not be
+        // rejected merely because serialize_settings canonicalizes it.
+        write(persisted,
+              "# externally maintained standalone owner profile\n"
+              "version=1\nauto_clicker_enabled=true\n");
+        CHECK(!editor.committed_profile_snapshot());
+        CHECK(editor.reload_profile());
+        const auto sparse=editor.committed_profile_snapshot();
+        CHECK(sparse && sparse->combat.auto_clicker_enabled);
+
+        CHECK(controlled.shutdown(false,false).valid);
+        CHECK(editor.shutdown() && secondWindow.shutdown());
+        CHECK(!editor.committed_profile_snapshot() &&
+              !secondWindow.committed_profile_snapshot());
+    }
+
 #ifdef _WIN32
     // Real separate Win32 process updates the common profile. The original
     // long-lived editor then refuses to clobber that newer file.
     StandalonePreviewApplication stale;
     CHECK(stale.start(root.path,PreviewRenderer::Gl11)==PreviewStartResult::ready);
+    CHECK(stale.committed_profile_snapshot());
     wchar_t executable[32768]{};
     const DWORD size=GetModuleFileNameW(nullptr,executable,32768u);
     CHECK(size>0u && size<32768u);
@@ -299,6 +419,7 @@ int main(int argc,char** argv){
     CloseHandle(process.hProcess);
     const auto childBytes=read(profileFile);
     CHECK(childBytes!=restoredBytes);
+    CHECK(!stale.committed_profile_snapshot() && stale.profile_conflict());
     CHECK(!stale.save_profile() && stale.profile_conflict());
     CHECK(read(profileFile)==childBytes);
     CHECK(stale.reload_profile() && !stale.profile().enabled(2));

@@ -238,3 +238,45 @@ observe the same admission rule; a refused reload cannot advance the
 document baseline without applying the model. Navigation rejects foreign
 threads before reading mutable modal state. Existing model layout, disk
 formats, gameplay integration and rendering ownership are unchanged.
+
+## Committed-profile export across the independent host boundary
+
+The preview application is the canonical owner of both the mutable local
+profile editor and the exact-byte disk revision. Previously the public
+`MenuProfileBridge::settings()` reference could be copied by a cooperating
+standalone caller without checking whether the profile was saved, whether
+another preview window had advanced the file, or whether the local editor
+still had an active modal input lease. That bypassed the established
+optimistic persistence transaction without invoking any game actions.
+
+`StandalonePreviewApplication::committed_profile_snapshot()` is a
+**read-only, owner-thread value export** using the existing application
+lifetime and `DocumentWriteGate`. It succeeds only when:
+
+- the app is running and owns its profile/UI thread, without a modal or
+  numeric-drag editor;
+- a saved, regular profile document exists and the on-disk bytes still
+  exactly match the version captured by the app;
+- no previously recorded profile conflict is outstanding; and
+- the local typed settings are semantically identical to the validated
+  committed document (canonical serialization is compared, not formatting).
+
+The method returns a separate `ClientSettings` value, never a pointer or
+runtime handle. Unsaved changes refuse export without falsely flagging a
+disk conflict. A changed, removed or newly replaced disk document marks a
+persistent conflict, resolved only by explicit successful Reload; refusal
+never writes the document or overwrites the local model. Comments and
+sparse but valid settings are accepted after normalization. An export
+represents a point-in-time comparison, **not** a durable lock or cross-host
+transaction. The underlying cooperative Windows process mutex and trusted
+parent-directory assumptions are unchanged.
+
+The existing desktop application regression now exercises first-run
+absence, accepted saved snapshot, unsaved local edits, simultaneous GDI/GL11
+windows and external updates, malformed and missing files, conflict/reload,
+modal and foreign-thread refusal, shutdown, sparse settings, and a real
+second Windows process updating the shared profile. It also passes an
+immutable exported copy to the **existing** `HostSession`, where changed
+settings trigger the previously accepted release-before-rearm transaction.
+The session remains the sole runtime admission owner: no GUI API can issue
+a module acknowledgement, configure a game or claim Minecraft activation.
