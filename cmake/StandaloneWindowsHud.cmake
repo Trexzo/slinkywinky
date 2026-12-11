@@ -68,4 +68,13 @@
     target_compile_features(slinkywinky_hud_preview PRIVATE cxx_std_17)
     target_link_libraries(slinkywinky_hud_preview PRIVATE slinkywinky_hud_ipc user32 gdi32)
     target_include_directories(slinkywinky_hud_preview PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    if(BUILD_TESTING AND TARGET slinkywinky_standalone_operator_tests)
+      # Executed Win32 HUD foreground admission/shutdown. Reuses the
+      # accepted real-child-process tester, not another replay harness.
+      add_test(NAME windows_standalone_hud_foreground_process_lifecycle
+        COMMAND $<TARGET_FILE:slinkywinky_standalone_operator_tests>
+          --hud $<TARGET_FILE:slinkywinky_hud_preview>)
+      set_tests_properties(windows_standalone_hud_foreground_process_lifecycle
+        PROPERTIES TIMEOUT 40)
+    endif()
   endif()

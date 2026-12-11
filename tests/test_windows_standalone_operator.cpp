@@ -8,6 +8,7 @@
 #include "slinkywinky/menu.hpp"
 #include "slinkywinky/settings.hpp"
 #include <chrono>
+#include <cstring>
 #include <cstdio>
 #include <filesystem>
 #include <stdexcept>
@@ -171,6 +172,50 @@ bool wait_for_file(const std::filesystem::path& path) {
 }
 int main(int argc,char** argv){
     try {
+        if(argc==3 && std::strcmp(argv[1],"--hud")==0) {
+            // Real HUD process, not a simulator. Unlike the menu previews
+            // the HUD has no persistent settings, so loss of keyboard
+            // ownership is verified by its refusal to honor background ESC.
+            const std::filesystem::path hudExe=argv[2];
+            CHECK(std::filesystem::is_regular_file(hudExe));
+            TestRoot hudRoot;
+            Child child;
+            child.stage="hud_foreground_admission";
+            CHECK(child.run(hudExe,hudRoot.root));
+            child.hwnd=child_window(child,L"SlinkyWinkyNativeHudPreview");
+            CHECK(child.hwnd!=nullptr);
+            // Once it is not the foreground owner, a directly posted
+            // WM_KEYDOWN must not close even its own preview process.
+            HWND sentinel=CreateWindowW(L"STATIC",L"HUD input owner sentinel",
+                WS_OVERLAPPEDWINDOW,12,12,120,100,
+                nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+            CHECK(sentinel!=nullptr);
+            ShowWindow(sentinel,SW_SHOWNORMAL);
+            SetForegroundWindow(sentinel);
+            SetFocus(sentinel);
+            bool fenced=false;
+            if(GetForegroundWindow()!=child.hwnd) {
+                CHECK(deliver(child.hwnd,WM_KEYDOWN,VK_ESCAPE));
+                Sleep(30);
+                CHECK(!child.exited());
+                fenced=true;
+            }
+            DestroyWindow(sentinel);
+            const bool focus=acquire_focus(child.hwnd);
+            if(focus) {
+                // A genuinely admitted ESC should exit normally; do not
+                // falsely claim foreground acceptance on headless runners.
+                CHECK(deliver(child.hwnd,WM_KEYDOWN,VK_ESCAPE));
+                CHECK(WaitForSingleObject(child.process.hProcess,8000u)==WAIT_OBJECT_0);
+                DWORD status=999u;
+                CHECK(GetExitCodeProcess(child.process.hProcess,&status) &&
+                      status==0u);
+            } else CHECK(child.close());
+            std::printf(
+                "STANDALONE_HUD_EXECUTABLE_PASS process_start_close=1 background_esc_fenced=%d foreground_esc_admitted=%d scope=owned_offline_hud_only\n",
+                fenced?1:0,focus?1:0);
+            return 0;
+        }
         CHECK(argc==3);
         const std::filesystem::path gdiExe=argv[1],glExe=argv[2];
         CHECK(std::filesystem::is_regular_file(gdiExe));

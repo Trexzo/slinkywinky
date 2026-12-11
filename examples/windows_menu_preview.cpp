@@ -10,6 +10,7 @@
 #include "slinkywinky/standalone_preview_application.hpp"
 #include "slinkywinky/menu_render.hpp"
 #include "slinkywinky/windows_preview_gdi_resources.hpp"
+#include "slinkywinky/windows_preview_foreground.hpp"
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -71,13 +72,6 @@ void draw(HDC dc,const std::wstring& s,int x,int y,int w,int h,COLORREF shade,
 }
 int tab_x(int index,int width) {return 18+index*(width-36)/7;}
 void repaint(HWND hwnd) {InvalidateRect(hwnd,nullptr,FALSE);}
-// Match the existing GL11 standalone window's foreground/focus contract.
-// This GDI preview also changes only its own local state; background or
-// stale Win32 messages must never edit persisted user preferences.
-bool owns_operator_input(HWND hwnd) noexcept {
-    return hwnd && IsWindowVisible(hwnd) && !IsIconic(hwnd) &&
-           GetForegroundWindow()==hwnd && GetFocus()==hwnd;
-}
 void redraw(HWND hwnd,HDC target) {
     RECT client{};
     if(!GetClientRect(hwnd,&client) || client.right<320 || client.bottom<240 ||
@@ -215,7 +209,7 @@ LRESULT CALLBACK wndproc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             navigation.clear_focus();
             return 0;
         case WM_MOUSEWHEEL:{
-            if(!owns_operator_input(hwnd))return 0;
+            if(!slinkywinky::preview_exclusive_input(hwnd))return 0;
             const int sign=GET_WHEEL_DELTA_WPARAM(wp)>0?-1:1;
             if(profile.scroll_by(sign) && !navigation.visible_focus()) {
                 const auto rows=menu.page();
@@ -225,7 +219,7 @@ LRESULT CALLBACK wndproc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             repaint(hwnd);return 0;
         }
         case WM_LBUTTONDOWN:{
-            if(!owns_operator_input(hwnd))return 0;
+            if(!slinkywinky::preview_exclusive_input(hwnd))return 0;
             const int x=static_cast<short>(LOWORD(lp));
             const int y=static_cast<short>(HIWORD(lp));
             RECT client{};GetClientRect(hwnd,&client);
@@ -252,7 +246,7 @@ LRESULT CALLBACK wndproc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             repaint(hwnd);return 0;
         }
         case WM_KEYDOWN:{
-            if(!owns_operator_input(hwnd))return 0;
+            if(!slinkywinky::preview_exclusive_input(hwnd))return 0;
             // Auto-repeat is useful for arrows but must not repeatedly
             // toggle appearance or publish the same profile.
             if((static_cast<std::uint32_t>(lp)&(1u<<30))!=0 &&

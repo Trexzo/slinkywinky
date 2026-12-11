@@ -27,6 +27,7 @@
 #include "slinkywinky/recovered_settings.hpp"
 #include "slinkywinky/windows_menu_gl11.hpp"
 #include "slinkywinky/windows_menu_overlay_host.hpp"
+#include "slinkywinky/windows_preview_foreground.hpp"
 #include <cmath>
 #include <algorithm>
 #include <cstdint>
@@ -180,12 +181,8 @@ bool advance_visual_motion(HWND hwnd,float seconds) {
     visualMotion.advance(menu.tab(),seconds,panel->logical_height());
     return before || visual_motion_busy();
 }
-bool preview_focused(HWND hwnd) {
-    return hwnd && GetForegroundWindow()==hwnd &&
-           IsWindowVisible(hwnd) && !IsIconic(hwnd);
-}
 std::optional<slinkywinky::MenuRenderFrame> mouse_frame(HWND hwnd) {
-    if(!preview_focused(hwnd) || !graphics || !device ||
+    if(!slinkywinky::preview_foreground_window(hwnd) || !graphics || !device ||
        wglGetCurrentContext()!=graphics)return std::nullopt;
     RECT client{};if(!GetClientRect(hwnd,&client) ||
        client.right<320 || client.bottom<240 ||
@@ -441,14 +438,14 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                 // Source lists can contain up to 16 options. Wheel changes
                 // only the popup's bounded six-row viewport, never the
                 // underlying module list, and invalidates held gestures.
-                if(preview_focused(hwnd) && GetFocus()==hwnd) {
+                if(slinkywinky::preview_foreground_window(hwnd) && GetFocus()==hwnd) {
                     const auto delta=GET_WHEEL_DELTA_WPARAM(wp);
                     if(delta)menu.scroll_preview_popup(delta>0?-1:1);
                 }
                 request_paint(hwnd);
                 return 0;
             }
-            if(!preview_focused(hwnd) || GetFocus()!=hwnd)return 0;
+            if(!slinkywinky::preview_foreground_window(hwnd) || GetFocus()!=hwnd)return 0;
             RECT client{};GetClientRect(hwnd,&client);
             const auto mode=panel_mode();
             const auto panel=slinkywinky::menu_panel_geometry(
@@ -500,6 +497,9 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             request_paint(hwnd);return 0;
         }
         case WM_KILLFOCUS:
+            // Match GDI: an old row/expanded numeric selection is not
+            // an editing lease after foreground or exact-focus loss.
+            navigation.clear_focus();
             pendingTextHigh=0;
             menu.blur_recovered_text_preview();
             menu.blur_profile_name_preview();
@@ -515,6 +515,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             return 0;
         case WM_ACTIVATEAPP:
             if(!wp) {
+                navigation.clear_focus();
                 pendingTextHigh=0;
                 menu.blur_recovered_text_preview();
                 menu.blur_profile_name_preview();
@@ -550,7 +551,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             // Reconstructed DOM button ordering: middle=MOUSE2,
             // right=MOUSE3 and XBUTTON1/2=MOUSE4/5.
             if(menu.profile_bind_capture_index()) {
-                if(!preview_focused(hwnd) || GetFocus()!=hwnd)
+                if(!slinkywinky::preview_foreground_window(hwnd) || GetFocus()!=hwnd)
                     menu.cancel_profile_bind_capture();
                 else {
                     const std::uint16_t code=message==WM_MBUTTONDOWN?
@@ -567,7 +568,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                 return 1;
             }
             if(menu.bind_capture_index()) {
-                if(!preview_focused(hwnd) || GetFocus()!=hwnd)
+                if(!slinkywinky::preview_foreground_window(hwnd) || GetFocus()!=hwnd)
                     menu.cancel_bind_capture();
                 else {
                     const std::uint16_t code=message==WM_MBUTTONDOWN?
@@ -590,7 +591,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             // coordinates while the current source page is displaced.
             if(visual_motion_busy())return 0;
             if(menu.profile_bind_capture_index()) {
-                if(preview_focused(hwnd) && GetFocus()==hwnd)
+                if(slinkywinky::preview_foreground_window(hwnd) && GetFocus()==hwnd)
                     menu.commit_profile_bind_capture(
                         slinkywinky::menu_bind_mouse1);
                 else menu.cancel_profile_bind_capture();
@@ -603,7 +604,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             // a waiting key chip clears it and never falls through to GUI
             // activation. Capture ownership is only this native window.
             if(menu.bind_capture_index()) {
-                if(preview_focused(hwnd) && GetFocus()==hwnd)
+                if(slinkywinky::preview_foreground_window(hwnd) && GetFocus()==hwnd)
                     menu.commit_bind_capture(0u);
                 else menu.cancel_bind_capture();
                 pendingTextHigh=0;
@@ -648,7 +649,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                 return 0;
             }
             if(mouseGesture.press(*frame,panel_mode(),x,y,
-                                  GetTickCount64(),preview_focused(hwnd))) {
+                                  GetTickCount64(),slinkywinky::preview_foreground_window(hwnd))) {
                 SetCapture(hwnd);
                 if(GetCapture()!=hwnd) {
                     cancel_mouse(hwnd);
@@ -679,7 +680,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                 std::optional<slinkywinky::MenuProfileIconHover> iconHover;
                 std::optional<slinkywinky::MenuNumericHover> numericHover;
                 const auto frame=mouse_frame(hwnd);
-                if(frame && preview_focused(hwnd)) {
+                if(frame && slinkywinky::preview_foreground_window(hwnd)) {
                     const auto panel=slinkywinky::menu_panel_geometry(
                         frame->viewport_width,frame->viewport_height,
                         frame->appearance.wide,panel_mode());
@@ -773,7 +774,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                 }
                 std::optional<std::size_t> hoveredBoolean;
                 std::optional<std::size_t> hoveredExpander;
-                if(frame && preview_focused(hwnd) &&
+                if(frame && slinkywinky::preview_foreground_window(hwnd) &&
                    !frame->dropdown_preview &&
                    !frame->unload_confirmation_preview) {
                     const auto hit=slinkywinky::hit_test_menu(
@@ -807,7 +808,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             const int y=static_cast<short>(HIWORD(lp));
             if(!frame || GetCapture()!=hwnd ||
                !mouseGesture.move(*frame,panel_mode(),x,y,
-                                  preview_focused(hwnd))) {
+                                  slinkywinky::preview_foreground_window(hwnd))) {
                 cancel_mouse(hwnd); // R98 target and ownership remain strict.
             } else if(const auto captured=menu.numeric_drag_preview()) {
                 const slinkywinky::MenuHit source{
@@ -840,7 +841,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                     *frame,panel_mode(),
                     static_cast<short>(LOWORD(lp)),
                     static_cast<short>(HIWORD(lp)),
-                    GetTickCount64(),preview_focused(hwnd));
+                    GetTickCount64(),slinkywinky::preview_foreground_window(hwnd));
             cancel_mouse(hwnd);
             if(hit) {
                 using slinkywinky::MenuHitKind;
@@ -1040,7 +1041,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
         case WM_CHAR: {
             if((!menu.focused_text_widget() &&
                  !menu.profile_name_focused()) ||
-               !preview_focused(hwnd) || GetFocus()!=hwnd)
+               !slinkywinky::preview_foreground_window(hwnd) || GetFocus()!=hwnd)
                 return 0;
             const std::uint32_t unit=static_cast<std::uint16_t>(wp);
             std::uint32_t scalar=unit;
@@ -1067,10 +1068,10 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             return 0;
         }
         case WM_KEYDOWN:{
-            cancel_mouse(hwnd); // Keyboard can change tab/page/appearance.
-            // Never act on a spoofed/late key message while this demo
-            // window has lost its exact focus or foreground ownership.
-            if(!preview_focused(hwnd) || GetFocus()!=hwnd)return 0;
+            // A background key must not mutate even transient mouse state.
+            if(!slinkywinky::preview_exclusive_input(hwnd))return 0;
+            cancel_mouse(hwnd); // Admitted keyboard input retires held mouse.
+
             if(menu.profile_bind_capture_index()) {
                 // The source's profile bind chip listens only while
                 // selected; this separate window never registers global

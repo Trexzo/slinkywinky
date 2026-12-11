@@ -62,3 +62,39 @@ as successful physical input when hosted Windows cannot provide it.
 This consolidation eliminates a separate mutable selection owner and its
 mouse/keyboard synchronization rules rather than expanding the preview
 feature set, replay infrastructure, or original-source parity claims.
+
+## Unified Win32 foreground admission and HUD process ownership
+
+The real standalone HUD still accepted background `WM_KEYDOWN` messages
+even though the independently accepted GDI and GL11 menus required
+foreground and exact window-focus ownership. Consequently a posted
+background Escape could dismiss the HUD and held C/A keys could rapidly
+flip its local display settings. These are actual input/lifecycle
+inconsistencies, not missing gameplay functionality.
+
+The three standalone Windows executables now use the same
+`windows_preview_foreground.hpp` predicate. It requires the caller's
+own HWND to be visible, not minimized, foreground and exact-focus
+owner before treating keyboard events as operator input. GL11 retains
+its separate foreground-only predicate for passive hover chronology.
+Background keydown now refuses before canceling a pending GL11 mouse
+gesture; GDI continues to protect mouse wheel and click inputs.
+GL11 clears its canonical focused row on loss of exact focus or
+application activation, matching GDI. The HUD ignores repeated C/A
+keydown toggles while allowing normal first-press edits.
+
+The existing Windows real-child-process acceptance executable is reused
+for an independent, bounded HUD process lifecycle test, registered only
+when both standalone menu and HUD preview targets exist. It observes
+an actual HUD HWND, posts background Escape with a separately owned
+foreground sentinel, verifies the HUD remains running when that
+background condition can be observed, and requires a clean child exit.
+If foreground acquisition succeeds, a genuinely admitted Escape must
+close the HUD with code zero; otherwise the test closes its own child
+via WM_CLOSE. No external-window inspection, Minecraft interaction,
+process injection or additional graphics test infrastructure is used.
+The test records observed foreground and background evidence separately
+rather than mistaking CI desktop limitations for acceptance.
+
+The three application's rendering profiles, storage documents, existing
+cross-process CAS, C++ ABI and source-provenance boundaries are unchanged.

@@ -5,6 +5,7 @@
 #include "slinkywinky/hud_snapshot.hpp"
 #include "slinkywinky/windows_hud_ipc.hpp"
 #include "slinkywinky/windows_preview_gdi_resources.hpp"
+#include "slinkywinky/windows_preview_foreground.hpp"
 #include <array>
 #include <cmath>
 #include <condition_variable>
@@ -227,6 +228,11 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT message,WPARAM wp,LPARAM lp){
                 InvalidateRect(hwnd,nullptr,FALSE);
             return 0;
         case WM_KEYDOWN:
+            // This process owns only its own HUD preview. Posted background
+            // messages must not change its local display or dismiss it.
+            if(!slinkywinky::preview_exclusive_input(hwnd))return 0;
+            if((static_cast<std::uint32_t>(lp)&(1u<<30))!=0 &&
+               (wp==L'C'||wp==L'A'))return 0;
             if(wp==VK_ESCAPE){DestroyWindow(hwnd);return 0;}
             if(livePid==0 && wp>=L'1'&&wp<=L'4') {
                 {
