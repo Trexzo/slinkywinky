@@ -5252,6 +5252,13 @@
       "scope": "9/13 PR passed with 4 still pending; five of six core jobs had passed, Windows Release still in progress at review. Do not promote green before final receipt.",
       "originalParity": false,
       "url": "https://github.com/Trexzo/slinkywinky/commit/1da24ce6ad1250be14aed0f52916b04458590b14"
+    },
+    {
+      "head": "df0303059664d0ece0be2ed9ce9be903046f8daf",
+      "result": "13/13 PR SUCCESS; 14/15 PUSH SUCCESS; 1 PUSH FAILURE; 0 PENDING",
+      "scope": "Six core jobs passed; Linux Release 133/133, Windows Release 139/139, Windows JNI 185/185. R1130 push failure 149650628555 at unretired direct curl ASM5 Maven Central 429, before Java compilation; confirmed infrastructure problem. Root Win32 CMake split accepted; one push workflow did not run its tests. Retained GDI resource test is offscreen, not full desktop FPS.",
+      "originalParity": false,
+      "url": "https://github.com/Trexzo/slinkywinky/commit/df0303059664d0ece0be2ed9ce9be903046f8daf"
     }
   ],
   "independent_architecture_progress": {
@@ -5567,7 +5574,7 @@
       "limit": "Historical findings are reviewed reports tied to matching input hashes, not fresh execution or re-verification of each historical experiment. No official signed release or developer attestation, authenticated source origin, or applicable blanket reuse authorization established. Use public documentation for documented features and genuinely authorized/appropriately licensed inputs for independent software; availability alone is not rights clearance."
     },
     "runtime_acceptance": {
-      "status": "BOUNDED_OFFLINE_TESTS; OFFSCREEN_GDI_COST_MEASURED; ORIGINAL_PARITY_BLOCKED",
+      "status": "BOUNDED_OFFLINE_TESTS; INFRASTRUCTURE_DOWNLOAD_FAILURE; ORIGINAL_PARITY_BLOCKED",
       "pinned_module_snapshot": {
         "commit": "b1b460c12625dcc1e1ecbe38a964bfa99a586a70",
         "counts": {
@@ -5578,20 +5585,21 @@
         },
         "interpretation": "Historical assessment, not current exact-head summary. TESTED denotes specific isolated Forge evidence; no original commercial parity."
       },
-      "recent_commit": "a7b2e8d02010ac475e6601ca94ecdbac37f74b09",
+      "recent_commit": "df0303059664d0ece0be2ed9ce9be903046f8daf",
       "ci_at_review": {
-        "success": 14,
-        "failure": 0,
+        "success": 27,
+        "failure": 1,
         "pending": 0,
         "pr_success": 13,
         "pr_total": 13,
-        "push_success": 1,
-        "push_total": 1,
-        "core_run": 48683735609,
-        "windows_jni_run": 48683735523
+        "push_success": 14,
+        "push_total": 15,
+        "core_run": 48686528478,
+        "windows_jni_run": 48686528554,
+        "failed_push_run": 48686523203
       },
       "new_independent_acceptance": "Existing Windows Release passed 139/139, Windows JNI passed 185/185. Offscreen GDI resource-operation comparison completed with measured CPU/wall time; interactive application and GPU unverified.",
-      "current_failure": "No exact-head workflow failure at a7b2e8d0. Prior transient integration and owner-lifecycle failures not permanently root-caused. Direct ASCII offscreen text processing yielded no meaningful speedup.",
+      "current_failure": "R1130 original read-only shadow CI 149650628555 failed on Maven Central HTTP 429 before compiling; no code/test failure established. Earlier R1050/Windows isolated lifecycle intermittent root causes still unresolved.",
       "original_reference_parity_accepted": 0,
       "original_reference_targets": 66,
       "original_source_semantic_equivalence_percent": null,
@@ -5625,12 +5633,12 @@
         }
       },
       "isolated_runtime": {
-        "basis": "a7b2e8d02010ac475e6601ca94ecdbac37f74b09",
+        "basis": "df0303059664d0ece0be2ed9ce9be903046f8daf",
         "workflows": {
-          "success": 14,
-          "failure": 0,
+          "success": 27,
+          "failure": 1,
           "pending": 0,
-          "scope": "13 PR plus 1 push workflow."
+          "scope": "13 PR plus 15 unique push workflows; failed R1130 dependency download."
         },
         "module_snapshot_basis": "b1b460c12625dcc1e1ecbe38a964bfa99a586a70"
       },
@@ -6245,7 +6253,7 @@
         }
       },
       "win32_module_split": {
-        "status": "IMPLEMENTED_PENDING_CI",
+        "status": "PR_CORE_AND_JNI_CI_PASSED; ONE_UNRELATED_PUSH_DEPENDENCY_FAILURE",
         "metrics": {
           "prior_head": "1da24ce6ad1250be14aed0f52916b04458590b14",
           "root_lines_before": 3805,
@@ -6279,6 +6287,51 @@
           "Source declaration equivalence is static; Windows, JNI and core build acceptance pending.",
           "Root file audit tools that depend on literal in-root windows-specific tokens may need reconciliation if found by CI; no scanner exemptions introduced.",
           "No new representative desktop runtime data or CPU speedup claimed."
+        ],
+        "accepted_evidence": {
+          "head": "df0303059664d0ece0be2ed9ce9be903046f8daf",
+          "pr_success": 13,
+          "core_jobs": 6,
+          "linux_release_tests": 133,
+          "windows_release_tests": 139,
+          "windows_jni_tests": 185,
+          "failed_push": "R1130 ASM5 Maven Central HTTP 429, not CMake"
+        }
+      },
+      "core_and_jni_target_split": {
+        "status": "IMPLEMENTED_PENDING_CI",
+        "metrics": {
+          "root_before_lines": 3511,
+          "root_after_lines": 3470,
+          "core_extracted": {
+            "targets": 2,
+            "libs": 2,
+            "tests": 0,
+            "lines": 21
+          },
+          "jni_extracted": {
+            "targets": 0,
+            "libs": 2,
+            "tests": 0,
+            "lines": 22
+          },
+          "core_path": "cmake/StandaloneCoreTargets.cmake",
+          "jni_path": "cmake/OptionalJniTargets.cmake",
+          "full_original_root_byte_exact_inverse": true,
+          "registration_order_identical": true,
+          "root_scope_unchanged": true,
+          "existing_CTest_registrations_untouched": true,
+          "existing_source_audit_anchors_untouched": true,
+          "acceptance": "PENDING_CI"
+        },
+        "owner_boundaries": {
+          "core": "StandaloneCoreTargets.cmake owns C++ core/independent bridge/offline examples, original target names and flags preserved",
+          "jni": "OptionalJniTargets.cmake owns optional first-party JNI, isolated R436 test target and nested build gating. Existing JVM test CTest registrations and source audit markers remain in root."
+        },
+        "limitations": [
+          "Preserves all active test declarations; new-head CMake build pending.",
+          "No Java runtime code changes.",
+          "Root source-audit compatibility depends on those parsers' existing target assumptions; CI pending."
         ]
       }
     },
@@ -6312,20 +6365,21 @@
       }
     },
     "dependency_acquisition": {
-      "status": "WORKFLOW_PASSED_RETRY_PATH_UNEXERCISED",
-      "basis": "R1205 at babd3dd0 previously observed curl HTTP 429 from exact Maven Central ASM 5.2 JAR.",
-      "file": ".github/workflows/r1205-original-two-class.yml",
-      "change": "Bounded curl retry-all-errors 4, retry delay 2 s, aggregate retry budget 120 s, connect timeout 20 s, per-attempt max time 45 s. Original URL and fail-closed SHA256 unchanged.",
-      "limitations": [
-        "Rate limit may persist beyond retries; no alternate mirror or checksum relaxation.",
-        "No demonstration of permanent Java/game integration lifecycle fix."
+      "status": "SHARED_PINNED_RETRY_AND_CROSS_WORKFLOW_CACHE_PENDING_CI",
+      "basis": "Exact-head R1130 HTTP 429 plus earlier R1205 transient 429; of all 70 current workflow source files, only R1130 and R1205 directly fetch ASM 5.2 from Maven Central.",
+      "file": "tools/acquire_pinned_asm52.sh",
+      "workflows": [
+        ".github/workflows/r1130-original-nohit-cpp-shadow.yml",
+        ".github/workflows/r1205-original-two-class.yml"
       ],
-      "accepted_evidence": {
-        "head": "2dbc86f51ba6e57c90a38d88f1fb229377106cdb",
-        "r1205_run": 48677230220,
-        "status": "success",
-        "retry_occurred": "not verified"
-      }
+      "change": "Shared shell helper with bounded HTTP/network retries, temporary file, official Maven Central URL, SHA256 check for all local/restored/fetched paths and fail-closed publication, exact checksum-based GitHub Actions cache across both consumers. Workflow source-path triggers include helper.",
+      "security": "On a cache hit, hashes are validated before use; cache corruption causes verified redownload. No verification bypass or changed dependency version.",
+      "limits": [
+        "Offline helper is code-reviewed only until new-head workflow execution.",
+        "A persistent 429 beyond bounded retries may still fail.",
+        "R1130 is push-only by previous contract; R1205 retains feature PR and main push gating.",
+        "No permanent lifecycle failure root-cause claim."
+      ]
     }
   }
 }

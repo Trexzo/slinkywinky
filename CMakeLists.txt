@@ -1,27 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(slinkywinky VERSION 0.1.0 LANGUAGES CXX)
 
-add_library(slinkywinky_core STATIC src/core.cpp src/runtime.cpp src/combat.cpp src/movement.cpp src/settings.cpp src/session.cpp src/observation.cpp src/hud.cpp src/hud_snapshot.cpp src/module_arraylist.cpp src/gui_module_control_handoff.cpp src/menu.cpp src/menu_profile.cpp src/menu_prefs.cpp src/menu_preview_document.cpp src/menu_render.cpp src/menu_navigation.cpp src/menu_keyboard_router.cpp src/menu_hit_test.cpp src/menu_mouse_gesture.cpp src/menu_bitmap_font.cpp src/recovered_settings.cpp
-  src/piercing_preview_prefs.cpp)
-find_package(Threads REQUIRED)
-target_link_libraries(slinkywinky_core PUBLIC Threads::Threads)
-target_include_directories(slinkywinky_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_compile_features(slinkywinky_core PUBLIC cxx_std_17)
-if(MSVC)
-  target_compile_options(slinkywinky_core PRIVATE /W4)
-else()
-  target_compile_options(slinkywinky_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
-endif()
-
-add_library(slinkywinky_bridge SHARED src/bridge.cpp)
-target_compile_definitions(slinkywinky_bridge PRIVATE SLINKYWINKY_BRIDGE_BUILD)
-target_link_libraries(slinkywinky_bridge PRIVATE slinkywinky_core)
-target_include_directories(slinkywinky_bridge PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set_target_properties(slinkywinky_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
-add_executable(slinkywinky_offline_demo examples/offline_demo.cpp)
-target_link_libraries(slinkywinky_offline_demo PRIVATE slinkywinky_core)
-add_executable(slinkywinky_preview_document examples/preview_document_cli.cpp)
-target_link_libraries(slinkywinky_preview_document PRIVATE slinkywinky_core)
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/StandaloneCoreTargets.cmake")
 include(CTest)
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/StandalonePresentation.cmake")
 if(BUILD_TESTING)
@@ -886,28 +866,7 @@ endif()
 
 option(SLINKYWINKY_BUILD_JNI "Build optional JVM integration smoke bridge" OFF)
 if(SLINKYWINKY_BUILD_JNI)
-  find_package(JNI REQUIRED)
-  add_library(slinkywinky_jni SHARED src/jni_bridge.cpp src/bridge.cpp
-    reference_compat/src/sprint_observation_jni.cpp
-    reference_compat/src/r536_no_hit_delay_jni.cpp
-    reference_compat/src/clutch_world_observation_jni.cpp
-    reference_compat/src/relationship_roster_jni.cpp
-    reference_compat/src/esp_world_snapshot_jni.cpp
-    reference_compat/src/source_runtime_preview_jni.cpp)
-  # R436: standalone CI-only JNI bridge for the exact Minecraft runTick
-  # WorldClient.updateEntities call boundary. No original DLL/hook loaded.
-  if(BUILD_TESTING)
-    add_library(slinkywinky_r436_phase SHARED
-      reference_compat/src/r436_real_world_phase_jni.cpp)
-    target_include_directories(slinkywinky_r436_phase PRIVATE
-      ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include ${JNI_INCLUDE_DIRS})
-    target_link_libraries(slinkywinky_r436_phase PRIVATE Threads::Threads)
-    target_compile_features(slinkywinky_r436_phase PRIVATE cxx_std_17)
-  endif()
-  target_compile_definitions(slinkywinky_jni PRIVATE SLINKYWINKY_BRIDGE_BUILD)
-  target_link_libraries(slinkywinky_jni PRIVATE slinkywinky_core)
-  target_include_directories(slinkywinky_jni PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/reference_compat/include ${JNI_INCLUDE_DIRS})
+  include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/OptionalJniTargets.cmake")
   if(BUILD_TESTING)
     find_package(Java COMPONENTS Runtime Development REQUIRED)
     # R382: recover actual Java8 Anti Debuff event-18 blindness and

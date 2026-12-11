@@ -29,6 +29,7 @@ on:
       - 'tests/test_r1140_original_cpp_shadow_receipts.py'
       - 'tests/java/dev/slinkywinky/instrument/R1136OriginalNativeNoHitShadowBridgeSmoke.java'
       - 'CMakeLists.txt'
+      - 'tools/acquire_pinned_asm52.sh'
   workflow_dispatch:
 
 permissions:
@@ -50,16 +51,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '8'
+      - name: Restore pinned ASM 5.2 dependency cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/slinkywinky/deps/asm-5.2.jar
+          key: slinkywinky-linux-asm5-sha256-3e5ea0d7da2c5155ef4f470d9092d42de34e3f53db6589c7c07d6721adf4ba3e
       - name: R1165 compile and execute actual original mouse queue Java8+ASM5 fixture
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build-r1165/classes build-r1165/lib
-          curl --fail --location --silent --show-error \
-            https://repo.maven.apache.org/maven2/org/ow2/asm/asm/5.2/asm-5.2.jar \
-            --output build-r1165/lib/asm-5.2.jar
-          echo "3e5ea0d7da2c5155ef4f470d9092d42de34e3f53db6589c7c07d6721adf4ba3e  build-r1165/lib/asm-5.2.jar" \
-            | sha256sum --check --
+          bash tools/acquire_pinned_asm52.sh build-r1165/lib/asm-5.2.jar
           javac -source 8 -target 8 \
             -cp build-r1165/lib/asm-5.2.jar \
             -d build-r1165/classes \
