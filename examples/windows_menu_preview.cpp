@@ -21,7 +21,13 @@
 
 namespace {
 using slinkywinky::MenuTab;
-slinkywinky::StandalonePreviewApplication application;
+// This owner contains MenuState, whose destructor retires ABI-neutral
+// popup sidecars in another translation unit. Explicitly destroy the
+// application BEFORE wWinMain returns: static cross-TU destruction order
+// is otherwise undefined and can access already-destroyed sidecar maps.
+std::optional<slinkywinky::StandalonePreviewApplication> applicationLifetime{
+    std::in_place};
+auto& application=*applicationLifetime;
 auto& menu=application.menu();
 auto& profile=application.profile();
 slinkywinky::MenuRenderSession renderSession;
@@ -292,7 +298,13 @@ LRESULT CALLBACK wndproc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
     }
 }
 }
+struct ReleaseDesktopApplication {
+    ~ReleaseDesktopApplication() noexcept {
+        applicationLifetime.reset(); // Owned model destroyed before process static maps.
+    }
+};
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR args,int show) {
+    ReleaseDesktopApplication retire;
     if(args && args[0]!=L'\0')return 3; // No PIDs, injected objects, or commands.
     const auto loaded=application.start(
         slinkywinky::preview_local_app_data_root(),

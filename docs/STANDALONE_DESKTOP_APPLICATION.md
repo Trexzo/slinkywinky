@@ -78,3 +78,20 @@ measurement program separately from CTest, exposing its CPU, wall,
 requested C++ allocation, private memory and GDI/USER-handle numbers in
 logs. This deliberately does not repeat the complete test suite or
 infer an interactive FPS improvement.
+
+## Cross-translation-unit shutdown order
+
+Real child-process acceptance exposed a Windows access violation on native
+preview process exit. Source inspection identified a concrete lifecycle
+hazard: the global `StandalonePreviewApplication` holds a `MenuState`
+whose destructor accesses ABI-neutral popup maps and a mutex defined as
+nonlocal statics in `src/menu.cpp`. If C++ destroys those maps before
+the application owner, the destructor dereferences retired storage.
+
+Both desktop entrypoints now explicitly retire an optional application
+owner **within their wWinMain stack**, after window/render teardown
+but before global static destruction. The normal and early-return paths
+share the same scoped cleanup. There is no new runtime/game authority,
+no leaked singleton and no change to MenuState's compiled ABI. The real
+Windows child-process close/reopen acceptance is the verification gate;
+an observed exit-code 0 is required before this fix is accepted.
