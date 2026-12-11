@@ -2,7 +2,9 @@
 #include "slinkywinky/recovered_settings.hpp"
 #include "slinkywinky/menu_numeric_quantization.hpp"
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <string_view>
 #include <utility>
 
 namespace slinkywinky {
@@ -29,47 +31,68 @@ auto setting(ProfileSettings& settings, std::size_t index) noexcept
 enum class NativeSlider : unsigned char {
     None,ClickerCps,BacktrackDelay,ReachDistance,VelocityChance,BlockRange
 };
-NativeSlider bound_slider(std::size_t index) noexcept {
-    const auto& all=recovered_widget_catalog();
-    if(index>=all.size())return NativeSlider::None;
-    const auto& w=all[index];
-    if(w.kind!=RecoveredWidgetKind::Slider)return NativeSlider::None;
-    const std::string_view module=w.module,group=w.group,label=w.label;
-    if(module=="Auto Clicker" && group=="In-game" &&
-       label=="Target CPS")return NativeSlider::ClickerCps;
-    if(module=="Backtrack" && group=="Main" &&
-       label=="Maximum delay")return NativeSlider::BacktrackDelay;
-    if(module=="Reach" && group=="Main" &&
-       label=="Distance")return NativeSlider::ReachDistance;
-    if(module=="Velocity" && group=="Main" &&
-       label=="Chance")return NativeSlider::VelocityChance;
-    if(module=="Auto Block" && group=="Main" &&
-       label=="Range")return NativeSlider::BlockRange;
-    return NativeSlider::None;
-}
 enum class NativeBoolean : unsigned char {
     None,AimMousePressed,BlockDamaged,ReachSprinting,
     SprintInventory,SprintUsingItem,SprintBackwards,SprintSideways
 };
-NativeBoolean bound_boolean(std::size_t index) noexcept {
-    const auto& all=recovered_widget_catalog();
-    if(index>=all.size())return NativeBoolean::None;
-    const auto& w=all[index];
-    if(w.kind!=RecoveredWidgetKind::Boolean)return NativeBoolean::None;
+struct NativeBinding {
+    NativeSlider slider=NativeSlider::None;
+    NativeBoolean boolean=NativeBoolean::None;
+};
+// The recovered 385-entry source catalog is immutable. Classify each
+// source module+group+label+kind exactly once instead of performing 770
+// source-string comparisons on every profile-backed render frame.
+// This is the existing first-party binding authority, not a second
+// settings source or a match on editable GUI captions.
+NativeBinding classify_native_binding(const RecoveredWidget& w) noexcept {
     const std::string_view module=w.module,group=w.group,label=w.label;
-    if(module=="Aim Assist" && group=="Conditions" &&
-       label=="Mouse pressed")return NativeBoolean::AimMousePressed;
-    if(module=="Auto Block" && group=="Conditions" &&
-       label=="Damaged")return NativeBoolean::BlockDamaged;
-    if(module=="Reach" && group=="Conditions" &&
-       label=="Sprinting")return NativeBoolean::ReachSprinting;
-    if(module=="Sprint" && group=="Allow while") {
-        if(label=="In inventory")return NativeBoolean::SprintInventory;
-        if(label=="Using item")return NativeBoolean::SprintUsingItem;
-        if(label=="Backwards")return NativeBoolean::SprintBackwards;
-        if(label=="Sideways")return NativeBoolean::SprintSideways;
+    if(w.kind==RecoveredWidgetKind::Slider) {
+        if(module=="Auto Clicker" && group=="In-game" &&
+           label=="Target CPS")return {NativeSlider::ClickerCps,NativeBoolean::None};
+        if(module=="Backtrack" && group=="Main" &&
+           label=="Maximum delay")return {NativeSlider::BacktrackDelay,NativeBoolean::None};
+        if(module=="Reach" && group=="Main" &&
+           label=="Distance")return {NativeSlider::ReachDistance,NativeBoolean::None};
+        if(module=="Velocity" && group=="Main" &&
+           label=="Chance")return {NativeSlider::VelocityChance,NativeBoolean::None};
+        if(module=="Auto Block" && group=="Main" &&
+           label=="Range")return {NativeSlider::BlockRange,NativeBoolean::None};
+    } else if(w.kind==RecoveredWidgetKind::Boolean) {
+        if(module=="Aim Assist" && group=="Conditions" &&
+           label=="Mouse pressed")return {NativeSlider::None,NativeBoolean::AimMousePressed};
+        if(module=="Auto Block" && group=="Conditions" &&
+           label=="Damaged")return {NativeSlider::None,NativeBoolean::BlockDamaged};
+        if(module=="Reach" && group=="Conditions" &&
+           label=="Sprinting")return {NativeSlider::None,NativeBoolean::ReachSprinting};
+        if(module=="Sprint" && group=="Allow while") {
+            if(label=="In inventory")return {NativeSlider::None,NativeBoolean::SprintInventory};
+            if(label=="Using item")return {NativeSlider::None,NativeBoolean::SprintUsingItem};
+            if(label=="Backwards")return {NativeSlider::None,NativeBoolean::SprintBackwards};
+            if(label=="Sideways")return {NativeSlider::None,NativeBoolean::SprintSideways};
+        }
     }
-    return NativeBoolean::None;
+    return {};
+}
+const std::array<NativeBinding,385>& native_binding_index() noexcept {
+    // Function-local initialization is synchronized by C++11. The
+    // fixed-size table uses no heap storage and is never mutated after
+    // initialization, including across independent GUI owner threads.
+    static const std::array<NativeBinding,385> indexed=[]() noexcept {
+        std::array<NativeBinding,385> values{};
+        const auto& catalog=recovered_widget_catalog();
+        for(std::size_t i=0;i<catalog.size();++i)
+            values[i]=classify_native_binding(catalog[i]);
+        return values;
+    }();
+    return indexed;
+}
+NativeSlider bound_slider(std::size_t index) noexcept {
+    const auto& bindings=native_binding_index();
+    return index<bindings.size()?bindings[index].slider:NativeSlider::None;
+}
+NativeBoolean bound_boolean(std::size_t index) noexcept {
+    const auto& bindings=native_binding_index();
+    return index<bindings.size()?bindings[index].boolean:NativeBoolean::None;
 }
 } // namespace
 

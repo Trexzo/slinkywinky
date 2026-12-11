@@ -46,6 +46,26 @@ int main() {
     const auto predict=find("Aim Assist","Aim","Predict");
     MenuState menu;
     MenuProfileBridge profile(menu);
+    // The full fixed 385-callsite binding index must remain exact:
+    // five first-party typed settings, never a similarly named fixture
+    // slider. The profile read path is also the renderer's lookup path.
+    const auto& source=recovered_widget_catalog();
+    CHECK(source.size()==385u);
+    std::size_t mappedSliders=0;
+    for(std::size_t i=0;i<source.size();++i) {
+        const bool expected=i==cps || i==back || i==reach ||
+                            i==chance || i==block;
+        const auto actual=profile.recovered_slider_setting(i);
+        CHECK(actual.has_value()==expected);
+        if(actual) {
+            CHECK(source[i].kind==RecoveredWidgetKind::Slider);
+            ++mappedSliders;
+        }
+    }
+    CHECK(mappedSliders==5u);
+    CHECK(!profile.recovered_slider_setting(source.size()));
+    CHECK(!profile.recovered_slider_setting(
+        std::numeric_limits<std::size_t>::max()));
     CHECK(!profile.recovered_slider_setting(predict));
     CHECK(profile.recovered_slider_setting(cps)==12.0f);
     CHECK(profile.recovered_slider_setting(back)==100.0f);

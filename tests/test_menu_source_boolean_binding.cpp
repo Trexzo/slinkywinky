@@ -1,6 +1,7 @@
 #include "slinkywinky/menu_profile.hpp"
 #include "slinkywinky/menu_render.hpp"
 #include "slinkywinky/recovered_settings.hpp"
+#include <algorithm>
 #include <array>
 #include <filesystem>
 #include <fstream>
@@ -46,6 +47,32 @@ int main() {
     const auto other=find("Auto Clicker","In-game","Randomize");
     MenuState menu;
     MenuProfileBridge profile(menu);
+    // Enumerate every immutable source callsite. Exactly seven Boolean
+    // controls are backed by typed first-party settings; all other
+    // recovered fixture switches remain non-authoritative previews.
+    const std::array<std::size_t,7> expected{{
+        aim,block,reach,
+        find("Sprint","Allow while","In inventory"),
+        find("Sprint","Allow while","Using item"),
+        find("Sprint","Allow while","Backwards"),
+        find("Sprint","Allow while","Sideways")
+    }};
+    const auto& source=recovered_widget_catalog();
+    CHECK(source.size()==385u);
+    std::size_t mappedBooleans=0;
+    for(std::size_t i=0;i<source.size();++i) {
+        const bool shouldMatch=std::find(expected.begin(),expected.end(),i)
+                                  !=expected.end();
+        const auto actual=profile.recovered_boolean_setting(i);
+        CHECK(actual.has_value()==shouldMatch);
+        if(actual) {
+            CHECK(source[i].kind==RecoveredWidgetKind::Boolean);
+            ++mappedBooleans;
+        }
+    }
+    CHECK(mappedBooleans==7u);
+    CHECK(!profile.recovered_boolean_setting(source.size()));
+    CHECK(!profile.recovered_boolean_setting(source.size()+500u));
     CHECK(!profile.recovered_boolean_setting(other));
     CHECK(profile.recovered_boolean_setting(aim)==false);
     CHECK(profile.recovered_boolean_setting(block)==false);

@@ -371,3 +371,32 @@ This is a supported **storage-I/O reduction**, not an inferred FPS/CPU
 improvement. It does not change file formats or claim crash-durable
 multi-file transactions, hostile-parent resistance, gameplay
 authorization, or original source parity.
+
+## Immutable catalog: one canonical native-settings binding index
+
+A profile-backed immutable render frame previously asked the native
+profile controller to inspect every one of the 385 source-widget slots
+for both Boolean and numeric mappings. Each render therefore repeated
+up to **770 module/group/label/kind classification checks** against a
+fixed catalog, even though only seven Boolean and five slider controls
+were backed by typed native settings.
+
+The existing `menu_profile.cpp` source binding owner now classifies all
+385 immutable callsites **once**, on first use, into one fixed-size
+`std::array<NativeBinding,385>`. Both read/display and edit/admission
+paths continue to use the same `bound_boolean`/`bound_slider`
+functions, now with constant-time indexed lookups. The local C++11
+initialization is thread-safe, and the index requires no heap storage,
+dynamic cache refresh, auxiliary controller, or source schema change.
+The module+group+label+kind predicates retain their exact prior meaning;
+unsupported 373 callsites remain preview-only.
+
+The existing `menu_source_profile_binding` and
+`menu_source_boolean_binding` tests now exercise **every index** in
+the 385-entry catalog, verify exactly 5/7 mapped controls and all
+unmapped rows, and reject out-of-range indices. Their existing
+scroll/expansion, transactional edit, saved-profile, immutable-frame and
+wrong-owner checks remain intact. This is measured in work avoided at
+the source-inspection level, **not** a claim of a measured CPU/FPS
+speed-up: independent representative profile and WGL measurements are
+still required for any time-based performance claim.
