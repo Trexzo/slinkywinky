@@ -5,7 +5,6 @@
 #include "slinkywinky/hud_snapshot.hpp"
 #include "slinkywinky/windows_hud_ipc.hpp"
 #include "slinkywinky/windows_preview_gdi_resources.hpp"
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <condition_variable>
@@ -31,10 +30,22 @@ constexpr std::array<slinkywinky::PreviewFontSpec,3> kHudFonts{{
 slinkywinky::WindowsPreviewGdiResources<3> paintResources;
 std::uint32_t livePid=0; // Nonzero only with explicit --pid.
 slinkywinky::HudIpcReader liveReader; // Accessed on GDI window thread only.
+std::mutex producerIdleMutex;
+std::condition_variable producerIdleWake;
+std::atomic<bool> producerPresentationActive{false};
 bool refreshTimerActive=false; // UI-thread only; never shared with producer.
 void reconcile_refresh_timer(HWND hwnd,bool visible) noexcept {
     const bool needed=visible && !IsIconic(hwnd) &&
                       !(livePid==0 && preview.page.load()==0);
+    // The synthetic producer is only a disposable offline fixture.
+    // Its visibility lease follows the UI timer and is never read by JNI.
+    if(livePid==0) {
+        {
+            std::lock_guard<std::mutex> idle(producerIdleMutex);
+            producerPresentationActive.store(needed);
+        }
+        producerIdleWake.notify_one();
+    }
     if(!needed) {
         if(refreshTimerActive)KillTimer(hwnd,1);
         refreshTimerActive=false;
@@ -47,8 +58,6 @@ bool liveConnected=false;
 std::atomic<bool> producerRunning{true};
 std::mutex mailboxAccess;
 std::shared_ptr<slinkywinky::HudSnapshotMailbox> publishedMailbox;
-std::mutex producerIdleMutex;
-std::condition_variable producerIdleWake;
 
 // A fake game-thread producer for the OFFLINE preview only. The GDI thread
 // never calls the state engine: it reads immutable, owner-published copies.
@@ -71,6 +80,17 @@ void synthetic_producer() {
             });
             continue;
         }
+        // Keep one detached transition on entry to page zero, even though
+        // the page no longer needs continuous publication or painting.
+        if(page!=0 && !producerPresentationActive.load()) {
+            std::unique_lock<std::mutex> idle(producerIdleMutex);
+            producerIdleWake.wait(idle,[]{
+                return !producerRunning.load() ||
+                       producerPresentationActive.load() ||
+                       preview.page.load()==0;
+            });
+            continue;
+        }
         const std::uint32_t flags=page<=1?0u:(page==2?3u:7u);
         if(((previousFlags^flags)&3u)!=0) {++generation;++transitions;}
         previousFlags=flags;
@@ -89,7 +109,9 @@ void synthetic_producer() {
         if(page==0)continue; // Next iteration parks after this transition.
         std::unique_lock<std::mutex> idle(producerIdleMutex);
         producerIdleWake.wait_for(idle,std::chrono::milliseconds(50),[page]{
-            return !producerRunning.load() || preview.page.load()!=page;
+            return !producerRunning.load() ||
+                   preview.page.load()!=page ||
+                   !producerPresentationActive.load();
         });
     }
     mailbox->revoke();
@@ -102,16 +124,6 @@ void fill(HDC dc,RECT r,COLORREF color) {
 }
 void label(HDC dc,const std::wstring& text,RECT r,UINT format) {
     DrawTextW(dc,text.c_str(),static_cast<int>(text.size()),&r,format|DT_NOPREFIX);
-}
-void label(HDC dc,const std::string& text,RECT r,UINT format) {
-    // All current HUD model text is ASCII. Avoid allocating a temporary
-    // UTF-16 string for each row; preserve bytewise widening on non-ASCII.
-    const bool ascii=std::all_of(text.begin(),text.end(),
-        [](unsigned char ch){return ch<0x80u;});
-    if(ascii)
-        DrawTextA(dc,text.c_str(),static_cast<int>(text.size()),&r,format|DT_NOPREFIX);
-    else
-        label(dc,widen(text),r,format);
 }
 slinkywinky::HudPanel model(){
     const slinkywinky::HudOptions options{preview.angles,true,preview.compact};
@@ -156,13 +168,13 @@ void paint(HWND hwnd,HDC dc){
     if(!oldFont || oldFont==HGDI_ERROR)return;
     auto panel=model();
     SetTextColor(memory,RGB(237,242,250));
-    label(memory,panel.title,{22,14,421,45},DT_SINGLELINE|DT_VCENTER);
+    label(memory,widen(panel.title),{22,14,421,45},DT_SINGLELINE|DT_VCENTER);
     if(normal)SelectObject(memory,normal);
     SetTextColor(memory,RGB(144,159,178));
-    label(memory,panel.subtitle,{22,46,422,62},DT_SINGLELINE);
+    label(memory,widen(panel.subtitle),{22,46,422,62},DT_SINGLELINE);
     if(small)SelectObject(memory,small);
     SetTextColor(memory,RGB(145,193,244));
-    label(memory,panel.state,{22,76,423,100},DT_SINGLELINE|DT_VCENTER);
+    label(memory,widen(panel.state),{22,76,423,100},DT_SINGLELINE|DT_VCENTER);
     if(normal)SelectObject(memory,normal);
     int y=109,rowIndex=0;
     for(const auto& row:panel.rows) {
@@ -170,10 +182,10 @@ void paint(HWND hwnd,HDC dc){
         fill(memory,{16,y,428,y+29},
              rowIndex%2==0?RGB(26,30,40):RGB(22,26,35));
         SetTextColor(memory,RGB(157,171,191));
-        label(memory,row.label,{26,y+3,192,y+26},
+        label(memory,widen(row.label),{26,y+3,192,y+26},
               DT_LEFT|DT_SINGLELINE|DT_VCENTER|DT_END_ELLIPSIS);
         SetTextColor(memory,RGB(239,243,250));
-        label(memory,row.value,{188,y+3,416,y+26},
+        label(memory,widen(row.value),{188,y+3,416,y+26},
               DT_RIGHT|DT_SINGLELINE|DT_VCENTER|DT_END_ELLIPSIS);
         ++rowIndex;y+=30;
     }

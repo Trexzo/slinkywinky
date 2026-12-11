@@ -5238,6 +5238,13 @@
       "scope": "13 PR plus 1 push completed successfully; all six offline C++ core jobs passed. HUD idle timer/WM lifecycle compiled and passed existing Windows tests; idle CPU benefit not separately measured. Prior offscreen GDI paired benchmark remains single hosted Windows sample with limited transferability.",
       "originalParity": false,
       "url": "https://github.com/Trexzo/slinkywinky/commit/c44f10ca80ca2cc6128696fec579affb86b1008b"
+    },
+    {
+      "head": "a7b2e8d02010ac475e6601ca94ecdbac37f74b09",
+      "result": "14/14 SUCCESS; 0 FAILED; 0 PENDING",
+      "scope": "13 PR plus 1 push, all six core jobs. Windows Release 139/139; measured 1000x8 offscreen HUD text draws: legacy widening wall 173.849 ms / CPU 171.875 ms, direct DrawTextA wall 173.121 ms / CPU 171.875 ms. Wall difference ~0.42%, no observed CPU benefit; not enough to justify text rasterization divergence. GDI retained resource improvement remains independently accepted for its fixed offscreen workload.",
+      "originalParity": false,
+      "url": "https://github.com/Trexzo/slinkywinky/commit/a7b2e8d02010ac475e6601ca94ecdbac37f74b09"
     }
   ],
   "independent_architecture_progress": {
@@ -5560,7 +5567,7 @@
         },
         "interpretation": "Historical assessment, not current exact-head summary. TESTED denotes specific isolated Forge evidence; no original commercial parity."
       },
-      "recent_commit": "c44f10ca80ca2cc6128696fec579affb86b1008b",
+      "recent_commit": "a7b2e8d02010ac475e6601ca94ecdbac37f74b09",
       "ci_at_review": {
         "success": 14,
         "failure": 0,
@@ -5569,11 +5576,11 @@
         "pr_total": 13,
         "push_success": 1,
         "push_total": 1,
-        "core_run": 48682181317,
-        "windows_jni_run": 48682181141
+        "core_run": 48683735609,
+        "windows_jni_run": 48683735523
       },
       "new_independent_acceptance": "Existing Windows Release passed 139/139, Windows JNI passed 185/185. Offscreen GDI resource-operation comparison completed with measured CPU/wall time; interactive application and GPU unverified.",
-      "current_failure": "No exact-head workflow failure at c44f10ca. Intermittent R1050 and Windows lifecycle failures remain without established permanent root causes; hosted GUI remains unavailable for interactive acceptance.",
+      "current_failure": "No exact-head workflow failure at a7b2e8d0. Prior transient integration and owner-lifecycle failures not permanently root-caused. Direct ASCII offscreen text processing yielded no meaningful speedup.",
       "original_reference_parity_accepted": 0,
       "original_reference_targets": 66,
       "original_source_semantic_equivalence_percent": null,
@@ -5607,12 +5614,12 @@
         }
       },
       "isolated_runtime": {
-        "basis": "c44f10ca80ca2cc6128696fec579affb86b1008b",
+        "basis": "a7b2e8d02010ac475e6601ca94ecdbac37f74b09",
         "workflows": {
           "success": 14,
           "failure": 0,
           "pending": 0,
-          "scope": "13 PR and 1 push workflow."
+          "scope": "13 PR plus 1 push workflow."
         },
         "module_snapshot_basis": "b1b460c12625dcc1e1ecbe38a964bfa99a586a70"
       },
@@ -5989,7 +5996,7 @@
         }
       },
       "hud_validation_and_render_preparation": {
-        "status": "IMPLEMENTED_PENDING_CI",
+        "status": "CI_ACCEPTED_PARTIAL_REVERT_SELECTED",
         "paths": [
           "include/slinkywinky/observation.hpp",
           "src/hud.cpp",
@@ -6011,6 +6018,36 @@
           "Static offline tick counter no longer advances while page zero is selected, by design; no original-game semantics inferred.",
           "Application-level frame/FPS/GPU and memory impact unmeasured.",
           "New-head CI pending; no new framework or preview app."
+        ],
+        "measured_evidence": {
+          "head": "a7b2e8d02010ac475e6601ca94ecdbac37f74b09",
+          "job": 149640982882,
+          "windows_tests": 139,
+          "workload": "1000 offscreen retained-DC text frames, eight fixed ASCII HUD rows each, first legacy widening then direct ANSI",
+          "legacy": {
+            "wall_ms": 173.849,
+            "cpu_ms": 171.875
+          },
+          "direct_ansi": {
+            "wall_ms": 173.121,
+            "cpu_ms": 171.875
+          },
+          "interpretation": "0.42% lower wall time, same measured CPU; no meaningful improvement. Win32 A vs W drawing may alter rasterization or codepage behavior. Revert to old wide-string draw path and retire associated profiler.",
+          "limitations": [
+            "One fixed order hosted runner; not application FPS.",
+            "No memory/CPU performance conclusion for entire HUD.",
+            "Status validator still shared; producer parking still independently implemented."
+          ]
+        }
+      },
+      "hud_background_producer_lease": {
+        "status": "IMPLEMENTED_PENDING_CI",
+        "path": "examples/windows_hud_preview.cpp",
+        "scope": "Independent offline synthetic-only producer now pauses not just at static page zero, but also when UI is hidden or minimized. Retains single detached transition, resumes at existing 50 ms cadence once visible. On shutdown wait is explicitly notified; live PID IPC path untouched.",
+        "source_derived_effect": "Up to 20 synthetic mailbox publications per second are not performed during hidden/minimized presentation, in addition to previously removed Win32 timer callbacks. No measured idle CPU savings yet.",
+        "limits": [
+          "Host CI has no interactive window lifetime witness.",
+          "No change to authenticated original integration, Java, or game modules."
         ]
       }
     },

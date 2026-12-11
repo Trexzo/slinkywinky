@@ -13,7 +13,6 @@
 #include <cstdint>
 #include <cstdio>
 #include <stdexcept>
-#include <string>
 
 namespace {
 constexpr int kWidth=444,kHeight=406,kFrames=1000;
@@ -91,27 +90,6 @@ void cached_frame(slinkywinky::WindowsPreviewGdiResources<3>& owner) {
     require(SelectObject(dc,owner.font(0))!=nullptr,"owner font select");
     draw_content(dc,true);
 }
-// Immutable ASCII labels from the offline HUD model, sampled on the same
-// retained backbuffer. This is not a full application frame benchmark.
-const std::array<std::string,8> kHudText{{
-    "SLINKYWINKY","READ-ONLY  /  NATIVE DIAGNOSTICS",
-    "Accepted ticks","World transitions","Generation",
-    "Player eye Y","Yaw / pitch","Ray distance"
-}};
-void text_frame(HDC dc,bool direct) {
-    for(std::size_t n=0;n<kHudText.size();++n) {
-        RECT row{18,static_cast<LONG>(18+n*42),420,static_cast<LONG>(52+n*42)};
-        const auto& value=kHudText[n];
-        if(direct) {
-            DrawTextA(dc,value.c_str(),static_cast<int>(value.size()),&row,
-                      DT_SINGLELINE|DT_NOPREFIX);
-        } else {
-            const std::wstring wide(value.begin(),value.end());
-            DrawTextW(dc,wide.c_str(),static_cast<int>(wide.size()),&row,
-                      DT_SINGLELINE|DT_NOPREFIX);
-        }
-    }
-}
 } // namespace
 int main() {
     try {
@@ -131,10 +109,6 @@ int main() {
         const DWORD before_cached=GetGuiResources(process,GR_GDIOBJECTS);
         const auto cached=measure([&]{cached_frame(owner);});
         const DWORD after_cached=GetGuiResources(process,GR_GDIOBJECTS);
-        for(int n=0;n<24;++n)text_frame(owner.dc(),false);
-        const auto legacy_text=measure([&]{text_frame(owner.dc(),false);});
-        for(int n=0;n<24;++n)text_frame(owner.dc(),true);
-        const auto ascii_text=measure([&]{text_frame(owner.dc(),true);});
         require(!owner.ensure(screen,0,kHeight,fonts),"invalid dimensions admitted");
         require(owner.ensure(screen,kWidth+1,kHeight,fonts),"resize owner failed");
         owner.reset();
@@ -160,10 +134,6 @@ int main() {
             static_cast<unsigned long>(after_reset),
             static_cast<unsigned long long>(memory?mem.PrivateUsage:0),
             static_cast<unsigned long long>(memory?mem.PeakWorkingSetSize:0));
-        std::printf("HUD_OFFSCREEN_TEXT_PROFILE requested_frames=%d rows_per_frame=%u legacy_widen_wall_ms=%.3f ascii_direct_wall_ms=%.3f legacy_widen_cpu_ms=%.3f ascii_direct_cpu_ms=%.3f scope=offscreen ASCII HUD text only; real FPS=UNMEASURED\n",
-            kFrames,static_cast<unsigned>(kHudText.size()),
-            legacy_text.wall_ms,ascii_text.wall_ms,
-            legacy_text.cpu_ms,ascii_text.cpu_ms);
         return 0;
     } catch(const std::exception& e) {
         std::fprintf(stderr,"GDI_OFFSCREEN_PROFILE_FAILED: %s\n",e.what());
