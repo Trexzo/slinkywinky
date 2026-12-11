@@ -5231,6 +5231,13 @@
       "scope": "All 13 PR plus 15 distinct push workflows passed, six offline C++ core jobs passed. Windows Release 139/139 and Windows JNI 185/185. Offscreen 1000-operation paired comparison on Windows Release: uncached 127.586 ms wall / 125.000 ms CPU; retained 54.913 ms wall / 46.875 ms CPU. Retained-resource mode 57.0% lower wall, 62.5% lower CPU in this single fixed-order workload; GDI handles 8->8 during retained loop, final 3 vs startup 1; private 1,421,312 bytes, peak working set 6,815,744 bytes. This does not measure application FPS or interactive GPU.",
       "originalParity": false,
       "url": "https://github.com/Trexzo/slinkywinky/commit/b1df188ee0a9171dae532489beeba44acd7d3fb4"
+    },
+    {
+      "head": "c44f10ca80ca2cc6128696fec579affb86b1008b",
+      "result": "14/14 SUCCESS; 0 NONSUCCESS; 0 PENDING",
+      "scope": "13 PR plus 1 push completed successfully; all six offline C++ core jobs passed. HUD idle timer/WM lifecycle compiled and passed existing Windows tests; idle CPU benefit not separately measured. Prior offscreen GDI paired benchmark remains single hosted Windows sample with limited transferability.",
+      "originalParity": false,
+      "url": "https://github.com/Trexzo/slinkywinky/commit/c44f10ca80ca2cc6128696fec579affb86b1008b"
     }
   ],
   "independent_architecture_progress": {
@@ -5553,20 +5560,20 @@
         },
         "interpretation": "Historical assessment, not current exact-head summary. TESTED denotes specific isolated Forge evidence; no original commercial parity."
       },
-      "recent_commit": "b1df188ee0a9171dae532489beeba44acd7d3fb4",
+      "recent_commit": "c44f10ca80ca2cc6128696fec579affb86b1008b",
       "ci_at_review": {
-        "success": 28,
+        "success": 14,
         "failure": 0,
         "pending": 0,
         "pr_success": 13,
         "pr_total": 13,
-        "push_success": 15,
-        "push_total": 15,
-        "core_run": 48681250025,
-        "windows_jni_run": 48681249861
+        "push_success": 1,
+        "push_total": 1,
+        "core_run": 48682181317,
+        "windows_jni_run": 48682181141
       },
       "new_independent_acceptance": "Existing Windows Release passed 139/139, Windows JNI passed 185/185. Offscreen GDI resource-operation comparison completed with measured CPU/wall time; interactive application and GPU unverified.",
-      "current_failure": "No exact-head workflow failure at b1df188e. Previous externally hosted HWND resource observation failed, replaced by successful offscreen-only test. Historical R1050 and Windows isolated lifecycle failures have not been attributed to a permanent root cause.",
+      "current_failure": "No exact-head workflow failure at c44f10ca. Intermittent R1050 and Windows lifecycle failures remain without established permanent root causes; hosted GUI remains unavailable for interactive acceptance.",
       "original_reference_parity_accepted": 0,
       "original_reference_targets": 66,
       "original_source_semantic_equivalence_percent": null,
@@ -5600,14 +5607,12 @@
         }
       },
       "isolated_runtime": {
-        "basis": "b1df188ee0a9171dae532489beeba44acd7d3fb4",
+        "basis": "c44f10ca80ca2cc6128696fec579affb86b1008b",
         "workflows": {
-          "success": 28,
+          "success": 14,
           "failure": 0,
           "pending": 0,
-          "pr_success": 13,
-          "push_success": 15,
-          "scope": "13 PR plus 15 distinct push workflows, no same-name overlap."
+          "scope": "13 PR and 1 push workflow."
         },
         "module_snapshot_basis": "b1b460c12625dcc1e1ecbe38a964bfa99a586a70"
       },
@@ -5967,7 +5972,7 @@
         }
       },
       "hud_timer_lifecycle_follow_up": {
-        "status": "IMPLEMENTED_PENDING_CI",
+        "status": "WINDOWS_BUILD_AND_CI_VERIFIED_IDLE_CPU_UNMEASURED",
         "path": "examples/windows_hud_preview.cpp",
         "scope": "Independent offline HUD only; stop OS timer when window is hidden/minimized or static placeholder page selected; re-arm when visible and dynamic data is requested; correct GetMessage failure and window class cleanup. Existing 50 ms active refresh is preserved.",
         "source_derived_effect": "No periodic WM_TIMER dispatch while the static offline page is shown or when hidden/minimized, rather than receiving up to 20 timer callbacks/s and merely skipping InvalidateRect.",
@@ -5975,6 +5980,37 @@
           "Actual idle CPU benefit not measured.",
           "UI-thread-only scheduling; synthetic producer still publishes independently.",
           "No original runtime fidelity or game/Java component change."
+        ],
+        "accepted_evidence": {
+          "head": "c44f10ca80ca2cc6128696fec579affb86b1008b",
+          "pr_runs": 13,
+          "push_runs": 1,
+          "failed_runs": 0
+        }
+      },
+      "hud_validation_and_render_preparation": {
+        "status": "IMPLEMENTED_PENDING_CI",
+        "paths": [
+          "include/slinkywinky/observation.hpp",
+          "src/hud.cpp",
+          "src/hud_snapshot.cpp",
+          "examples/windows_hud_preview.cpp",
+          "tests/test_hud.cpp",
+          "tests/test_hud_snapshot.cpp",
+          "tests/test_windows_preview_gdi_resources.cpp"
+        ],
+        "scope": "Independent read-only status/HUD model and offline Windows HUD UI. No source/admission changes to game or loader.",
+        "production_changes": [
+          "Canonical header-only ObservationStatus predicate shared by read-only HUD display and mailbox publication; mailbox owner/sequence/generation/time guards remain separate.",
+          "ASCII-only HUD labels and numeric values drawn via Win32 DrawTextA without per-row temporary UTF-16 allocations, with original bytewise-widening fallback for non-ASCII.",
+          "Offline synthetic producer parks on page zero after at most one detached transition, waking on explicit page change or shutdown; preserves active 50 ms publication rhythm."
+        ],
+        "measurement": "Existing Windows CTest compares 1000 iterations of eight representative ASCII HUD text draws using old bytewise UTF-16 widening versus direct DrawTextA on the same retained backbuffer. Results pending.",
+        "limits": [
+          "No measured text-drawing gain until new-head Windows run.",
+          "Static offline tick counter no longer advances while page zero is selected, by design; no original-game semantics inferred.",
+          "Application-level frame/FPS/GPU and memory impact unmeasured.",
+          "New-head CI pending; no new framework or preview app."
         ]
       }
     },

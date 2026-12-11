@@ -5,8 +5,10 @@
 #include "slinkywinky/hud_snapshot.hpp"
 #include "slinkywinky/windows_hud_ipc.hpp"
 #include "slinkywinky/windows_preview_gdi_resources.hpp"
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <condition_variable>
 #include <cstdint>
 #include <string>
 #include <atomic>
@@ -45,6 +47,8 @@ bool liveConnected=false;
 std::atomic<bool> producerRunning{true};
 std::mutex mailboxAccess;
 std::shared_ptr<slinkywinky::HudSnapshotMailbox> publishedMailbox;
+std::mutex producerIdleMutex;
+std::condition_variable producerIdleWake;
 
 // A fake game-thread producer for the OFFLINE preview only. The GDI thread
 // never calls the state engine: it reads immutable, owner-published copies.
@@ -58,6 +62,15 @@ void synthetic_producer() {
     std::uint32_t previousFlags=0;
     while(producerRunning.load()) {
         const int page=preview.page.load();
+        // Page zero presents no observation. Publish at most one transition
+        // to the detached state, then park without creating fake ticks.
+        if(page==0 && previousFlags==0u) {
+            std::unique_lock<std::mutex> idle(producerIdleMutex);
+            producerIdleWake.wait(idle,[]{
+                return !producerRunning.load() || preview.page.load()!=0;
+            });
+            continue;
+        }
         const std::uint32_t flags=page<=1?0u:(page==2?3u:7u);
         if(((previousFlags^flags)&3u)!=0) {++generation;++transitions;}
         previousFlags=flags;
@@ -73,7 +86,11 @@ void synthetic_producer() {
         if(flags==7)
             sample.target_distance=3.3+0.5*std::sin(static_cast<double>(tick)*0.05);
         if(!mailbox->publish(sample)) break;
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        if(page==0)continue; // Next iteration parks after this transition.
+        std::unique_lock<std::mutex> idle(producerIdleMutex);
+        producerIdleWake.wait_for(idle,std::chrono::milliseconds(50),[page]{
+            return !producerRunning.load() || preview.page.load()!=page;
+        });
     }
     mailbox->revoke();
     std::lock_guard<std::mutex> guard(mailboxAccess);
@@ -85,6 +102,16 @@ void fill(HDC dc,RECT r,COLORREF color) {
 }
 void label(HDC dc,const std::wstring& text,RECT r,UINT format) {
     DrawTextW(dc,text.c_str(),static_cast<int>(text.size()),&r,format|DT_NOPREFIX);
+}
+void label(HDC dc,const std::string& text,RECT r,UINT format) {
+    // All current HUD model text is ASCII. Avoid allocating a temporary
+    // UTF-16 string for each row; preserve bytewise widening on non-ASCII.
+    const bool ascii=std::all_of(text.begin(),text.end(),
+        [](unsigned char ch){return ch<0x80u;});
+    if(ascii)
+        DrawTextA(dc,text.c_str(),static_cast<int>(text.size()),&r,format|DT_NOPREFIX);
+    else
+        label(dc,widen(text),r,format);
 }
 slinkywinky::HudPanel model(){
     const slinkywinky::HudOptions options{preview.angles,true,preview.compact};
@@ -129,13 +156,13 @@ void paint(HWND hwnd,HDC dc){
     if(!oldFont || oldFont==HGDI_ERROR)return;
     auto panel=model();
     SetTextColor(memory,RGB(237,242,250));
-    label(memory,widen(panel.title),{22,14,421,45},DT_SINGLELINE|DT_VCENTER);
+    label(memory,panel.title,{22,14,421,45},DT_SINGLELINE|DT_VCENTER);
     if(normal)SelectObject(memory,normal);
     SetTextColor(memory,RGB(144,159,178));
-    label(memory,widen(panel.subtitle),{22,46,422,62},DT_SINGLELINE);
+    label(memory,panel.subtitle,{22,46,422,62},DT_SINGLELINE);
     if(small)SelectObject(memory,small);
     SetTextColor(memory,RGB(145,193,244));
-    label(memory,widen(panel.state),{22,76,423,100},DT_SINGLELINE|DT_VCENTER);
+    label(memory,panel.state,{22,76,423,100},DT_SINGLELINE|DT_VCENTER);
     if(normal)SelectObject(memory,normal);
     int y=109,rowIndex=0;
     for(const auto& row:panel.rows) {
@@ -143,10 +170,10 @@ void paint(HWND hwnd,HDC dc){
         fill(memory,{16,y,428,y+29},
              rowIndex%2==0?RGB(26,30,40):RGB(22,26,35));
         SetTextColor(memory,RGB(157,171,191));
-        label(memory,widen(row.label),{26,y+3,192,y+26},
+        label(memory,row.label,{26,y+3,192,y+26},
               DT_LEFT|DT_SINGLELINE|DT_VCENTER|DT_END_ELLIPSIS);
         SetTextColor(memory,RGB(239,243,250));
-        label(memory,widen(row.value),{188,y+3,416,y+26},
+        label(memory,row.value,{188,y+3,416,y+26},
               DT_RIGHT|DT_SINGLELINE|DT_VCENTER|DT_END_ELLIPSIS);
         ++rowIndex;y+=30;
     }
@@ -189,8 +216,13 @@ LRESULT CALLBACK procedure(HWND hwnd,UINT message,WPARAM wp,LPARAM lp){
             return 0;
         case WM_KEYDOWN:
             if(wp==VK_ESCAPE){DestroyWindow(hwnd);return 0;}
-            if(livePid==0 && wp>=L'1'&&wp<=L'4')
-                preview.page.store(static_cast<int>(wp-L'1'));
+            if(livePid==0 && wp>=L'1'&&wp<=L'4') {
+                {
+                    std::lock_guard<std::mutex> idle(producerIdleMutex);
+                    preview.page.store(static_cast<int>(wp-L'1'));
+                }
+                producerIdleWake.notify_one();
+            }
             if(wp==L'C')preview.compact=!preview.compact;
             if(wp==L'A')preview.angles=!preview.angles;
             reconcile_refresh_timer(hwnd,IsWindowVisible(hwnd)!=FALSE);
@@ -247,7 +279,11 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR commandLine,int show){
         DispatchMessageW(&msg);
     }
     if(result<0 && IsWindow(hwnd))DestroyWindow(hwnd);
-    producerRunning.store(false);
+    {
+        std::lock_guard<std::mutex> idle(producerIdleMutex);
+        producerRunning.store(false);
+    }
+    producerIdleWake.notify_one();
     if(producer.joinable())producer.join();
     liveReader.close();
     UnregisterClassW(class_name,instance);

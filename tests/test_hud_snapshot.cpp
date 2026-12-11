@@ -15,6 +15,7 @@ int main() {
     CHECK(!mailbox.read().has_value());
     ObservationStatus s{};
     s.valid_ticks=1;s.generation=1;s.time_ms=1000;
+    CHECK(slinkywinky::valid_observation_status(s));
     CHECK(mailbox.publish(s));
     auto latest=mailbox.read();
     CHECK(latest && latest->sequence==1 &&
@@ -34,8 +35,14 @@ int main() {
     CHECK(panel.rows.back().value=="3.75 blocks");
 
     ObservationStatus bad=s;
-    bad.flags=2;CHECK(!mailbox.publish(bad));
-    bad=s;bad.flags=4;CHECK(!mailbox.publish(bad));
+    bad.flags=2;
+    CHECK(!slinkywinky::valid_observation_status(bad));
+    CHECK(!slinkywinky::make_hud_panel(bad).has_data);
+    CHECK(!mailbox.publish(bad));
+    bad=s;bad.flags=4;
+    CHECK(!slinkywinky::valid_observation_status(bad));
+    CHECK(!slinkywinky::make_hud_panel(bad).has_data);
+    CHECK(!mailbox.publish(bad));
     bad=s;bad.target_distance=std::numeric_limits<double>::quiet_NaN();
     CHECK(!mailbox.publish(bad));
     bad=s;bad.time_ms=100;CHECK(!mailbox.publish(bad));

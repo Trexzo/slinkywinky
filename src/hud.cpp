@@ -1,7 +1,6 @@
 #include "slinkywinky/hud.hpp"
 #include <array>
 #include <charconv>
-#include <cmath>
 #include <iomanip>
 #include <locale>
 #include <sstream>
@@ -24,18 +23,6 @@ std::string fixed(double value, int precision) {
     out << std::fixed << std::setprecision(precision) << value;
     return out.str();
 }
-bool coherent(const ObservationStatus& s) {
-    if ((s.flags & ~7u) != 0 ||
-        ((s.flags & 2u) && !(s.flags & 1u)) ||
-        ((s.flags & 4u) && (s.flags & 3u) != 3u) ||
-        !std::isfinite(s.target_distance) || s.target_distance < 0.0 ||
-        !std::isfinite(s.eye_y) || !std::isfinite(s.yaw) ||
-        !std::isfinite(s.pitch))
-        return false;
-    if (s.valid_ticks == 0 || s.generation == 0)
-        return false;
-    return true;
-}
 void add(HudPanel& panel,const char* label,std::string value) {
     // Hard cap prevents accidental unbounded HUD content.
     if (panel.rows.size() < 8) panel.rows.push_back({label,std::move(value)});
@@ -52,7 +39,7 @@ HudPanel make_hud_panel(const std::optional<ObservationStatus>& observation,
         add(panel,"Status","No observation session");
         return panel;
     }
-    if (!coherent(*observation)) {
+    if (!valid_observation_status(*observation)) {
         panel.state = "INVALID TELEMETRY";
         add(panel,"Status","Discarded malformed observation");
         return panel;

@@ -16,6 +16,7 @@ int main() {
     s.generation=2;
     s.session_transitions=1;
     p=make_hud_panel(s);
+    CHECK(valid_observation_status(s));
     CHECK(p.has_data && p.state=="MAIN MENU" && !p.has_ray_target);
     CHECK(p.rows.size()==6 && p.rows.back().value=="N/A");
 
@@ -45,6 +46,7 @@ int main() {
     CHECK(minimal.rows.back().label=="Ray distance");
 
     s.flags=8;
+    CHECK(!valid_observation_status(s));
     p=make_hud_panel(s);
     CHECK(!p.has_data && p.state=="INVALID TELEMETRY");
     s.flags=2;
@@ -61,6 +63,7 @@ int main() {
     s.yaw=std::numeric_limits<float>::infinity();
     CHECK(!make_hud_panel(s).has_data);
     s.yaw=40.1f;
+    CHECK(valid_observation_status(s));
     CHECK(make_hud_panel(s).has_data);
     return 0;
 }
