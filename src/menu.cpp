@@ -6,6 +6,7 @@
 #include "slinkywinky/menu_bind_preview.hpp"
 #include "slinkywinky/menu_slider_aliases.hpp"
 #include "slinkywinky/menu_numeric_formats.hpp"
+#include "slinkywinky/menu_numeric_quantization.hpp"
 #include <algorithm>
 #include <cmath>
 #include <mutex>
@@ -203,22 +204,10 @@ bool MenuState::move_numeric_drag_preview(float requested) noexcept {
     const auto& all=recovered_widget_catalog();
     if(drag.widget_index>=all.size())return false;
     const auto& source=all[drag.widget_index];
-    if(!std::isfinite(source.min_value) ||
-       !std::isfinite(source.max_value) ||
-       !std::isfinite(source.step) ||
-       source.max_value<=source.min_value ||
-       source.step<=0.0f ||
-       requested<source.min_value ||
-       requested>source.max_value)return false;
-    const double minimum=source.min_value, maximum=source.max_value;
-    const double units=std::floor(
-        (static_cast<double>(requested)-minimum)/
-        static_cast<double>(source.step)+0.5);
-    const double snapped=std::clamp(
-        minimum+units*static_cast<double>(source.step),
-        minimum,maximum);
-    if(!std::isfinite(snapped))return false;
-    const float result=static_cast<float>(snapped);
+    const auto snapped=menu_quantize_source_value(
+        requested,source.min_value,source.max_value,source.step);
+    if(!snapped)return false;
+    const float result=*snapped;
     if(source.kind==RecoveredWidgetKind::Slider && drag.handle==0u) {
         if(drag.lower==result)return false;
         drag.lower=result;
@@ -1296,17 +1285,9 @@ bool MenuState::set_recovered_slider_preview(
             return widget==&all[widget_index];}))
         return false;
     const auto& widget=all[widget_index];
-    const double min=widget.min_value;
-    const double max=widget.max_value;
-    const double step=widget.step;
-    if(!std::isfinite(min) || !std::isfinite(max) ||
-       !std::isfinite(step) || max<=min || step<=0.0 ||
-       requested_value<min || requested_value>max)
-        return false;
-    const double steps=std::floor(
-        (static_cast<double>(requested_value)-min)/step+0.5);
-    const double snapped=std::clamp(min+steps*step,min,max);
-    if(!std::isfinite(snapped))return false;
+    const auto snapped=menu_quantize_source_value(
+        requested_value,widget.min_value,widget.max_value,widget.step);
+    if(!snapped)return false;
     // The native candidate's Aim Assist registration contains one
     // Horizontal speed and one Vertical speed parameter. The two
     // conditional display branches for each are aliases, not independent
@@ -1315,9 +1296,9 @@ bool MenuState::set_recovered_slider_preview(
     const bool aliasCandidate=menu_is_aim_speed_branch(widget_index);
     const auto peer=menu_aim_speed_alias_peer(widget_index);
     if(aliasCandidate && !peer)return false;
-    recovered_slider_overrides_[widget_index]=static_cast<float>(snapped);
+    recovered_slider_overrides_[widget_index]=*snapped;
     if(peer)
-        recovered_slider_overrides_[*peer]=static_cast<float>(snapped);
+        recovered_slider_overrides_[*peer]=*snapped;
     return true;
 }
 
@@ -1360,20 +1341,15 @@ bool MenuState::set_recovered_range_preview(
     const auto& widget=all[widget_index];
     const double min=widget.min_value;
     const double max=widget.max_value;
-    const double step=widget.step;
-    if(!std::isfinite(min) || !std::isfinite(max) ||
-       !std::isfinite(step) || !std::isfinite(widget.example_value) ||
+    if(!std::isfinite(widget.example_value) ||
        !std::isfinite(widget.example_other) ||
-       max<=min || step<=0.0 ||
        widget.example_value<min || widget.example_value>max ||
        widget.example_other<min || widget.example_other>max ||
-       widget.example_value>widget.example_other ||
-       requested_value<min || requested_value>max)
+       widget.example_value>widget.example_other)
         return false;
-    const double units=std::floor(
-        (static_cast<double>(requested_value)-min)/step+0.5);
-    const double snapped=std::clamp(min+units*step,min,max);
-    if(!std::isfinite(snapped))return false;
+    const auto snapped=menu_quantize_source_value(
+        requested_value,widget.min_value,widget.max_value,widget.step);
+    if(!snapped)return false;
     RecoveredRangePreview next=recovered_range_overrides_[widget_index]
         .value_or(RecoveredRangePreview{
             widget.example_value,widget.example_other});
@@ -1386,10 +1362,10 @@ bool MenuState::set_recovered_range_preview(
     // handle, which produced the wrong result. Keep the DOWN-selected
     // handle and the source step/snapping admission unchanged.
     if(handle==0u) {
-        next.lower=static_cast<float>(snapped);
+        next.lower=*snapped;
         if(next.lower>next.upper)next.upper=next.lower;
     } else {
-        next.upper=static_cast<float>(snapped);
+        next.upper=*snapped;
         if(next.upper<next.lower)next.lower=next.upper;
     }
     recovered_range_overrides_[widget_index]=next;

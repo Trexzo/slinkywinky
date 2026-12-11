@@ -1,9 +1,11 @@
 #include "slinkywinky/menu_profile.hpp"
 #include "slinkywinky/menu_render.hpp"
 #include "slinkywinky/recovered_settings.hpp"
+#include "slinkywinky/menu_numeric_quantization.hpp"
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -23,6 +25,19 @@ std::size_t find(std::string_view mod,std::string_view group,
 bool close(float a,float b) {return std::fabs(a-b)<0.0002f;}
 }
 int main() {
+    // All offline numeric paths share exact half-up quantization,
+    // boundary admission and non-finite rejection.
+    CHECK(menu_quantize_source_value(1.0f,1.0f,30.0f,0.5f)==1.0f);
+    CHECK(menu_quantize_source_value(1.24f,1.0f,30.0f,0.5f)==1.0f);
+    CHECK(menu_quantize_source_value(1.25f,1.0f,30.0f,0.5f)==1.5f);
+    CHECK(menu_quantize_source_value(29.99f,1.0f,30.0f,0.5f)==30.0f);
+    CHECK(!menu_quantize_source_value(-1.0f,1.0f,30.0f,0.5f));
+    CHECK(!menu_quantize_source_value(10.0f,30.0f,1.0f,0.5f));
+    CHECK(!menu_quantize_source_value(10.0f,1.0f,30.0f,0.0f));
+    CHECK(!menu_quantize_source_value(
+        std::numeric_limits<float>::quiet_NaN(),1.0f,30.0f,0.5f));
+    CHECK(!menu_quantize_source_value(
+        10.0f,1.0f,30.0f,std::numeric_limits<float>::infinity()));
     const auto cps=find("Auto Clicker","In-game","Target CPS");
     const auto back=find("Backtrack","Main","Maximum delay");
     const auto reach=find("Reach","Main","Distance");

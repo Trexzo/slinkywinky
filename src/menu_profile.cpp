@@ -1,5 +1,6 @@
 #include "slinkywinky/menu_profile.hpp"
 #include "slinkywinky/recovered_settings.hpp"
+#include "slinkywinky/menu_numeric_quantization.hpp"
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -224,24 +225,21 @@ bool MenuProfileBridge::set_recovered_slider(
     // Use exactly the same half-up quantization as MenuState's
     // source-indexed slider setter before validating the engine profile.
     const auto& widget=source[index];
-    const double lo=widget.min_value,hi=widget.max_value,step=widget.step;
-    if(!std::isfinite(lo) || !std::isfinite(hi) || !std::isfinite(step) ||
-       step<=0 || hi<=lo || value<lo || value>hi)return false;
-    const double steps=std::floor((static_cast<double>(value)-lo)/step+0.5);
-    const auto snapped=static_cast<float>(std::clamp(lo+steps*step,lo,hi));
-    if(!std::isfinite(snapped))return false;
+    const auto snapped=menu_quantize_source_value(
+        value,widget.min_value,widget.max_value,widget.step);
+    if(!snapped)return false;
     ClientSettings updated=settings_;
     switch(field) {
         case NativeSlider::ClickerCps:
-            updated.combat.clicks_per_second=snapped; break;
+            updated.combat.clicks_per_second=*snapped; break;
         case NativeSlider::BacktrackDelay:
-            updated.backtrack_ms=static_cast<unsigned>(snapped); break;
+            updated.backtrack_ms=static_cast<unsigned>(*snapped); break;
         case NativeSlider::ReachDistance:
-            updated.combat.reach.distance=snapped; break;
+            updated.combat.reach.distance=*snapped; break;
         case NativeSlider::VelocityChance:
-            updated.velocity.chance_percent=snapped; break;
+            updated.velocity.chance_percent=*snapped; break;
         case NativeSlider::BlockRange:
-            updated.combat.block_range=snapped; break;
+            updated.combat.block_range=*snapped; break;
         default:return false;
     }
     // Validate before changing either profile or GUI. A fixture value
@@ -250,7 +248,7 @@ bool MenuProfileBridge::set_recovered_slider(
     if(!checked.valid)return false;
     // This also verifies current tab, visible expanded row, exact
     // source callsite, and current five-widget page.
-    if(!menu_.set_recovered_slider_preview(catalog_index,index,snapped))
+    if(!menu_.set_recovered_slider_preview(catalog_index,index,*snapped))
         return false;
     settings_=checked.settings;
     synchronize_visible();

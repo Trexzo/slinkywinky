@@ -5,6 +5,7 @@
 #include "slinkywinky/menu_text_geometry.hpp"
 #include "slinkywinky/menu_profile_preview.hpp"
 #include "slinkywinky/menu_slider_aliases.hpp"
+#include "slinkywinky/menu_numeric_quantization.hpp"
 #include "prefs_file_io.hpp"
 #include <algorithm>
 #include <cmath>
@@ -99,10 +100,9 @@ bool record_valid(const PreviewWidgetRecord& r) noexcept {
     case RecoveredWidgetKind::Boolean:return true;
     case RecoveredWidgetKind::Slider:{
         const float v=std::get<float>(r.value);
-        if(!numeric_bounds(w,v))return false;
-        const double lo=w.min_value,hi=w.max_value,step=w.step;
-        const double units=std::floor((static_cast<double>(v)-lo)/step+0.5);
-        return v==static_cast<float>(std::clamp(lo+units*step,lo,hi));
+        const auto snapped=menu_quantize_source_value(
+            v,w.min_value,w.max_value,w.step);
+        return snapped && v==*snapped;
     }
     case RecoveredWidgetKind::Dropdown:{
         const auto count=menu_source_choice_count(r.widget_index);
@@ -198,6 +198,9 @@ bool menu_preview_document_valid(const MenuPreviewDocument& doc) noexcept {
         for(std::size_t j=0;j<i;++j)if(doc.profiles[j].name==p.name)return false;
     }
     std::array<const PreviewWidgetRecord*,385> indexed{};
+    // Fail closed rather than index beyond this fixed wire-v1 registry if
+    // a future catalog revision expands without updating the storage shape.
+    if(recovered_widget_catalog().size()>indexed.size())return false;
     for(const auto& r:doc.values) {
         if(!record_valid(r) || indexed[r.widget_index])return false;
         indexed[r.widget_index]=&r;

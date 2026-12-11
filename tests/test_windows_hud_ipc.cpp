@@ -11,6 +11,17 @@ int reader_child(DWORD pid,bool javaOrigin) {
     HudIpcReader reader;
     if(!reader.connect(pid))return 2;
     auto status=reader.read();
+    if(javaOrigin) {
+        // The JVM publisher is intentionally nonblocking. A child process
+        // can race one held mutex or host scheduling quantum. Poll only this
+        // disposable reader, for at most two seconds, while the parent keeps
+        // publishing fresh, monotonically numbered zero-action observations.
+        const ULONGLONG deadline=GetTickCount64()+2000u;
+        while(!status && GetTickCount64()<deadline) {
+            Sleep(10u);
+            status=reader.read();
+        }
+    }
     if(!status)return 3;
     if(javaOrigin) {
         // Java8 smoke publisher may have refreshed its safe observation
