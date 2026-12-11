@@ -3,6 +3,27 @@ project(slinkywinky VERSION 0.1.0 LANGUAGES CXX)
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/StandaloneCoreTargets.cmake")
 include(CTest)
+# Executable-level acceptance for the existing independent HostSession.
+if(BUILD_TESTING)
+  add_test(NAME standalone_host_trace_replay
+    COMMAND $<TARGET_FILE:slinkywinky_offline_demo> --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/standalone_host_trace.csv")
+  set_tests_properties(standalone_host_trace_replay PROPERTIES
+    PASS_REGULAR_EXPRESSION "TRACE_REPLAY_PASS ticks=3 starts=2 releases=2 attacks=2 refused=0")
+  add_test(NAME standalone_host_trace_disabled_profile
+    COMMAND $<TARGET_FILE:slinkywinky_offline_demo> --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/standalone_host_trace.csv" "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/standalone_host_disabled.conf")
+  set_tests_properties(standalone_host_trace_disabled_profile PROPERTIES
+    PASS_REGULAR_EXPRESSION "TRACE_REPLAY_PASS ticks=3 starts=2 releases=2 attacks=0 refused=0")
+  add_test(NAME standalone_host_trace_rewind_requires_rearm
+    COMMAND $<TARGET_FILE:slinkywinky_offline_demo> --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/standalone_host_rewind.csv")
+  set_tests_properties(standalone_host_trace_rewind_requires_rearm PROPERTIES
+    PASS_REGULAR_EXPRESSION "TRACE_REPLAY_PASS ticks=4 starts=2 releases=2 attacks=2 refused=2")
+  add_test(NAME standalone_host_trace_reject_malformed_tick
+    COMMAND $<TARGET_FILE:slinkywinky_offline_demo> --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/standalone_host_malformed.csv")
+  set_tests_properties(standalone_host_trace_reject_malformed_tick PROPERTIES WILL_FAIL TRUE)
+  add_test(NAME standalone_host_trace_reject_duplicate_start
+    COMMAND $<TARGET_FILE:slinkywinky_offline_demo> --trace "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/standalone_host_invalid.csv")
+  set_tests_properties(standalone_host_trace_reject_duplicate_start PROPERTIES WILL_FAIL TRUE)
+endif()
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/StandalonePresentation.cmake")
 if(BUILD_TESTING)
   # R1270: real first-party R211 control owner, logical same-tick source,

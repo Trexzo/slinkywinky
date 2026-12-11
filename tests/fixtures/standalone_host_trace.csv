@@ -1,0 +1,8 @@
+# Reproducible, source-independent host epochs; no OS or game input.
+start
+tick,100,1,0,1,0,1,0,0,0,0,0,2.0,1,1
+tick,120,1,0,1,0,1,0,0,0,0,0,2.0,1,1
+leave
+start
+tick,10,1,0,1,0,1,0,0,0,0,0,2.0,1,1
+shutdown

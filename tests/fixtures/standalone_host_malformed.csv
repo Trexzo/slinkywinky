@@ -1,0 +1,4 @@
+# Incomplete tick rejected before engine admission.
+start
+tick,100,1,0,1
+shutdown
