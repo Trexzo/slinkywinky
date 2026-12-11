@@ -241,17 +241,24 @@ std::optional<MenuHit> MenuMouseGesture::release(
     // another row or empty panel space. Never dereference an absent
     // released hit or dispatch the unrelated row's action.
     const MenuHit committed=numeric_hit(previous)?previous:*released;
-    // Suppress repeated actions only within the same render session
-    // and panel mode. A newly attached preview has independent input state.
-    if(last_committed_ && frame.epoch==last_committed_epoch_ &&
-       mode==last_committed_mode_ && same_hit(committed,*last_committed_) &&
-       monotonic_ms>=last_committed_ms_ &&
-       monotonic_ms-last_committed_ms_<=double_click_ms_)
-        return std::nullopt;
-    last_committed_=committed;
-    last_committed_ms_=monotonic_ms;
-    last_committed_epoch_=frame.epoch;
-    last_committed_mode_=mode;
+    // Double-click suppression applies to discrete actions (buttons,
+    // toggles, tabs) but NOT continuous numeric tracks. Two deliberate
+    // slider/range drags within the OS double-click interval must both
+    // commit, even if they refer to the same source widget and handle.
+    // Each numeric drag already requires a fresh, owner-verified press,
+    // pointer-capture lease and matching release in this render epoch.
+    if(!numeric_hit(committed)) {
+        if(last_committed_ && frame.epoch==last_committed_epoch_ &&
+           mode==last_committed_mode_ &&
+           same_hit(committed,*last_committed_) &&
+           monotonic_ms>=last_committed_ms_ &&
+           monotonic_ms-last_committed_ms_<=double_click_ms_)
+            return std::nullopt;
+        last_committed_=committed;
+        last_committed_ms_=monotonic_ms;
+        last_committed_epoch_=frame.epoch;
+        last_committed_mode_=mode;
+    }
     return committed;
 }
 } // namespace slinkywinky

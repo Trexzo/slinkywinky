@@ -538,12 +538,12 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             mouseGesture.set_double_click_window(GetDoubleClickTime());
             return 0;
         case WM_CAPTURECHANGED:
-            mouseGesture.cancel(); // Capture was taken by another window.
-            return 0;
-        case WM_LBUTTONDBLCLK:
-            // Explicit OS-recognized double-click: the first committed
-            // action is enough. Never start a second gesture on this down.
-            cancel_mouse(hwnd);
+            // Losing our actual Win32 capture must retire BOTH ownership
+            // leases. Previously only the gesture was canceled; a numeric
+            // drag preview remained stuck and blocked the next drag.
+            mouseGesture.cancel();
+            if(menu.cancel_numeric_drag_preview() && IsWindow(hwnd))
+                request_paint(hwnd);
             return 0;
         case WM_MBUTTONDOWN:
         case WM_RBUTTONDOWN:
@@ -586,7 +586,31 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             }
             break;
         }
+        case WM_LBUTTONDBLCLK:
         case WM_LBUTTONDOWN:{
+            if(message==WM_LBUTTONDBLCLK) {
+                // A platform-recognized second down is still a valid *new*
+                // slider or range drag, not a second toggle or button.
+                // Keep one shared down/capture route instead of duplicating
+                // the gesture admission and temporary-value logic.
+                if(!slinkywinky::preview_exclusive_input(hwnd)) {
+                    cancel_mouse(hwnd);return 0;
+                }
+                const auto secondFrame=mouse_frame(hwnd);
+                const auto secondHit=secondFrame?
+                    slinkywinky::hit_test_menu(
+                        *secondFrame,panel_mode(),
+                        static_cast<short>(LOWORD(lp)),
+                        static_cast<short>(HIWORD(lp))):
+                    std::nullopt;
+                if(!secondHit ||
+                   (secondHit->kind!=
+                        slinkywinky::MenuHitKind::RecoveredSliderPreview &&
+                    secondHit->kind!=
+                        slinkywinky::MenuHitKind::RecoveredRangePreview)) {
+                    cancel_mouse(hwnd);return 0;
+                }
+            }
             // Animated card geometry is presentation-only. Do not admit
             // coordinates while the current source page is displaced.
             if(visual_motion_busy())return 0;

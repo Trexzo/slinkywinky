@@ -98,3 +98,39 @@ rather than mistaking CI desktop limitations for acceptance.
 
 The three application's rendering profiles, storage documents, existing
 cross-process CAS, C++ ABI and source-provenance boundaries are unchanged.
+
+## Numeric drag lifetime and rapid successive edits
+
+The independent Win32 GL11 controller already admits short, owner-bound
+mouse drags, but its shared `MenuMouseGesture` applied a discrete button
+double-click fence to all hits, including sliders and range handles. Two
+separate valid drags of the same handle inside the 500ms default Windows
+double-click interval therefore discarded the second value. The Win32
+`WM_LBUTTONDBLCLK` handler also canceled every second press, making
+that behavior unavoidable when the class registered `CS_DBLCLKS`.
+
+The gesture controller now treats numeric sliders and ranges as continuous
+input: each fresh owner-verified press, current-frame capture and terminal
+release can commit, regardless of preceding numeric commits. The established
+double-click fence is unchanged for discrete tabs, toggles, expanded rows,
+and other button-like actions. The GL11 window routes only verified numeric
+double-click downs into its existing common mouse-down handler; all
+non-numeric double-click downs remain canceled. Foreground, exact input
+focus, render epoch, dragged-widget identity, source geometry and bounded
+held time remain independently enforced.
+
+A second real lifecycle issue was identified on Windows capture transfer:
+`WM_CAPTURECHANGED` retired the gesture but not its `MenuState`
+numeric-drag preview, leaving a temporary tooltip/value active and
+preventing subsequent drags. It now retires both leases without recursive
+capture release or committing any source value.
+
+The existing cross-platform R148 numeric-drag regression exercises two
+rapid successful slider commits with distinct saved typed values and
+two independently admitted range-handle drags within the same OS interval.
+The established R98 gesture tests continue to enforce duplicate-button
+and stale-frame rejection. No new framework, game interaction,
+proprietary source correspondence or rendering micro-optimization is
+introduced. Windows real-executable lifecycle and resource profiling
+remain unchanged acceptance gates; headless process tests do not assert
+that physical rapid dragging was observed.
