@@ -101,6 +101,12 @@ int main(int argc,char** argv){
     CHECK(gl.menu().open_preview_dropdown(MenuDropdownKind::AimMode,0u));
     CHECK(!gl.reload_appearance() && !gl.reload_profile() &&
           !gl.reload_piercing());
+    // Saving is also a publication: it must not race an uncommitted
+    // modal edit or silently overwrite the independently changed disk.
+    CHECK(!gl.save_appearance() && !gl.save_profile() &&
+          !gl.save_piercing());
+    CHECK(read(profileFile)==profileBytes &&
+          read(piercingFile)==piercingBytes);
     CHECK(gl.menu().appearance().accent_rgb==0x779ADBu);
     CHECK(gl.menu().close_preview_dropdown());
     CHECK(gl.reload_appearance() &&
@@ -120,6 +126,10 @@ int main(int argc,char** argv){
     CHECK(gl.menu().begin_numeric_drag_preview(42u,toolSlider,0u));
     CHECK(!gl.reload_appearance() && !gl.reload_profile() &&
           !gl.reload_piercing());
+    CHECK(!gl.save_appearance() && !gl.save_profile() &&
+          !gl.save_piercing());
+    CHECK(read(profileFile)==profileBytes &&
+          read(piercingFile)==piercingBytes);
     CHECK(gl.menu().cancel_numeric_drag_preview());
     CHECK(gl.profile().select(MenuTab::Combat));
     CHECK(gl.start(root.path,PreviewRenderer::Gl11)==PreviewStartResult::already_started);
@@ -206,7 +216,12 @@ int main(int argc,char** argv){
     CHECK(!second.save_profile() && second.profile_conflict());
     CHECK(std::filesystem::remove(profileFile));
     write(profileFile,restoredBytes);
-    CHECK(second.reload_profile());
+    // Restoring byte-identical old content cannot bypass the sticky
+    // version-conflict gate; only explicit, verified reload clears it.
+    CHECK(!second.save_profile() && second.profile_conflict());
+    CHECK(read(profileFile)==restoredBytes);
+    CHECK(second.reload_profile() && !second.profile_conflict());
+    CHECK(second.save_profile() && !second.profile_conflict());
     CHECK(first.shutdown() && second.shutdown());
 
     // A pair of first-run windows both observing an absent profile cannot
@@ -269,13 +284,20 @@ int main(int argc,char** argv){
     CHECK(!a.reload_appearance() && a.appearance_conflict());
     CHECK(read(appearanceShared)=="version=bad\n");
     write(appearanceShared,newAppearance);
+    CHECK(!a.save_appearance() && a.appearance_conflict());
+    CHECK(read(appearanceShared)==newAppearance);
     CHECK(a.reload_appearance() && !a.appearance_conflict());
+    CHECK(a.save_appearance());
     write(piercingShared,"version=bad\n");
     CHECK(!a.save_piercing() && a.piercing_conflict());
     CHECK(!a.reload_piercing() && a.piercing_conflict());
     CHECK(read(piercingShared)=="version=bad\n");
     write(piercingShared,serialize_piercing_preview(changed));
+    const auto restoredPiercing=read(piercingShared);
+    CHECK(!a.save_piercing() && a.piercing_conflict());
+    CHECK(read(piercingShared)==restoredPiercing);
     CHECK(a.reload_piercing() && !a.piercing_conflict());
+    CHECK(a.save_piercing());
     CHECK(a.shutdown() && b.shutdown() && gdiIndependent.shutdown());
 
 

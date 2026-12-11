@@ -280,3 +280,34 @@ immutable exported copy to the **existing** `HostSession`, where changed
 settings trigger the previously accepted release-before-rearm transaction.
 The session remains the sole runtime admission owner: no GUI API can issue
 a module acknowledgement, configure a game or claim Minecraft activation.
+
+## Consistent save admission and sticky conflict ownership
+
+The application already refused reload, startup and committed-profile
+export during transient UI editors, but **Save** for appearance, profile
+and Piercing was still callable while a modal/dropdown or numeric drag
+owned the interaction. Saving in that phase could write a value from a
+partially resolved editor. All three save routes now reuse the *existing*
+`MenuState::appearance_edit_admitted()` predicate, after checking the
+canonical application owner. They do no disk I/O if the editor is busy.
+
+A second version-ownership hole allowed a profile or appearance/Piercing
+save to clear a detected external byte conflict merely because another
+writer had restored the old file bytes. A prior conflict is now **sticky
+against every save**, even if the current disk matches again. Only
+successful explicit Reload re-admits the current on-disk document and
+clears that conflict; failed reloads continue to preserve local edits.
+This matches the existing committed-profile export's more conservative
+contract without adding a version manager or changing persisted schemas.
+
+The existing standalone application test verifies all three saves are
+refused during a live dropdown and numeric drag, that documents remain
+unchanged, and that restoring previous bytes does not silently authorize
+profile, appearance or Piercing overwrites. Verified reload then permits
+saving again. Real Windows child-process and GDI/GL11 ownership tests
+remain the authoritative executable acceptance requirements.
+
+These changes address cooperative standalone application correctness;
+they do not guarantee durability against a hostile parent directory,
+noncooperating writers, or OS crashes, and they neither activate nor
+authenticate gameplay modules.

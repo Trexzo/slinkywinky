@@ -138,7 +138,11 @@ PreviewStartResult StandalonePreviewApplication::start(
     } catch(...) {return PreviewStartResult::no_storage_root;}
 }
 bool StandalonePreviewApplication::save_document(DocumentKind kind) {
-    if(!owned() || !running())return false;
+    // All three persistent documents share the same active editor fence
+    // as reload/start/committed-profile export. Never persist an
+    // in-progress modal or numeric-drag interaction.
+    if(!owned() || !running() ||
+       !menu_.appearance_edit_admitted())return false;
     try {
     const std::filesystem::path* path=nullptr;
     Revision* revision=nullptr;
@@ -164,9 +168,11 @@ bool StandalonePreviewApplication::save_document(DocumentKind kind) {
             intended=serialize_piercing_preview(menu_.piercing_preview());
             break;
     }
-    if(!path || path->empty() || !revision)return false;
-    // A failed retry must not erase a previously detected disk conflict.
-    // Only successful publication or explicit reload resolves it.
+    if(!path || path->empty() || !revision || revision->conflict)
+        return false;
+    // A detected external version conflict is sticky until an explicit
+    // successful reload. Merely restoring the earlier file bytes must not
+    // authorize a stale owner to publish without re-admission.
     if(intended.empty() || intended.size()>maxBytes)return false;
     DocumentWriteGate gate;
     if(!gate.acquired)return false;
