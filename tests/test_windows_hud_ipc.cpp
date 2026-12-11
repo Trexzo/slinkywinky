@@ -2,6 +2,7 @@
 #include <windows.h>
 #include "slinkywinky/windows_hud_ipc.hpp"
 #include <stdexcept>
+#include <iostream>
 #include <atomic>
 #include <cwchar>
 #include <string>
@@ -41,7 +42,7 @@ int reader_child(DWORD pid,bool javaOrigin) {
     if(status->sequence!=1 || status->status.valid_ticks!=1)return 3;
     return status->status.target_distance==3.25 ? 0 : 5;
 }
-int wmain(int argc,wchar_t** argv) {
+int wmain(int argc,wchar_t** argv) try {
     if(argc==3 && (std::wstring(argv[1])==L"--reader" ||
                    std::wstring(argv[1])==L"--java-reader"))
         return reader_child(static_cast<DWORD>(std::wcstoul(argv[2],nullptr,10)),
@@ -120,7 +121,16 @@ int wmain(int argc,wchar_t** argv) {
     CHECK(acquired.load()==WAIT_OBJECT_0);
     CHECK(!reader.read()); // Fail closed on abandoned/torn wire.
     CHECK(!reader.read()); // The older heartbeat must remain untrusted.
-    Sleep(2);
+    // The production heartbeat uses GetTickCount64, whose granularity is
+    // platform dependent. Two milliseconds is NOT enough on all Windows
+    // runners. Observe an actual clock transition, with a bounded timeout,
+    // before publishing the replacement after abandonment.
+    const ULONGLONG observedTick=GetTickCount64();
+    const ULONGLONG tickDeadline=observedTick+2000u;
+    while(GetTickCount64()<=observedTick &&
+          GetTickCount64()<tickDeadline)
+        Sleep(1u);
+    CHECK(GetTickCount64()>observedTick);
     status.valid_ticks=3;status.time_ms=1100;
     CHECK(publisher.publish({status,3}));
     view=reader.read();
@@ -142,4 +152,9 @@ int wmain(int argc,wchar_t** argv) {
     CHECK(!publisher.publish({status,3}));
     reader.close();
     return 0;
+ catch(const std::exception& e) {
+    // Surface the precise failed CHECK instead of losing it behind a
+    // Windows runtime exception code in hosted CTest diagnostics.
+    std::cerr<<"WINDOWS_HUD_IPC_TEST_FAILURE: "<<e.what()<<'\n';
+    return 6;
 }
