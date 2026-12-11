@@ -1,8 +1,30 @@
 #include "slinkywinky/runtime.hpp"
+#include <cmath>
 #include <stdexcept>
 #include <utility>
 
 namespace slinkywinky {
+namespace {
+// The mailbox is a producer/consumer queue, never a second lifecycle
+// owner. Release and world transition are exclusive to the existing
+// HostSession/RuntimeMailbox owner methods, not submitted actions.
+bool admitted_producer_command(CommandKind kind,float first,float second) noexcept {
+    if(!std::isfinite(first) || !std::isfinite(second))return false;
+    switch(kind) {
+        case CommandKind::set_rotation:
+            return true;
+        case CommandKind::set_attack:
+        case CommandKind::set_block:
+            return (first==0.f || first==1.f) && second==0.f;
+        case CommandKind::attack_pulse:
+            return first==0.f && second==0.f;
+        case CommandKind::release_all:
+        case CommandKind::world_changed:
+            return false;
+    }
+    return false; // Reject unknown future/forged underlying enum values.
+}
+}
 RuntimeMailbox::RuntimeMailbox(std::size_t capacity) : capacity_(capacity) {
     if (!capacity) throw std::invalid_argument("mailbox capacity must be positive");
 }
@@ -24,6 +46,10 @@ bool RuntimeMailbox::begin_world() {
     return true;
 }
 bool RuntimeMailbox::submit(CommandKind kind, float first, float second) {
+    // Invalid submissions must not consume bounded queue capacity or
+    // advance the command sequence. The check is before the shared lock:
+    // rejection has no side effects on the admitted owner state.
+    if(!admitted_producer_command(kind,first,second))return false;
     std::lock_guard<std::mutex> lock(mutex_);
     if (phase_ != RuntimePhase::running || queue_.size() >= capacity_) return false;
     queue_.push_back({kind, generation_, ++sequence_, first, second});

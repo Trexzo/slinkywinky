@@ -10,6 +10,9 @@
 namespace slinkywinky {
 
 enum class RuntimePhase { detached, attached, running, stopped };
+// Only the first four commands are eligible for ordinary producer
+// submission. release_all is a HostSession retirement receipt and
+// world_changed is owned by the lifecycle method, never queue producers.
 enum class CommandKind { set_rotation, set_attack, set_block, attack_pulse, release_all, world_changed };
 struct Command {
     CommandKind kind = CommandKind::release_all;
@@ -25,6 +28,10 @@ public:
     explicit RuntimeMailbox(std::size_t capacity = 1024);
     bool attach_owner();
     bool begin_world();
+    // Reject reserved lifecycle commands, unknown kinds, non-finite numeric
+    // values, malformed 0/1 key edges and nonzero pulse payloads. Refusals
+    // never enqueue or consume a sequence; the producer cannot fake a
+    // release receipt or a world transition through this queue.
     bool submit(CommandKind kind, float first = 0, float second = 0);
     std::vector<Command> drain();
     bool world_changed();

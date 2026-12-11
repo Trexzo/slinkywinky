@@ -138,3 +138,32 @@ cross-host denial, replay, terminal identity preservation and concurrent
 owner-thread uniqueness. The existing offline trace runner continues to
 use the same returned `release_all` command, no new event type, sender,
 controller framework or gameplay mapping is introduced.
+
+## Producer command admission versus lifecycle authority
+
+The existing `RuntimeMailbox` is a bounded concurrent FIFO for four
+ordinary proposal types: `set_rotation`, `set_attack`, `set_block`
+and `attack_pulse`. A regular producer formerly could also enqueue
+`release_all` or `world_changed`, impersonating an administrative
+message within the owner's drained batch. It could also pass non-finite
+rotation and arbitrary key-edge payloads without validation.
+
+The maintained mailbox now admits only finite numeric values, 0/1 key
+edges with zero secondary payload, and a zero-payload attack pulse.
+`release_all`, `world_changed` and unknown enum values are refused
+at the submission boundary; these belong to the existing owner-thread
+`HostSession` release transaction and explicit
+`RuntimeMailbox::world_changed()` lifecycle transition respectively.
+Refusals do not enter the queue, consume capacity or advance sequence
+numbers. Valid submissions preserve existing concurrent-producer FIFO
+semantics. No new delivery mechanism or runtime activation is introduced.
+
+The existing `runtime_models` regression exercises valid concurrent
+producers alongside malformed and reserved commands, finite-value
+admission, bounded queue and generation invariants. The existing
+`session_models` verifies that a direct low-level producer cannot
+forge an administrative command into an active host batch.
+This closes the ordinary producer submission channel, not arbitrary
+access to a deliberately exposed owner-only mailbox lifecycle method.
+It is independent standalone C++ model correctness, not a game
+authorization or proof of original commercial source behavior.

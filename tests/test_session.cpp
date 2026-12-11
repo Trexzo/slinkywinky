@@ -23,6 +23,16 @@ int main(){
     snap.world_valid=true;snap.generation=session.mailbox().generation();
     snap.holding_weapon=true;snap.elapsed_ms=100;
     snap.target=Target{1,{2,0,0},true,true};
+    // An ordinary producer, including a direct low-level mailbox user,
+    // cannot inject a lifecycle receipt into a valid HostSession batch.
+    // These attempts must not mutate epoch/queue admission.
+    const auto protectedEpoch=session.mailbox().generation();
+    CHECK(!session.mailbox().submit(CommandKind::release_all));
+    CHECK(!session.mailbox().submit(CommandKind::world_changed));
+    CHECK(!session.mailbox().submit(CommandKind::set_attack,2.f));
+    CHECK(!session.mailbox().submit(CommandKind::attack_pulse,1.f));
+    CHECK(session.mailbox().queued()==0u &&
+          session.mailbox().generation()==protectedEpoch);
     CHECK(session.queue_packet_notice(50,90));
     auto batch=session.tick(snap,settings);
     CHECK(batch.valid);CHECK(batch.decision.attempt_attack);
