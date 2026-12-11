@@ -89,6 +89,77 @@ bool StandalonePreviewApplication::owned() const noexcept {
     // canonical thread identity rather than independently pinning three.
     return profile_.owns(menu_);
 }
+bool StandalonePreviewApplication::restore_damaged_profile_from_backup(
+        const std::filesystem::path& root,PreviewRenderer renderer) {
+    // Explicit recovery is restricted to an unstarted application owner.
+    // It is never attempted from startup or during an active modal edit.
+    if(!owned() || ready_ || closed_ || root.empty() ||
+       !menu_.appearance_edit_admitted())return false;
+    try {
+        const auto candidate=paths(root,renderer);
+        const auto& primary=candidate.profile;
+        auto backup=primary;
+        backup+=".bak";
+        DocumentWriteGate gate;
+        if(!gate.acquired)return false;
+        // Recovery must not modify the profile if the remaining documents
+        // would still prevent this renderer's complete startup.
+        std::string other;
+        bool presentOther=false;
+        MenuAppearance validAppearance{};
+        if(!document_snapshot(candidate.appearance,4096u,other,presentOther) ||
+           (presentOther && !parse_menu_appearance(other,validAppearance)))
+            return false;
+        if(!candidate.piercing.empty()) {
+            PiercingPreview validPiercing{};
+            if(!document_snapshot(candidate.piercing,512u,other,presentOther) ||
+               (presentOther && !parse_piercing_preview(other,validPiercing)))
+                return false;
+        }
+        // Exact bounded snapshots under the SAME cooperative process
+        // mutex as startup, CAS save, and explicit reload.
+        std::string original,lastValid;
+        bool originalPresent=false,backupPresent=false;
+        if(!document_snapshot(primary,65536u,original,originalPresent) ||
+           !originalPresent || parse_settings(original).valid ||
+           !document_snapshot(backup,65536u,lastValid,backupPresent) ||
+           !backupPresent || !parse_settings(lastValid).valid)
+            return false;
+        // Every recovery preserves the malformed primary verbatim in a
+        // *new*, exclusive archive. Repeated recovery never overwrites an
+        // earlier damaged file. No permanent deletion or hidden rollback.
+        for(unsigned n=0;n<16u;++n) {
+            auto archived=primary;
+            archived+=(n==0u?".damaged":
+                        ".damaged."+std::to_string(n));
+            const auto prior=probe(archived);
+            if(prior==DiskState::invalid)return false;
+            if(prior==DiskState::readable)continue;
+            if(!prefs_file_io::create_new_exact_archive(archived,original))
+                return false;
+            std::string verified,nowOriginal,nowBackup;
+            bool archivedPresent=false,nowPresent=false,nowBackupPresent=false;
+            if(!document_snapshot(archived,65536u,verified,archivedPresent) ||
+               !archivedPresent || verified!=original ||
+               !document_snapshot(primary,65536u,nowOriginal,nowPresent) ||
+               !nowPresent || nowOriginal!=original ||
+               !document_snapshot(backup,65536u,nowBackup,nowBackupPresent) ||
+               !nowBackupPresent || nowBackup!=lastValid)
+                return false;
+            // Last valid backup is already independently preserved.
+            // Reuse the established closed-scratch atomic publisher; if
+            // publication fails, BOTH original and archive remain intact.
+            if(!prefs_file_io::replace(primary,lastValid))return false;
+            std::string published;
+            bool present=false;
+            return document_snapshot(primary,65536u,published,present) &&
+                   present && published==lastValid;
+        }
+    } catch(...) {
+        // No in-memory model, revision or startup status was modified.
+    }
+    return false;
+}
 PreviewStartResult StandalonePreviewApplication::start(
         const std::filesystem::path& root,PreviewRenderer renderer) {
     if(!owned() || ready_ || closed_)return PreviewStartResult::already_started;

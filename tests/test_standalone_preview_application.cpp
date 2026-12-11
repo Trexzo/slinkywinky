@@ -11,6 +11,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <iterator>
 #include <stdexcept>
 #include <string>
@@ -83,6 +84,120 @@ int main(int argc,char** argv){
 #else
     (void)argc;(void)argv;
 #endif
+    // Explicit recovery is a genuine desktop startup transaction, not a
+    // helper that silently replaces a damaged profile during start().
+    // The operator must authorize it through the frontends. Preserve
+    // EVERY malformed original byte and the independently valid backup.
+    {
+        TempRoot recoveryRoot;
+        const auto dir=recoveryRoot.path/"SlinkyWinky";
+        CHECK(std::filesystem::create_directories(dir));
+        const auto primary=dir/"module-profile-preview.conf";
+        const auto backup=std::filesystem::path(primary.string()+".bak");
+        const auto damaged=std::filesystem::path(primary.string()+".damaged");
+        const auto damaged1=std::filesystem::path(primary.string()+".damaged.1");
+        const auto damaged2=std::filesystem::path(primary.string()+".damaged.2");
+        const std::string invalid="version=1\\nclicks_per_second=wrong\\n";
+        write(primary,invalid);
+        StandalonePreviewApplication recovery;
+        CHECK(recovery.start(recoveryRoot.path,PreviewRenderer::Gdi)==
+              PreviewStartResult::invalid_profile);
+        CHECK(!recovery.restore_damaged_profile_from_backup(
+            {},PreviewRenderer::Gdi));
+        CHECK(!recovery.restore_damaged_profile_from_backup(
+            recoveryRoot.path,PreviewRenderer::Gdi)); // no backup
+        write(backup,"version=bad\\n");
+        CHECK(!recovery.restore_damaged_profile_from_backup(
+            recoveryRoot.path,PreviewRenderer::Gl11));
+        CHECK(read(primary)==invalid && !std::filesystem::exists(damaged));
+        // A non-regular backup is refused without touching the primary.
+        CHECK(std::filesystem::remove(backup));
+        CHECK(std::filesystem::create_directory(backup));
+        CHECK(!recovery.restore_damaged_profile_from_backup(
+            recoveryRoot.path,PreviewRenderer::Gdi));
+        CHECK(std::filesystem::remove(backup));
+        ClientSettings good{};
+        good.combat.auto_clicker_enabled=true;
+        const auto committed=serialize_settings(good);
+        write(backup,committed);
+        // Fail closed on any other invalid startup document too. A
+        // successful profile restore must not leave the window unusable.
+        const auto gdiAppearance=dir/"menu-preview.conf";
+        const auto glPiercing=dir/"piercing-preview-only.conf";
+        write(gdiAppearance,"version=bad\\n");
+        CHECK(!recovery.restore_damaged_profile_from_backup(
+            recoveryRoot.path,PreviewRenderer::Gdi));
+        CHECK(read(primary)==invalid && !std::filesystem::exists(damaged));
+        CHECK(std::filesystem::remove(gdiAppearance));
+        write(glPiercing,"version=bad\\n");
+        CHECK(!recovery.restore_damaged_profile_from_backup(
+            recoveryRoot.path,PreviewRenderer::Gl11));
+        CHECK(read(primary)==invalid && !std::filesystem::exists(damaged));
+        CHECK(std::filesystem::remove(glPiercing));
+        // Existing non-regular archive slots are never replaced.
+        CHECK(std::filesystem::create_directory(damaged));
+        CHECK(!recovery.restore_damaged_profile_from_backup(
+            recoveryRoot.path,PreviewRenderer::Gdi));
+        CHECK(read(primary)==invalid && std::filesystem::is_directory(damaged));
+        CHECK(std::filesystem::remove(damaged));
+        CHECK(recovery.restore_damaged_profile_from_backup(
+            recoveryRoot.path,PreviewRenderer::Gdi));
+        CHECK(read(primary)==committed && read(backup)==committed &&
+              read(damaged)==invalid);
+        // Existing valid settings are never recoverable/overwritable.
+        CHECK(!recovery.restore_damaged_profile_from_backup(
+            recoveryRoot.path,PreviewRenderer::Gdi));
+        CHECK(recovery.start(recoveryRoot.path,PreviewRenderer::Gdi)==
+              PreviewStartResult::ready);
+        CHECK(recovery.profile().settings().combat.auto_clicker_enabled);
+        CHECK(!recovery.restore_damaged_profile_from_backup(
+            recoveryRoot.path,PreviewRenderer::Gdi)); // active owner
+        CHECK(recovery.shutdown());
+        // A second incident must not retire or overwrite the first exact
+        // original archive. Both renderers share the same profile.
+        const std::string nextInvalid="version=1\\nbacktrack_ms=broken\\n";
+        write(primary,nextInvalid);
+        StandalonePreviewApplication repeated;
+        CHECK(repeated.start(recoveryRoot.path,PreviewRenderer::Gl11)==
+              PreviewStartResult::invalid_profile);
+        bool foreignRestore=true;
+        std::thread foreignRecovery([&]{
+            foreignRestore=repeated.restore_damaged_profile_from_backup(
+                recoveryRoot.path,PreviewRenderer::Gl11);
+        });
+        foreignRecovery.join();
+        CHECK(!foreignRestore && read(primary)==nextInvalid);
+        CHECK(repeated.restore_damaged_profile_from_backup(
+            recoveryRoot.path,PreviewRenderer::Gl11));
+        CHECK(read(primary)==committed && read(backup)==committed &&
+              read(damaged)==invalid && read(damaged1)==nextInvalid);
+        CHECK(repeated.start(recoveryRoot.path,PreviewRenderer::Gl11)==
+              PreviewStartResult::ready);
+        CHECK(repeated.shutdown());
+        // A zero-byte primary is a possible interrupted/failed external
+        // edit: recovery must preserve its exact EMPTY bytes, not invent
+        // a marker or discard it.
+        write(primary,"");
+        StandalonePreviewApplication emptyOriginal;
+        CHECK(emptyOriginal.start(recoveryRoot.path,PreviewRenderer::Gdi)==
+              PreviewStartResult::invalid_profile);
+        CHECK(emptyOriginal.restore_damaged_profile_from_backup(
+            recoveryRoot.path,PreviewRenderer::Gdi));
+        CHECK(read(damaged2).empty() && read(primary)==committed &&
+              read(backup)==committed && read(damaged)==invalid);
+        CHECK(emptyOriginal.start(recoveryRoot.path,PreviewRenderer::Gdi)==
+              PreviewStartResult::ready);
+        CHECK(emptyOriginal.shutdown());
+        // No recovery of a missing primary: first-run normal startup is
+        // distinct from explicit restoration of a malformed document.
+        CHECK(std::filesystem::remove(primary));
+        StandalonePreviewApplication absent;
+        CHECK(!absent.restore_damaged_profile_from_backup(
+            recoveryRoot.path,PreviewRenderer::Gdi));
+        CHECK(!std::filesystem::exists(primary));
+    }
+    std::cout<<"R_STANDALONE_EXPLICIT_BACKUP_RECOVERY_PASS\\n";
+
     TempRoot root;
     StandalonePreviewApplication gl;
     CHECK(!gl.running());

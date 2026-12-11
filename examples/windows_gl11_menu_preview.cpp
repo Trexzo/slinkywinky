@@ -11,6 +11,7 @@
 #include "slinkywinky/menu_utf8.hpp"
 #include "slinkywinky/menu_profile.hpp"
 #include "slinkywinky/standalone_preview_application.hpp"
+#include "slinkywinky/windows_preview_profile_recovery.hpp"
 #include "slinkywinky/menu_preview_document.hpp"
 #include "slinkywinky/menu_navigation.hpp"
 #include "slinkywinky/menu_hit_test.hpp"
@@ -1362,9 +1363,9 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR arguments,int show) {
     ReleaseDesktopApplication retire;
     // Refuse any external process argument: this is never a loader or injector.
     if(arguments && *arguments)return 3;
-    const auto loaded=application.start(
-        slinkywinky::preview_local_app_data_root(),
-        slinkywinky::PreviewRenderer::Gl11);
+    const auto root=slinkywinky::preview_local_app_data_root();
+    const auto loaded=slinkywinky::start_preview_with_profile_recovery_prompt(
+        application,root,slinkywinky::PreviewRenderer::Gl11,title);
     if(loaded!=slinkywinky::PreviewStartResult::ready) {
         MessageBoxW(nullptr,slinkywinky::preview_start_error(loaded),
                     title,MB_OK|MB_ICONERROR);

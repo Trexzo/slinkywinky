@@ -77,8 +77,13 @@ public:
 // existing destination in place. No crash-durability or hostile-directory
 // guarantee; the destination directory must be trusted by the caller.
 inline bool publish(const std::filesystem::path& path,
-                    const std::string& contents,bool overwrite) {
-    if (path.empty() || contents.empty()) return false;
+                    const std::string& contents,bool overwrite,
+                    bool allow_empty_archive=false) {
+    // Ordinary settings publications always require a nonempty document.
+    // Exact-byte damaged-file archives may legitimately contain zero bytes,
+    // but must use exclusive create-new, never replacement.
+    if (path.empty() || (contents.empty() &&
+        (!allow_empty_archive || overwrite))) return false;
     const auto parent = path.parent_path().empty()
         ? std::filesystem::path(".") : path.parent_path();
     std::error_code directory_error;
@@ -131,6 +136,12 @@ inline bool replace(const std::filesystem::path& path,
 inline bool create_new(const std::filesystem::path& path,
                        const std::string& contents) {
     return publish(path,contents,false);
+}
+// Recovery-only: an empty malformed original still needs an exact-byte
+// immutable copy. This does not relax ordinary settings publication.
+inline bool create_new_exact_archive(const std::filesystem::path& path,
+                                     const std::string& contents) {
+    return publish(path,contents,false,true);
 }
 
 } // namespace slinkywinky::prefs_file_io

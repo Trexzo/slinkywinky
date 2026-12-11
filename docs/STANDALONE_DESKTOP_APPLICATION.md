@@ -436,3 +436,53 @@ seen on the previous checkpoint's JNI preview workflow is distinct
 from widget overlay classification; it needs independently established
 reproduction or a documented producer/lifecycle defect before changing
 its accepted input routing. R1050 is likewise unchanged.
+
+## Explicit, lossless startup recovery from a saved profile backup
+
+The existing standalone profile publisher already retained the preceding
+valid document at `module-profile-preview.conf.bak`. Previously, if the
+canonical profile later became malformed, both actual GDI and GL11 desktop
+executables refused to start and only displayed a file-repair error.
+There was no in-application way to use the independently preserved backup.
+
+The existing `StandalonePreviewApplication` is now the sole authority
+for `restore_damaged_profile_from_backup(root,renderer)`. Both actual
+desktop executables share a single Windows-only startup confirmation
+handler. The normal `start()` remains strictly read-only and refuses
+invalid files. Only an explicit operator **Yes** on the invalid-profile
+message permits recovery; cancelling leaves all files unchanged.
+
+Recovery uses the same cooperating-process `DocumentWriteGate` as normal
+startup/CAS/reload. It requires a regular, bounded (64 KiB) malformed
+primary and a separately regular, bounded and strictly parsable `.bak`.
+Before replacing anything it publishes an **exclusive, byte-identical**
+copy of the damaged primary at `module-profile-preview.conf.damaged`,
+then `.damaged.1`, `.damaged.2`, etc. for subsequent incidents (up to
+sixteen available slots). An empty damaged primary is preserved as an
+actual zero-length file, not silently discarded. Existing archives and
+the `.bak` are never deleted or overwritten. A symlink/nonregular
+archive path, missing primary, invalid backup, failed snapshot, unavailable
+archive slot or publisher failure is rejected rather than removing data.
+The primary and backup are reread under the cooperative lock after
+archive publication; only then does the existing same-filesystem atomic
+publisher replace the primary with exactly the validated backup bytes.
+The frontend performs a **fresh, complete three-document startup** after
+successful publication, so it cannot bypass invalid appearance or
+Piercing settings.
+
+There is no claim of a three-file crash-durable transaction, safety from
+a hostile parent directory or noncooperating filesystem writers.
+A failed/rejected operation may already have published a new immutable
+`.damaged` archive; it never retires the original or the existing backup.
+No outside process is touched, and this cannot configure or activate any
+gameplay capability.
+
+The existing `standalone_preview_application_ownership` executable
+tests missing/malformed/nonregular backup refusal, explicit replacement,
+exact original and backup retention, valid-profile refusal, active and
+foreign-thread refusal, successive corruption episodes across both
+renderers, zero-length archival, and refusal to restore a missing primary.
+The existing Windows real-operator process lifecycle tests continue to
+exercise startup, input and controlled shutdown through both genuine
+desktop entrypoints. This is independent supported application recovery,
+not evidence of original-client source parity.

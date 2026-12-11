@@ -23,6 +23,14 @@ public:
     StandalonePreviewApplication& operator=(const StandalonePreviewApplication&)=delete;
     PreviewStartResult start(const std::filesystem::path& local_data_root,
                              PreviewRenderer renderer);
+    // Explicit, owner-thread recovery of a malformed saved profile from
+    // its independently validated .bak. A byte-exact .damaged[.N] copy of
+    // the original is atomically published before the canonical profile
+    // is replaced. Never invoked by start(): the desktop operator must
+    // approve recovery. No gameplay or runtime activation.
+    bool restore_damaged_profile_from_backup(
+        const std::filesystem::path& local_data_root,
+        PreviewRenderer renderer);
     // All three local documents use exact-byte optimistic versions.
     // A conflicting save retains unsaved in-memory edits; reload is explicit.
     bool save_appearance();

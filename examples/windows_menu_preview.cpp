@@ -8,6 +8,7 @@
 #include "slinkywinky/menu.hpp"
 #include "slinkywinky/menu_profile.hpp"
 #include "slinkywinky/standalone_preview_application.hpp"
+#include "slinkywinky/windows_preview_profile_recovery.hpp"
 #include "slinkywinky/menu_render.hpp"
 #include "slinkywinky/windows_preview_gdi_resources.hpp"
 #include "slinkywinky/windows_preview_foreground.hpp"
@@ -326,9 +327,10 @@ struct ReleaseDesktopApplication {
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR args,int show) {
     ReleaseDesktopApplication retire;
     if(args && args[0]!=L'\0')return 3; // No PIDs, injected objects, or commands.
-    const auto loaded=application.start(
-        slinkywinky::preview_local_app_data_root(),
-        slinkywinky::PreviewRenderer::Gdi);
+    const auto root=slinkywinky::preview_local_app_data_root();
+    const auto loaded=slinkywinky::start_preview_with_profile_recovery_prompt(
+        application,root,slinkywinky::PreviewRenderer::Gdi,
+        L"SlinkyWinky standalone preview");
     if(loaded!=slinkywinky::PreviewStartResult::ready) {
         MessageBoxW(nullptr,slinkywinky::preview_start_error(loaded),
                     L"SlinkyWinky standalone preview",MB_OK|MB_ICONERROR);
