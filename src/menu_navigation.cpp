@@ -17,7 +17,7 @@ std::vector<std::size_t> indices_for(MenuTab tab) {
 
 MenuNavigation::MenuNavigation(MenuState& menu,
                                MenuProfileBridge& profile)
-    : menu_(menu),profile_(profile),thread_(std::this_thread::get_id()) {
+    : menu_(menu),profile_(profile) {
     if(profile_.owns(menu_)) {
         const auto visible=menu_.page();
         if(!visible.empty())focused_=visible.front().catalog_index;
@@ -32,7 +32,7 @@ bool MenuNavigation::owns_menu(const MenuState& menu) const noexcept {
     return &menu_==&menu && profile_.owns(menu_) && owner_thread();
 }
 bool MenuNavigation::owner_thread() const noexcept {
-    return thread_==std::this_thread::get_id();
+    return profile_.owner_thread();
 }
 bool MenuNavigation::color_modal_open() const noexcept {
     // R227: keep existing router ABI; any dropdown is modal-exclusive.

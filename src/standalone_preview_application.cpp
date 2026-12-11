@@ -83,10 +83,11 @@ PreviewFileSet paths(const std::filesystem::path& root,PreviewRenderer renderer)
 }
 }
 StandalonePreviewApplication::StandalonePreviewApplication()
-    :owner_(std::this_thread::get_id()),menu_(),profile_(menu_),
-     navigation_(menu_,profile_) {}
+    :menu_(),profile_(menu_),navigation_(menu_,profile_) {}
 bool StandalonePreviewApplication::owned() const noexcept {
-    return owner_==std::this_thread::get_id();
+    // Local file publication, navigation and profile all borrow one
+    // canonical thread identity rather than independently pinning three.
+    return profile_.owns(menu_);
 }
 PreviewStartResult StandalonePreviewApplication::start(
         const std::filesystem::path& root,PreviewRenderer renderer) {

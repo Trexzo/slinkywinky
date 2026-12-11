@@ -119,6 +119,19 @@ int main() {
     CHECK(!frameSource.next(menu,&foreignProfile,&input));
     CHECK(frameSource.sequence()==sequence);
     CHECK(!input.owns(menu,foreignProfile));
+    // Constructing another navigator on a foreign thread cannot mint a
+    // second owner merely by recording that thread as its constructor.
+    std::atomic<bool> foreignNavigatorRefused{false};
+    std::thread foreignConstruct([&]{
+        MenuNavigation outsider(menu,profile);
+        foreignNavigatorRefused=!outsider.owner_thread() &&
+            !outsider.owns(menu,profile) &&
+            !outsider.visible_focus() &&
+            !outsider.apply(MenuNavAction::NextRow) &&
+            !outsider.select_tab(MenuTab::Move);
+    });
+    foreignConstruct.join();
+    CHECK(foreignNavigatorRefused && input.owner_thread());
 
     std::atomic<bool> refused{false};
     std::thread notOwner([&]{

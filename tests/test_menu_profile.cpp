@@ -4,6 +4,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #define CHECK(x) do {if(!(x))throw std::runtime_error("R86 profile binding: " #x);}while(false)
 
 using namespace slinkywinky;
@@ -133,6 +134,42 @@ int main() {
     CHECK(editor.adjust_primary(15,1));
     CHECK(!editor.adjust_primary(15,1)); // Max 1.0 reached.
     CHECK(editor.adjust_primary(15,-1));
+    // The profile bridge is the canonical owner for *every* mutating
+    // route, including direct application calls bypassing MenuNavigation.
+    // A non-owner must fail before reading or editing the mutable menu.
+    const auto ownerProfile=editor.settings();
+    const auto ownerPage=editorMenu.page();
+    const auto foreignOutput=std::filesystem::temp_directory_path()/
+        "slinkywinky-r87-foreign-profile-refused.ini";
+    std::filesystem::remove(foreignOutput,ignored);
+    bool foreignRefused=false;
+    std::thread foreign([&]{
+        foreignRefused=!editor.owner_thread() &&
+            !editor.owns(editorMenu) &&
+            !editor.select(MenuTab::Move) &&
+            !editor.scroll_by(1) &&
+            !editor.scroll_by_visible(1,4) &&
+            !editor.toggle(2) &&
+            !editor.toggle_recovered_boolean(0,0) &&
+            !editor.set_recovered_slider(2,0,13.f) &&
+            !editor.adjust_primary(2,1) &&
+            !editor.adopt(ownerProfile) &&
+            !editor.load(foreignOutput) &&
+            !editor.save(foreignOutput) &&
+            !editor.enabled(2) &&
+            !editor.primary(2) &&
+            !editor.recovered_boolean_setting(0) &&
+            !editor.recovered_slider_setting(0);
+    });
+    foreign.join();
+    CHECK(foreignRefused && editor.owner_thread() &&
+          editor.owns(editorMenu));
+    CHECK(!std::filesystem::exists(foreignOutput));
+    CHECK(editor.settings().combat.clicks_per_second==
+          ownerProfile.combat.clicks_per_second);
+    const auto unchangedPage=editorMenu.page();
+    CHECK(unchangedPage.size()==ownerPage.size());
+    CHECK(editorMenu.tab()==MenuTab::Combat);
     const auto primaryFile=std::filesystem::temp_directory_path()/
         "slinkywinky-r87-primary-settings.ini";
     std::filesystem::remove(primaryFile,ignored);

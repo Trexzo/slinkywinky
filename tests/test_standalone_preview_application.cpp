@@ -91,9 +91,12 @@ int main(int argc,char** argv){
     CHECK(!profileBytes.empty() && !appearanceBytes.empty() && !piercingBytes.empty());
     CHECK(gl.start(root.path,PreviewRenderer::Gl11)==PreviewStartResult::already_started);
     bool foreign=false;
+    const ClientSettings capturedSettings=gl.profile().settings();
     std::thread worker([&]{
         foreign=gl.save_profile() || gl.save_appearance() ||
-                gl.reload_profile() || gl.save_piercing() || gl.shutdown();
+                gl.reload_profile() || gl.save_piercing() || gl.shutdown() ||
+                gl.profile().toggle(2) || gl.profile().adopt(capturedSettings) ||
+                gl.navigation().apply(MenuNavAction::NextRow);
     });
     worker.join();
     CHECK(!foreign && gl.running());

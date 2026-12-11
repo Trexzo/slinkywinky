@@ -3,7 +3,6 @@
 #include "slinkywinky/menu_navigation.hpp"
 #include <filesystem>
 #include <string>
-#include <thread>
 
 namespace slinkywinky {
 // Owner of independently running local menu and typed profile state.
@@ -50,7 +49,6 @@ private:
     bool save_document(DocumentKind kind);
     bool reload_document(DocumentKind kind);
     bool owned() const noexcept;
-    const std::thread::id owner_;
     MenuState menu_;
     MenuProfileBridge profile_;
     MenuNavigation navigation_;

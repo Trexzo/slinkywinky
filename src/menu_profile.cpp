@@ -78,7 +78,8 @@ bool module_has_profile_setting(std::size_t index) noexcept {
            index==6 || index==12 || index==15 || index==25;
 }
 
-MenuProfileBridge::MenuProfileBridge(MenuState& menu) : menu_(menu) {
+MenuProfileBridge::MenuProfileBridge(MenuState& menu)
+    : menu_(menu),owner_(std::this_thread::get_id()) {
     synchronize_visible();
 }
 bool* MenuProfileBridge::flag(std::size_t index) noexcept {
@@ -88,6 +89,7 @@ const bool* MenuProfileBridge::flag(std::size_t index) const noexcept {
     return setting(settings_,index);
 }
 void MenuProfileBridge::synchronize_visible() {
+    if(!owner_thread())return; // Never read a foreign thread's mutable page.
     // All page writes are preview flags. In particular nothing executes an
     // attack, changes client inputs or mutates any injected Minecraft state.
     for(const auto& item:menu_.page()) {
@@ -98,27 +100,29 @@ void MenuProfileBridge::synchronize_visible() {
     }
 }
 bool MenuProfileBridge::select(MenuTab tab) {
-    if(!menu_.select(tab))return false;
+    if(!owner_thread() || !menu_.select(tab))return false;
     synchronize_visible();
     return true;
 }
 bool MenuProfileBridge::scroll_by(int delta) {
-    if(!menu_.scroll_by(delta))return false;
+    if(!owner_thread() || !menu_.scroll_by(delta))return false;
     synchronize_visible();
     return true;
 }
 bool MenuProfileBridge::scroll_by_visible(
         int delta,std::size_t visible_limit) {
-    if(!menu_.scroll_by_visible(delta,visible_limit))return false;
+    if(!owner_thread() ||
+       !menu_.scroll_by_visible(delta,visible_limit))return false;
     synchronize_visible();
     return true;
 }
 bool MenuProfileBridge::enabled(std::size_t index) const noexcept {
+    if(!owner_thread())return false;
     const bool* stored=flag(index);
     return stored!=nullptr && *stored;
 }
 bool MenuProfileBridge::toggle(std::size_t index) {
-    if(menu_.modal_input_owned())return false;
+    if(!owner_thread() || menu_.modal_input_owned())return false;
     bool* stored=flag(index);
     if(stored==nullptr || official_module_catalog()[index].tab!=menu_.tab())
         return false;
@@ -135,6 +139,7 @@ bool MenuProfileBridge::toggle(std::size_t index) {
 }
 std::optional<bool> MenuProfileBridge::recovered_boolean_setting(
         std::size_t index) const noexcept {
+    if(!owner_thread())return std::nullopt;
     switch(bound_boolean(index)) {
         case NativeBoolean::AimMousePressed:
             return settings_.combat.aim_requires_mouse;
@@ -155,6 +160,7 @@ std::optional<bool> MenuProfileBridge::recovered_boolean_setting(
 }
 bool MenuProfileBridge::toggle_recovered_boolean(
         std::size_t catalog_index,std::size_t index) {
+    if(!owner_thread())return false;
     const auto field=bound_boolean(index);
     if(field==NativeBoolean::None)
         return menu_.toggle_recovered_boolean_preview(catalog_index,index);
@@ -200,6 +206,7 @@ bool MenuProfileBridge::toggle_recovered_boolean(
 }
 std::optional<float> MenuProfileBridge::recovered_slider_setting(
         std::size_t index) const noexcept {
+    if(!owner_thread())return std::nullopt;
     switch(bound_slider(index)) {
         case NativeSlider::ClickerCps: return settings_.combat.clicks_per_second;
         case NativeSlider::BacktrackDelay: return static_cast<float>(settings_.backtrack_ms);
@@ -211,6 +218,7 @@ std::optional<float> MenuProfileBridge::recovered_slider_setting(
 }
 bool MenuProfileBridge::set_recovered_slider(
         std::size_t catalog_index,std::size_t index,float value) {
+    if(!owner_thread())return false;
     // All unsupported sliders preserve the existing read-only local
     // preview semantics and never touch the native settings.
     const auto field=bound_slider(index);
@@ -256,6 +264,7 @@ bool MenuProfileBridge::set_recovered_slider(
 }
 std::optional<MenuPrimaryParameter> MenuProfileBridge::primary(
     std::size_t index) const noexcept {
+    if(!owner_thread())return std::nullopt;
     // Keep one intentionally limited, documented parameter per supported
     // module. This must remain a native profile editor, not a game action.
     const auto& c=settings_.combat;
@@ -271,7 +280,8 @@ std::optional<MenuPrimaryParameter> MenuProfileBridge::primary(
     }
 }
 bool MenuProfileBridge::adjust_primary(std::size_t index,int direction) {
-    if(menu_.modal_input_owned() || (direction!=1 && direction!=-1))
+    if(!owner_thread() || menu_.modal_input_owned() ||
+       (direction!=1 && direction!=-1))
         return false;
     const auto parameter=primary(index);
     if(!parameter || menu_.tab()!=official_module_catalog()[index].tab ||
@@ -301,7 +311,7 @@ bool MenuProfileBridge::adjust_primary(std::size_t index,int direction) {
     return adopt(updated);
 }
 bool MenuProfileBridge::adopt(const ClientSettings& settings) {
-    if(menu_.modal_input_owned())return false;
+    if(!owner_thread() || menu_.modal_input_owned())return false;
     // Roundtrip through the existing strict parser; no partial import.
     const auto checked=parse_settings(serialize_settings(settings));
     if(!checked.valid)return false;
@@ -310,11 +320,16 @@ bool MenuProfileBridge::adopt(const ClientSettings& settings) {
     return true;
 }
 bool MenuProfileBridge::load(const std::filesystem::path& path) {
+    if(!owner_thread())return false; // Do not even begin foreign-thread I/O.
     const auto loaded=load_settings(path);
     return loaded.valid && adopt(loaded.settings);
 }
 bool MenuProfileBridge::save(const std::filesystem::path& path,
                              std::string* error) const {
+    if(!owner_thread()) {
+        if(error)*error="Profile save refused outside the application owner thread.";
+        return false;
+    }
     return save_settings(path,settings_,error);
 }
 } // namespace slinkywinky

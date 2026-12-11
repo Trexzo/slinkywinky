@@ -156,3 +156,36 @@ The existing R324 portable document acceptance includes an actual open
 GUI color picker, rejected import retaining its active state, successful
 import retiring it and subsequent picker reopening. No additional replay
 framework, Minecraft access or new configuration authority is involved.
+
+## One canonical UI thread for standalone application ownership
+
+A production ownership gap remained even after GDI, GL11 and HUD
+foreground checks: `MenuNavigation` and `StandalonePreviewApplication`
+each stored their own construction thread ID, while the
+`MenuProfileBridge` documented itself as owner-thread bound but accepted
+public profile changes from other threads. This allowed direct profile
+edits to bypass the admission already enforced by the application save
+path and navigation. The same mutable `MenuState` and `ClientSettings`
+could therefore be touched from an unrelated thread.
+
+The first-party `MenuProfileBridge` now owns the **one canonical menu
+profile thread identity**. All its public mutation and load/save routes
+refuse calls from another thread before inspecting mutable menu state,
+and its optional/read-only derived setting queries refuse foreign
+readers. Navigation borrows that owner rather than pinning another
+constructor thread. The standalone application also borrows the profile
+owner for startup, saves, reloads and shutdown, removing redundant
+thread-ID members from the two dependents.
+
+This is not a general-purpose synchronization framework. Direct raw
+`MenuState` and `ClientSettings` references remain UI-owner-only APIs:
+the bridge cannot safely make an unsynchronized raw reference shareable.
+The existing first-party controllers and real desktop message loops
+retain their original owner and permissions. Original-facing
+`MenuState` layout and file formats are unchanged.
+
+The existing profile, navigation and standalone-application regression
+tests now check that direct foreign-thread mutations, file saves and
+freshly foreign-constructed navigators are refused without changing
+profile values or writing a foreign file. They retain the existing
+Windows executable lifecycle and WGL/GDI resource acceptance inventory.

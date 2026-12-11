@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <thread>
 
 namespace slinkywinky {
 
@@ -53,13 +54,21 @@ public:
     bool adopt(const ClientSettings& settings);
     bool load(const std::filesystem::path& path);
     bool save(const std::filesystem::path& path, std::string* error=nullptr) const;
+    // The returned model reference must be inspected on the owner thread.
+    // All profile mutations and renderer ownership checks reject elsewhere.
     const ClientSettings& settings() const noexcept { return settings_; }
-    bool owns(const MenuState& menu) const noexcept {return &menu_==&menu;}
+    bool owner_thread() const noexcept {
+        return owner_==std::this_thread::get_id();
+    }
+    bool owns(const MenuState& menu) const noexcept {
+        return owner_thread() && &menu_==&menu;
+    }
 private:
     bool* flag(std::size_t catalog_index) noexcept;
     const bool* flag(std::size_t catalog_index) const noexcept;
     void synchronize_visible();
     MenuState& menu_;
+    const std::thread::id owner_;
     ClientSettings settings_{};
 };
 } // namespace slinkywinky
