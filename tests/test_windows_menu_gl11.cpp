@@ -1403,6 +1403,17 @@ int main() {
         REQUIRE(host.open(context.gl,context.dc,676,630));
         REQUIRE(!host.open(context.gl,context.dc,676,630));
         REQUIRE(host.active() && host.last_sequence()==0);
+        // Invalid source-acknowledged Sprint must not consume numbered
+        // WGL frames or alter the graphics owner's current GL state.
+        MenuState wrongSprintTab;
+        REQUIRE(!host.draw(wrongSprintTab,nullptr,
+            MenuGL11Mode::StandalonePreview,nullptr,std::optional<bool>{true}));
+        REQUIRE(host.last_sequence()==0);
+        REQUIRE(!host.draw(wrongSprintTab,nullptr,
+            MenuGL11Mode::CompactOverlay,nullptr,std::optional<bool>{true}));
+        REQUIRE(host.last_sequence()==0);
+        REQUIRE(glGetError()==GL_NO_ERROR);
+        same(before,snapshot());
         // R208 host owns GL context; publisher supplies state by value only.
         ModuleArrayListFeed wglFeed;
         REQUIRE(wglFeed.publish(arraylist));

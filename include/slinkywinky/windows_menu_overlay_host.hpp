@@ -92,6 +92,10 @@ public:
     WglMenuOverlayHost& operator=(const WglMenuOverlayHost&)=delete;
 private:
     bool current() const noexcept;
+    // One graphics-owner viewport preflight for every rendering operation.
+    // Rejected calls do not consume frame sequences or change GL state.
+    bool matches_viewport(unsigned width,unsigned height) const noexcept;
+    bool admitted_viewport() const noexcept;
     MenuRenderSession session_;
     std::thread::id owner_{};
     HGLRC context_=nullptr;

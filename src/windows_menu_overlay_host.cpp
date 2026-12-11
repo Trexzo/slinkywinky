@@ -8,6 +8,7 @@
 #include "slinkywinky/gui_anti_debuff_settings_handoff.hpp"
 #include "slinkywinky/world_effects_readonly_paint.hpp"
 #include <GL/gl.h>
+#include <algorithm>
 #include <limits>
 
 namespace slinkywinky {
@@ -16,18 +17,24 @@ bool WglMenuOverlayHost::current() const noexcept {
            context_!=nullptr && dc_!=nullptr &&
            wglGetCurrentContext()==context_ && wglGetCurrentDC()==dc_;
 }
+bool WglMenuOverlayHost::matches_viewport(unsigned w,unsigned h) const noexcept {
+    if(w<320u || w>8192u || h<240u || h>8192u)return false;
+    GLint actual[4]{};
+    glGetIntegerv(GL_VIEWPORT,actual);
+    return actual[0]==0 && actual[1]==0 &&
+           actual[2]==static_cast<GLint>(w) &&
+           actual[3]==static_cast<GLint>(h);
+}
+bool WglMenuOverlayHost::admitted_viewport() const noexcept {
+    return current() && matches_viewport(width_,height_);
+}
 bool WglMenuOverlayHost::open(HGLRC ctx,HDC dc,unsigned w,unsigned h) noexcept {
     if(session_.attached() || ctx==nullptr || dc==nullptr ||
        wglGetCurrentContext()!=ctx || wglGetCurrentDC()!=dc ||
        last_epoch_==std::numeric_limits<std::uint64_t>::max())
         return false;
     // Do not mutate any GL state or increment the epoch on a failed admit.
-    GLint viewport[4]{};
-    glGetIntegerv(GL_VIEWPORT,viewport);
-    if(viewport[0]!=0 || viewport[1]!=0 ||
-       viewport[2]!=static_cast<GLint>(w) ||
-       viewport[3]!=static_cast<GLint>(h))
-        return false;
+    if(!matches_viewport(w,h))return false;
     const auto next=last_epoch_+1;
     if(!session_.attach(next,w,h))return false;
     context_=ctx;
@@ -39,13 +46,7 @@ bool WglMenuOverlayHost::open(HGLRC ctx,HDC dc,unsigned w,unsigned h) noexcept {
     return true;
 }
 bool WglMenuOverlayHost::resize(unsigned w,unsigned h) noexcept {
-    if(!current())return false;
-    GLint viewport[4]{};
-    glGetIntegerv(GL_VIEWPORT,viewport);
-    if(viewport[0]!=0 || viewport[1]!=0 ||
-       viewport[2]!=static_cast<GLint>(w) ||
-       viewport[3]!=static_cast<GLint>(h))
-        return false;
+    if(!current() || !matches_viewport(w,h))return false;
     if(!session_.resize(w,h))return false;
     width_=w;
     height_=h;
@@ -68,15 +69,19 @@ bool WglMenuOverlayHost::draw(const MenuState& menu,
                               const MenuProfileBridge* profile,MenuGL11Mode mode,
                               const MenuNavigation* navigation,
                               std::optional<bool> acknowledged_sprint) {
-    if(!current())return false;
+    if(!admitted_viewport())return false;
     // R70: refuse desynchronized host viewports BEFORE taking a numbered
     // frame snapshot. Context/size mismatches must not consume sequences.
-    GLint viewport[4]{};
-    glGetIntegerv(GL_VIEWPORT,viewport);
-    if(viewport[0]!=0 || viewport[1]!=0 ||
-       viewport[2]!=static_cast<GLint>(width_) ||
-       viewport[3]!=static_cast<GLint>(height_))
-        return false;
+    if(acknowledged_sprint) {
+        // Invalid source/tab/paint receipt must not number a frame.
+        if(mode!=MenuGL11Mode::CompactOverlay ||
+           menu.tab()!=MenuTab::Move)return false;
+        const auto page=menu.page();
+        if(std::none_of(page.begin(),page.end(),
+            [](const MenuItem& item) {
+                return item.catalog_index==25u && item.title=="Sprint";
+            }))return false;
+    }
     auto frame=session_.next(menu,profile,navigation);
     if(!frame)return false;
     // R217: the exact same first-party GL11 renderer receives a value-only
@@ -110,12 +115,7 @@ bool WglMenuOverlayHost::draw_bounded_preview_rows(
         const MenuState& menu,const MenuProfileBridge* profile,
         BoundedPaintedRowReceipt& result) {
     result=BoundedPaintedRowReceipt{};
-    if(!current())return false;
-    GLint viewport[4]{};
-    glGetIntegerv(GL_VIEWPORT,viewport);
-    if(viewport[0]!=0 || viewport[1]!=0 ||
-       viewport[2]!=static_cast<GLint>(width_) ||
-       viewport[3]!=static_cast<GLint>(height_))return false;
+    if(!admitted_viewport())return false;
     auto frame=session_.next(menu,profile);
     if(!frame || !frame->native_owner_paint.empty())return false;
     if(!draw_menu_gl11(*frame,context_,dc_,
@@ -134,16 +134,11 @@ bool WglMenuOverlayHost::draw_bounded_readonly_sprint_rows(
         const MenuNativeReadOnlySprintPaint& source,
         BoundedPaintedRowReceipt& result) {
     result=BoundedPaintedRowReceipt{};
-    if(!current() || menu.tab()!=MenuTab::Move ||
+    if(!admitted_viewport() || menu.tab()!=MenuTab::Move ||
        source.catalog_index!=25u ||
        source.source_sequence==0 || source.world_generation==0 ||
        source.requested_enabled || source.active_in_world)
         return false;
-    GLint viewport[4]{};
-    glGetIntegerv(GL_VIEWPORT,viewport);
-    if(viewport[0]!=0 || viewport[1]!=0 ||
-       viewport[2]!=static_cast<GLint>(width_) ||
-       viewport[3]!=static_cast<GLint>(height_))return false;
     auto frame=session_.next(menu,profile);
     if(!frame || !frame->native_owner_paint.empty() ||
        frame->original_sprint_readonly_paint)return false;
@@ -170,12 +165,7 @@ bool WglMenuOverlayHost::draw(
         MenuGL11Mode mode,const MenuNavigation* navigation,
         const ModuleArrayListFeed& feed,std::string_view canonical,
         std::uint64_t expected_source_sequence) {
-    if(!current() || mode!=MenuGL11Mode::CompactOverlay)return false;
-    GLint viewport[4]{};
-    glGetIntegerv(GL_VIEWPORT,viewport);
-    if(viewport[0]!=0 || viewport[1]!=0 ||
-       viewport[2]!=static_cast<GLint>(width_) ||
-       viewport[3]!=static_cast<GLint>(height_))return false;
+    if(!admitted_viewport() || mode!=MenuGL11Mode::CompactOverlay)return false;
     // R399: read source before consuming a numbered render sequence;
     // fail-closed on missing, stale or unregistered module state.
     const auto source=feed.latest();
@@ -215,13 +205,8 @@ bool WglMenuOverlayHost::draw_with_native_anti_debuff_settings(
         const ModuleArrayListFeed& feed,
         const AntiDebuffGuiSettingsFeed& settings,
         std::uint64_t expected_source_sequence) {
-    if(!current() || mode!=MenuGL11Mode::CompactOverlay ||
+    if(!admitted_viewport() || mode!=MenuGL11Mode::CompactOverlay ||
        expected_source_sequence==0)return false;
-    GLint viewport[4]{};
-    glGetIntegerv(GL_VIEWPORT,viewport);
-    if(viewport[0]!=0 || viewport[1]!=0 ||
-       viewport[2]!=static_cast<GLint>(width_) ||
-       viewport[3]!=static_cast<GLint>(height_))return false;
     const auto source=feed.latest();
     if(!source || source->source_sequence!=expected_source_sequence ||
        !make_module_arraylist_display(*source))return false;
@@ -251,13 +236,8 @@ bool WglMenuOverlayHost::draw_with_world_effects_readonly(
         const ModuleArrayListFeed& feed,
         const WorldEffectsReadOnlyReceipt& receipt,
         std::uint64_t expected_source_sequence) {
-    if(!current() || mode!=MenuGL11Mode::CompactOverlay ||
+    if(!admitted_viewport() || mode!=MenuGL11Mode::CompactOverlay ||
        expected_source_sequence==0)return false;
-    GLint viewport[4]{};
-    glGetIntegerv(GL_VIEWPORT,viewport);
-    if(viewport[0]!=0 || viewport[1]!=0 ||
-       viewport[2]!=static_cast<GLint>(width_) ||
-       viewport[3]!=static_cast<GLint>(height_))return false;
     const auto source=feed.latest();
     if(!source || source->source_sequence!=expected_source_sequence ||
        !make_module_arraylist_display(*source))return false;
@@ -276,14 +256,8 @@ bool WglMenuOverlayHost::draw_with_world_effects_readonly(
 }
 
 bool WglMenuOverlayHost::draw_active_modules(const ModuleArrayListFeed& feed) {
-    if(!current())return false;
+    if(!admitted_viewport())return false;
     // Match the same graphics-owner/viewport admission used by the menu.
-    GLint viewport[4]{};
-    glGetIntegerv(GL_VIEWPORT,viewport);
-    if(viewport[0]!=0 || viewport[1]!=0 ||
-       viewport[2]!=static_cast<GLint>(width_) ||
-       viewport[3]!=static_cast<GLint>(height_))
-        return false;
     const auto current_snapshot=feed.latest();
     if(!current_snapshot)return false;
     return draw_module_arraylist_gl11(
