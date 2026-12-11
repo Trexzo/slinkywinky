@@ -1,0 +1,257 @@
+// Real standalone Win32 executable smoke. Own windows only: no game,
+// keyboard synthesis, process injection, screen capture or external HWNDs.
+#define WIN32_LEAN_AND_MEAN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include "slinkywinky/menu.hpp"
+#include "slinkywinky/settings.hpp"
+#include <chrono>
+#include <cstdio>
+#include <filesystem>
+#include <stdexcept>
+#include <string>
+#include <thread>
+
+using namespace slinkywinky;
+namespace {
+#define CHECK(x) do {if(!(x))throw std::runtime_error("real desktop operator: " #x);}while(false)
+struct TestRoot {
+    std::filesystem::path root;
+    TestRoot() {
+        root=std::filesystem::temp_directory_path()/
+            ("slinkywinky-operator-win-"+std::to_string(
+               std::chrono::steady_clock::now().time_since_epoch().count()));
+        CHECK(std::filesystem::create_directory(root));
+    }
+    ~TestRoot() {
+        std::error_code e;
+        if(!root.empty())std::filesystem::remove_all(root,e);
+    }
+};
+struct Child {
+    PROCESS_INFORMATION process{};
+    HWND hwnd=nullptr;
+    ~Child(){
+        if(process.hProcess) {
+            if(WaitForSingleObject(process.hProcess,0)==WAIT_TIMEOUT){
+                if(hwnd && IsWindow(hwnd))PostMessageW(hwnd,WM_CLOSE,0,0);
+                if(WaitForSingleObject(process.hProcess,2000u)==WAIT_TIMEOUT)
+                    TerminateProcess(process.hProcess,98u); // Own test child only.
+            }
+            CloseHandle(process.hThread);
+            CloseHandle(process.hProcess);
+        }
+    }
+    bool run(const std::filesystem::path& executable,
+             const std::filesystem::path& settingsRoot) {
+        wchar_t priorBuffer[32768]{};
+        const DWORD count=GetEnvironmentVariableW(L"LOCALAPPDATA",priorBuffer,32768u);
+        CHECK(count<32768u);
+        const bool present=count!=0;
+        CHECK(SetEnvironmentVariableW(L"LOCALAPPDATA",settingsRoot.c_str()));
+        STARTUPINFOW startup{};startup.cb=sizeof(startup);
+        startup.dwFlags=STARTF_USESHOWWINDOW;
+        startup.wShowWindow=SW_SHOWNORMAL;
+        const bool started=CreateProcessW(executable.c_str(),nullptr,
+            nullptr,nullptr,FALSE,0,nullptr,nullptr,&startup,&process)!=0;
+        CHECK(SetEnvironmentVariableW(L"LOCALAPPDATA",
+            present?priorBuffer:nullptr));
+        return started;
+    }
+    bool exited(DWORD* code=nullptr) const {
+        if(!process.hProcess ||
+           WaitForSingleObject(process.hProcess,0)!=WAIT_OBJECT_0)return false;
+        DWORD status=0;
+        if(!GetExitCodeProcess(process.hProcess,&status))return false;
+        if(code)*code=status;
+        return true;
+    }
+    bool close(){
+        if(hwnd && IsWindow(hwnd))CHECK(PostMessageW(hwnd,WM_CLOSE,0,0));
+        CHECK(WaitForSingleObject(process.hProcess,10000u)==WAIT_OBJECT_0);
+        DWORD code=999;
+        CHECK(GetExitCodeProcess(process.hProcess,&code));
+        return code==0;
+    }
+};
+HWND child_window(const Child& child,const wchar_t* cls,
+                  unsigned timeout_ms=10000u) {
+    for(unsigned n=0;n<timeout_ms/20u;++n) {
+        HWND current=nullptr;
+        while((current=FindWindowExW(nullptr,current,cls,nullptr))){
+            DWORD pid=0;GetWindowThreadProcessId(current,&pid);
+            if(pid==child.process.dwProcessId)return current;
+        }
+        if(child.exited())break;
+        Sleep(20);
+    }
+    return nullptr;
+}
+bool deliver(HWND hwnd,UINT message,WPARAM wp=0,LPARAM lp=0) {
+    DWORD_PTR response=0;
+    return SendMessageTimeoutW(hwnd,message,wp,lp,
+        SMTO_ABORTIFHUNG|SMTO_BLOCK,5000u,&response)!=0;
+}
+bool focused(HWND hwnd) {
+    DWORD pid=0;
+    const DWORD thread=GetWindowThreadProcessId(hwnd,&pid);
+    if(!thread || !IsWindowVisible(hwnd) || IsIconic(hwnd))return false;
+    GUITHREADINFO details{};details.cbSize=sizeof(details);
+    return GetForegroundWindow()==hwnd &&
+           GetGUIThreadInfo(thread,&details) && details.hwndFocus==hwnd;
+}
+bool acquire_focus(HWND hwnd){
+    const DWORD parentThread=GetCurrentThreadId();
+    const DWORD childThread=GetWindowThreadProcessId(hwnd,nullptr);
+    const bool joined=parentThread!=childThread &&
+                      AttachThreadInput(parentThread,childThread,TRUE)!=0;
+    ShowWindow(hwnd,SW_SHOWNORMAL);
+    SetForegroundWindow(hwnd);
+    if(joined){
+        SetFocus(hwnd);
+        AttachThreadInput(parentThread,childThread,FALSE);
+    }
+    for(int i=0;i<30;++i){
+        if(focused(hwnd))return true;
+        Sleep(20);
+    }
+    return false;
+}
+bool visible_client_accent(HWND hwnd,COLORREF wanted) {
+    // PrintWindow asks this OWNED GDI application to render its client.
+    // The paint is a real offscreen bitmap, not a simulator or game capture.
+    RECT rect{};
+    if(!GetClientRect(hwnd,&rect) || rect.right<320 || rect.bottom<240)
+        return false;
+    HDC screen=GetDC(nullptr);
+    CHECK(screen!=nullptr);
+    HDC dc=CreateCompatibleDC(screen);
+    CHECK(dc!=nullptr);
+    BITMAPINFO info{};
+    info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biWidth=rect.right;
+    info.bmiHeader.biHeight=-rect.bottom; // Top-down.
+    info.bmiHeader.biPlanes=1;
+    info.bmiHeader.biBitCount=32;
+    info.bmiHeader.biCompression=BI_RGB;
+    void* bits=nullptr;
+    HBITMAP bitmap=CreateDIBSection(screen,&info,DIB_RGB_COLORS,&bits,nullptr,0);
+    CHECK(bitmap!=nullptr && bits!=nullptr);
+    HGDIOBJ original=SelectObject(dc,bitmap);
+    CHECK(original && original!=HGDI_ERROR);
+    PatBlt(dc,0,0,rect.right,rect.bottom,BLACKNESS);
+    const BOOL painted=PrintWindow(hwnd,dc,PW_CLIENTONLY);
+    const COLORREF pixel=GetPixel(dc,4,1);
+    SelectObject(dc,original);
+    DeleteObject(bitmap);
+    DeleteDC(dc);
+    ReleaseDC(nullptr,screen);
+    return painted && pixel==wanted;
+}
+bool wait_for_file(const std::filesystem::path& path) {
+    for(int i=0;i<150;++i) {
+        std::error_code e;
+        if(std::filesystem::is_regular_file(path,e))return true;
+        Sleep(20);
+    }
+    return false;
+}
+}
+int main(int argc,char** argv){
+    try {
+        CHECK(argc==3);
+        const std::filesystem::path gdiExe=argv[1],glExe=argv[2];
+        CHECK(std::filesystem::is_regular_file(gdiExe));
+        CHECK(std::filesystem::is_regular_file(glExe));
+        TestRoot dir;
+        const auto files=dir.root/"SlinkyWinky";
+        const auto gdiPrefs=files/"menu-preview.conf";
+        const auto glPrefs=files/"menu-gl-preview.conf";
+        const auto savedProfile=files/"module-profile-preview.conf";
+        bool gdiInput=false,glInput=false,gdiVisual=false,reopenVisual=false;
+        bool backgroundFenced=false;
+        {
+            Child child;
+            CHECK(child.run(gdiExe,dir.root));
+            child.hwnd=child_window(child,L"SlinkyWinkyMenuPreview");
+            CHECK(child.hwnd!=nullptr);
+            gdiVisual=visible_client_accent(child.hwnd,RGB(0xF3,0x5D,0x12));
+            gdiInput=acquire_focus(child.hwnd);
+            if(gdiInput) {
+                CHECK(deliver(child.hwnd,WM_KEYDOWN,L'G'));
+                CHECK(deliver(child.hwnd,WM_KEYDOWN,L'C'));
+                CHECK(deliver(child.hwnd,WM_KEYDOWN,L'P'));
+                CHECK(wait_for_file(gdiPrefs) && wait_for_file(savedProfile));
+                MenuAppearance appearance{};
+                CHECK(load_menu_appearance(gdiPrefs,appearance));
+                CHECK(appearance.accent_rgb==0x779ADBu && appearance.compact);
+                CHECK(load_settings(savedProfile).valid);
+                // Bit-30 auto-repeat may not flip the appearance again.
+                CHECK(deliver(child.hwnd,WM_KEYDOWN,L'G',1L<<30));
+                CHECK(load_menu_appearance(gdiPrefs,appearance));
+                CHECK(appearance.accent_rgb==0x779ADBu);
+                // Losing foreground/focus must retire pending local keyboard
+                // admission; stale messages cannot publish user settings.
+                HWND sentinel=CreateWindowW(L"STATIC",L"Input owner sentinel",
+                    WS_OVERLAPPEDWINDOW,12,12,100,100,
+                    nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+                CHECK(sentinel!=nullptr);
+                ShowWindow(sentinel,SW_SHOWNORMAL);
+                SetForegroundWindow(sentinel);
+                SetFocus(sentinel);
+                if(GetForegroundWindow()==sentinel){
+                    CHECK(deliver(child.hwnd,WM_KILLFOCUS));
+                    CHECK(deliver(child.hwnd,WM_KEYDOWN,L'G'));
+                    CHECK(load_menu_appearance(gdiPrefs,appearance));
+                    CHECK(appearance.accent_rgb==0x779ADBu);
+                    backgroundFenced=true;
+                }
+                DestroyWindow(sentinel);
+            }
+            CHECK(child.close());
+        }
+        {
+            Child reopened;
+            CHECK(reopened.run(gdiExe,dir.root));
+            reopened.hwnd=child_window(reopened,L"SlinkyWinkyMenuPreview");
+            CHECK(reopened.hwnd!=nullptr);
+            if(gdiInput)
+                reopenVisual=visible_client_accent(
+                    reopened.hwnd,RGB(0x77,0x9A,0xDB));
+            CHECK(reopened.close());
+        }
+        // A completely separate real GL11 desktop process uses the same
+        // typed profile, its own appearance document and owned WGL context.
+        {
+            Child gl;
+            CHECK(gl.run(glExe,dir.root));
+            gl.hwnd=child_window(gl,L"SlinkyWinkyGL11Preview",15000u);
+            CHECK(gl.hwnd!=nullptr);
+            glInput=acquire_focus(gl.hwnd);
+            if(glInput) {
+                CHECK(deliver(gl.hwnd,WM_KEYDOWN,L'G'));
+                CHECK(deliver(gl.hwnd,WM_KEYDOWN,L'C'));
+                CHECK(wait_for_file(glPrefs));
+                MenuAppearance appearance{};
+                CHECK(load_menu_appearance(glPrefs,appearance));
+                CHECK(appearance.accent_rgb==0x779ADBu && appearance.compact);
+                if(gdiInput){
+                    MenuAppearance gdi{};
+                    CHECK(load_menu_appearance(gdiPrefs,gdi));
+                    CHECK(gdi.accent_rgb==0x779ADBu && gdi.compact);
+                }
+            }
+            CHECK(gl.close());
+        }
+        std::printf(
+           "STANDALONE_OPERATOR_EXECUTABLE_PASS GDI_process_start_close=1 GDI_second_launch=1 GL11_process_start_close=1 GDI_focus_admitted=%d GL11_focus_admitted=%d GDI_client_pixels_verified=%d GDI_reopen_pixels_verified=%d background_GDI_input_fenced=%d scope=owned_windows_only_no_game\n",
+           gdiInput?1:0,glInput?1:0,gdiVisual?1:0,reopenVisual?1:0,
+           backgroundFenced?1:0);
+        return 0;
+    } catch(const std::exception& e) {
+        std::fprintf(stderr,"STANDALONE_OPERATOR_EXECUTABLE_FAIL: %s\n",e.what());
+        return 1;
+    }
+}

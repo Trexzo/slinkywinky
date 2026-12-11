@@ -112,6 +112,23 @@ function(slinkywinky_presentation_desktop_targets)
     target_include_directories(slinkywinky_gl11_menu_preview PRIVATE
       ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_compile_features(slinkywinky_gl11_menu_preview PRIVATE cxx_std_17)
+    if(BUILD_TESTING)
+      # Actual independently launched Windows GDI/GL11 executables:
+      # foreground-conditional operator controls, owned-window painting,
+      # profile/appearance persistence, process shutdown and relaunch.
+      add_executable(slinkywinky_standalone_operator_tests
+        tests/test_windows_standalone_operator.cpp)
+      target_compile_features(slinkywinky_standalone_operator_tests
+        PRIVATE cxx_std_17)
+      target_link_libraries(slinkywinky_standalone_operator_tests
+        PRIVATE slinkywinky_core user32 gdi32)
+      add_test(NAME windows_standalone_real_operator_process_lifecycle
+        COMMAND $<TARGET_FILE:slinkywinky_standalone_operator_tests>
+          $<TARGET_FILE:slinkywinky_menu_preview>
+          $<TARGET_FILE:slinkywinky_gl11_menu_preview>)
+      set_tests_properties(windows_standalone_real_operator_process_lifecycle
+        PROPERTIES TIMEOUT 90)
+    endif()
 endfunction()
 
 # Historical registrations preserved in their original root call position.
