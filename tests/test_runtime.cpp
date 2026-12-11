@@ -54,13 +54,18 @@ int main(){
     });
     for(auto& w:workers) w.join();
     CHECK(admitted==16);
+    CHECK(m.overflowed()); // dropped active-generation producer commands
     auto commands=m.drain();
+    CHECK(m.overflowed()); // owner drain cannot erase a lost release
     CHECK(commands.size()==16);
     CHECK(commands.front().sequence==2u); // refused producers never advance it
     for(std::size_t i=1;i<commands.size();i++) CHECK(commands[i].sequence>commands[i-1].sequence);
     for(const auto& cmd:commands) CHECK(cmd.generation==generation);
-    CHECK(m.submit(CommandKind::set_block));
+    CHECK(!m.submit(CommandKind::set_block)); // sticky capacity loss
+    CHECK(!m.submit_for_generation(
+        generation,CommandKind::set_attack,0.f));
     CHECK(m.world_changed()); CHECK(m.queued()==0);
+    CHECK(!m.overflowed()); // new world does not inherit old overflow
     CHECK(!m.submit(CommandKind::set_block)); CHECK(m.begin_world());
     CHECK(m.generation()==generation+2);
     // Source-bound asynchronous producers may submit in the new world
@@ -76,6 +81,7 @@ int main(){
     });
     delayed.join();
     CHECK(!staleAccepted && !unstampedAccepted && freshAccepted);
+    CHECK(!m.overflowed()); // stale/unstamped refusals do not fault current world
     const auto freshCommands=m.drain();
     CHECK(freshCommands.size()==1u &&
           freshCommands.front().generation==freshGeneration &&

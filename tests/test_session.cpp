@@ -268,6 +268,54 @@ int main(){
         CHECK(overloaded.shutdown(false,false).valid);
     }
 
+    // A fully async producer can lose the ONLY important command (for
+    // example a key release) when the queue is full. An otherwise idle
+    // HostSession tick must notice that loss even when it emits no command
+    // itself. Draining the surviving FIFO must not make the fault vanish.
+    {
+        HostSession asyncOverflow({211,223,227,229});
+        CHECK(asyncOverflow.attach() && asyncOverflow.start_world());
+        const auto oldGeneration=asyncOverflow.mailbox().generation();
+        CHECK(asyncOverflow.queue_packet_notice(811,999));
+        bool admittedAll=true,lostOne=false;
+        std::thread producer([&] {
+            for(int i=0;i<512;++i)
+                admittedAll&=asyncOverflow.mailbox().submit_for_generation(
+                    oldGeneration,CommandKind::set_attack,1.f);
+            lostOne=!asyncOverflow.mailbox().submit_for_generation(
+                oldGeneration,CommandKind::set_attack,0.f);
+        });
+        producer.join();
+        CHECK(admittedAll && lostOne && asyncOverflow.mailbox().overflowed());
+        TickSnapshot idle{};
+        idle.world_valid=true;
+        idle.generation=oldGeneration;
+        idle.elapsed_ms=1000;
+        const auto emergency=asyncOverflow.tick(idle,ClientSettings{});
+        CHECK(!emergency.valid && emergency.emergency_release &&
+              emergency.commands.size()==1u &&
+              emergency.commands.front().kind==CommandKind::release_all &&
+              emergency.commands.front().generation==oldGeneration &&
+              emergency.released_packet_notices.empty());
+        CHECK(asyncOverflow.mailbox().phase()==RuntimePhase::attached &&
+              asyncOverflow.mailbox().queued()==0u &&
+              !asyncOverflow.mailbox().overflowed());
+        CHECK(!asyncOverflow.start_world());
+        CHECK(asyncOverflow.acknowledge_release_applied(
+            emergency.commands.front()));
+        CHECK(asyncOverflow.start_world());
+        CHECK(!asyncOverflow.mailbox().submit_for_generation(
+            oldGeneration,CommandKind::set_attack,0.f));
+        CHECK(!asyncOverflow.mailbox().overflowed());
+        idle.generation=asyncOverflow.mailbox().generation();
+        idle.elapsed_ms=10;
+        const auto recovered=asyncOverflow.tick(idle,ClientSettings{});
+        CHECK(recovered.valid && recovered.commands.empty() &&
+              recovered.released_packet_notices.empty());
+        CHECK(asyncOverflow.shutdown(false,false).valid);
+    }
+    std::cout<<"R_ASYNC_MAILBOX_OVERFLOW_RELEASE_FENCE_PASS\\n";
+
     // Within one accepted world epoch, a source-clock rewind must revoke
     // delayed packet identities and pending commands rather than allow them
     // to reappear when elapsed_ms later catches up.

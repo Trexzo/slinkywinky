@@ -183,8 +183,10 @@ HostBatch HostSession::tick_impl(TickSnapshot snapshot,const ClientSettings& set
         submit(CommandKind::set_block,batch.decision.right_held?1.f:0.f);
     if(batch.decision.attempt_attack) submit(CommandKind::attack_pulse);
     batch.commands=mailbox_.drain();
-    if(batch.emergency_release) {
-        // Submitting a required command failed (e.g. mailbox saturation).
+    if(batch.emergency_release || mailbox_.overflowed()) {
+        // A valid source producer may have lost a command on a full
+        // mailbox even if this idle tick emitted NO command of its own.
+        // Never apply a partial queue with a potentially missing key-up.
         // Discard already-drained actions and retire the entire generation:
         // continuing the same world after an emergency release could replay
         // late producer submissions on the next tick.

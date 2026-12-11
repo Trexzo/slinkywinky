@@ -46,6 +46,9 @@ public:
     bool on_owner_thread() const;
     std::uint64_t generation() const;
     std::size_t queued() const;
+    // Sticky admitted-producer capacity loss for the current world epoch.
+    // Only the owner may retire the world; draining does NOT erase loss.
+    bool overflowed() const;
 private:
     bool is_owner() const noexcept;
     mutable std::mutex mutex_;
@@ -55,6 +58,7 @@ private:
     RuntimePhase phase_ = RuntimePhase::detached;
     std::uint64_t generation_ = 0;
     std::uint64_t sequence_ = 0;
+    bool overflowed_ = false;
 };
 
 struct PacketNotice {
