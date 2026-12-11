@@ -23,17 +23,15 @@ std::wstring name(const wchar_t* suffix,std::uint32_t pid) {
     return std::wstring(L"Local\\SlinkyWinky-HUD-v1-")+suffix+
            L"-"+std::to_wstring(pid);
 }
-bool owned_lock(HANDLE h) {
-    return WaitForSingleObject(h,0)==WAIT_OBJECT_0;
+enum class LockResult { unavailable, acquired, abandoned };
+LockResult try_lock(HANDLE h) noexcept {
+    const DWORD result=WaitForSingleObject(h,0);
+    if(result==WAIT_OBJECT_0)return LockResult::acquired;
+    if(result==WAIT_ABANDONED)return LockResult::abandoned;
+    return LockResult::unavailable;
 }
-bool plausible(const PublishedObservation& p) {
-    const auto& s=p.status;
-    return p.sequence!=0 && s.valid_ticks!=0 && s.generation!=0 &&
-        (s.flags&~7u)==0 && !(s.flags&2u && !(s.flags&1u)) &&
-        !(s.flags&4u && (s.flags&3u)!=3u) &&
-        std::isfinite(s.eye_y) && std::isfinite(s.yaw) &&
-        std::isfinite(s.pitch) && std::isfinite(s.target_distance) &&
-        s.target_distance>=0;
+bool plausible(const PublishedObservation& p) noexcept {
+    return p.sequence!=0 && valid_observation_status(p.status);
 }
 HudWire encode(const PublishedObservation& p,std::uint32_t pid) {
     const auto& s=p.status;
@@ -104,7 +102,9 @@ bool HudIpcPublisher::open(std::uint32_t pid) noexcept {
 bool HudIpcPublisher::publish(const PublishedObservation& snapshot) noexcept {
     if(!memory_ || !plausible(snapshot))return false;
     HANDLE lock=static_cast<HANDLE>(mutex_);
-    if(!owned_lock(lock))return false; // Do not block the client tick.
+    if(try_lock(lock)==LockResult::unavailable)return false; // Never wait on the tick.
+    // WAIT_ABANDONED transfers ownership too. Overwrite the complete wire
+    // under that recovered lock rather than leaking mutex ownership.
     const auto wire=encode(snapshot,pid_);
     std::memcpy(memory_,&wire,sizeof(wire));
     ReleaseMutex(lock);
@@ -113,7 +113,7 @@ bool HudIpcPublisher::publish(const PublishedObservation& snapshot) noexcept {
 void HudIpcPublisher::revoke() noexcept {
     if(memory_) {
         HANDLE lock=static_cast<HANDLE>(mutex_);
-        if(owned_lock(lock)) {
+        if(try_lock(lock)!=LockResult::unavailable) {
             auto* wire=static_cast<HudWire*>(memory_);
             wire->active=0;wire->beat_ms=0;
             ReleaseMutex(lock);
@@ -135,22 +135,37 @@ bool HudIpcReader::connect(std::uint32_t pid) noexcept {
     const void* view=MapViewOfFile(map,FILE_MAP_READ,0,0,sizeof(HudWire));
     if(!view){CloseHandle(map);CloseHandle(lock);return false;}
     pid_=pid;mutex_=lock;mapping_=map;memory_=view;
+    require_refresh_=false;abandoned_at_ms_=0;
     return true;
 }
 std::optional<PublishedObservation> HudIpcReader::read() noexcept {
     if(!memory_)return std::nullopt;
     HANDLE lock=static_cast<HANDLE>(mutex_);
-    if(!owned_lock(lock))return std::nullopt;
+    const auto acquired=try_lock(lock);
+    if(acquired==LockResult::unavailable)return std::nullopt;
+    if(acquired==LockResult::abandoned) {
+        // The departed writer may have left a torn yet superficially valid
+        // old frame. Release the mutex we just acquired and require a new
+        // heartbeat before admitting any subsequent observation.
+        abandoned_at_ms_=GetTickCount64();
+        require_refresh_=true;
+        ReleaseMutex(lock);
+        return std::nullopt;
+    }
     HudWire copy{};
     std::memcpy(&copy,memory_,sizeof(copy));
     ReleaseMutex(lock);
-    return decode(copy,pid_);
+    const auto decoded=decode(copy,pid_);
+    if(!decoded || (require_refresh_ && copy.beat_ms<=abandoned_at_ms_))
+        return std::nullopt;
+    require_refresh_=false;
+    return decoded;
 }
 void HudIpcReader::close() noexcept {
     if(memory_){UnmapViewOfFile(memory_);memory_=nullptr;}
     if(mapping_){CloseHandle(static_cast<HANDLE>(mapping_));mapping_=nullptr;}
     if(mutex_){CloseHandle(static_cast<HANDLE>(mutex_));mutex_=nullptr;}
-    pid_=0;
+    pid_=0;require_refresh_=false;abandoned_at_ms_=0;
 }
 } // namespace slinkywinky
 #endif

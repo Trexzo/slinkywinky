@@ -2,8 +2,10 @@
 #include <windows.h>
 #include "slinkywinky/windows_hud_ipc.hpp"
 #include <stdexcept>
+#include <atomic>
 #include <cwchar>
 #include <string>
+#include <thread>
 #define CHECK(c) do { if(!(c)) throw std::runtime_error("IPC test failed: " #c); } while(false)
 using namespace slinkywinky;
 
@@ -91,6 +93,50 @@ int wmain(int argc,wchar_t** argv) {
     view=reader.read();
     CHECK(view && view->sequence==2 &&
           view->status.flags==3 && view->status.target_distance==0);
+    // Corrupt observations are rejected without disturbing the last frame.
+    status.target_distance=-1;
+    CHECK(!publisher.publish({status,3}));
+    CHECK(reader.read() && reader.read()->sequence==2);
+    status.target_distance=0;
+
+    // Deterministically simulate a process/thread exiting while holding the
+    // named mutex. Windows grants the subsequent waiter WAIT_ABANDONED and
+    // mutex ownership simultaneously; neither reader nor writer may leak it.
+    const std::wstring mutexName=L"Local\\SlinkyWinky-HUD-v1-Lock-"+
+        std::to_wstring(pid);
+    HANDLE sharedLock=OpenMutexW(SYNCHRONIZE|MUTEX_MODIFY_STATE,
+                                FALSE,mutexName.c_str());
+    CHECK(sharedLock!=nullptr);
+    std::atomic<DWORD> acquired{WAIT_FAILED};
+    auto abandon=[&]() {
+        acquired.store(WaitForSingleObject(sharedLock,5000),
+                       std::memory_order_relaxed);
+        // No ReleaseMutex: the test thread's exit abandons its ownership.
+    };
+    {
+        std::thread owner(abandon);
+        owner.join();
+    }
+    CHECK(acquired.load()==WAIT_OBJECT_0);
+    CHECK(!reader.read()); // Fail closed on abandoned/torn wire.
+    CHECK(!reader.read()); // The older heartbeat must remain untrusted.
+    Sleep(2);
+    status.valid_ticks=3;status.time_ms=1100;
+    CHECK(publisher.publish({status,3}));
+    view=reader.read();
+    CHECK(view && view->sequence==3 && view->status.valid_ticks==3);
+
+    acquired.store(WAIT_FAILED);
+    {
+        std::thread owner(abandon);
+        owner.join();
+    }
+    CHECK(acquired.load()==WAIT_OBJECT_0);
+    status.valid_ticks=4;status.time_ms=1150;
+    CHECK(publisher.publish({status,4})); // Publisher recovers full wire.
+    view=reader.read();
+    CHECK(view && view->sequence==4 && view->status.valid_ticks==4);
+    CloseHandle(sharedLock);
     publisher.revoke();
     CHECK(!reader.read());
     CHECK(!publisher.publish({status,3}));

@@ -37,6 +37,10 @@ private:
     void* mutex_ = nullptr;
     const void* memory_ = nullptr;
     std::uint32_t pid_ = 0;
+    // After an abandoned writer mutex, require a heartbeat newer than the
+    // abandonment instant. Never read a possibly torn prior publication.
+    bool require_refresh_ = false;
+    std::uint64_t abandoned_at_ms_ = 0;
 };
 } // namespace slinkywinky
 #endif
