@@ -10,6 +10,7 @@
 #include "slinkywinky/menu.hpp"
 #include "slinkywinky/menu_utf8.hpp"
 #include "slinkywinky/menu_profile.hpp"
+#include "slinkywinky/standalone_preview_application.hpp"
 #include "slinkywinky/menu_preview_document.hpp"
 #include "slinkywinky/menu_navigation.hpp"
 #include "slinkywinky/menu_hit_test.hpp"
@@ -39,9 +40,10 @@
 namespace {
 using slinkywinky::MenuTab;
 using slinkywinky::recovered_widget_visible_count;
-slinkywinky::MenuState menu;
-slinkywinky::MenuProfileBridge profile(menu);
-slinkywinky::MenuNavigation navigation(menu,profile);
+slinkywinky::StandalonePreviewApplication application;
+auto& menu=application.menu();
+auto& profile=application.profile();
+auto& navigation=application.navigation();
 slinkywinky::MenuMouseGesture mouseGesture;
 // R149 standalone-window visual clock only; no Minecraft/WGL host hook.
 slinkywinky::MenuVisualMotionClock visualMotion;
@@ -58,33 +60,14 @@ constexpr wchar_t className[]=L"SlinkyWinkyGL11Preview";
 HDC device=nullptr;
 HGLRC graphics=nullptr;
 HWND window=nullptr;
-std::filesystem::path preferences;
-std::filesystem::path profilePreferences;
-std::filesystem::path piercingPreferences; // separate sandbox only
 bool overlayDemo=false; // Standalone-only demonstration, never attached to Minecraft.
 slinkywinky::MenuGL11Mode overlayMode=slinkywinky::MenuGL11Mode::BoundedOverlay;
 
-std::filesystem::path settings_file() {
-    wchar_t buffer[32768]{};
-    const DWORD len=GetEnvironmentVariableW(L"LOCALAPPDATA",buffer,32768);
-    if(len==0 || len>=32768)return {};
-    return std::filesystem::path(buffer)/L"SlinkyWinky"/L"menu-gl-preview.conf";
-}
-std::filesystem::path profile_file() {
-    wchar_t buffer[32768]{};
-    const DWORD len=GetEnvironmentVariableW(L"LOCALAPPDATA",buffer,32768);
-    if(len==0 || len>=32768)return {};
-    return std::filesystem::path(buffer)/L"SlinkyWinky"/
-           L"module-profile-preview.conf";
-}
-std::filesystem::path piercing_preview_file() {
-    const auto profilePath=profile_file();
-    if(profilePath.empty())return {};
-    return profilePath.parent_path()/L"piercing-preview-only.conf";
-}
-void persist() {
-    if(!preferences.empty())
-        slinkywinky::save_menu_appearance(preferences,menu.appearance());
+void persist(HWND hwnd) {
+    if(!application.save_appearance())
+        MessageBoxW(hwnd,
+            L"Local appearance save failed. The current appearance remains in memory.",
+            title,MB_OK|MB_ICONERROR);
 }
 void refresh_caption(HWND hwnd) {
     std::wstring label=overlayDemo?
@@ -1220,16 +1203,14 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                 return 0;
             }
             if(wp==VK_F12) {
-                if((static_cast<std::uint32_t>(lp)&(1u<<30))==0 &&
-                   !piercingPreferences.empty()) {
-                    if(GetKeyState(VK_SHIFT)&0x8000) {
-                        slinkywinky::PiercingPreview loaded{};
-                        if(slinkywinky::load_piercing_preview(
-                                piercingPreferences,loaded))
-                            menu.adopt_piercing_preview(loaded);
-                    } else
-                        slinkywinky::save_piercing_preview(
-                            piercingPreferences,menu.piercing_preview());
+                if((static_cast<std::uint32_t>(lp)&(1u<<30))==0u) {
+                    const bool loading=(GetKeyState(VK_SHIFT)&0x8000)!=0;
+                    if(!(loading?application.reload_piercing():
+                                 application.save_piercing()))
+                        MessageBoxW(hwnd,loading?
+                            L"Piercing preview load failed. Current preview values were retained.":
+                            L"Piercing preview save failed. Current values remain in memory.",
+                            title,MB_OK|MB_ICONERROR);
                 }
                 refresh_caption(hwnd);
                 request_paint(hwnd);
@@ -1270,11 +1251,11 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             // The only effect of P/L is saving/loading a local native
             // configuration document. No module action is dispatched to MC.
             if(wp==L'P') {
-                if(profilePreferences.empty() || !profile.save(profilePreferences))
+                if(!application.save_profile())
                     MessageBoxW(hwnd,L"Local profile save failed.",title,MB_OK|MB_ICONERROR);
             }
             if(wp==L'L') {
-                if(profilePreferences.empty() || !profile.load(profilePreferences))
+                if(!application.reload_profile())
                     MessageBoxW(hwnd,L"Local profile load failed. Current settings were retained.",
                                 title,MB_OK|MB_ICONERROR);
             }
@@ -1299,15 +1280,15 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                 refresh_caption(hwnd);
             }
             if(wp==L'C'){
-                menu.set_compact(!menu.appearance().compact);persist();
+                menu.set_compact(!menu.appearance().compact);persist(hwnd);
             }
             if(wp==L'G'){
                 menu.set_accent(menu.appearance().accent_rgb==0xF35D12u
-                    ?0x779ADBu:0xF35D12u);persist();
+                    ?0x779ADBu:0xF35D12u);persist(hwnd);
             }
             if(wp==L'W'){
                 menu.set_wide(!menu.appearance().wide);
-                persist();
+                persist(hwnd);
                 adjust_client(hwnd);
             }
             refresh_caption(hwnd);
@@ -1318,6 +1299,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             visualTimerEnabled=false;
             visualMotion.reset();
             close_context(hwnd);
+            application.shutdown();
             PostQuitMessage(0);
             return 0;
     }
@@ -1328,20 +1310,14 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR arguments,int show) {
     // Refuse any external process argument: this is never a loader or injector.
     if(arguments && *arguments)return 3;
-    preferences=settings_file();
-    profilePreferences=profile_file();
-    if(!profilePreferences.empty())profile.load(profilePreferences);
-    // Independent, strictly-validated GUI sandbox file, not ClientSettings.
-    piercingPreferences=piercing_preview_file();
-    if(!piercingPreferences.empty()) {
-        slinkywinky::PiercingPreview saved{};
-        if(slinkywinky::load_piercing_preview(piercingPreferences,saved))
-            menu.adopt_piercing_preview(saved);
+    const auto loaded=application.start(
+        slinkywinky::preview_local_app_data_root(),
+        slinkywinky::PreviewRenderer::Gl11);
+    if(loaded!=slinkywinky::PreviewStartResult::ready) {
+        MessageBoxW(nullptr,slinkywinky::preview_start_error(loaded),
+                    title,MB_OK|MB_ICONERROR);
+        return 5;
     }
-    slinkywinky::MenuAppearance stored{};
-    if(!preferences.empty() &&
-       slinkywinky::load_menu_appearance(preferences,stored))
-        menu.set_appearance(stored);
     WNDCLASSEXW wc{};wc.cbSize=sizeof(wc);
     wc.lpfnWndProc=window_proc;
     wc.style=CS_OWNDC|CS_DBLCLKS; // R98 explicit double-click path.

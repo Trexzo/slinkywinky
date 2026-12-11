@@ -7,6 +7,7 @@
 #include <windows.h>
 #include "slinkywinky/menu.hpp"
 #include "slinkywinky/menu_profile.hpp"
+#include "slinkywinky/standalone_preview_application.hpp"
 #include "slinkywinky/menu_render.hpp"
 #include "slinkywinky/windows_preview_gdi_resources.hpp"
 #include <array>
@@ -20,36 +21,23 @@
 
 namespace {
 using slinkywinky::MenuTab;
-slinkywinky::MenuState menu;
-slinkywinky::MenuProfileBridge profile(menu);
+slinkywinky::StandalonePreviewApplication application;
+auto& menu=application.menu();
+auto& profile=application.profile();
 slinkywinky::MenuRenderSession renderSession;
 constexpr int baseWidth=676, wideWidth=844, panelHeight=630;
 constexpr int navY=78, navH=42, rowStart=153, rowH=49, visibleRows=8;
 constexpr wchar_t klass[]=L"SlinkyWinkyMenuPreview";
 bool alternateAccent=false;
 int windowWidth=baseWidth;
-std::filesystem::path prefsPath;
-std::filesystem::path profilePath;
 std::optional<std::size_t> focusedParameter;
 
-void save_prefs() {
-    if(!prefsPath.empty())
-        slinkywinky::save_menu_appearance(prefsPath,menu.appearance());
+void save_prefs(HWND hwnd) {
+    if(!application.save_appearance())
+        MessageBoxW(hwnd,
+            L"Local appearance save failed. The current appearance remains in memory.",
+            L"SlinkyWinky standalone preview",MB_OK|MB_ICONERROR);
 }
-std::filesystem::path profile_path() {
-    wchar_t buffer[32768]{};
-    const DWORD n=GetEnvironmentVariableW(L"LOCALAPPDATA",buffer,32768);
-    if(n==0 || n>=32768)return {};
-    return std::filesystem::path(buffer)/L"SlinkyWinky"/
-           L"module-profile-preview.conf";
-}
-std::filesystem::path prefs_path() {
-    wchar_t buffer[32768]{};
-    const DWORD n=GetEnvironmentVariableW(L"LOCALAPPDATA",buffer,32768);
-    if(n==0 || n>=32768)return {};
-    return std::filesystem::path(buffer)/L"SlinkyWinky"/L"menu-preview.conf";
-}
-
 COLORREF color(std::uint32_t rgb) {
     return RGB((rgb>>16)&0xffu,(rgb>>8)&0xffu,rgb&0xffu);
 }
@@ -239,19 +227,19 @@ LRESULT CALLBACK wndproc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             }
             if(wp==L'C'){
                 menu.set_compact(!menu.appearance().compact);
-                save_prefs();
+                save_prefs(hwnd);
             }
             if(wp==L'G'){
                 alternateAccent=!alternateAccent;
                 menu.set_accent(alternateAccent?0x779ADB:0xF35D12);
-                save_prefs();
+                save_prefs(hwnd);
             }
             if(wp==L'W'){
                 menu.set_wide(!menu.appearance().wide);
                 windowWidth=menu.appearance().wide?wideWidth:baseWidth;
                 SetWindowPos(hwnd,nullptr,0,0,windowWidth,panelHeight,
                              SWP_NOMOVE|SWP_NOZORDER);
-                save_prefs();
+                save_prefs(hwnd);
             }
             if(wp==VK_UP && profile.scroll_by(-1))focusedParameter.reset();
             if(wp==VK_DOWN && profile.scroll_by(1))focusedParameter.reset();
@@ -259,13 +247,18 @@ LRESULT CALLBACK wndproc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                            (wp==VK_OEM_MINUS || wp==VK_SUBTRACT)?-1:0;
             if(step && focusedParameter)
                 profile.adjust_primary(*focusedParameter,step);
-            if(wp==L'P' && !profilePath.empty())profile.save(profilePath);
-            if(wp==L'L' && !profilePath.empty())profile.load(profilePath);
+            if(wp==L'P' && !application.save_profile())
+                MessageBoxW(hwnd,L"Local profile save failed.",
+                            L"SlinkyWinky standalone preview",MB_OK|MB_ICONERROR);
+            if(wp==L'L' && !application.reload_profile())
+                MessageBoxW(hwnd,L"Local profile load failed. Current values were retained.",
+                            L"SlinkyWinky standalone preview",MB_OK|MB_ICONERROR);
             repaint(hwnd);return 0;
         }
         case WM_DESTROY:
             paintResources.reset();
             renderSession.detach(); // Only owner thread may release the context.
+            application.shutdown();
             PostQuitMessage(0);
             return 0;
         default:return DefWindowProcW(hwnd,message,wp,lp);
@@ -274,12 +267,14 @@ LRESULT CALLBACK wndproc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
 }
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR args,int show) {
     if(args && args[0]!=L'\0')return 3; // No PIDs, injected objects, or commands.
-    prefsPath=prefs_path();
-    profilePath=profile_path();
-    if(!profilePath.empty())profile.load(profilePath);
-    slinkywinky::MenuAppearance stored{};
-    if(!prefsPath.empty() && slinkywinky::load_menu_appearance(prefsPath,stored))
-        menu.set_appearance(stored);
+    const auto loaded=application.start(
+        slinkywinky::preview_local_app_data_root(),
+        slinkywinky::PreviewRenderer::Gdi);
+    if(loaded!=slinkywinky::PreviewStartResult::ready) {
+        MessageBoxW(nullptr,slinkywinky::preview_start_error(loaded),
+                    L"SlinkyWinky standalone preview",MB_OK|MB_ICONERROR);
+        return 5;
+    }
     windowWidth=menu.appearance().wide?wideWidth:baseWidth;
     alternateAccent=menu.appearance().accent_rgb==0x779ADBu;
     WNDCLASSEXW klassInfo{};klassInfo.cbSize=sizeof(klassInfo);

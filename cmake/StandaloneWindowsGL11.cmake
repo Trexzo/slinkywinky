@@ -21,6 +21,18 @@
     target_link_libraries(slinkywinky_menu_focus_fence_tests PRIVATE user32 opengl32)
     add_test(NAME native_menu_focus_loss_rearm_no_input
       COMMAND slinkywinky_menu_focus_fence_tests)
+    # Actual independent Win32/WGL desktop menu workload with
+    # process CPU/RSS, C++ new-count and graphics handle evidence.
+    add_executable(slinkywinky_desktop_application_metrics_tests
+      tests/test_windows_standalone_preview_metrics.cpp)
+    target_compile_features(slinkywinky_desktop_application_metrics_tests
+      PRIVATE cxx_std_17)
+    target_link_libraries(slinkywinky_desktop_application_metrics_tests
+      PRIVATE slinkywinky_menu_gl11 opengl32 user32 gdi32 psapi)
+    add_test(NAME windows_standalone_desktop_application_lifecycle_metrics
+      COMMAND slinkywinky_desktop_application_metrics_tests)
+    set_tests_properties(windows_standalone_desktop_application_lifecycle_metrics
+      PROPERTIES TIMEOUT 60)
     add_executable(slinkywinky_gl11_state_tests tests/test_windows_menu_gl11.cpp)
     target_link_libraries(slinkywinky_gl11_state_tests PRIVATE
       slinkywinky_menu_gl11 opengl32 user32 gdi32)

@@ -116,6 +116,8 @@ endfunction()
 
 # Historical registrations preserved in their original root call position.
 function(slinkywinky_presentation_persistence_regressions)
+  slinkywinky_add_presentation_test(slinkywinky_preview_application_tests
+    tests/test_standalone_preview_application.cpp standalone_preview_application_ownership)
   slinkywinky_add_presentation_test(slinkywinky_r324_preview_document_tests
     tests/test_r324_preview_document.cpp r324_offline_preview_document)
   add_test(NAME r324_preview_document_cli
