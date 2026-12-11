@@ -12,6 +12,7 @@
 #include "slinkywinky/menu_render.hpp"
 #include "slinkywinky/windows_preview_gdi_resources.hpp"
 #include "slinkywinky/windows_preview_foreground.hpp"
+#include "slinkywinky/windows_preview_gdi_click.hpp"
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -35,10 +36,21 @@ auto& profile=application.profile();
 auto& navigation=application.navigation();
 slinkywinky::MenuRenderSession renderSession;
 constexpr int baseWidth=676, wideWidth=844, panelHeight=630;
-constexpr int navY=78, navH=42, rowStart=153, rowH=49, visibleRows=8;
+constexpr int navY=slinkywinky::GdiClickGeometry::nav_y,
+              navH=slinkywinky::GdiClickGeometry::nav_height,
+              rowStart=slinkywinky::GdiClickGeometry::row_start,
+              rowH=slinkywinky::GdiClickGeometry::row_height,
+              visibleRows=slinkywinky::GdiClickGeometry::visible_rows;
 constexpr wchar_t klass[]=L"SlinkyWinkyMenuPreview";
 bool alternateAccent=false;
 int windowWidth=baseWidth;
+
+// GDI input admission uses one pure canonical press/release policy.
+slinkywinky::GdiClickGesture gdiGesture;
+void cancel_gdi_press(HWND hwnd) noexcept {
+    gdiGesture.cancel();
+    if(hwnd && GetCapture()==hwnd)ReleaseCapture();
+}
 
 void save_prefs(HWND hwnd) {
     if(!application.save_appearance())
@@ -177,6 +189,7 @@ LRESULT CALLBACK wndproc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
     switch(message){
         case WM_ERASEBKGND:return 1;
         case WM_SIZE: {
+            cancel_gdi_press(hwnd);
             const unsigned width=LOWORD(lp),height=HIWORD(lp);
             if(wp==SIZE_MINIMIZED || width<320u || height<240u ||
                width>8192u || height>8192u) {
@@ -190,6 +203,7 @@ LRESULT CALLBACK wndproc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             return 0;
         }
         case WM_DISPLAYCHANGE:
+            cancel_gdi_press(hwnd);
             paintResources.reset(); // Rebuild against the next paint DC.
             repaint(hwnd);
             return 0;
@@ -205,11 +219,13 @@ LRESULT CALLBACK wndproc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                 redraw(hwnd,reinterpret_cast<HDC>(wp));
             return 0;
         case WM_KILLFOCUS:
+            cancel_gdi_press(hwnd);
             // No stale GDI-only selected slider survives a focus change.
             // Next arrow starts by selecting a visible row explicitly.
             navigation.clear_focus();
             return 0;
         case WM_MOUSEWHEEL:{
+            cancel_gdi_press(hwnd);
             if(!slinkywinky::preview_exclusive_input(hwnd))return 0;
             const int sign=GET_WHEEL_DELTA_WPARAM(wp)>0?-1:1;
             if(profile.scroll_by(sign) && !navigation.visible_focus()) {
@@ -219,34 +235,74 @@ LRESULT CALLBACK wndproc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             }
             repaint(hwnd);return 0;
         }
-        case WM_LBUTTONDOWN:{
+        case WM_LBUTTONDOWN: {
+            // A press alone is never a tab change, focus, expansion or toggle.
+            // Release must target the SAME painted control in the same page.
+            cancel_gdi_press(hwnd);
             if(!slinkywinky::preview_exclusive_input(hwnd))return 0;
-            const int x=static_cast<short>(LOWORD(lp));
-            const int y=static_cast<short>(HIWORD(lp));
-            RECT client{};GetClientRect(hwnd,&client);
-            const int clientWidth=client.right;
-            if(y>=navY && y<navY+navH && x>=18 && x<clientWidth-18) {
-                const int idx=(x-18)*7/(clientWidth-36);
-                if(idx>=0 && idx<6) {
-                    navigation.select_tab(static_cast<MenuTab>(idx));
-                }
-            } else if(y>=rowStart && y<rowStart+8*rowH &&
-                     menu.tab()!=MenuTab::Profiles) {
-                const auto rows=menu.page();
-                const int idx=(y-rowStart)/rowH;
-                if(idx>=0 && static_cast<std::size_t>(idx)<rows.size()) {
-                    const auto id=rows[idx].catalog_index;
-                    if(navigation.focus_visible_row(id)) {
-                        if(x>=clientWidth-92 && x<=clientWidth-19)
-                            navigation.apply(slinkywinky::MenuNavAction::ToggleFocusedPreview);
-                        else if(x>=clientWidth-145 && x<clientWidth-92)
-                            navigation.apply(slinkywinky::MenuNavAction::ExpandFocused);
-                    }
-                }
+            RECT bounds{};
+            if(!GetClientRect(hwnd,&bounds) ||
+               !gdiGesture.press(menu,bounds.right,bounds.bottom,
+                    static_cast<short>(LOWORD(lp)),
+                    static_cast<short>(HIWORD(lp))))return 0;
+            SetCapture(hwnd);
+            if(GetCapture()!=hwnd)gdiGesture.cancel();
+            return 0;
+        }
+        case WM_MOUSEMOVE: {
+            if(gdiGesture.pending()) {
+                RECT bounds{};
+                if((wp&MK_LBUTTON)==0 ||
+                   !slinkywinky::preview_exclusive_input(hwnd) ||
+                   !GetClientRect(hwnd,&bounds) ||
+                   !gdiGesture.move(menu,bounds.right,bounds.bottom,
+                       static_cast<short>(LOWORD(lp)),
+                       static_cast<short>(HIWORD(lp))))
+                    cancel_gdi_press(hwnd);
             }
-            repaint(hwnd);return 0;
+            return 0;
+        }
+        case WM_CAPTURECHANGED:
+            // ReleaseCapture and another window stealing capture both
+            // revoke the old gesture, not only explicit focus loss.
+            gdiGesture.cancel();
+            return 0;
+        case WM_LBUTTONUP: {
+            const bool hadCapture=GetCapture()==hwnd;
+            RECT bounds{};
+            const bool foreground=slinkywinky::preview_exclusive_input(hwnd);
+            const bool sized=GetClientRect(hwnd,&bounds)!=0;
+            const auto pressed=hadCapture && foreground && sized?
+                gdiGesture.release(menu,bounds.right,bounds.bottom,
+                    static_cast<short>(LOWORD(lp)),
+                    static_cast<short>(HIWORD(lp))):
+                std::optional<slinkywinky::GdiClick>{};
+            cancel_gdi_press(hwnd);
+            if(!pressed)return 0;
+            switch(pressed->kind) {
+                case slinkywinky::GdiClickKind::SelectTab:
+                    navigation.select_tab(
+                        static_cast<MenuTab>(pressed->target));
+                    break;
+                case slinkywinky::GdiClickKind::FocusRow:
+                    navigation.focus_visible_row(pressed->target);
+                    break;
+                case slinkywinky::GdiClickKind::ExpandRow:
+                    if(navigation.focus_visible_row(pressed->target))
+                        navigation.apply(
+                            slinkywinky::MenuNavAction::ExpandFocused);
+                    break;
+                case slinkywinky::GdiClickKind::ToggleRow:
+                    if(navigation.focus_visible_row(pressed->target))
+                        navigation.apply(
+                            slinkywinky::MenuNavAction::ToggleFocusedPreview);
+                    break;
+            }
+            repaint(hwnd);
+            return 0;
         }
         case WM_KEYDOWN:{
+            cancel_gdi_press(hwnd); // New input retires a held mouse action.
             if(!slinkywinky::preview_exclusive_input(hwnd))return 0;
             // Auto-repeat is useful for arrows but must not repeatedly
             // toggle appearance or publish the same profile.
@@ -310,6 +366,7 @@ LRESULT CALLBACK wndproc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             repaint(hwnd);return 0;
         }
         case WM_DESTROY:
+            cancel_gdi_press(hwnd);
             paintResources.reset();
             renderSession.detach(); // Only owner thread may release the context.
             application.shutdown();

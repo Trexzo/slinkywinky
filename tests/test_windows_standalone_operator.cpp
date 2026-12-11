@@ -7,6 +7,7 @@
 #include <windows.h>
 #include "slinkywinky/menu.hpp"
 #include "slinkywinky/settings.hpp"
+#include "slinkywinky/windows_preview_gdi_click.hpp"
 #include <chrono>
 #include <cstring>
 #include <cstdio>
@@ -184,6 +185,49 @@ bool wait_for_file(const std::filesystem::path& path) {
 }
 int main(int argc,char** argv){
     try {
+        // Deterministic production GDI input policy even where the runner
+        // cannot obtain actual foreground ownership for Win32 SendMessage.
+        // Foreground/capture and real process lifetime are tested separately.
+        {
+            MenuState menu;
+            GdiClickGesture gesture;
+            constexpr int w=676,h=630;
+            const int x=w-60;
+            const int y=GdiClickGeometry::row_start+
+                        2*GdiClickGeometry::row_height+16;
+            const auto visible=menu.page();
+            CHECK(visible.size()>2u);
+            const auto id=visible[2].catalog_index;
+            CHECK(gesture.press(menu,w,h,x,y) && gesture.pending());
+            CHECK(menu.preview_enabled(id)==false); // press is inert
+            CHECK(!gesture.release(menu,w,h,30,y) && !gesture.pending());
+            CHECK(gesture.press(menu,w,h,x,y));
+            CHECK(!gesture.move(menu,w,h,30,y));
+            CHECK(!gesture.release(menu,w,h,x,y));
+            CHECK(gesture.press(menu,w,h,x,y));
+            gesture.cancel(); // focus or capture loss
+            CHECK(!gesture.release(menu,w,h,x,y));
+            CHECK(gesture.press(menu,w,h,x,y));
+            const auto accepted=gesture.release(menu,w,h,x,y);
+            CHECK(accepted &&
+                  accepted->kind==GdiClickKind::ToggleRow &&
+                  accepted->target==id &&
+                  !gesture.pending());
+            CHECK(menu.preview_enabled(id)==false); // policy never mutates
+            const auto padding=GdiClickGesture::hit(menu,w,h,w-85,y);
+            CHECK(padding && padding->kind==GdiClickKind::FocusRow);
+            const auto gutter=GdiClickGesture::hit(menu,w,h,x,
+                GdiClickGeometry::row_start+
+                2*GdiClickGeometry::row_height+
+                GdiClickGeometry::row_height-2);
+            CHECK(!gutter);
+            CHECK(gesture.press(menu,w,h,x,y));
+            CHECK(menu.select(MenuTab::Block));
+            CHECK(!gesture.release(menu,w,h,x,y)); // tab drift
+            std::printf("GDI_PRESS_RELEASE_POLICY_PASS no_press_commit=1 "
+                        "drag_focus_capture_cancel=1 same_target=1 "
+                        "exact_painted_hit=1 tab_drift_fenced=1\n");
+        }
         if(argc==3 && std::strcmp(argv[1],"--hud")==0) {
             // Real HUD process, not a simulator. Unlike the menu previews
             // the HUD has no persistent settings, so loss of keyboard
@@ -270,6 +314,38 @@ int main(int argc,char** argv){
                 CHECK(typed.settings.combat.auto_clicker_enabled);
                 CHECK(typed.settings.combat.clicks_per_second>
                       ClientSettings{}.combat.clicks_per_second);
+                // The actual GDI owner must never toggle at mouse-down.
+                // A keyboard event, stolen capture or release on a different
+                // row cancels the gesture without altering committed state.
+                RECT clickClient{};
+                CHECK(GetClientRect(child.hwnd,&clickClient));
+                const int mouseX=clickClient.right-60;
+                const int mouseY=153+2*49+16; // Auto Clicker row #2
+                const LPARAM onToggle=MAKELPARAM(mouseX,mouseY);
+                const LPARAM offToggle=MAKELPARAM(30,mouseY);
+                CHECK(deliver(child.hwnd,WM_LBUTTONDOWN,MK_LBUTTON,onToggle));
+                CHECK(deliver(child.hwnd,WM_KEYDOWN,L'P'));
+                CHECK(deliver(child.hwnd,WM_LBUTTONUP,0,onToggle));
+                CHECK(load_settings(savedProfile).settings.combat.auto_clicker_enabled);
+                CHECK(deliver(child.hwnd,WM_LBUTTONDOWN,MK_LBUTTON,onToggle));
+                CHECK(deliver(child.hwnd,WM_LBUTTONUP,0,offToggle));
+                CHECK(deliver(child.hwnd,WM_KEYDOWN,L'P'));
+                CHECK(load_settings(savedProfile).settings.combat.auto_clicker_enabled);
+                CHECK(deliver(child.hwnd,WM_LBUTTONDOWN,MK_LBUTTON,onToggle));
+                CHECK(deliver(child.hwnd,WM_CAPTURECHANGED,0,0));
+                CHECK(deliver(child.hwnd,WM_LBUTTONUP,0,onToggle));
+                CHECK(deliver(child.hwnd,WM_KEYDOWN,L'P'));
+                CHECK(load_settings(savedProfile).settings.combat.auto_clicker_enabled);
+                // A valid same-control release does toggle; repeat restores
+                // the profile for the cross-process persistence checks.
+                CHECK(deliver(child.hwnd,WM_LBUTTONDOWN,MK_LBUTTON,onToggle));
+                CHECK(deliver(child.hwnd,WM_LBUTTONUP,0,onToggle));
+                CHECK(deliver(child.hwnd,WM_KEYDOWN,L'P'));
+                CHECK(!load_settings(savedProfile).settings.combat.auto_clicker_enabled);
+                CHECK(deliver(child.hwnd,WM_LBUTTONDOWN,MK_LBUTTON,onToggle));
+                CHECK(deliver(child.hwnd,WM_LBUTTONUP,0,onToggle));
+                CHECK(deliver(child.hwnd,WM_KEYDOWN,L'P'));
+                CHECK(load_settings(savedProfile).settings.combat.auto_clicker_enabled);
                 // Bit-30 auto-repeat may not flip the appearance again.
                 CHECK(deliver(child.hwnd,WM_KEYDOWN,L'G',1L<<30));
                 CHECK(load_menu_appearance(gdiPrefs,appearance));
