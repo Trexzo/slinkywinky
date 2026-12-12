@@ -470,3 +470,21 @@ Regression tests cover every prior output member, invalid ABI versions,
 null arguments/context, wrong-owner calls with separate output storage,
 owner recovery after rejection, successful disable, and wrong-thread
 destroy refusal. This does not grant game-side capability or original parity.
+
+
+## Windows GDI real pointer-state executable acceptance
+
+The standalone operator integration test previously sent fake
+WM_LBUTTONDOWN/WM_LBUTTONUP messages directly to its owned Win32 process.
+Those messages do not establish OS-held mouse state, yet a valid real
+WM_MOUSEMOVE between them has no MK_LBUTTON and can correctly cancel the
+source GdiClickGesture. The existing diagnostic showed capture and focus
+present but no second persisted toggle on a previous Windows Release run.
+The positive two-click executable acceptance now uses one real SendInput
+mouse-down and mouse-up per click, only after checking the OWN child HWND
+is foreground and is the physical cursor target. It observes an actual
+owner-thread capture receipt and its release before asserting the same
+persisted profile transitions. It does not retry, bypass ownership, weaken
+checks, or inject input into Minecraft or arbitrary windows. Existing
+negative direct-message/capture-loss tests remain unchanged. Exact-head
+Windows acceptance is needed before treating this as a resolved test defect.

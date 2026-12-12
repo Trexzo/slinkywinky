@@ -143,6 +143,74 @@ bool acquire_focus(HWND hwnd){
     }
     return false;
 }
+// Unlike SendMessage(WM_LBUTTONDOWN), SendInput updates the OS mouse state
+// that accompanies real WM_MOUSEMOVE deliveries. Use it ONLY for a known
+// owned child that is visibly foreground, and NEVER target another window.
+// This is a strict acceptance attempt, not a retry or a production hook.
+struct OwnedPhysicalClick {
+    bool positioned=false;
+    bool down_sent=false;
+    bool capture_seen=false;
+    bool up_sent=false;
+    bool capture_released=false;
+    bool owner_retained=false;
+    bool success() const noexcept {
+        return positioned && down_sent && capture_seen && up_sent &&
+               capture_released && owner_retained;
+    }
+};
+OwnedPhysicalClick physical_click_own_child(HWND hwnd,int clientX,int clientY) {
+    OwnedPhysicalClick receipt{};
+    if(!focused(hwnd))return receipt;
+    POINT original{};
+    if(!GetCursorPos(&original))return receipt;
+    POINT point{clientX,clientY};
+    if(!ClientToScreen(hwnd,&point))return receipt;
+    RECT client{};
+    if(!GetClientRect(hwnd,&client) ||
+       clientX<0 || clientY<0 ||
+       clientX>=client.right || clientY>=client.bottom)
+        return receipt;
+    if(!SetCursorPos(point.x,point.y))return receipt;
+    receipt.positioned=true;
+    // The target must still be our own visible window at this exact
+    // physical screen point. No cross-process/game or arbitrary HWND clicks.
+    if(!focused(hwnd) || WindowFromPoint(point)!=hwnd) {
+        SetCursorPos(original.x,original.y);
+        return receipt;
+    }
+    const DWORD ownerThread=GetWindowThreadProcessId(hwnd,nullptr);
+    auto capture=[ownerThread]() -> HWND {
+        GUITHREADINFO info{};info.cbSize=sizeof(info);
+        return GetGUIThreadInfo(ownerThread,&info)?info.hwndCapture:nullptr;
+    };
+    INPUT down{};down.type=INPUT_MOUSE;
+    down.mi.dwFlags=MOUSEEVENTF_LEFTDOWN;
+    INPUT up{};up.type=INPUT_MOUSE;
+    up.mi.dwFlags=MOUSEEVENTF_LEFTUP;
+    receipt.down_sent=SendInput(1,&down,sizeof(down))==1u;
+    if(receipt.down_sent) {
+        // Wait for this genuine press to be admitted by the child WndProc
+        // before releasing. No second press or replacement click is sent.
+        for(int i=0;i<80;++i) {
+            if(capture()==hwnd){receipt.capture_seen=true;break;}
+            Sleep(10);
+        }
+        receipt.owner_retained=focused(hwnd);
+        receipt.up_sent=SendInput(1,&up,sizeof(up))==1u;
+        if(receipt.up_sent) {
+            for(int i=0;i<80;++i) {
+                if(capture()!=hwnd){
+                    receipt.capture_released=true;
+                    break;
+                }
+                Sleep(10);
+            }
+        }
+    }
+    SetCursorPos(original.x,original.y);
+    return receipt;
+}
 bool visible_client_accent(HWND hwnd,COLORREF wanted) {
     // PrintWindow asks this OWNED GDI application to render its client.
     // The paint is a real offscreen bitmap, not a simulator or game capture.
@@ -336,34 +404,43 @@ int main(int argc,char** argv){
                 CHECK(deliver(child.hwnd,WM_LBUTTONUP,0,onToggle));
                 CHECK(deliver(child.hwnd,WM_KEYDOWN,L'P'));
                 CHECK(load_settings(savedProfile).settings.combat.auto_clicker_enabled);
-                // A valid same-control release does toggle; repeat restores
-                // the profile for the cross-process persistence checks.
-                CHECK(deliver(child.hwnd,WM_LBUTTONDOWN,MK_LBUTTON,onToggle));
-                CHECK(deliver(child.hwnd,WM_LBUTTONUP,0,onToggle));
+                // Two POSITIVE clicks use real OS mouse state, not just
+                // direct Win32 messages whose synthetic button-down does
+                // not update the MK_LBUTTON state of intervening moves.
+                // Keep all invalid press/release/capture tests above.
+                const auto firstPhysical=physical_click_own_child(
+                    child.hwnd,mouseX,mouseY);
+                if(!firstPhysical.success())
+                    std::fprintf(stderr,
+                        "GDI_PHYSICAL_CLICK_DIAG step=first position=%d "
+                        "down=%d capture=%d up=%d release=%d owner=%d\n",
+                        firstPhysical.positioned,firstPhysical.down_sent,
+                        firstPhysical.capture_seen,firstPhysical.up_sent,
+                        firstPhysical.capture_released,
+                        firstPhysical.owner_retained);
+                CHECK(firstPhysical.success());
                 CHECK(deliver(child.hwnd,WM_KEYDOWN,L'P'));
                 CHECK(!load_settings(savedProfile).settings.combat.auto_clicker_enabled);
-                CHECK(deliver(child.hwnd,WM_LBUTTONDOWN,MK_LBUTTON,onToggle));
-                // Diagnostic observation only. Do not retry clicks or
-                // relax the executable input/persistence acceptance rule.
-                GUITHREADINFO beforeRelease{};beforeRelease.cbSize=sizeof(beforeRelease);
-                const DWORD menuOwnerThread=GetWindowThreadProcessId(child.hwnd,nullptr);
-                const bool captureObserved=GetGUIThreadInfo(menuOwnerThread,&beforeRelease)!=0;
-                const bool ownedCapture=captureObserved &&
-                    beforeRelease.hwndCapture==child.hwnd;
-                const bool ownerForeground=focused(child.hwnd);
-                CHECK(deliver(child.hwnd,WM_LBUTTONUP,0,onToggle));
+                const auto secondPhysical=physical_click_own_child(
+                    child.hwnd,mouseX,mouseY);
+                if(!secondPhysical.success())
+                    std::fprintf(stderr,
+                        "GDI_PHYSICAL_CLICK_DIAG step=second position=%d "
+                        "down=%d capture=%d up=%d release=%d owner=%d\n",
+                        secondPhysical.positioned,secondPhysical.down_sent,
+                        secondPhysical.capture_seen,secondPhysical.up_sent,
+                        secondPhysical.capture_released,
+                        secondPhysical.owner_retained);
+                CHECK(secondPhysical.success());
                 CHECK(deliver(child.hwnd,WM_KEYDOWN,L'P'));
                 const auto secondToggleProfile=load_settings(savedProfile);
                 if(!secondToggleProfile.valid ||
                    !secondToggleProfile.settings.combat.auto_clicker_enabled)
                     std::fprintf(stderr,
                         "GDI_SECOND_TOGGLE_RECEIPT_DIAG profile_valid=%d "
-                        "captured_before_release=%d capture_observed=%d "
-                        "foreground_before_release=%d foreground_after=%d "
-                        "actual_enabled=%d\\n",
-                        secondToggleProfile.valid?1:0,ownedCapture?1:0,
-                        captureObserved?1:0,ownerForeground?1:0,
-                        focused(child.hwnd)?1:0,
+                        "real_os_click=%d foreground_after=%d actual_enabled=%d\n",
+                        secondToggleProfile.valid?1:0,
+                        secondPhysical.success()?1:0,focused(child.hwnd)?1:0,
                         secondToggleProfile.settings.combat.auto_clicker_enabled?1:0);
                 CHECK(secondToggleProfile.valid &&
                       secondToggleProfile.settings.combat.auto_clicker_enabled);
