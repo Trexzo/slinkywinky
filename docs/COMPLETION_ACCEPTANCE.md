@@ -544,3 +544,24 @@ outstanding: a raw Attached phase cannot authorize `start_world`,
 `configure`, or a second `shutdown` that would replace the original
 receipt. A session forced out of Stopped without its valid acknowledgement
 remains sealed rather than fabricating an application receipt.
+
+
+## Canonical recovered No Item Release mode dropdown
+
+The standalone GL11 desktop operator now routes actual recovered dropdown
+option commits through its existing `MenuProfileBridge` authority, not a
+second settings owner. Only the exact source-matched `No Item Release /
+Main / Mode` three-option dropdown maps to the native profile's
+`no_item_release_mode` field. Every other recovered dropdown retains its
+preview-only selection semantics. The existing `MenuState` popup keeps
+its exact visibility, page and option admission; failed selections never
+partially commit typed settings. Profile-backed immutable render frames
+overlay the admitted mode, so direct preview-only mutations cannot
+overwrite persisted owner state. Saved/reloaded profiles retain this mode.
+
+New regression coverage includes real popup selection, invalid option,
+wrong-owner thread, stale preview disagreement, first-party frame overlay,
+persistence and a complete separate standalone-application file snapshot to
+`HostSession` packet-event decision path. This is a legitimate independent
+UI-to-model acceptance improvement; no game packet cancellation or original
+commercial source parity is inferred.

@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 #define CHECK(x) do {if(!(x))throw std::runtime_error(    "R155 source-native GUI binding line "+std::to_string(__LINE__));}while(false)
 using namespace slinkywinky;
 namespace {
@@ -153,6 +154,73 @@ int main() {
      damaged<<"version=1\nclicks_per_second=oops\n";}
     CHECK(!restored.load(file));
     CHECK(close(*restored.recovered_slider_setting(cps),13.3f));
+    // One source-matched recovered dropdown is now owned by the typed
+    // profile rather than being an unrelated preview-only selection.
+    std::size_t noItemMode=source.size();
+    for(std::size_t i=0;i<source.size();++i)
+        if(std::string_view(source[i].module)=="No Item Release" &&
+           std::string_view(source[i].group)=="Main" &&
+           std::string_view(source[i].label)=="Mode" &&
+           source[i].kind==RecoveredWidgetKind::Dropdown)
+            noItemMode=i;
+    CHECK(noItemMode<source.size());
+    MenuState packetMenu;
+    MenuProfileBridge packetProfile(packetMenu);
+    CHECK(packetProfile.select(MenuTab::Utility));
+    CHECK(packetProfile.scroll_by(10));
+    CHECK(packetMenu.toggle_expanded(61));
+    CHECK(!packetProfile.select_preview_dropdown_option(1)); // no popup
+    CHECK(packetMenu.open_recovered_choice_preview(61,noItemMode));
+    CHECK(!packetProfile.select_preview_dropdown_option(3)); // out of range
+    CHECK(packetMenu.dropdown_preview());
+    CHECK(packetProfile.select_preview_dropdown_option(1));
+    CHECK(!packetMenu.dropdown_preview());
+    CHECK(packetProfile.settings().no_item_release_mode==1u);
+    CHECK(packetMenu.recovered_choice_overrides()[noItemMode]==1u);
+    CHECK(packetMenu.open_recovered_choice_preview(61,noItemMode));
+    bool otherThreadAccepted=true;
+    std::thread foreignChoice([&]{
+        otherThreadAccepted=packetProfile.select_preview_dropdown_option(2);
+    });
+    foreignChoice.join();
+    CHECK(!otherThreadAccepted && packetMenu.dropdown_preview());
+    CHECK(packetProfile.select_preview_dropdown_option(2));
+    CHECK(packetProfile.settings().no_item_release_mode==2u);
+    // Direct preview-only MenuState mutations are deliberately not
+    // sufficient to override the admitted typed settings owner.
+    CHECK(packetMenu.open_recovered_choice_preview(61,noItemMode));
+    CHECK(packetMenu.select_preview_dropdown_option(0));
+    CHECK(packetMenu.recovered_choice_overrides()[noItemMode]==0u);
+    CHECK(packetProfile.settings().no_item_release_mode==2u);
+    MenuRenderSession packetFrames;
+    CHECK(packetFrames.attach(157u,900u,630u));
+    const auto packetFrame=packetFrames.next(packetMenu,&packetProfile);
+    CHECK(packetFrame &&
+          packetFrame->recovered_choice_overrides[noItemMode]==2u);
+    const auto detachedPacketFrame=packetFrames.next(packetMenu);
+    CHECK(detachedPacketFrame &&
+          detachedPacketFrame->recovered_choice_overrides[noItemMode]==0u);
+    CHECK(packetProfile.toggle(61)); // default off -> enabled
+    CHECK(packetProfile.enabled(61));
+    const auto packetFile=std::filesystem::temp_directory_path()/
+        "slinkywinky-r155-native-noitem-choice.ini";
+    std::filesystem::remove(packetFile,error);
+    CHECK(packetProfile.save(packetFile));
+    MenuState packetRestoredMenu;
+    MenuProfileBridge packetRestored(packetRestoredMenu);
+    CHECK(packetRestored.load(packetFile));
+    CHECK(packetRestored.settings().no_item_release_mode==2u &&
+          packetRestored.enabled(61));
+    MenuRenderSession packetRestoredFrames;
+    CHECK(packetRestoredFrames.attach(158u,900u,630u));
+    const auto restoredChoice=packetRestoredFrames.next(
+        packetRestoredMenu,&packetRestored);
+    CHECK(restoredChoice &&
+          restoredChoice->recovered_choice_overrides[noItemMode]==2u);
+    CHECK(packetFrames.detach() && packetRestoredFrames.detach());
+    std::filesystem::remove(packetFile,error);
+    std::filesystem::remove(packetFile.string()+".bak",error);
+    std::filesystem::remove(packetFile.string()+".tmp",error);
     CHECK(frames.detach() && restoredFrames.detach());
     std::filesystem::remove(file,error);
     std::filesystem::remove(file.string()+".bak",error);

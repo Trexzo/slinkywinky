@@ -50,6 +50,14 @@ public:
                                   std::size_t widget_index);
     std::optional<bool> recovered_boolean_setting(
                               std::size_t widget_index) const noexcept;
+    // Canonical existing-popup commit. Unmapped choices retain their
+    // original inert preview behavior; the source-identified No Item
+    // Release Mode dropdown commits a validated local profile setting.
+    bool select_preview_dropdown_option(unsigned option);
+    // Only profile-backed immutable frames override this one matched
+    // dropdown; direct MenuState preview edits cannot replace the owner.
+    bool overlay_recovered_choice_settings(
+        std::array<std::optional<unsigned>,385>& choices) const noexcept;
     // Render-only canonical overlay for the twelve source-matched typed
     // controls. Preserve all unrelated preview values without scanning
     // 770 unmapped widget slots on each immutable frame. No game authority.

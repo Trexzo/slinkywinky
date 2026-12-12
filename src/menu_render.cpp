@@ -73,6 +73,9 @@ std::optional<MenuRenderFrame> MenuRenderSession::next(
     frame.numeric_drag_preview=menu.numeric_drag_preview();
     frame.recovered_boolean_overrides=menu.recovered_boolean_overrides();
     frame.recovered_choice_overrides=menu.recovered_choice_overrides();
+    if(profile && !profile->overlay_recovered_choice_settings(
+                      frame.recovered_choice_overrides))
+        return std::nullopt;
     frame.recovered_multi_overrides=menu.recovered_multi_overrides();
     frame.recovered_color_overrides=menu.recovered_color_overrides();
     // Preserve sparse immutable text snapshots without reserving heap

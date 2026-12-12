@@ -579,6 +579,87 @@ int main(int argc,char** argv){
               !secondWindow.committed_profile_snapshot());
     }
 
+    // End-to-end independent desktop GUI: a real source-dropdown
+    // selection must reach the saved exact-byte profile and then the
+    // separately owned packet-event HostSession, without JNI/network I/O.
+    {
+        TempRoot packetRoot;
+        StandalonePreviewApplication packetApp;
+        CHECK(packetApp.start(packetRoot.path,PreviewRenderer::Gl11)==
+              PreviewStartResult::ready);
+        const auto& widgets=recovered_widget_catalog();
+        std::size_t modeWidget=widgets.size();
+        for(std::size_t i=0;i<widgets.size();++i)
+            if(std::string_view(widgets[i].module)=="No Item Release" &&
+               std::string_view(widgets[i].group)=="Main" &&
+               std::string_view(widgets[i].label)=="Mode" &&
+               widgets[i].kind==RecoveredWidgetKind::Dropdown)
+                modeWidget=i;
+        CHECK(modeWidget<widgets.size());
+        CHECK(packetApp.profile().select(MenuTab::Utility));
+        CHECK(packetApp.profile().scroll_by(10));
+        CHECK(packetApp.profile().toggle(61)); // No Item Release
+        CHECK(packetApp.profile().toggle(63)); // Ping Fix
+        CHECK(packetApp.menu().toggle_expanded(61));
+        CHECK(packetApp.menu().open_recovered_choice_preview(61,modeWidget));
+        CHECK(packetApp.profile().select_preview_dropdown_option(1));
+        CHECK(!packetApp.committed_profile_snapshot()); // still unsaved
+        CHECK(packetApp.save_profile());
+        const auto savedPacket=packetApp.committed_profile_snapshot();
+        CHECK(savedPacket && savedPacket->no_item_release_enabled &&
+              savedPacket->ping_fix_enabled &&
+              savedPacket->no_item_release_mode==1u);
+        HostSession packetOwner({101,103,107,109});
+        CHECK(packetOwner.attach());
+        const auto configured=packetOwner.configure(*savedPacket,false,false);
+        CHECK(configured && configured->valid && configured->commands.empty());
+        CHECK(packetOwner.start_world());
+        SourcePacketEvent event{};
+        event.world_valid=event.player_valid=true;
+        event.generation=packetOwner.mailbox().generation();
+        event.sequence=1;
+        event.kind=SourcePacketKind::ClientUseItem;
+        event.stack_present=event.item_present=true;
+        event.item_id=260; // non-sword admitted in mode 1
+        const auto armed=packetOwner.evaluate_packet_event(event);
+        CHECK(armed && armed->release_armed);
+        event.sequence=2;
+        event.kind=SourcePacketKind::ClientDigging;
+        event.stack_present=event.item_present=false;
+        event.item_id=-1;event.digging_status=5;
+        const auto suppress=packetOwner.evaluate_packet_event(event);
+        CHECK(suppress && suppress->suppress_release_proposed &&
+              !suppress->release_armed);
+        event.sequence=3;event.kind=SourcePacketKind::ClientKeepAlive;
+        event.digging_status=0;
+        const auto keep=packetOwner.evaluate_packet_event(event);
+        CHECK(keep && keep->suppress_keepalive_proposed);
+        CHECK(!packetOwner.evaluate_packet_event(event)); // stale
+        const auto stop=packetOwner.shutdown(false,false);
+        CHECK(stop.valid && stop.commands.size()==1u);
+        CHECK(!packetOwner.attach()); // must acknowledge terminal release
+        CHECK(packetOwner.acknowledge_release_applied(
+            stop.commands.front()));
+        CHECK(packetOwner.attach()); // no inherited packet lease
+        CHECK(packetOwner.start_world()); // unconfigured legacy session
+        event.generation=packetOwner.mailbox().generation();
+        event.sequence=1;
+        CHECK(!packetOwner.evaluate_packet_event(event));
+        const auto finalStop=packetOwner.shutdown(false,false);
+        CHECK(finalStop.valid && finalStop.commands.size()==1u);
+        CHECK(packetOwner.acknowledge_release_applied(
+            finalStop.commands.front()));
+        StandalonePreviewApplication packetReloaded;
+        CHECK(packetReloaded.start(packetRoot.path,PreviewRenderer::Gdi)==
+              PreviewStartResult::ready);
+        const auto reopened=packetReloaded.committed_profile_snapshot();
+        CHECK(reopened && reopened->no_item_release_enabled &&
+              reopened->ping_fix_enabled &&
+              reopened->no_item_release_mode==1u);
+        CHECK(packetApp.shutdown() && packetReloaded.shutdown());
+        std::cout<<"R_STANDALONE_PACKET_GUI_PROFILE_OWNER_PASS\n";
+    }
+
 #ifdef _WIN32
     // Real separate Win32 process updates the common profile. The original
     // long-lived editor then refuses to clobber that newer file.

@@ -902,9 +902,10 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                     menu.open_unload_confirmation_preview();
                 }
                 else if(hit->kind==MenuHitKind::DropdownOption) {
-                    // Only a verified visible popup option can mutate the
-                    // inert GUI preview, and the popup closes on selection.
-                    menu.select_preview_dropdown_option(
+                    // Reuse the canonical profile owner for mapped
+                    // dropdown settings. Unmapped recovered options remain
+                    // inert GUI previews; no gameplay action is dispatched.
+                    profile.select_preview_dropdown_option(
                         static_cast<unsigned>(hit->control_index));
                 } else if(hit->kind==MenuHitKind::Tab) {
                     menu.blur_profile_name_preview();

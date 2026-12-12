@@ -47,9 +47,15 @@ enum class NativeBoolean : unsigned char {
     None,AimMousePressed,BlockDamaged,ReachSprinting,
     SprintInventory,SprintUsingItem,SprintBackwards,SprintSideways
 };
+enum class NativeChoice : unsigned char { None,NoItemReleaseMode };
 struct NativeBinding {
-    NativeSlider slider=NativeSlider::None;
-    NativeBoolean boolean=NativeBoolean::None;
+    NativeSlider slider;
+    NativeBoolean boolean;
+    NativeChoice choice;
+    constexpr NativeBinding(NativeSlider s=NativeSlider::None,
+                            NativeBoolean b=NativeBoolean::None,
+                            NativeChoice c=NativeChoice::None) noexcept
+        :slider(s),boolean(b),choice(c){}
 };
 // The recovered 385-entry source catalog is immutable. Classify each
 // source module+group+label+kind exactly once instead of performing 770
@@ -82,6 +88,11 @@ NativeBinding classify_native_binding(const RecoveredWidget& w) noexcept {
             if(label=="Backwards")return {NativeSlider::None,NativeBoolean::SprintBackwards};
             if(label=="Sideways")return {NativeSlider::None,NativeBoolean::SprintSideways};
         }
+    } else if(w.kind==RecoveredWidgetKind::Dropdown) {
+        if(module=="No Item Release" && group=="Main" &&
+           label=="Mode" && std::string_view(w.options)=="Sword|Consumable|All")
+            return {NativeSlider::None,NativeBoolean::None,
+                    NativeChoice::NoItemReleaseMode};
     }
     return {};
 }
@@ -104,7 +115,8 @@ const NativeBindingIndex& native_binding_index() noexcept {
             const auto mapped=classify_native_binding(catalog[i]);
             values.by_widget[i]=mapped;
             if(mapped.slider!=NativeSlider::None ||
-               mapped.boolean!=NativeBoolean::None)
+               mapped.boolean!=NativeBoolean::None ||
+               mapped.choice!=NativeChoice::None)
                 values.mapped_indices[values.mapped_count++]=i;
         }
         return values;
@@ -118,6 +130,10 @@ NativeSlider bound_slider(std::size_t index) noexcept {
 NativeBoolean bound_boolean(std::size_t index) noexcept {
     const auto& bindings=native_binding_index().by_widget;
     return index<bindings.size()?bindings[index].boolean:NativeBoolean::None;
+}
+NativeChoice bound_choice(std::size_t index) noexcept {
+    const auto& bindings=native_binding_index().by_widget;
+    return index<bindings.size()?bindings[index].choice:NativeChoice::None;
 }
 } // namespace
 
@@ -316,6 +332,38 @@ bool MenuProfileBridge::set_recovered_slider(
         return false;
     settings_=checked.settings;
     synchronize_visible();
+    return true;
+}
+bool MenuProfileBridge::select_preview_dropdown_option(unsigned option) {
+    if(!owner_thread())return false;
+    const auto popup=menu_.dropdown_preview();
+    if(!popup)return false;
+    if(popup->kind!=MenuDropdownKind::RecoveredChoice ||
+       bound_choice(popup->widget_index)!=NativeChoice::NoItemReleaseMode)
+        return menu_.select_preview_dropdown_option(option);
+    // Only the source-identified No Item Release dropdown is a native
+    // profile setting. MenuState's existing popup transaction still
+    // decides visibility, expansion, page validity and option admission.
+    if(popup->catalog_index!=61u || option>2u)return false;
+    ClientSettings updated=settings_;
+    updated.no_item_release_mode=option;
+    const auto checked=parse_settings(serialize_settings(updated));
+    if(!checked.valid ||
+       !menu_.select_preview_dropdown_option(option))return false;
+    // The popup is now committed and closed, with no possible owner-thread
+    // reentrancy. Publish the exact same validated mode to one authority.
+    settings_=checked.settings;
+    return true;
+}
+bool MenuProfileBridge::overlay_recovered_choice_settings(
+    std::array<std::optional<unsigned>,385>& choices) const noexcept {
+    if(!owner_thread())return false;
+    const auto& lookup=native_binding_index();
+    for(std::size_t n=0;n<lookup.mapped_count;++n) {
+        const auto index=lookup.mapped_indices[n];
+        if(lookup.by_widget[index].choice==NativeChoice::NoItemReleaseMode)
+            choices[index]=settings_.no_item_release_mode;
+    }
     return true;
 }
 bool MenuProfileBridge::overlay_recovered_widget_settings(
