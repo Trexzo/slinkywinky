@@ -398,6 +398,28 @@ int main(){
             oldRelease.commands.front()));
         CHECK(stoppedPending.shutdown(false,false).valid);
     }
+    // Even the PUBLIC compatibility mailbox cannot use a direct
+    // stopped->attached transition to bypass terminal release identity:
+    // neither start_world, configure nor a second shutdown can replace
+    // the still-unacknowledged original command.
+    {
+        HostSession rawTerminal({41,43,47,53});
+        CHECK(rawTerminal.attach() && rawTerminal.start_world());
+        const auto first=rawTerminal.shutdown(false,false);
+        CHECK(first.valid && first.commands.size()==1u);
+        CHECK(!rawTerminal.attach() && !rawTerminal.start_world());
+        CHECK(rawTerminal.mailbox().attach_owner()); // unsupported raw bypass
+        CHECK(!rawTerminal.attach() && !rawTerminal.start_world());
+        CHECK(!rawTerminal.configure(ClientSettings{},false,false));
+        CHECK(!rawTerminal.shutdown(false,false).valid); // cannot replace receipt
+        CHECK(!rawTerminal.acknowledge_release_applied(
+            first.commands.front())); // wrong low-level phase
+        CHECK(!rawTerminal.start_world());
+        // This instance deliberately remains sealed. Only an authorized
+        // lifecycle can acknowledge while still Stopped; never fake it.
+        std::cout<<"R_TERMINAL_RELEASE_RAW_MAILBOX_BYPASS_DENIED_PASS\n";
+    }
+
     // Even a direct legacy use of the low-level mailbox cannot bypass
     // HostSession dispatch while its prior release remains outstanding.
     {

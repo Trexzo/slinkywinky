@@ -537,3 +537,10 @@ acks, reattachment after verified host receipt, and retained release across
 unsupported raw mailbox transitions. This changes the standalone host API's
 lifecycle admission contract, without activating gameplay hooks or making
 any authenticated-original parity claim.
+
+Additional terminal-retirement checks reject direct low-level
+`RuntimeMailbox::attach_owner()` bypasses while an old terminal release is
+outstanding: a raw Attached phase cannot authorize `start_world`,
+`configure`, or a second `shutdown` that would replace the original
+receipt. A session forced out of Stopped without its valid acknowledgement
+remains sealed rather than fabricating an application receipt.

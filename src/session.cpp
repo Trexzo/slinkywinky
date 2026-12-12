@@ -86,7 +86,7 @@ bool HostSession::start_world() {
     // A transition to Attached is NOT proof that the old synthetic
     // controls were released by the receiving standalone host.
     if(!mailbox_.on_owner_thread() || pending_release_ ||
-       admitted_world_generation_!=0u ||
+       terminal_release_ || admitted_world_generation_!=0u ||
        !mailbox_.begin_world())return false;
     admitted_world_generation_=mailbox_.generation();
     reset_source_policies();
@@ -141,7 +141,8 @@ std::optional<HostBatch> HostSession::configure(
         const ClientSettings& next,bool physical_left,bool physical_right) {
     // All profile validation, commit and epoch changes occur on the SAME
     // host owner thread. The UI only supplies a value-copied snapshot.
-    if(!mailbox_.on_owner_thread() || pending_release_)
+    if(!mailbox_.on_owner_thread() || pending_release_ ||
+       terminal_release_)
         return std::nullopt;
     const auto phase=mailbox_.phase();
     if(phase!=RuntimePhase::attached && phase!=RuntimePhase::running)
@@ -630,7 +631,7 @@ HostBatch HostSession::leave_world(bool left,bool right) {
 }
 HostBatch HostSession::shutdown(bool left,bool right) {
     HostBatch batch;
-    if(!mailbox_.on_owner_thread() ||
+    if(!mailbox_.on_owner_thread() || terminal_release_ ||
        (mailbox_.phase()!=RuntimePhase::attached && mailbox_.phase()!=RuntimePhase::running))
         return batch;
     // If the previous epoch already produced a release that has not
