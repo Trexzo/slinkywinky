@@ -508,3 +508,32 @@ inbound/outbound keepalive distinction, owner-thread checks, and
 release-before-rearm. This independently implemented candidate DOES NOT
 authenticate the original proprietary module behavior or complete the
 66-module gameplay reconstruction.
+
+
+## Terminal-release acknowledgement fences standalone reattachment
+
+The maintained `HostSession` previously required an exact source-owned
+`release_all` receipt after world retirement and profile changes, but a
+successful terminal `shutdown()` discarded that outstanding receipt and
+allowed the same C++ session to `attach()` and `start_world()` without any
+acknowledgement. Since the pure host has no independent way to attest an OS
+or Minecraft key-release effect, a shutdown is NOT proof that the returned
+release has been applied. This is a genuine session lifecycle gap.
+
+The canonical session now retains one exact terminal release command while
+its mailbox is `Stopped`. `attach()` refuses until the owner reports
+`acknowledge_release_applied(terminal.commands.front())` after applying the
+release. The existing receipt identity and process-local nonreused command
+sequence are preserved; foreign-thread, forged, cross-session and duplicate
+acks remain refused. A terminal stop after a prior pending world release
+retains that ORIGINAL release identity, while a running-world stop mints
+exactly one terminal receipt. Low-level raw mailbox bypasses cannot turn a
+stale source generation into a fresh session. The source-owned receipt is
+NOT cryptographic or independent verification of physical release; users
+of the value-only standalone API must apply it explicitly.
+
+Regression coverage exercises post-shutdown refusal, exact/forged/foreign
+acks, reattachment after verified host receipt, and retained release across
+unsupported raw mailbox transitions. This changes the standalone host API's
+lifecycle admission contract, without activating gameplay hooks or making
+any authenticated-original parity claim.

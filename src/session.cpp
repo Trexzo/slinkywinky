@@ -69,7 +69,7 @@ bool HostSession::attach() {
     // has NOT supplied a release receipt for the active host world. Never
     // let that unverified lifecycle loss silently rearm the same session.
     if(admitted_world_generation_!=0u || pending_release_ ||
-       !mailbox_.attach_owner())return false;
+       terminal_release_ || !mailbox_.attach_owner())return false;
     // A fresh attach can never resurrect a prior profile or packet epoch.
     held_.discard_all();
     coordinator_.reset_world();
@@ -98,9 +98,22 @@ bool HostSession::acknowledge_release_applied(
         const Command& applied_release) {
     // Source receipt only: only the owner can attest a release. Neither
     // this API nor the host model can observe a physical OS/game action.
-    if(!mailbox_.on_owner_thread() ||
-       mailbox_.phase()!=RuntimePhase::attached ||
-       !pending_release_ ||
+    if(!mailbox_.on_owner_thread())return false;
+    const auto phase=mailbox_.phase();
+    if(phase==RuntimePhase::stopped) {
+        // Shutdown of Running increments the generation once; shutdown
+        // after world_changed (Attached) increments it twice relative to
+        // the retained previous-world release. A raw bypass may have
+        // incremented it further; use exact non-reused receipt identity
+        // rather than presuming any particular count for such cases.
+        if(!terminal_release_ ||
+           !same_release(applied_release,*terminal_release_) ||
+           mailbox_.generation()<=terminal_release_->generation)
+            return false;
+        terminal_release_.reset();
+        return true;
+    }
+    if(phase!=RuntimePhase::attached || !pending_release_ ||
        !same_release(applied_release,*pending_release_))
         return false;
     const auto now=mailbox_.generation();
@@ -627,6 +640,10 @@ HostBatch HostSession::shutdown(bool left,bool right) {
     held_.discard_all();
     if(!mailbox_.shutdown())batch.valid=false;
     else {
+        // A terminal stop cannot double as an acknowledgement that
+        // release_all was actually applied to the receiving host.
+        // Reattach must wait for this exact old-world receipt.
+        terminal_release_=batch.commands.front();
         configured_=false;
         reset_source_policies();
         configured_document_.clear();

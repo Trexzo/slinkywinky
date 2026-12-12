@@ -102,6 +102,9 @@ public:
     // A retired epoch cannot be rearmed while its release_all receipt is
     // outstanding. A controlled host must FIRST apply the returned release
     // to its own state, THEN explicitly acknowledge that exact command.
+    // The same contract now also applies across terminal shutdown ->
+    // attach. A stopped host can ACK its exact terminal release once,
+    // but no new attach is admitted until then.
     bool start_world();
     bool acknowledge_release_applied(const Command& applied_release);
     // Independently specified, owner-thread-only profile transaction.
@@ -227,6 +230,11 @@ private:
     // Generation alone is not a receipt: unrelated host sessions can
     // retire the same generation. This does not confer game authority.
     std::optional<Command> pending_release_;
+    // Terminal shutdown does not prove that the receiving host actually
+    // released synthetic state. Retain the exact old-world release receipt
+    // even while RuntimeMailbox is stopped, until separately acknowledged.
+    // This is local host-supplied admission, not physical-release proof.
+    std::optional<Command> terminal_release_;
     // A HostSession-admitted world generation, distinct from the raw
     // RuntimeMailbox phase/generation (which legacy clients can still
     // mutate through mailbox()). A direct low-level world rotation must

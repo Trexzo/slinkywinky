@@ -185,12 +185,16 @@ int main(){
         CHECK(terminal.valid && terminal.commands.size()==1u &&
               terminal.commands.front().generation==b.generation &&
               terminal.commands.front().sequence==b.sequence);
-        CHECK(!two.acknowledge_release_applied(b));
+        CHECK(!two.attach()); // terminal release still unacknowledged
+        CHECK(!two.acknowledge_release_applied(a)); // cross-session
         CHECK(one.acknowledge_release_applied(a));
         CHECK(!one.acknowledge_release_applied(a));
         CHECK(one.start_world());
         CHECK(!one.acknowledge_release_applied(a));
         CHECK(one.shutdown(false,false).valid);
+        CHECK(!two.attach());
+        CHECK(two.acknowledge_release_applied(b)); // exact terminal receipt
+        CHECK(!two.acknowledge_release_applied(b)); // one-shot
         CHECK(two.attach() && two.start_world());
         CHECK(!two.acknowledge_release_applied(b));
         CHECK(two.shutdown(false,false).valid);
@@ -373,6 +377,20 @@ int main(){
               terminal.commands.size()==1u &&
               terminal.commands[0].kind==CommandKind::release_all &&
               terminal.commands[0].generation==old_generation);
+        CHECK(!stoppedPending.attach());
+        auto badTerminal=oldRelease.commands.front();
+        ++badTerminal.sequence;
+        CHECK(!stoppedPending.acknowledge_release_applied(badTerminal));
+        CHECK(!stoppedPending.attach());
+        bool foreignTerminalAck=false;
+        std::thread foreignTerminal([&]{
+            foreignTerminalAck=stoppedPending.acknowledge_release_applied(
+                oldRelease.commands.front());
+        });
+        foreignTerminal.join();
+        CHECK(!foreignTerminalAck && !stoppedPending.attach());
+        CHECK(stoppedPending.acknowledge_release_applied(
+            terminal.commands.front()));
         CHECK(!stoppedPending.acknowledge_release_applied(
             oldRelease.commands.front()));
         CHECK(stoppedPending.attach() && stoppedPending.start_world());
@@ -418,6 +436,9 @@ int main(){
         CHECK(terminal.valid && terminal.commands.size()==1u &&
               terminal.commands.front().kind==CommandKind::release_all &&
               terminal.commands.front().generation==observation.generation);
+        CHECK(!rawStarted.attach());
+        CHECK(rawStarted.acknowledge_release_applied(
+            terminal.commands.front()));
         CHECK(rawStarted.attach() && rawStarted.start_world());
         CHECK(rawStarted.shutdown(false,false).valid);
     }
@@ -459,6 +480,9 @@ int main(){
               terminal.commands.size()==1u &&
               terminal.commands.front().kind==CommandKind::release_all &&
               terminal.commands.front().generation==admitted);
+        CHECK(!rawRotated.attach());
+        CHECK(rawRotated.acknowledge_release_applied(
+            terminal.commands.front()));
         CHECK(rawRotated.attach() && rawRotated.start_world());
         observation.generation=rawRotated.mailbox().generation();
         CHECK(!rawRotated.tick(observation).valid); // old profile revoked
@@ -590,6 +614,9 @@ int main(){
           managed.mailbox().phase()==RuntimePhase::stopped);
     CHECK(!managed.configure(editor.settings(),false,false));
     CHECK(!managed.tick(host).valid);
+    CHECK(!managed.attach()); // terminal release not a proof of application
+    CHECK(managed.acknowledge_release_applied(shut.commands.front()));
+    CHECK(!managed.acknowledge_release_applied(shut.commands.front()));
     CHECK(managed.attach());
     CHECK(managed.start_world()); // allowed only for legacy mode
     host.generation=managed.mailbox().generation();
