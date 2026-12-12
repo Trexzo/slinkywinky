@@ -33,6 +33,8 @@ auto setting(ProfileSettings& settings, std::size_t index) noexcept
         case 59: return &settings.item_use_fix_enabled;
         case 60: return &settings.no_hit_delay_enabled;
         case 62: return &settings.no_use_delay_enabled;
+        case 61: return &settings.no_item_release_enabled;
+        case 63: return &settings.ping_fix_enabled;
         default: return nullptr;
     }
 }
@@ -124,7 +126,8 @@ bool module_has_profile_setting(std::size_t index) noexcept {
            index==6 || index==12 || index==15 || index==25 ||
            index==17 || index==18 || index==20 ||
            index==23 || index==24 || index==26 ||
-           index==22 || index==59 || index==60 || index==62;
+           index==22 || index==59 || index==60 ||
+           index==61 || index==62 || index==63;
 }
 
 MenuProfileBridge::MenuProfileBridge(MenuState& menu)

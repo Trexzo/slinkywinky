@@ -16,7 +16,8 @@ int main() {
         const bool expected=(i==0||i==1||i==2||i==4||i==6||i==12||
                              i==15||i==17||i==18||i==20||i==23||
                              i==24||i==25||i==26||
-                             i==22||i==59||i==60||i==62);
+                             i==22||i==59||i==60||i==61||
+                             i==62||i==63);
         CHECK(module_has_profile_setting(i)==expected);
         CHECK(!profile.enabled(i));
     }
@@ -61,7 +62,8 @@ int main() {
     CHECK(profile.toggle(59)); // Item Use Fix
     CHECK(profile.toggle(60)); // No Hit Delay
     CHECK(profile.toggle(62)); // No Use Delay
-    CHECK(!profile.toggle(61)); // No Item Release remains unsupported.
+    CHECK(profile.toggle(61)); // First-party packet observation only.
+    CHECK(profile.toggle(63)); // Ping Fix proposal only.
     CHECK(profile.select(MenuTab::Combat));
     CHECK(profile.scroll_by(9));
     CHECK(menu.page()[3].preview_enabled && menu.page()[6].preview_enabled);
@@ -78,7 +80,8 @@ int main() {
     CHECK(saved.settings.velocity.enabled && saved.settings.combat.reach_enabled);
     CHECK(saved.settings.fast_accel_enabled);
     CHECK(saved.settings.no_slow_enabled && saved.settings.item_use_fix_enabled &&
-          saved.settings.no_hit_delay_enabled && saved.settings.no_use_delay_enabled);
+          saved.settings.no_hit_delay_enabled && saved.settings.no_use_delay_enabled &&
+          saved.settings.no_item_release_enabled && saved.settings.ping_fix_enabled);
     CHECK(saved.settings.combat.aim_enabled==false);
 
     MenuState freshMenu;

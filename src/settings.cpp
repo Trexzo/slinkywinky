@@ -125,6 +125,9 @@ SettingsResult parse_settings(const std::string& text) {
             else if(name=="item_use_fix_enabled") parsed.item_use_fix_enabled=parse_bool(value);
             else if(name=="no_use_delay_enabled") parsed.no_use_delay_enabled=parse_bool(value);
             else if(name=="no_use_delay_allow_desync") parsed.no_use_delay_allow_desync=parse_bool(value);
+            else if(name=="no_item_release_enabled") parsed.no_item_release_enabled=parse_bool(value);
+            else if(name=="no_item_release_mode") parsed.no_item_release_mode=parse_uint(value,0,2);
+            else if(name=="ping_fix_enabled") parsed.ping_fix_enabled=parse_bool(value);
             else if(name=="backtrack_enabled") parsed.backtrack_enabled=parse_bool(value);
             else if(name=="backtrack_ms") parsed.backtrack_ms=parse_uint(value,0,1000);
             // Unknown keys deliberately ignored and never silently materialized.
@@ -201,6 +204,9 @@ std::string serialize_settings(const ClientSettings& s) {
     put_bool(out,"item_use_fix_enabled",s.item_use_fix_enabled);
     put_bool(out,"no_use_delay_enabled",s.no_use_delay_enabled);
     put_bool(out,"no_use_delay_allow_desync",s.no_use_delay_allow_desync);
+    put_bool(out,"no_item_release_enabled",s.no_item_release_enabled);
+    out<<"no_item_release_mode="<<s.no_item_release_mode<<'\n';
+    put_bool(out,"ping_fix_enabled",s.ping_fix_enabled);
     put_bool(out,"backtrack_enabled",s.backtrack_enabled);
     out<<"backtrack_ms="<<s.backtrack_ms<<'\n';
     return out.str();

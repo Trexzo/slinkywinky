@@ -39,6 +39,9 @@ void HostSession::reset_source_policies() noexcept {
     keep_sprint_model_.reset();
     item_use_fix_model_.reset();
     no_use_delay_model_.reset();
+    no_item_release_model_.reset();
+    last_packet_in_sequence_=0;
+    last_packet_out_sequence_=0;
     last_no_slow_sequence_=0;
     last_no_use_delay_sequence_=0;
     last_interaction_attack_sequence_=0;
@@ -496,6 +499,31 @@ std::optional<HostSourceDecision15> HostSession::evaluate_source_event15(
         source.generation,source.sequence,source.item_use_fix);
     if(!sprintResult || !itemResult)return std::nullopt;
     return HostSourceDecision15{*sprintResult,*itemResult};
+}
+std::optional<PacketPolicyDecision> HostSession::evaluate_packet_event(
+        const SourcePacketEvent& source) {
+    if(!configured_ || !admitted_running_world() ||
+       source.generation!=admitted_world_generation_ ||
+       !valid_source_packet(source))return std::nullopt;
+    const bool incoming=source.direction==SourcePacketDirection::Incoming;
+    auto& previous=incoming?last_packet_in_sequence_:
+                            last_packet_out_sequence_;
+    if(source.sequence<=previous)return std::nullopt;
+    PacketPolicyDecision result{};
+    result.no_item_release_consulted=
+        !incoming && configured_settings_.no_item_release_enabled;
+    result.ping_fix_consulted=configured_settings_.ping_fix_enabled;
+    if(result.no_item_release_consulted)
+        result.suppress_release_proposed=no_item_release_model_.evaluate(
+            source,configured_settings_.no_item_release_mode);
+    if(result.ping_fix_consulted)
+        result.suppress_keepalive_proposed=
+            PingFixPolicy::propose_suppress(source);
+    // Disabled policies are inert: a source receipt is still consumed,
+    // but no cancelled packet, JVM value or network state is emitted.
+    result.release_armed=no_item_release_model_.armed();
+    previous=source.sequence;
+    return result;
 }
 bool HostSession::queue_packet_notice(std::uint32_t id,std::uint64_t received_ms) {
     return queue_packet_notice_for_generation(

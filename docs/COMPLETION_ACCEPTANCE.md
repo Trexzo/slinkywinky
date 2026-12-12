@@ -488,3 +488,23 @@ persisted profile transitions. It does not retry, bypass ownership, weaken
 checks, or inject input into Minecraft or arbitrary windows. Existing
 negative direct-message/capture-loss tests remain unchanged. Exact-head
 Windows acceptance is needed before treating this as a resolved test defect.
+
+
+## Independent packet-event source policies (event 2/3)
+
+First-party `source_packet.hpp` introduces two **inert decision models**:
+No Item Release (one-use use-item/digging lease) and Ping Fix (explicit
+keepalive classification). Each defaults OFF, is exposed in the existing
+typed local profile, and is admitted by `HostSession::evaluate_packet_event`
+only with a configured, owner-thread, generation-matched world and monotonic
+per-direction source sequence. Packet types, direction, item metadata and
+digging status are validated before any policy state changes. The model
+returns distinct suppression **proposals**, never executable packet states,
+network sends, JNI calls, or silently replayable releases. Reset is shared
+with source-world/profile retirement and explicit shutdown. Tests cover
+profile save/load and bounds, visible GUI toggles, sword/non-sword mode,
+bow exclusions, one-shot release consumption, stale/foreign source denial,
+inbound/outbound keepalive distinction, owner-thread checks, and
+release-before-rearm. This independently implemented candidate DOES NOT
+authenticate the original proprietary module behavior or complete the
+66-module gameplay reconstruction.

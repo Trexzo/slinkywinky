@@ -1133,6 +1133,167 @@ int main(){
         std::cout<<"HOST_GROUPED_SOURCE_EVENTS_AND_ATTACK_RECEIPTS_PASS\n";
     }
 
+
+    // Maintained first-party event-2/3 packet policy owner: source identity
+    // and direction preflight, one-shot release lease, two independent
+    // monotonically ordered channels. No real network/packet mutations.
+    {
+        // Distinct new policy and source guard unit checks, before any
+        // host starts. Malformed enums and source metadata are inert.
+        SourcePacketEvent purePacket{};
+        purePacket.generation=purePacket.sequence=1;
+        purePacket.world_valid=purePacket.player_valid=true;
+        purePacket.kind=SourcePacketKind::ClientUseItem;
+        purePacket.stack_present=purePacket.item_present=true;
+        purePacket.item_id=260;
+        CHECK(valid_source_packet(purePacket));
+        NoItemReleasePolicy pure;
+        CHECK(!pure.evaluate(purePacket,0) && !pure.armed());
+        CHECK(!pure.evaluate(purePacket,2) && pure.armed());
+        purePacket.kind=SourcePacketKind::ClientDigging;
+        purePacket.stack_present=purePacket.item_present=false;
+        purePacket.item_id=-1;purePacket.digging_status=5;
+        CHECK(pure.evaluate(purePacket,2) && !pure.armed());
+        purePacket.kind=SourcePacketKind::ClientUseItem;
+        purePacket.stack_present=purePacket.item_present=true;
+        purePacket.item_id=346;purePacket.digging_status=0;
+        CHECK(!pure.evaluate(purePacket,2) && !pure.armed());
+        purePacket.direction=static_cast<SourcePacketDirection>(255);
+        CHECK(!valid_source_packet(purePacket));
+        purePacket.direction=SourcePacketDirection::Outgoing;
+        purePacket.kind=static_cast<SourcePacketKind>(255);
+        CHECK(!valid_source_packet(purePacket));
+
+        ClientSettings cfg{};
+        cfg.no_item_release_enabled=true;
+        cfg.no_item_release_mode=0; // swords only
+        cfg.ping_fix_enabled=true;
+        HostSession host({9401,9402,9403,9404});
+        CHECK(host.attach());
+        CHECK(host.configure(cfg,false,false));
+        CHECK(host.start_world());
+        const auto gen=host.mailbox().generation();
+        SourcePacketEvent packet{};
+        packet.generation=gen;
+        packet.sequence=1;
+        packet.world_valid=packet.player_valid=true;
+        packet.direction=SourcePacketDirection::Outgoing;
+        packet.kind=SourcePacketKind::ClientUseItem;
+        packet.stack_present=packet.item_present=true;
+        packet.item_id=267;
+        const auto armed=host.evaluate_packet_event(packet);
+        CHECK(armed && armed->no_item_release_consulted &&
+              armed->ping_fix_consulted && armed->release_armed &&
+              !armed->suppress_release_proposed &&
+              !armed->suppress_keepalive_proposed);
+        CHECK(!host.evaluate_packet_event(packet)); // duplicate out
+        packet.sequence=2;
+        packet.kind=SourcePacketKind::ServerKeepAlive;
+        packet.stack_present=packet.item_present=false;
+        packet.item_id=-1;
+        CHECK(!host.evaluate_packet_event(packet)); // inbound kind on out
+        packet.kind=SourcePacketKind::ClientDigging;
+        packet.digging_status=5;
+        auto released=host.evaluate_packet_event(packet);
+        CHECK(released && released->suppress_release_proposed &&
+              !released->release_armed &&
+              !released->suppress_keepalive_proposed);
+        packet.sequence=3;
+        packet.digging_status=-1; // malformed, source not consumed
+        CHECK(!host.evaluate_packet_event(packet));
+        packet.digging_status=5;
+        released=host.evaluate_packet_event(packet);
+        CHECK(released && !released->suppress_release_proposed);
+        // Incoming and outgoing sequences are individually monotonically
+        // admitted; a forged opposite-direction packet is not relabeled.
+        packet.direction=SourcePacketDirection::Incoming;
+        packet.kind=SourcePacketKind::ServerKeepAlive;
+        packet.digging_status=0;
+        packet.sequence=1;
+        const auto server=host.evaluate_packet_event(packet);
+        CHECK(server && server->suppress_keepalive_proposed &&
+              !server->no_item_release_consulted &&
+              !server->release_armed);
+        packet.direction=SourcePacketDirection::Outgoing;
+        packet.kind=SourcePacketKind::ClientKeepAlive;
+        packet.sequence=4;
+        const auto client=host.evaluate_packet_event(packet);
+        CHECK(client && client->suppress_keepalive_proposed);
+        packet.sequence=5;
+        packet.stack_present=true; // unrelated packet carries foreign data
+        CHECK(!host.evaluate_packet_event(packet));
+        packet.stack_present=false;
+        CHECK(host.evaluate_packet_event(packet));
+        // Valid but non-release C07 consumes the one-shot lease.
+        packet.sequence=6;packet.kind=SourcePacketKind::ClientUseItem;
+        packet.stack_present=packet.item_present=true;
+        packet.item_id=276;
+        CHECK(host.evaluate_packet_event(packet)->release_armed);
+        packet.sequence=7;packet.kind=SourcePacketKind::ClientDigging;
+        packet.stack_present=packet.item_present=false;
+        packet.item_id=-1;packet.digging_status=1;
+        CHECK(!host.evaluate_packet_event(packet)->release_armed);
+        packet.sequence=8;packet.digging_status=5;
+        CHECK(!host.evaluate_packet_event(packet)->suppress_release_proposed);
+        // Wrong-thread ingress cannot consume the next source sequence.
+        bool foreignDenied=false;
+        packet.sequence=9;packet.kind=SourcePacketKind::ClientUseItem;
+        packet.item_id=267;packet.stack_present=packet.item_present=true;
+        packet.digging_status=0;
+        std::thread foreign([&]{
+            foreignDenied=!host.evaluate_packet_event(packet);
+        });
+        foreign.join();
+        CHECK(foreignDenied);
+        CHECK(host.evaluate_packet_event(packet)->release_armed);
+        // Profile mode change retires the packet lease and requires an
+        // exact old-generation release acknowledgement before rearming.
+        auto nextCfg=cfg;
+        nextCfg.no_item_release_mode=1; // non-swords only
+        const auto closing=host.configure(nextCfg,false,false);
+        CHECK(closing && closing->commands.size()==1u &&
+              closing->emergency_release);
+        CHECK(!host.evaluate_packet_event(packet));
+        CHECK(!host.start_world());
+        CHECK(host.acknowledge_release_applied(closing->commands.front()));
+        CHECK(host.start_world());
+        packet.generation=host.mailbox().generation();
+        packet.sequence=1;packet.kind=SourcePacketKind::ClientDigging;
+        packet.digging_status=5;
+        packet.item_id=-1;packet.item_present=packet.stack_present=false;
+        CHECK(!host.evaluate_packet_event(packet)->suppress_release_proposed);
+        packet.sequence=2;packet.kind=SourcePacketKind::ClientUseItem;
+        packet.digging_status=0;packet.stack_present=packet.item_present=true;
+        packet.item_id=267;
+        CHECK(!host.evaluate_packet_event(packet)->release_armed);
+        packet.sequence=3;packet.item_id=260;
+        CHECK(host.evaluate_packet_event(packet)->release_armed);
+        packet.sequence=4;packet.item_id=261; // bow explicitly excluded
+        CHECK(!host.evaluate_packet_event(packet)->release_armed);
+        packet.sequence=5;packet.item_id=260;
+        CHECK(host.evaluate_packet_event(packet)->release_armed);
+        packet.sequence=6;packet.kind=SourcePacketKind::ClientDigging;
+        packet.digging_status=5;packet.stack_present=packet.item_present=false;
+        packet.item_id=-1;
+        CHECK(host.evaluate_packet_event(packet)->suppress_release_proposed);
+        nextCfg.no_item_release_enabled=false;
+        nextCfg.ping_fix_enabled=false;
+        const auto disable=host.configure(nextCfg,false,false);
+        CHECK(disable && disable->commands.size()==1u);
+        CHECK(host.acknowledge_release_applied(disable->commands.front()));
+        CHECK(host.start_world());
+        packet.generation=host.mailbox().generation();
+        packet.sequence=1;packet.kind=SourcePacketKind::ClientKeepAlive;
+        packet.digging_status=0;
+        const auto inert=host.evaluate_packet_event(packet);
+        CHECK(inert && !inert->no_item_release_consulted &&
+              !inert->ping_fix_consulted &&
+              !inert->suppress_keepalive_proposed && !inert->release_armed);
+        CHECK(host.shutdown(false,false).valid);
+        CHECK(!host.evaluate_packet_event(packet));
+        std::cout<<"HOST_PACKET_POLICIES_SOURCE_OWNER_PASS\n";
+    }
+
     std::cout<<"PASS host session, GUI persisted profile to owner-only "
                 "dispatch, release acknowledgements before rearm, "
                 "idempotent admission, atomic profile switch, "

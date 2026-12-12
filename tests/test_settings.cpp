@@ -127,6 +127,24 @@ int main() {
     CHECK(!parse_settings("version=1\nno_slow_consumable_multiplier=3\n").valid);
     CHECK(!parse_settings("version=1\nno_hit_delay_mode=2\n").valid);
     CHECK(!parse_settings("version=1\nno_use_delay_enabled=true\nno_use_delay_enabled=false\n").valid);
+    // Independent event-2/3 packet proposals are default-off, typed,
+    // preserved in v1 profiles, and strictly mode-bounded.
+    CHECK(!verifiedUse.settings.no_item_release_enabled &&
+          !verifiedUse.settings.ping_fix_enabled &&
+          verifiedUse.settings.no_item_release_mode==0);
+    auto packetProfile=verifiedUse.settings;
+    packetProfile.no_item_release_enabled=true;
+    packetProfile.no_item_release_mode=2;
+    packetProfile.ping_fix_enabled=true;
+    const auto packetParsed=parse_settings(serialize_settings(packetProfile));
+    CHECK(packetParsed.valid &&
+          packetParsed.settings.no_item_release_enabled &&
+          packetParsed.settings.no_item_release_mode==2 &&
+          packetParsed.settings.ping_fix_enabled);
+    CHECK(!parse_settings("version=1\nno_item_release_mode=3\n").valid);
+    CHECK(!parse_settings("version=1\nno_item_release_mode=-1\n").valid);
+    CHECK(!parse_settings("version=1\nno_item_release_enabled=1\n").valid);
+    CHECK(!parse_settings("version=1\nping_fix_enabled=true\nping_fix_enabled=false\n").valid);
     CHECK(!parse_settings("version=2\n").valid);
     ClientSettings future_schema=cfg;
     future_schema.version=2;

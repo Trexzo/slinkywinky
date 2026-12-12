@@ -36,6 +36,10 @@ struct ClientSettings {
     bool item_use_fix_enabled = false;
     bool no_use_delay_enabled = false;
     bool no_use_delay_allow_desync = false;
+    // Pure observed packet-event policy flags, never live network actions.
+    bool no_item_release_enabled = false;
+    unsigned no_item_release_mode = 0; // 0 sword, 1 non-sword, 2 both
+    bool ping_fix_enabled = false;
     bool backtrack_enabled = false;
     unsigned backtrack_ms = 100;
 };

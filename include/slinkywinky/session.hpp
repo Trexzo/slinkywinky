@@ -1,6 +1,7 @@
 #pragma once
 #include "slinkywinky/combat.hpp"
 #include "slinkywinky/settings.hpp"
+#include "slinkywinky/source_packet.hpp"
 #include <array>
 #include <optional>
 #include <string>
@@ -173,6 +174,11 @@ public:
         const HostSourceEvent14& source);
     std::optional<HostSourceDecision15> evaluate_source_event15(
         const HostSourceEvent15& source);
+    // Authenticated-by-host value-only event-2/3 source observation.
+    // Packet direction and payload consistency are validated atomically.
+    // The returned suppression flags are NOT executable network actions.
+    std::optional<PacketPolicyDecision> evaluate_packet_event(
+        const SourcePacketEvent& source);
     bool queue_packet_notice(std::uint32_t id, std::uint64_t received_ms);
     bool queue_packet_notice_for_generation(std::uint64_t source_generation,
                                              std::uint32_t id,
@@ -194,6 +200,9 @@ private:
     NoHitDelayController no_hit_delay_model_{};
     ItemUseFixController item_use_fix_model_{};
     NoUseDelayController no_use_delay_model_{};
+    NoItemReleasePolicy no_item_release_model_{};
+    std::uint64_t last_packet_in_sequence_=0;
+    std::uint64_t last_packet_out_sequence_=0;
     std::uint64_t last_no_slow_sequence_=0;
     std::uint64_t last_no_use_delay_sequence_=0;
     std::uint64_t last_interaction_attack_sequence_=0;
