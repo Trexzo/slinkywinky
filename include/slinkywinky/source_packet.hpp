@@ -35,7 +35,9 @@ inline bool valid_source_packet(const SourcePacketEvent& e) noexcept {
     if(!incoming && e.direction!=SourcePacketDirection::Outgoing)return false;
     switch(e.kind) {
         case SourcePacketKind::ClientUseItem:
-            return !incoming && e.item_present==e.stack_present &&
+            // A present stack may contain no usable item. It is still a
+            // valid new-use observation and must revoke an old lease.
+            return !incoming && (!e.item_present || e.stack_present) &&
                 e.digging_status==0 &&
                 (e.item_present ? e.item_id>=0 && e.item_id<=4095 :
                                   e.item_id==-1);

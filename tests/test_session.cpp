@@ -1158,6 +1158,19 @@ int main(){
         purePacket.stack_present=purePacket.item_present=true;
         purePacket.item_id=346;purePacket.digging_status=0;
         CHECK(!pure.evaluate(purePacket,2) && !pure.armed());
+        // A new empty-stack-use observation revokes a previously armed
+        // lease; rejecting it would incorrectly preserve an old cancel.
+        purePacket.item_id=267;
+        CHECK(!pure.evaluate(purePacket,0) && pure.armed());
+        purePacket.item_present=false;
+        purePacket.item_id=-1;
+        CHECK(valid_source_packet(purePacket));
+        CHECK(!pure.evaluate(purePacket,0) && !pure.armed());
+        purePacket.item_present=true;
+        purePacket.stack_present=false;
+        purePacket.item_id=267;
+        CHECK(!valid_source_packet(purePacket));
+        purePacket.stack_present=true;
         purePacket.direction=static_cast<SourcePacketDirection>(255);
         CHECK(!valid_source_packet(purePacket));
         purePacket.direction=SourcePacketDirection::Outgoing;
