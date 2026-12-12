@@ -355,6 +355,7 @@ std::optional<MenuPrimaryParameter> MenuProfileBridge::primary(
         case 26: return MenuPrimaryParameter{"Ground strength",static_cast<float>(settings_.strafe.strength_ground),0.f,1.f,0.05f,false};
         case 22: return MenuPrimaryParameter{"Bow multiplier",settings_.no_slow.bow_multiplier,0.f,2.f,0.05f,false};
         case 60: return MenuPrimaryParameter{"Delay mode",static_cast<float>(settings_.no_hit_delay_mode),0.f,1.f,1.f,true};
+        case 61: return MenuPrimaryParameter{"Release mode",static_cast<float>(settings_.no_item_release_mode),0.f,2.f,1.f,true};
         default: return std::nullopt;
     }
 }
@@ -390,6 +391,7 @@ bool MenuProfileBridge::adjust_primary(std::size_t index,int direction) {
         case 26: updated.strafe.strength_ground=next;break;
         case 22: updated.no_slow.bow_multiplier=next;break;
         case 60: updated.no_hit_delay_mode=static_cast<unsigned>(next);break;
+        case 61: updated.no_item_release_mode=static_cast<unsigned>(next);break;
         default:return false;
     }
     // Transactional strict schema validation, no partial UI or profile edit.

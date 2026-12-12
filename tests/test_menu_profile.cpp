@@ -64,6 +64,16 @@ int main() {
     CHECK(profile.toggle(62)); // No Use Delay
     CHECK(profile.toggle(61)); // First-party packet observation only.
     CHECK(profile.toggle(63)); // Ping Fix proposal only.
+    // The independently owned numeric primary is editable only while the
+    // real source row is expanded, then transactionally saved as v1 mode.
+    CHECK(profile.primary(61) && profile.primary(61)->value==0.f);
+    CHECK(!profile.adjust_primary(61,1)); // collapsed row
+    CHECK(menu.toggle_expanded(61));
+    CHECK(profile.adjust_primary(61,1));
+    CHECK(profile.adjust_primary(61,1));
+    CHECK(!profile.adjust_primary(61,1)); // bounded upper mode
+    CHECK(profile.settings().no_item_release_mode==2u);
+    CHECK(menu.toggle_expanded(61));
     CHECK(profile.select(MenuTab::Combat));
     CHECK(profile.scroll_by(9));
     CHECK(menu.page()[3].preview_enabled && menu.page()[6].preview_enabled);
@@ -81,7 +91,8 @@ int main() {
     CHECK(saved.settings.fast_accel_enabled);
     CHECK(saved.settings.no_slow_enabled && saved.settings.item_use_fix_enabled &&
           saved.settings.no_hit_delay_enabled && saved.settings.no_use_delay_enabled &&
-          saved.settings.no_item_release_enabled && saved.settings.ping_fix_enabled);
+          saved.settings.no_item_release_enabled && saved.settings.ping_fix_enabled &&
+          saved.settings.no_item_release_mode==2u);
     CHECK(saved.settings.combat.aim_enabled==false);
 
     MenuState freshMenu;
