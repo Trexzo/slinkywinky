@@ -351,6 +351,85 @@ static void post_dequeue_ack_owner_transaction_fixture() {
     std::cout<<"R430_POSTDEQUEUE_ACK_VERSION_CAS_PASS\n";
 }
 
+// A GUI ACK must never smuggle unrelated module state or roster changes.
+// Both native-only and combined owner adapters reach this shared fence.
+static void single_request_owner_delta_fixture() {
+    MenuState menu;
+    MenuProfileBridge profile(menu);
+    MenuNavigation nav(menu,profile);
+    CHECK(nav.select_tab(MenuTab::Move));
+    for(unsigned i=0;i<8u;++i)
+        CHECK(nav.apply(MenuNavAction::NextRow));
+    CHECK(nav.visible_focus() && *nav.visible_focus()==25u);
+
+    ModuleArrayListSnapshot before;
+    before.source_sequence=920u;
+    before.world_generation=92u;
+    before.world_ready=true;
+    before.modules={
+        {"No Jump Delay",true,true,92u},
+        {"Sprint",false,false,92u},
+        {"No Slow",false,false,92u}
+    };
+    ModuleArrayListFeed feed;
+    CHECK(feed.publish(before));
+    auto good=before;
+    good.source_sequence=921u;
+    good.modules[1].requested_enabled=true;
+    good.modules[1].active_in_world=true;
+    CHECK(make_module_arraylist_display(good));
+
+    const auto rejected=[&](const ModuleArrayListSnapshot& invalid) {
+        GuiModuleControlHandoff handoff;
+        CHECK(handoff.request_focused_toggle(menu,nav,feed,920u));
+        CHECK(!admit_on_worker(handoff,feed,invalid,true));
+        CHECK(handoff.view().phase==GuiModuleControlPhase::Retired);
+        const auto preserved=feed.latest();
+        CHECK(!feed.retired() && preserved &&
+              preserved->source_sequence==920u &&
+              preserved->modules.size()==3u &&
+              preserved->modules[0].requested_enabled &&
+              !preserved->modules[1].requested_enabled &&
+              !preserved->modules[2].requested_enabled);
+    };
+    auto changedOther=good;
+    changedOther.modules[2].requested_enabled=true;
+    changedOther.modules[2].active_in_world=true;
+    CHECK(make_module_arraylist_display(changedOther));
+    rejected(changedOther);
+
+    changedOther=good;
+    changedOther.modules[0].requested_enabled=false;
+    changedOther.modules[0].active_in_world=false;
+    CHECK(make_module_arraylist_display(changedOther));
+    rejected(changedOther);
+
+    changedOther=good;
+    std::swap(changedOther.modules[0],changedOther.modules[2]);
+    CHECK(make_module_arraylist_display(changedOther));
+    rejected(changedOther);
+
+    changedOther=good;
+    changedOther.modules.pop_back();
+    CHECK(make_module_arraylist_display(changedOther));
+    rejected(changedOther);
+
+    changedOther=good;
+    changedOther.world_ready=false;
+    changedOther.modules[0].active_in_world=false;
+    changedOther.modules[1].active_in_world=false;
+    CHECK(make_module_arraylist_display(changedOther));
+    rejected(changedOther);
+
+    GuiModuleControlHandoff accepted;
+    CHECK(accepted.request_focused_toggle(menu,nav,feed,920u));
+    CHECK(admit_on_worker(accepted,feed,good,true));
+    CHECK(accepted.view().phase==GuiModuleControlPhase::Acknowledged);
+    CHECK(feed.latest() && feed.latest()->source_sequence==921u);
+    CHECK(make_module_arraylist_display(*feed.latest())->active_names.size()==2u);
+    std::cout<<"GUI_ACK_SINGLE_REQUEST_DELTA_PASS\n";
+}
+
 int main() {
     MenuState menu;
     MenuProfileBridge profile(menu);
@@ -502,5 +581,6 @@ int main() {
     r427_world_transition_fixture();
     r430_predequeue_world_fence_fixture();
     post_dequeue_ack_owner_transaction_fixture();
+    single_request_owner_delta_fixture();
     std::cout<<"R245_OTHER_MODULES_REMAIN_PREVIEW_ONLY_PASS\n";
 }

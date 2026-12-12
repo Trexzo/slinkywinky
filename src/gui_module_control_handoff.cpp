@@ -10,6 +10,36 @@
 #include <utility>
 
 namespace slinkywinky {
+namespace {
+// One GUI acknowledgement is a transaction for exactly one requested
+// module. A valid version/epoch and a matching target bit alone are not
+// sufficient: an unrelated owner state, roster, or world-readiness change
+// must be published independently before another GUI request is admitted.
+bool single_request_delta(const ModuleArrayListSnapshot& before,
+                          const ModuleArrayListSnapshot& after,
+                          const GuiModuleControlRequest& request) {
+    if(before.contract_version!=after.contract_version ||
+       before.source_sequence!=request.observed_source_sequence ||
+       before.world_generation!=request.world_generation ||
+       before.world_generation!=after.world_generation ||
+       before.world_ready!=after.world_ready ||
+       before.modules.size()!=after.modules.size())return false;
+    bool targeted=false;
+    for(std::size_t i=0;i<before.modules.size();++i) {
+        const auto& old=before.modules[i];
+        const auto& now=after.modules[i];
+        if(old.canonical_name!=now.canonical_name ||
+           old.world_generation!=now.world_generation)return false;
+        if(old.canonical_name==request.canonical_name) {
+            if(targeted || old.requested_enabled==request.enable ||
+               now.requested_enabled!=request.enable)return false;
+            targeted=true;
+        } else if(old.requested_enabled!=now.requested_enabled ||
+                  old.active_in_world!=now.active_in_world)return false;
+    }
+    return targeted;
+}
+}
 GuiModuleControlHandoff::GuiModuleControlHandoff()
     :gui_owner_(std::this_thread::get_id()) {}
 
@@ -225,12 +255,18 @@ bool GuiModuleControlHandoff::acknowledge_on_module_owner(
        view_.phase!=GuiModuleControlPhase::Dispatched ||
        !view_.request || view_.request->id!=id)return false;
     const auto& request=*view_.request;
+    // Compare the entire immutable owner baseline before conditional publish.
+    // publish_if_current() subsequently checks that it is still the exact
+    // baseline under the feed lock (no check-then-publish race).
+    const auto prior=published_view.latest();
     const auto result=make_module_arraylist_display(acknowledged);
     const auto match=std::find_if(acknowledged.modules.begin(),
         acknowledged.modules.end(),[&request](const ModuleArrayListState& row){
             return row.canonical_name==request.canonical_name;
         });
-    if(!result || match==acknowledged.modules.end() ||
+    if(!result || !prior ||
+       !single_request_delta(*prior,acknowledged,request) ||
+       match==acknowledged.modules.end() ||
        acknowledged.source_sequence<=request.observed_source_sequence ||
        // An admitted GUI request belongs to exactly one world epoch.
        // Do not complete an old title/world request against a new world,

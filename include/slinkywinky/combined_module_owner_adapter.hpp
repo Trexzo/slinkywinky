@@ -166,35 +166,12 @@ private:
                 }
                 return false;
             }
-            const auto next=copy_state_mode<Expanded>(native,policy,response_sequence,world_ready);
-            if(!next || next->world_generation!=prior->world_generation ||
-               next->world_ready!=prior->world_ready ||
-               next->modules.size()!=prior->modules.size()) {
-                gui.retire();
-                retire_on_owner(feed);
-                return false;
-            }
-            // Owner acknowledge means ONE requested module changed.
-            // No other module may silently change within the same request.
-            bool found=false;
-            for(std::size_t i=0;i<next->modules.size();++i) {
-                const auto& before=prior->modules[i];
-                const auto& after=next->modules[i];
-                if(after.canonical_name!=before.canonical_name ||
-                   after.world_generation!=before.world_generation) {
-                    gui.retire();retire_on_owner(feed);return false;
-                }
-                if(after.canonical_name==name) {
-                    found=true;
-                    if(after.requested_enabled!=request->enable) {
-                        gui.retire();retire_on_owner(feed);return false;
-                    }
-                } else if(after.requested_enabled!=before.requested_enabled ||
-                          after.active_in_world!=before.active_in_world) {
-                    gui.retire();retire_on_owner(feed);return false;
-                }
-            }
-            if(!found || !gui.acknowledge_on_module_owner(
+            const auto next=copy_state_mode<Expanded>(
+                native,policy,response_sequence,world_ready);
+            // The common GUI acknowledgement now enforces the entire
+            // single-target roster transition atomically against the
+            // exact owner-publication version. Do not fork that contract.
+            if(!next || !gui.acknowledge_on_module_owner(
                               request->id,*next,feed)) {
                 gui.retire();
                 retire_on_owner(feed);
