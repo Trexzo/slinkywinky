@@ -1,5 +1,6 @@
 #include "slinkywinky/session.hpp"
 #include <cmath>
+#include <limits>
 #include "slinkywinky/menu_profile.hpp"
 #include <array>
 #include <filesystem>
@@ -859,6 +860,138 @@ int main(){
         CHECK(!owner.evaluate_input_event0(e));
         CHECK(!owner.keep_sprint_event14(e.generation,4,attack));
         std::cout<<"HOST_INPUT_AND_KEEP_SPRINT_OWNER_PASS\n";
+    }
+
+    // R-new: canonical first-party use/attack interaction owner across
+    // four formerly reference-compat-only policies. No game/key/JNI action.
+    {
+        MenuState menu;
+        MenuProfileBridge profile(menu);
+        CHECK(profile.select(MenuTab::Move));
+        CHECK(profile.toggle(22)); // No Slow
+        CHECK(profile.select(MenuTab::Utility));
+        // Utility has 18 catalog rows; 59-62 are on its second page.
+        CHECK(profile.scroll_by(10));
+        CHECK(profile.toggle(59)); // Item Use Fix
+        CHECK(profile.toggle(60)); // No Hit Delay
+        CHECK(profile.toggle(62)); // No Use Delay
+        auto config=profile.settings();
+        config.no_slow.bow_multiplier=0.8f;
+        config.no_hit_delay_mode=1;
+        config.no_use_delay_allow_desync=true;
+        const auto verified=parse_settings(serialize_settings(config));
+        CHECK(verified.valid && verified.settings.no_slow_enabled &&
+              verified.settings.item_use_fix_enabled &&
+              verified.settings.no_hit_delay_enabled &&
+              verified.settings.no_use_delay_enabled);
+        HostSession host({901,902,903,904});
+        CHECK(host.attach());
+        CHECK(host.configure(verified.settings,false,false));
+        CHECK(host.start_world());
+        const auto gen=host.mailbox().generation();
+        NoSlowInput slow{};
+        slow.using_item=slow.held_item_present=true;
+        slow.item_id=261;slow.strafe=0.1f;slow.forward=0.2f;
+        slow.settings.bow_multiplier=0.01f; // cannot override profile
+        const auto slowed=host.evaluate_no_slow_event21(gen,1,slow);
+        CHECK(slowed && slowed->replace_input &&
+              std::abs(slowed->strafe-0.4f)<0.00001f &&
+              std::abs(slowed->forward-0.8f)<0.00001f);
+        CHECK(!host.evaluate_no_slow_event21(gen,1,slow));
+        slow.forward=std::numeric_limits<float>::infinity();
+        CHECK(!host.evaluate_no_slow_event21(gen,2,slow));
+        slow.forward=0.2f;
+        CHECK(host.evaluate_no_slow_event21(gen,2,slow));
+        HostInteractionEvent14 attack{};
+        attack.generation=gen;attack.sequence=3;
+        attack.world_valid=attack.player_valid=true;
+        attack.no_hit_delay.attack_click=true;
+        attack.no_hit_delay.jvm_ready=true;
+        attack.no_hit_delay.left_click_counter=4;
+        attack.no_hit_delay.target_present=false; // selective miss
+        attack.no_hit_delay.mode=0; // source cannot override owner profile
+        attack.item_use_fix.hitting_block=true;
+        const auto before=host.evaluate_interaction_event14(attack);
+        CHECK(before && before->no_hit_delay_consulted &&
+              before->item_use_fix_consulted &&
+              !before->no_hit_delay.clear_click_counter &&
+              before->no_hit_delay.swing_arm &&
+              before->item_use_fix.proposed_hitting_block &&
+              !*before->item_use_fix.proposed_hitting_block &&
+              before->item_use_fix.restore_pending);
+        CHECK(!host.evaluate_interaction_event14(attack));
+        ItemUseFixInput post{};
+        const auto after=host.evaluate_item_use_event15(gen,4,post);
+        CHECK(after && after->restore_pending &&
+              after->proposed_hitting_block &&
+              *after->proposed_hitting_block);
+        CHECK(!host.evaluate_item_use_event15(gen,5,post));
+        attack.sequence=6;
+        attack.item_use_fix.hitting_block=false;
+        attack.no_hit_delay.target_present=true;
+        attack.no_hit_delay.target_type_ordinal=1;
+        const auto next=host.evaluate_interaction_event14(attack);
+        CHECK(next && next->no_hit_delay.clear_click_counter &&
+              !next->item_use_fix.restore_pending);
+        const auto nextAfter=host.evaluate_item_use_event15(gen,7,post);
+        CHECK(nextAfter && !nextAfter->proposed_hitting_block &&
+              !nextAfter->restore_pending);
+        NoUseDelayInput use{};
+        use.in_game=use.use_key_down=use.physical_use_held=true;
+        use.selected_slot=1;use.use_ticks_left=2;
+        use.allow_desync=false;
+        const auto initial=host.evaluate_no_use_delay_event18(gen,1,use);
+        CHECK(initial && initial->tracked_remaining_ticks==2 &&
+              initial->proposed_use_key_pressed &&
+              *initial->proposed_use_key_pressed);
+        CHECK(!host.evaluate_no_use_delay_event18(gen,1,use));
+        use.selected_slot=100; // invalid producer values do not mutate
+        CHECK(!host.evaluate_no_use_delay_event18(gen,2,use));
+        use.selected_slot=1;
+        const auto progress=host.evaluate_no_use_delay_event18(gen,2,use);
+        CHECK(progress && progress->tracked_remaining_ticks==1);
+        use.use_ticks_left=0;
+        const auto complete=host.evaluate_no_use_delay_event18(gen,3,use);
+        CHECK(complete && complete->tracked_remaining_ticks==0 &&
+              complete->proposed_use_key_pressed &&
+              !*complete->proposed_use_key_pressed);
+        bool foreignDenied=false;
+        std::thread foreign([&]{
+            foreignDenied=
+                !host.evaluate_no_slow_event21(gen,8,slow) &&
+                !host.evaluate_no_use_delay_event18(gen,4,use) &&
+                !host.evaluate_interaction_event14(attack) &&
+                !host.evaluate_item_use_event15(gen,9,post);
+        });
+        foreign.join();
+        CHECK(foreignDenied);
+        auto disabled=verified.settings;
+        disabled.no_slow_enabled=disabled.no_hit_delay_enabled=
+            disabled.item_use_fix_enabled=disabled.no_use_delay_enabled=false;
+        const auto release=host.configure(disabled,false,false);
+        CHECK(release && release->emergency_release &&
+              release->commands.size()==1u);
+        CHECK(!host.evaluate_no_slow_event21(gen,8,slow));
+        CHECK(!host.start_world());
+        CHECK(host.acknowledge_release_applied(release->commands.front()));
+        CHECK(host.start_world());
+        const auto nextGen=host.mailbox().generation();
+        CHECK(nextGen!=gen);
+        const auto offSlow=host.evaluate_no_slow_event21(nextGen,1,slow);
+        CHECK(offSlow && !offSlow->replace_input);
+        const auto offUse=host.evaluate_no_use_delay_event18(nextGen,1,use);
+        CHECK(offUse && !offUse->proposed_use_key_pressed &&
+              offUse->tracked_remaining_ticks==0);
+        attack.generation=nextGen;attack.sequence=1;
+        const auto offAttack=host.evaluate_interaction_event14(attack);
+        CHECK(offAttack && !offAttack->no_hit_delay_consulted &&
+              !offAttack->item_use_fix_consulted);
+        const auto offPost=host.evaluate_item_use_event15(nextGen,2,post);
+        CHECK(offPost && !offPost->proposed_hitting_block);
+        CHECK(host.shutdown(false,false).valid);
+        CHECK(!host.evaluate_no_slow_event21(nextGen,3,slow));
+        CHECK(!host.evaluate_no_use_delay_event18(nextGen,2,use));
+        std::cout<<"HOST_FOUR_INTERACTION_MODELS_OWNER_PASS\n";
     }
 
     std::cout<<"PASS host session, GUI persisted profile to owner-only "

@@ -2,6 +2,7 @@
 #include "slinkywinky/combat.hpp"
 #include "slinkywinky/movement.hpp"
 #include "slinkywinky/source_movement.hpp"
+#include "slinkywinky/source_interaction.hpp"
 #include <filesystem>
 #include <string>
 
@@ -27,6 +28,14 @@ struct ClientSettings {
     bool keep_sprint_require_ground = false;
     bool keep_sprint_allow_reduce = false;
     float keep_sprint_multiplier = 1.f;
+    // Independent source-interaction models. No packets or game writes.
+    bool no_slow_enabled = false;
+    NoSlowSettings no_slow{};
+    bool no_hit_delay_enabled = false;
+    unsigned no_hit_delay_mode = 0;
+    bool item_use_fix_enabled = false;
+    bool no_use_delay_enabled = false;
+    bool no_use_delay_allow_desync = false;
     bool backtrack_enabled = false;
     unsigned backtrack_ms = 100;
 };

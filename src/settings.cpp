@@ -116,6 +116,15 @@ SettingsResult parse_settings(const std::string& text) {
             else if(name=="keep_sprint_require_ground") parsed.keep_sprint_require_ground=parse_bool(value);
             else if(name=="keep_sprint_allow_reduce") parsed.keep_sprint_allow_reduce=parse_bool(value);
             else if(name=="keep_sprint_multiplier") parsed.keep_sprint_multiplier=parse_float(value,0,2);
+            else if(name=="no_slow_enabled") parsed.no_slow_enabled=parse_bool(value);
+            else if(name=="no_slow_bow_multiplier") parsed.no_slow.bow_multiplier=parse_float(value,0,2);
+            else if(name=="no_slow_sword_multiplier") parsed.no_slow.sword_multiplier=parse_float(value,0,2);
+            else if(name=="no_slow_consumable_multiplier") parsed.no_slow.consumable_multiplier=parse_float(value,0,2);
+            else if(name=="no_hit_delay_enabled") parsed.no_hit_delay_enabled=parse_bool(value);
+            else if(name=="no_hit_delay_mode") parsed.no_hit_delay_mode=parse_uint(value,0,1);
+            else if(name=="item_use_fix_enabled") parsed.item_use_fix_enabled=parse_bool(value);
+            else if(name=="no_use_delay_enabled") parsed.no_use_delay_enabled=parse_bool(value);
+            else if(name=="no_use_delay_allow_desync") parsed.no_use_delay_allow_desync=parse_bool(value);
             else if(name=="backtrack_enabled") parsed.backtrack_enabled=parse_bool(value);
             else if(name=="backtrack_ms") parsed.backtrack_ms=parse_uint(value,0,1000);
             // Unknown keys deliberately ignored and never silently materialized.
@@ -183,6 +192,15 @@ std::string serialize_settings(const ClientSettings& s) {
     put_bool(out,"keep_sprint_require_ground",s.keep_sprint_require_ground);
     put_bool(out,"keep_sprint_allow_reduce",s.keep_sprint_allow_reduce);
     put_float(out,"keep_sprint_multiplier",s.keep_sprint_multiplier);
+    put_bool(out,"no_slow_enabled",s.no_slow_enabled);
+    put_float(out,"no_slow_bow_multiplier",s.no_slow.bow_multiplier);
+    put_float(out,"no_slow_sword_multiplier",s.no_slow.sword_multiplier);
+    put_float(out,"no_slow_consumable_multiplier",s.no_slow.consumable_multiplier);
+    put_bool(out,"no_hit_delay_enabled",s.no_hit_delay_enabled);
+    out<<"no_hit_delay_mode="<<s.no_hit_delay_mode<<'\n';
+    put_bool(out,"item_use_fix_enabled",s.item_use_fix_enabled);
+    put_bool(out,"no_use_delay_enabled",s.no_use_delay_enabled);
+    put_bool(out,"no_use_delay_allow_desync",s.no_use_delay_allow_desync);
     put_bool(out,"backtrack_enabled",s.backtrack_enabled);
     out<<"backtrack_ms="<<s.backtrack_ms<<'\n';
     return out.str();

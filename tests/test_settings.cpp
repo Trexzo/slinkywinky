@@ -100,6 +100,33 @@ int main() {
     CHECK(!parse_settings("version=1\nkeep_sprint_multiplier=NaN\n").valid);
     CHECK(!parse_settings("version=1\nkeep_sprint_multiplier=3\n").valid);
     CHECK(!parse_settings("version=1\nnull_move_enabled=true\nnull_move_enabled=false\n").valid);
+    // Source interaction policies remain disabled by default; their
+    // profile values are versioned, bounded, and roundtrip atomically.
+    CHECK(!movementParsed.settings.no_slow_enabled &&
+          !movementParsed.settings.no_hit_delay_enabled &&
+          !movementParsed.settings.item_use_fix_enabled &&
+          !movementParsed.settings.no_use_delay_enabled);
+    auto usePolicies=movementParsed.settings;
+    usePolicies.no_slow_enabled=true;
+    usePolicies.no_slow.bow_multiplier=0.8f;
+    usePolicies.no_hit_delay_enabled=true;
+    usePolicies.no_hit_delay_mode=1;
+    usePolicies.item_use_fix_enabled=true;
+    usePolicies.no_use_delay_enabled=true;
+    usePolicies.no_use_delay_allow_desync=true;
+    const auto verifiedUse=parse_settings(serialize_settings(usePolicies));
+    CHECK(verifiedUse.valid &&
+          verifiedUse.settings.no_slow_enabled &&
+          verifiedUse.settings.no_slow.bow_multiplier==0.8f &&
+          verifiedUse.settings.no_hit_delay_enabled &&
+          verifiedUse.settings.no_hit_delay_mode==1 &&
+          verifiedUse.settings.item_use_fix_enabled &&
+          verifiedUse.settings.no_use_delay_enabled &&
+          verifiedUse.settings.no_use_delay_allow_desync);
+    CHECK(!parse_settings("version=1\nno_slow_bow_multiplier=nan\n").valid);
+    CHECK(!parse_settings("version=1\nno_slow_consumable_multiplier=3\n").valid);
+    CHECK(!parse_settings("version=1\nno_hit_delay_mode=2\n").valid);
+    CHECK(!parse_settings("version=1\nno_use_delay_enabled=true\nno_use_delay_enabled=false\n").valid);
     CHECK(!parse_settings("version=2\n").valid);
     ClientSettings future_schema=cfg;
     future_schema.version=2;

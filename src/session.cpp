@@ -32,11 +32,18 @@ bool same_release(const Command& a,const Command& b) noexcept {
 }
 
 HostSession::HostSession(std::array<std::uint32_t,4> seed) : coordinator_(seed) {}
-void HostSession::reset_movement() noexcept {
+void HostSession::reset_source_policies() noexcept {
     strafe_model_.reset();
     null_move_model_.reset();
     instant_stop_model_.reset();
     keep_sprint_model_.reset();
+    item_use_fix_model_.reset();
+    no_use_delay_model_.reset();
+    last_no_slow_sequence_=0;
+    last_no_use_delay_sequence_=0;
+    last_interaction_attack_sequence_=0;
+    last_item_use_after_sequence_=0;
+    last_item_use_after_attack_sequence_=0;
     last_input_event0_sequence_=0;
     last_keep_attack_sequence_=0;
     last_keep_post_sequence_=0;
@@ -63,12 +70,12 @@ bool HostSession::attach() {
     // A fresh attach can never resurrect a prior profile or packet epoch.
     held_.discard_all();
     coordinator_.reset_world();
-    reset_movement();
+    reset_source_policies();
     configured_=false;
     configured_document_.clear();
     pending_release_.reset();
     admitted_world_generation_=0;
-    reset_movement();
+    reset_source_policies();
     have_last_tick_=false;
     last_elapsed_ms_=0;
     return true;
@@ -80,7 +87,7 @@ bool HostSession::start_world() {
        admitted_world_generation_!=0u ||
        !mailbox_.begin_world())return false;
     admitted_world_generation_=mailbox_.generation();
-    reset_movement();
+    reset_source_policies();
     have_last_tick_=false;
     last_elapsed_ms_=0;
     return admitted_world_generation_!=0u;
@@ -145,7 +152,7 @@ std::optional<HostBatch> HostSession::configure(
             return std::nullopt;
     }
     held_.discard_all();
-    reset_movement();
+    reset_source_policies();
     configured_settings_=checked.settings;
     // swap is noexcept after all validation/allocations have completed.
     configured_document_.swap(document);
@@ -329,6 +336,82 @@ std::optional<KeepSprintUpdateDecision> HostSession::keep_sprint_event17(
         return KeepSprintUpdateDecision{};
     return keep_sprint_model_.on_player_update(source);
 }
+// Canonical source-event interaction policies: value-only decisions.
+std::optional<NoSlowDecision> HostSession::evaluate_no_slow_event21(
+        std::uint64_t gen,std::uint64_t seq,const NoSlowInput& source) {
+    if(!configured_ || !admitted_running_world() ||
+       gen!=admitted_world_generation_ || !seq ||
+       seq<=last_no_slow_sequence_ ||
+       !std::isfinite(source.strafe) || !std::isfinite(source.forward))
+        return std::nullopt;
+    NoSlowDecision out{false,source.strafe,source.forward};
+    if(configured_settings_.no_slow_enabled) {
+        auto typed=source;
+        typed.settings=configured_settings_.no_slow;
+        out=no_slow_model_.evaluate(typed);
+    }
+    last_no_slow_sequence_=seq;
+    return out;
+}
+std::optional<NoUseDelayDecision> HostSession::evaluate_no_use_delay_event18(
+        std::uint64_t gen,std::uint64_t seq,const NoUseDelayInput& source) {
+    // Invalid source values never enter the stateful controller.
+    if(!configured_ || !admitted_running_world() ||
+       gen!=admitted_world_generation_ || !seq ||
+       seq<=last_no_use_delay_sequence_ ||
+       !source.in_game || source.selected_slot<0 ||
+       source.selected_slot>8 || source.use_ticks_left<0 ||
+       source.use_ticks_left>72000)
+        return std::nullopt;
+    NoUseDelayDecision out{};
+    if(configured_settings_.no_use_delay_enabled) {
+        auto typed=source;
+        typed.allow_desync=configured_settings_.no_use_delay_allow_desync;
+        out=no_use_delay_model_.evaluate(typed);
+    }
+    last_no_use_delay_sequence_=seq;
+    return out;
+}
+std::optional<HostInteractionDecision14> HostSession::evaluate_interaction_event14(
+        const HostInteractionEvent14& source) {
+    if(!configured_ || !admitted_running_world() ||
+       !source.world_valid || !source.player_valid ||
+       source.generation!=admitted_world_generation_ ||
+       !source.sequence ||
+       source.sequence<=last_interaction_attack_sequence_ ||
+       source.sequence<=last_item_use_after_sequence_)
+        return std::nullopt;
+    HostInteractionDecision14 out{};
+    if(configured_settings_.no_hit_delay_enabled) {
+        auto typed=source.no_hit_delay;
+        typed.mode=configured_settings_.no_hit_delay_mode;
+        out.no_hit_delay=no_hit_delay_model_.evaluate(typed);
+        out.no_hit_delay_consulted=true;
+    }
+    if(configured_settings_.item_use_fix_enabled) {
+        out.item_use_fix=item_use_fix_model_.before(source.item_use_fix);
+        out.item_use_fix_consulted=true;
+    }
+    last_interaction_attack_sequence_=source.sequence;
+    return out;
+}
+std::optional<ItemUseFixDecision> HostSession::evaluate_item_use_event15(
+        std::uint64_t gen,std::uint64_t seq,const ItemUseFixInput& source) {
+    if(!configured_ || !admitted_running_world() ||
+       gen!=admitted_world_generation_ || !seq ||
+       !last_interaction_attack_sequence_ ||
+       seq<last_interaction_attack_sequence_ ||
+       seq<=last_item_use_after_sequence_ ||
+       last_item_use_after_attack_sequence_==last_interaction_attack_sequence_)
+        return std::nullopt;
+    ItemUseFixDecision out{};
+    if(configured_settings_.item_use_fix_enabled)
+        out=item_use_fix_model_.after(source);
+    // One after-source acknowledgement per admitted before-source event.
+    last_item_use_after_sequence_=seq;
+    last_item_use_after_attack_sequence_=last_interaction_attack_sequence_;
+    return out;
+}
 bool HostSession::queue_packet_notice(std::uint32_t id,std::uint64_t received_ms) {
     return queue_packet_notice_for_generation(
         mailbox_.generation(),id,received_ms);
@@ -390,7 +473,7 @@ HostBatch HostSession::tick_impl(TickSnapshot snapshot,const ClientSettings& set
 HostBatch HostSession::retire_world(bool left,bool right,bool explicit_leave) {
     auto batch=release_state(left,right);
     held_.discard_all();
-    reset_movement();
+    reset_source_policies();
     have_last_tick_=false;
     last_elapsed_ms_=0;
     const bool rotated=retire_generation(batch.commands.front());
@@ -432,7 +515,7 @@ HostBatch HostSession::shutdown(bool left,bool right) {
     if(!mailbox_.shutdown())batch.valid=false;
     else {
         configured_=false;
-        reset_movement();
+        reset_source_policies();
         configured_document_.clear();
         pending_release_.reset();
         admitted_world_generation_=0;

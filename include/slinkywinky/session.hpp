@@ -39,6 +39,18 @@ struct HostInputProposal {
     bool null_move_consulted=false;
     bool instant_stop_consulted=false;
 };
+// Source event-14 shares one value-only observation receipt.
+struct HostInteractionEvent14 {
+    std::uint64_t generation=0,sequence=0;
+    bool world_valid=false,player_valid=false;
+    NoHitDelayInput no_hit_delay{};
+    ItemUseFixInput item_use_fix{};
+};
+struct HostInteractionDecision14 {
+    NoHitDelayDecision no_hit_delay{};
+    ItemUseFixDecision item_use_fix{};
+    bool no_hit_delay_consulted=false,item_use_fix_consulted=false;
+};
 struct HostBatch {
     CombatResult decision;
     std::vector<Command> commands;
@@ -110,6 +122,15 @@ public:
                                 std::uint64_t generation,
                                 std::uint64_t sequence,
                                 const KeepSprintUpdateInput& source);
+    // All values are read-only policy proposals. No game/JNI action authority.
+    std::optional<NoSlowDecision> evaluate_no_slow_event21(
+        std::uint64_t gen,std::uint64_t sequence,const NoSlowInput& source);
+    std::optional<NoUseDelayDecision> evaluate_no_use_delay_event18(
+        std::uint64_t gen,std::uint64_t sequence,const NoUseDelayInput& source);
+    std::optional<HostInteractionDecision14> evaluate_interaction_event14(
+        const HostInteractionEvent14& source);
+    std::optional<ItemUseFixDecision> evaluate_item_use_event15(
+        std::uint64_t gen,std::uint64_t sequence,const ItemUseFixInput& source);
     bool queue_packet_notice(std::uint32_t id, std::uint64_t received_ms);
     bool queue_packet_notice_for_generation(std::uint64_t source_generation,
                                              std::uint32_t id,
@@ -127,6 +148,15 @@ private:
     NullMoveController null_move_model_{};
     InstantStopController instant_stop_model_{};
     KeepSprintController keep_sprint_model_{};
+    NoSlowController no_slow_model_{};
+    NoHitDelayController no_hit_delay_model_{};
+    ItemUseFixController item_use_fix_model_{};
+    NoUseDelayController no_use_delay_model_{};
+    std::uint64_t last_no_slow_sequence_=0;
+    std::uint64_t last_no_use_delay_sequence_=0;
+    std::uint64_t last_interaction_attack_sequence_=0;
+    std::uint64_t last_item_use_after_sequence_=0;
+    std::uint64_t last_item_use_after_attack_sequence_=0;
     std::uint64_t last_input_event0_sequence_=0;
     std::uint64_t last_keep_attack_sequence_=0;
     std::uint64_t last_keep_post_sequence_=0;
@@ -137,7 +167,7 @@ private:
     std::uint64_t observed_sprint_sequence_=0;
     std::uint64_t last_event22_sequence_=0;
     std::uint64_t last_safe_walk_sequence_=0;
-    void reset_movement() noexcept;
+    void reset_source_policies() noexcept;
     ClientSettings configured_settings_{};
     std::string configured_document_;
     bool configured_=false;

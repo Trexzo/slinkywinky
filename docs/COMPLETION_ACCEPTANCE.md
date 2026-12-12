@@ -374,3 +374,56 @@ new attack may admit its own post-attack phase. This is a conservative
 first-party state-integrity rule, not evidence of authentic original
 callback scheduling. All original-source parity and completion counts
 remain unchanged. No gameplay action executor is added.
+
+
+## Maintained independent source interaction group (No Slow, No Hit Delay, Item Use Fix, No Use Delay)
+
+This entry extends the existing source-completion acceptance evidence but does NOT
+modify COMPLETION_MATRIX.json, R311 inventory or any original parity count.
+It is independent, first-party, value-only C++ functionality, NOT execution
+of verified original SlinkyWinky source or of live Minecraft effects.
+
+- Four previously reference_compat-only controllers are collected in
+  include/slinkywinky/source_interaction.hpp with historical include names
+  re-exporting the same canonical maintained implementation. The four
+  controllers are No Slow (event 21), No Hit Delay (event 14), Item Use Fix
+  (event 14 before / 15 after), and No Use Delay (event 18). No Item
+  Release, packet rewriting or Inv Walk packet policy is added here.
+- ClientSettings keeps optional v1 schema keys disabled by default:
+  No Slow enable and bounded bow/sword/consumable factors; No Hit Delay
+  enable and 0/1 policy mode; Item Use Fix enable; No Use Delay enable
+  and desync policy. Strict existing parser, serializer and owner-managed
+  profile adoption apply. The actual existing catalog indices 22, 59, 60,
+  62 become profile-backed controls on their correct visible tabs/pages;
+  unsupported entries remain disabled.
+- HostSession::evaluate_no_slow_event21 is stateless and profile-sourced;
+  it cannot accept nonfinite movement observations or repeated source
+  receipts. The existing independent Strafe event-21 observation is NOT
+  claimed to be a synchronized original callback. The source must provide
+  genuine common context for any future combined game-side acceptance.
+- HostSession::evaluate_no_use_delay_event18 owns the slot/timer policy
+  and rejects malformed hotbar/tick observations before mutating state.
+  The event cannot override the profile-owned allow_desync choice.
+- HostSession::evaluate_interaction_event14 owns a common source receipt
+  for the No Hit Delay and Item Use Fix before policies, and event 15
+  permits at most one matching Item Use Fix restoration per event-14
+  receipt. A newer event-15 sequence cannot replay a restoration for
+  the same event-14 source observation. The source cannot override the
+  configured delay mode.
+- All four policies share the existing owner-thread, admitted world
+  generation and profile transaction rules. Their source epoch/sequence
+  state resets with profile replacement, release-before-rearm and world
+  retirement. Only read-only proposals are produced; there is no JNI,
+  packet, keyboard, use-item or attack action executor.
+- Existing session, settings and menu-profile regression cases cover
+  rejection of stale/wrong-epoch/foreign-thread events, invalid inputs,
+  post-attack replay, profile source authority, disabled defaults and
+  release/rearm/shutdown. Exact-head independent C++ and executable CI
+  must be reviewed separately after the maintained batch is published.
+
+Prior reviewed head 23f578ea: 12/13 workflow success, while R1050 failed
+on the independently tracked two-world runtime acceptance after the Linux
+native compile correction. The failure must not be erased, conflated with
+this independent source-policy batch, or treated as authenticated original
+parity. Original module dispatcher provenance, rights, game-side action
+permissions and complete executable integration remain blocked.

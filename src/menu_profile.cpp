@@ -29,6 +29,10 @@ auto setting(ProfileSettings& settings, std::size_t index) noexcept
         case 23: return &settings.null_move_enabled;
         case 24: return &settings.safe_walk_enabled;
         case 26: return &settings.strafe_enabled;
+        case 22: return &settings.no_slow_enabled;
+        case 59: return &settings.item_use_fix_enabled;
+        case 60: return &settings.no_hit_delay_enabled;
+        case 62: return &settings.no_use_delay_enabled;
         default: return nullptr;
     }
 }
@@ -119,7 +123,8 @@ bool module_has_profile_setting(std::size_t index) noexcept {
     return index==0 || index==1 || index==2 || index==4 ||
            index==6 || index==12 || index==15 || index==25 ||
            index==17 || index==18 || index==20 ||
-           index==23 || index==24 || index==26;
+           index==23 || index==24 || index==26 ||
+           index==22 || index==59 || index==60 || index==62;
 }
 
 MenuProfileBridge::MenuProfileBridge(MenuState& menu)
@@ -345,6 +350,8 @@ std::optional<MenuPrimaryParameter> MenuProfileBridge::primary(
         case 20: return MenuPrimaryParameter{"Motion multiplier",settings_.keep_sprint_multiplier,0.f,2.f,0.05f,false};
         case 24: return MenuPrimaryParameter{"Movement multiplier",settings_.safe_walk.motion_multiplier,0.f,1.f,0.05f,false};
         case 26: return MenuPrimaryParameter{"Ground strength",static_cast<float>(settings_.strafe.strength_ground),0.f,1.f,0.05f,false};
+        case 22: return MenuPrimaryParameter{"Bow multiplier",settings_.no_slow.bow_multiplier,0.f,2.f,0.05f,false};
+        case 60: return MenuPrimaryParameter{"Delay mode",static_cast<float>(settings_.no_hit_delay_mode),0.f,1.f,1.f,true};
         default: return std::nullopt;
     }
 }
@@ -378,6 +385,8 @@ bool MenuProfileBridge::adjust_primary(std::size_t index,int direction) {
         case 20: updated.keep_sprint_multiplier=next;break;
         case 24: updated.safe_walk.motion_multiplier=next;break;
         case 26: updated.strafe.strength_ground=next;break;
+        case 22: updated.no_slow.bow_multiplier=next;break;
+        case 60: updated.no_hit_delay_mode=static_cast<unsigned>(next);break;
         default:return false;
     }
     // Transactional strict schema validation, no partial UI or profile edit.
