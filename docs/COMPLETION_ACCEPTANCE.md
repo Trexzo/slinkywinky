@@ -453,3 +453,20 @@ matching, wrong owner thread, retired profile epochs and disabled mode. This
 is not an original dispatcher, active Minecraft input, packet manipulation,
 or authenticated original behavior. The prior 66 module and 20 foundation
 status counts and protected authorization boundaries remain unchanged.
+
+
+## Portable C ABI error output isolation
+
+Independent C API review found that sw_step and sw_disable returned a
+negative error without invalidating the caller's previous SWOutput.
+That could leave a previously successful attack/rotation or held-key
+proposal visible after an invalid ABI version, null input, or wrong-thread
+invocation. The version-1 public layout and error codes are preserved.
+Both output-bearing entrypoints now initialize any non-null result buffer
+to the same inert zero state before validating arguments/thread; success
+continues to publish a fully populated versioned output. This is a
+**caller-side error contract**, not an OS/game key-release receipt.
+Regression tests cover every prior output member, invalid ABI versions,
+null arguments/context, wrong-owner calls with separate output storage,
+owner recovery after rejection, successful disable, and wrong-thread
+destroy refusal. This does not grant game-side capability or original parity.
