@@ -1,0 +1,67 @@
+# R504 — finite, original game-thread-owned first-party GuiScreen trial
+
+R503 adds a separately opted-in, fixed `r503 extends axu`
+source-shaped class definition inside the original Minecraft
+ClassLoader. R504 is a **different explicit mode**:
+
+`minecraft-original-guiscreen-mount-r504`
+
+After completing R502 loaded-original `ave/bfk/axu` SHA and
+same-classloader admission, and defining `r503` via R503's
+fixed, one-time class definition boundary, R504 installs a
+finite `ave.s()V` method-entry callback on the ORIGINAL
+Minecraft client thread. It uses exactly the existing R240
+SHA-pinned source and loaded-bytecode execution-shape policy,
+a one-shot removable Java 8 `ClassFileTransformer` and
+the existing `OriginalVanillaScreenOwnerPort`.
+
+Only after observing a real original game tick will the
+callback attempt to open `r503`, and only if world/player are
+both present and vanilla has no other GUI active. The owner
+records the original screen and world/player identities;
+the R492–R499 bridge can count and pair genuine virtual
+mouse callbacks (without consuming vanilla's own handling).
+Within six subsequent owner ticks it invokes original
+`ave.a(null)` only if its own screen is still current.
+A successor vanilla screen, logout or world/player change
+invalidates input and must not be clobbered.
+
+After owner cleanup, the separate supervisor removes
+the weave, retransforms the game class and checks the
+original SHA-pinned execution shape. If the screen cannot
+be proved closed by its own admitted game thread or
+bytecode restoration is unconfirmed, it retains the
+existing agent re-attach gate. The observer never calls
+`displayGuiScreen` on a background thread. A 128-tick
+admission limit avoids waiting indefinitely for a game
+world when the menu is open.
+
+The disposable Java 8 CTest
+`r504_java8_original_gui_finite_mount_trial`
+exercises real `OriginalVanillaScreenOwnerPort` open/close
+plus generated `r503` virtual mouse callbacks against a
+source-shaped Java fixture. This test does not execute
+the real Minecraft process or a hardware mouse event.
+
+**Important:** this milestone is a finite, explicit
+lifecycle ACCEPTANCE experiment, not a persistent ClickGUI
+or a complete reconstructed client. It contains NO native
+`GuiModuleControlHandoff` calls, module activation, packet
+changes, or actual native menu painting. The live original
+1.8.9 owner/renderer/input and unload restoration still
+need separately observed receipts. The CI fixture does
+not constitute a live original-game acceptance result.
+
+## R504.1 original process reuse guard
+
+The exact `r503` class defined by an explicit R503 run can now be reused
+by a later separately opted-in R504 run in the **same admitted JVM**,
+without attempting a second `ClassLoader.defineClass`. Reuse requires
+the identical original `axu` Class object, original classloader and
+our own previously defined `r503` Class identity; a foreign loader
+or a duplicate unknown definition remains denied.
+
+A trial that never actually opened the first-party GuiScreen
+is now **not** accepted merely because its passive original tick
+hook was cleanly restored. The report must distinguish a clean
+no-world/no-GUI run from a successful mount/close trial.

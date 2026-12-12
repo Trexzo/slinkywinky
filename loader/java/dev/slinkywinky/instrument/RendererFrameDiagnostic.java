@@ -114,8 +114,9 @@ public final class RendererFrameDiagnostic {
      * Always retransform without the hook transformer and inspect original SHA.
      * Only the caller can decide whether another attach is safe.
      */
-    private static boolean restore(final Instrumentation instrumentation,
-                                   final Class<?> target) {
+    // R476 reuses source-verified R90 restoration after weaver removal.
+    static boolean restore(final Instrumentation instrumentation,
+                           final Class<?> target) {
         final AtomicInteger observed=new AtomicInteger();
         final java.util.concurrent.atomic.AtomicBoolean exact=
             new java.util.concurrent.atomic.AtomicBoolean();

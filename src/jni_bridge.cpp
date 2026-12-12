@@ -1,5 +1,12 @@
 #include "slinkywinky/bridge.h"
 #include "slinkywinky/observation.hpp"
+#include "slinkywinky/original_sprint_source_receipt.hpp"
+#include "slinkywinky/original_sprint_disabled_owner_bridge.hpp"
+#include "slinkywinky/original_sprint_painted_input_lease.hpp"
+#include "slinkywinky/original_sprint_owner_request_gate.hpp"
+#include "slinkywinky/original_sprint_read_only_inputs.hpp"
+#include "slinkywinky/original_sprint_source_control_join.hpp"
+#include "slinkywinky/original_two_module_owner_gate.hpp"
 #include "slinkywinky/hud_snapshot.hpp"
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -23,6 +30,7 @@
 #endif
 #include <jni.h>
 #include <array>
+#include <optional>
 #include <cstdint>
 #include <cmath>
 #include <limits>
@@ -35,6 +43,7 @@
 #include <string>
 #include <utility>
 #include <cstdio>
+#include <cstring>
 
 namespace {
 void error(JNIEnv* env,const char* cls,const char* message) {
@@ -207,6 +216,16 @@ namespace {
 struct ObservationRuntime {
     SWContext* engine = nullptr;
     slinkywinky::ObservationLedger ledger;
+    slinkywinky::OriginalSprintSourceLedger original_sprint;
+    slinkywinky::OriginalSprintDisabledOwnerBridge disabled_sprint_owner;
+    // R516: one read-only actual GL11-painted Sprint mouse-intent lease.
+    // Separate from the native module manager and its action state.
+    slinkywinky::OriginalSprintPaintedInputLease sprint_input_lease;
+    // R517 keeps request-review authority in the SAME original owner
+    // context, never in Java GUI state or a synthetic feed.
+    slinkywinky::OriginalSprintOwnerRequestGate sprint_request_gate;
+    // R521: same real owner, source-tick checked, read-only input triple.
+    slinkywinky::OriginalSprintReadOnlyInputLedger sprint_input_sources;
     slinkywinky::HudSnapshotMailbox mailbox;
 #ifdef _WIN32
     slinkywinky::HudIpcPublisher hud_ipc;
@@ -269,11 +288,17 @@ Java_dev_slinkywinky_instrument_InstrumentationProbe_nativePollStopSignal(
 }
 /** R41-R45: real, read-only client observations; all gameplay settings remain OFF. */
 extern "C" JNIEXPORT jint JNICALL
-Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeObserveFrame(
+Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeObserveFrameWithGuiSource(
     JNIEnv* env,jclass,jlong handle,jlong time,jlong generation,jint flags,
-    jdoubleArray xyz,jfloatArray angles) {
+    jdoubleArray xyz,jfloatArray angles,jboolean sprint_known,jboolean sprinting,
+    jint gui_screen_state) {
     if(!xyz || !angles || env->GetArrayLength(xyz)!=6 ||
        env->GetArrayLength(angles)!=2 || time<0 || generation<=0 ||
+       (sprint_known!=JNI_FALSE && sprint_known!=JNI_TRUE) ||
+       (sprinting!=JNI_FALSE && sprinting!=JNI_TRUE) ||
+       (gui_screen_state<-1 || gui_screen_state>1) ||
+       (sprinting==JNI_TRUE && sprint_known!=JNI_TRUE) ||
+       (sprint_known==JNI_TRUE && (flags&3)!=3) ||
        (flags&~7)!=0 || ((flags&2) && !(flags&1)) ||
        ((flags&4) && ((flags&3)!=3))) return 0;
     jdouble points[6];jfloat camera[2];
@@ -316,8 +341,19 @@ Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeObserveFrame(
     if(!safe) return 0;
     session.ledger.commit(sample);
     const auto accepted=session.ledger.snapshot(); // Read only on client owner thread.
+    // R466 one coherent native transaction: the Sprint source receipt is
+    // taken ONLY after the zero-action frame was committed. It neither
+    // selects nor activates any native module.
+    if(!accepted || !session.original_sprint.record(
+        *accepted,sprint_known==JNI_TRUE,sprinting==JNI_TRUE))return 0;
+    const auto source=session.original_sprint.snapshot();
+    // R467: the real reconstructed C++ module manager accepts an
+    // observed tick with every selection explicitly disabled. No
+    // proposal, activation, GUI authority or game write is admitted.
+    if(!source || !session.disabled_sprint_owner.observe(
+        sample,*source,gui_screen_state)) return 0;
     // Never publish a frame that has not passed native zero-action admission.
-    if(!accepted || !session.mailbox.publish(*accepted))return 0;
+    if(!session.mailbox.publish(*accepted))return 0;
 #ifdef _WIN32
     if(session.hud_ipc_enabled) {
         const auto published=session.mailbox.read();
@@ -325,6 +361,96 @@ Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeObserveFrame(
         // Local HUD IPC is best-effort and must never block the client tick.
     }
 #endif
+    return 1;
+}
+
+/** R468 ABI compatibility: existing enriched Sprint JNI also remains stable.
+ * A caller with no authenticated vanilla GuiScreen source must pass UNKNOWN.
+ */
+extern "C" JNIEXPORT jint JNICALL
+Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeObserveFrameWithSprint(
+    JNIEnv* env,jclass cls,jlong handle,jlong time,jlong generation,jint flags,
+    jdoubleArray xyz,jfloatArray angles,jboolean sprint_known,jboolean sprinting) {
+    return Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeObserveFrameWithGuiSource(
+        env,cls,handle,time,generation,flags,xyz,angles,
+        sprint_known,sprinting,-1);
+}
+
+/** R467.1 ABI compatibility: unchanged six-argument native symbol.
+ * Old clients have NO source-certified sprint bit. Unverified is not false
+ * gameplay evidence; it remains "unknown" in the R466/R467 owner receipt.
+ */
+extern "C" JNIEXPORT jint JNICALL
+Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeObserveFrame(
+    JNIEnv* env,jclass cls,jlong handle,jlong time,jlong generation,jint flags,
+    jdoubleArray xyz,jfloatArray angles) {
+    return Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeObserveFrameWithSprint(
+        env,cls,handle,time,generation,flags,xyz,angles,JNI_FALSE,JNI_FALSE);
+}
+
+
+// R1270: same-thread, SHA-pinned original Java ave.s source -> actual R211
+// native selection and event-policy proposals. This JNI boundary owns no
+// Minecraft objects and NEVER writes game fields or injects input.
+namespace {
+std::mutex originalControlMutex;
+std::unordered_map<jlong,std::unique_ptr<slinkywinky::OriginalTwoModuleOwnerGate>>
+    originalControlOwners;
+std::atomic<std::uint64_t> originalControlNextId{1};
+}
+extern "C" JNIEXPORT jlong JNICALL
+Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeR1270OriginalOwnerOpen(
+    JNIEnv*,jclass) {
+    auto owner=std::make_unique<slinkywinky::OriginalTwoModuleOwnerGate>();
+    if(!owner->ready())return 0;
+    std::lock_guard<std::mutex> guard(originalControlMutex);
+    if(originalControlOwners.size()>=2u)return 0;
+    const auto id=originalControlNextId.fetch_add(1);
+    if(id==0 || id>static_cast<std::uint64_t>(
+            std::numeric_limits<jlong>::max()))return 0;
+    const jlong token=static_cast<jlong>(id);
+    if(!originalControlOwners.emplace(token,std::move(owner)).second)
+        return 0;
+    return token;
+}
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeR1270OriginalOwnerTick(
+    JNIEnv* env,jclass,jlong handle,jlong tick,jint requested,jint jump,
+    jfloat forward,jboolean using_item,jboolean sprinting) {
+    if(handle<=0 || tick<=0 || requested<0 || requested>3 ||
+       (using_item!=JNI_FALSE && using_item!=JNI_TRUE) ||
+       (sprinting!=JNI_FALSE && sprinting!=JNI_TRUE))
+        return nullptr;
+    std::lock_guard<std::mutex> guard(originalControlMutex);
+    const auto it=originalControlOwners.find(handle);
+    if(it==originalControlOwners.end())return nullptr;
+    const auto value=it->second->tick(
+        static_cast<std::uint64_t>(tick),
+        static_cast<unsigned>(requested),jump,forward,
+        using_item==JNI_TRUE,sprinting==JNI_TRUE);
+    if(!value)return nullptr;
+    const jlong fields[5]={
+        static_cast<jlong>(value->source_tick),
+        static_cast<jlong>(value->requested_mask),
+        static_cast<jlong>(value->active_mask),
+        static_cast<jlong>(value->proposal_mask),
+        static_cast<jlong>(value->world_generation)};
+    jlongArray response=env->NewLongArray(5);
+    if(response)env->SetLongArrayRegion(response,0,5,fields);
+    return response;
+}
+extern "C" JNIEXPORT jint JNICALL
+Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeR1270OriginalOwnerClose(
+    JNIEnv*,jclass,jlong handle) {
+    std::lock_guard<std::mutex> guard(originalControlMutex);
+    const auto it=originalControlOwners.find(handle);
+    if(it==originalControlOwners.end())return 0;
+    if(!it->second->on_owner_thread())return 0;
+    if(!it->second->retired() && !it->second->retire_on_owner())
+        return 0;
+    // A fail-closed native tick already retired its R211 manager.
+    // The true owner may still release its opaque JNI registry slot.
+    originalControlOwners.erase(it);
     return 1;
 }
 
@@ -382,11 +508,115 @@ Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeCloseObservation(
 #ifdef _WIN32
     found->second->hud_ipc.revoke();
 #endif
+    found->second->sprint_request_gate.retire();
+    found->second->sprint_input_sources.revoke();
+    found->second->sprint_input_lease.revoke();
+    const bool owner_retired=found->second->disabled_sprint_owner.retire();
+    const bool sprint_revoked=found->second->original_sprint.revoke();
     const bool revoked=found->second->mailbox.revoke();
     observationContexts.erase(found);
-    return revoked ? 1 : 0;
+    return (revoked && sprint_revoked && owner_retired) ? 1 : 0;
 }
 
+
+/** R466: owner-thread-only primitive source readback; NEVER module activation.
+ * Java cannot substitute its local GUI toggle for the observed sprint bit.
+ */
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeReadOriginalSprintSource(
+    JNIEnv* env,jclass,jlong handle) {
+    std::lock_guard<std::mutex> guard(observationMutex);
+    const auto found=observationContexts.find(handle);
+    if(found==observationContexts.end())return nullptr;
+    const auto receipt=found->second->original_sprint.snapshot();
+    if(!receipt ||
+       receipt->source_tick>static_cast<std::uint64_t>(std::numeric_limits<jlong>::max()) ||
+       receipt->world_generation>static_cast<std::uint64_t>(std::numeric_limits<jlong>::max()))
+        return nullptr;
+    const jlong values[5]={
+        static_cast<jlong>(receipt->source_tick),
+        static_cast<jlong>(receipt->world_generation),
+        receipt->world_ready?1L:0L,
+        receipt->sprint_known?1L:0L,
+        receipt->observed_sprinting?1L:0L
+    };
+    jlongArray out=env->NewLongArray(5);
+    if(out)env->SetLongArrayRegion(out,0,5,values);
+    return out;
+}
+
+/** R467: observed Sprint source joined to the EXISTING native module
+ * manager's disabled runtime state. No selection or gameplay authority.
+ */
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeReadOriginalSprintOwner(
+    JNIEnv* env,jclass,jlong handle) {
+    std::lock_guard<std::mutex> guard(observationMutex);
+    const auto found=observationContexts.find(handle);
+    if(found==observationContexts.end())return nullptr;
+    const auto source=found->second->original_sprint.snapshot();
+    const auto owner=found->second->disabled_sprint_owner.snapshot();
+    if(!source || !owner ||
+       owner->source_tick!=source->source_tick ||
+       owner->generation!=source->world_generation ||
+       owner->world_ready!=source->world_ready ||
+       owner->sprint_known!=source->sprint_known ||
+       owner->observed_sprinting!=source->observed_sprinting ||
+       owner->requested_enabled || owner->active_in_world ||
+       owner->source_tick>static_cast<std::uint64_t>(std::numeric_limits<jlong>::max()) ||
+       owner->generation>static_cast<std::uint64_t>(std::numeric_limits<jlong>::max()))
+        return nullptr;
+    const jlong values[7]={
+        static_cast<jlong>(owner->source_tick),
+        static_cast<jlong>(owner->generation),
+        owner->world_ready?1L:0L,
+        owner->sprint_known?1L:0L,
+        owner->observed_sprinting?1L:0L,
+        owner->requested_enabled?1L:0L,
+        owner->active_in_world?1L:0L
+    };
+    jlongArray out=env->NewLongArray(7);
+    if(out)env->SetLongArrayRegion(out,0,7,values);
+    return out;
+}
+
+/** R468: extended owner-thread-only source status. The legacy seven-item
+ * nativeReadOriginalSprintOwner ABI is intentionally unchanged.
+ * The eighth primitive is -1 UNKNOWN / 0 absent / 1 present. This state
+ * is not a GUI interaction lease, request, or input-suppression token.
+ */
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeReadOriginalSprintOwnerWithGui(
+    JNIEnv* env,jclass,jlong handle) {
+    std::lock_guard<std::mutex> guard(observationMutex);
+    const auto found=observationContexts.find(handle);
+    if(found==observationContexts.end())return nullptr;
+    const auto source=found->second->original_sprint.snapshot();
+    const auto owner=found->second->disabled_sprint_owner.snapshot();
+    if(!source || !owner ||
+       owner->source_tick!=source->source_tick ||
+       owner->generation!=source->world_generation ||
+       owner->world_ready!=source->world_ready ||
+       owner->sprint_known!=source->sprint_known ||
+       owner->observed_sprinting!=source->observed_sprinting ||
+       owner->requested_enabled || owner->active_in_world ||
+       owner->original_gui_state<-1 || owner->original_gui_state>1 ||
+       owner->source_tick>static_cast<std::uint64_t>(std::numeric_limits<jlong>::max()) ||
+       owner->generation>static_cast<std::uint64_t>(std::numeric_limits<jlong>::max()))
+        return nullptr;
+    const jlong values[8]={
+        static_cast<jlong>(owner->source_tick),
+        static_cast<jlong>(owner->generation),
+        owner->world_ready?1L:0L,
+        owner->sprint_known?1L:0L,
+        owner->observed_sprinting?1L:0L,
+        0L,0L,
+        static_cast<jlong>(owner->original_gui_state)
+    };
+    jlongArray out=env->NewLongArray(8);
+    if(out)env->SetLongArrayRegion(out,0,8,values);
+    return out;
+}
 
 /** R53: owner-thread-only native status for a future read-only HUD. */
 extern "C" JNIEXPORT jdoubleArray JNICALL
@@ -606,7 +836,21 @@ static jboolean drawValidatedMenuOverlay(
     jlong expectedContext,jlong expectedDc,jint width,jint height,
     slinkywinky::MenuGL11Mode mode,
     slinkywinky::WglRetainedMenuPreview* retained=nullptr,
-    const slinkywinky::ModuleArrayListFeed* module_feed=nullptr) {
+    const slinkywinky::ModuleArrayListFeed* module_feed=nullptr,
+    slinkywinky::BoundedPaintedRowReceipt* painted_rows=nullptr,
+    const slinkywinky::MenuNativeReadOnlySprintPaint* readonly_sprint=nullptr) {
+    if(readonly_sprint && (!painted_rows ||
+       readonly_sprint->source_sequence==0 ||
+       readonly_sprint->world_generation==0 ||
+       readonly_sprint->catalog_index!=25u ||
+       readonly_sprint->requested_enabled ||
+       readonly_sprint->active_in_world))
+        return JNI_FALSE;
+    if(painted_rows) {
+        *painted_rows=slinkywinky::BoundedPaintedRowReceipt{};
+        if(retained || mode!=slinkywinky::MenuGL11Mode::BoundedOverlay)
+            return JNI_FALSE;
+    }
     if(expectedContext==0 || expectedDc==0 ||
        width<320 || width>8192 || height<240 || height>8192)
         return JNI_FALSE;
@@ -650,10 +894,22 @@ static jboolean drawValidatedMenuOverlay(
         slinkywinky::WglMenuOverlayHost host;
         slinkywinky::MenuState menu;
         slinkywinky::MenuProfileBridge profile(menu);
+        // R515 only: local read-only Move page scrolls to the genuine
+        // Sprint descriptor at index 25. This changes neither original
+        // game state nor any live MenuState/GUI inputs.
+        if(readonly_sprint &&
+           (!menu.select(slinkywinky::MenuTab::Move) ||
+            !menu.scroll_by(2)))
+            return JNI_FALSE;
         if(!host.open(context,dc,static_cast<unsigned>(width),
                       static_cast<unsigned>(height)))
             return JNI_FALSE;
-        drawn=host.draw(menu,&profile,mode);
+        drawn=readonly_sprint?
+            host.draw_bounded_readonly_sprint_rows(
+                menu,&profile,*readonly_sprint,*painted_rows):
+            (painted_rows?
+                host.draw_bounded_preview_rows(menu,&profile,*painted_rows):
+                host.draw(menu,&profile,mode));
         closed=host.close();
     }
     glGetIntegerv(GL_VIEWPORT,viewportAfter);
@@ -713,6 +969,564 @@ Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeDrawReadOnlyOverlay(
     return drawValidatedMenuOverlay(context,dc,width,height,
         slinkywinky::MenuGL11Mode::BoundedOverlay);
 }
+// R511: exact same GL11 renderer + post-paint WGL/GL-state checks as R91.
+// A single native call returns read-only bounds from the SAME painted
+// frame. NO input is read here; NO command or gameplay setting can change.
+// Wire: [version=1,count,tab,fbW,fbH, (catalog,left,top,right,bottom)*8].
+extern "C" JNIEXPORT jintArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeDrawBoundedRowReceipt(
+    JNIEnv* env,jclass,jlong context,jlong dc,jint width,jint height) {
+    if(!env)return nullptr;
+    slinkywinky::BoundedPaintedRowReceipt rows{};
+    if(drawValidatedMenuOverlay(
+         context,dc,width,height,
+         slinkywinky::MenuGL11Mode::BoundedOverlay,
+         nullptr,nullptr,&rows)!=JNI_TRUE ||
+       rows.count==0u || rows.count>8u ||
+       rows.viewport_width!=width || rows.viewport_height!=height ||
+       rows.tab<0 || rows.tab>4)
+        return nullptr;
+    std::array<jint,45> values{};
+    values[0]=1;
+    values[1]=static_cast<jint>(rows.count);
+    values[2]=static_cast<jint>(rows.tab);
+    values[3]=width;
+    values[4]=height;
+    for(unsigned i=0;i<rows.count;++i) {
+        const auto& row=rows.rows[i];
+        const std::size_t offset=5u+5u*i;
+        values[offset]=row.catalog_index;
+        values[offset+1]=row.left;
+        values[offset+2]=row.top;
+        values[offset+3]=row.right;
+        values[offset+4]=row.bottom;
+    }
+    jintArray result=env->NewIntArray(
+        static_cast<jsize>(values.size()));
+    if(result)env->SetIntArrayRegion(
+        result,0,static_cast<jsize>(values.size()),values.data());
+    return result;
+}
+// R512: source-certified preview switch rectangles from the identical
+// already GL11-painted original bounded frame. This wire has NO native
+// module-owner state. Provenance value 1 means preview-only; a value
+// of 2 MUST NEVER occur in this endpoint.
+// Wire: [v=2,count,tab,fbW,fbH,8*(catalog,L,T,R,B),
+//        8*(switchL,switchT,switchR,switchB,previewOrigin)] = 85 ints.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeDrawBoundedToggleReceipt(
+    JNIEnv* env,jclass,jlong context,jlong dc,jint width,jint height) {
+    if(!env)return nullptr;
+    slinkywinky::BoundedPaintedRowReceipt rows{};
+    if(drawValidatedMenuOverlay(
+         context,dc,width,height,
+         slinkywinky::MenuGL11Mode::BoundedOverlay,
+         nullptr,nullptr,&rows)!=JNI_TRUE ||
+       rows.count==0u || rows.count>8u ||
+       rows.viewport_width!=width || rows.viewport_height!=height ||
+       rows.tab<0 || rows.tab>4)
+        return nullptr;
+    std::array<jint,85> values{};
+    values[0]=2;values[1]=static_cast<jint>(rows.count);
+    values[2]=rows.tab;values[3]=width;values[4]=height;
+    for(unsigned i=0;i<rows.count;++i) {
+        const auto& row=rows.rows[i];
+        const auto& sw=rows.switches[i];
+        const std::size_t rowAt=5u+5u*i;
+        const std::size_t swAt=45u+5u*i;
+        values[rowAt]=row.catalog_index;
+        values[rowAt+1]=row.left;values[rowAt+2]=row.top;
+        values[rowAt+3]=row.right;values[rowAt+4]=row.bottom;
+        if(sw.origin!=0 && sw.origin!=1)return nullptr;
+        values[swAt]=sw.left;values[swAt+1]=sw.top;
+        values[swAt+2]=sw.right;values[swAt+3]=sw.bottom;
+        values[swAt+4]=sw.origin;
+    }
+    jintArray result=env->NewIntArray(
+        static_cast<jsize>(values.size()));
+    if(result)env->SetIntArrayRegion(
+        result,0,static_cast<jsize>(values.size()),values.data());
+    return result;
+}
+
+// R514: a GL11 frame with a *separate* genuine native-disabled Sprint
+// owner observation from the SAME opaque original-game observation
+// session. NO GUI preview can manufacture this receipt. Its switch
+// geometry remains preview-only: metadata is not activation permission.
+//
+// Owner tail (8 longs) is sourceTick, worldGeneration, worldReady,
+// sprintKnown, observedSprinting, requested=0, active=0, GUI=present.
+// The owning C++ observation registry is sampled before and after
+// GL drawing, with no lock held across OpenGL or Java allocation.
+static std::optional<std::array<jlong,8>> r514_read_disabled_owner(
+        jlong handle,jlong expectedTick,jlong expectedGeneration) {
+    if(handle<=0 || expectedTick<=0 || expectedGeneration<=0)
+        return std::nullopt;
+    std::lock_guard<std::mutex> guard(observationMutex);
+    const auto found=observationContexts.find(handle);
+    if(found==observationContexts.end())return std::nullopt;
+    const auto observed=found->second->original_sprint.snapshot();
+    const auto nativeOwner=found->second->disabled_sprint_owner.snapshot();
+    if(!observed || !nativeOwner ||
+       observed->source_tick!=static_cast<std::uint64_t>(expectedTick) ||
+       observed->world_generation!=static_cast<std::uint64_t>(expectedGeneration) ||
+       nativeOwner->source_tick!=observed->source_tick ||
+       nativeOwner->generation!=observed->world_generation ||
+       nativeOwner->world_ready!=observed->world_ready ||
+       nativeOwner->sprint_known!=observed->sprint_known ||
+       nativeOwner->observed_sprinting!=observed->observed_sprinting ||
+       !nativeOwner->world_ready || !nativeOwner->source_tick ||
+       nativeOwner->requested_enabled || nativeOwner->active_in_world ||
+       nativeOwner->original_gui_state!=1)
+        return std::nullopt;
+    return std::array<jlong,8>{{
+        expectedTick,expectedGeneration,1,
+        nativeOwner->sprint_known?1L:0L,
+        nativeOwner->observed_sprinting?1L:0L,
+        0,0,1
+    }};
+}
+
+// R514 JNI wire: 93 longs: first 85 R512 geometry (v3),
+// followed by the exact read-only, game-source-authenticated owner state.
+// The original R511/R512 entry points and ABI remain unchanged.
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeDrawBoundedNativeOwnerReceipt(
+    JNIEnv* env,jclass,jlong handle,jlong expectedTick,jlong expectedGeneration,
+    jlong context,jlong dc,jint width,jint height) {
+    if(!env)return nullptr;
+    const auto before=r514_read_disabled_owner(
+        handle,expectedTick,expectedGeneration);
+    if(!before)return nullptr;
+    slinkywinky::BoundedPaintedRowReceipt rows{};
+    if(drawValidatedMenuOverlay(
+         context,dc,width,height,
+         slinkywinky::MenuGL11Mode::BoundedOverlay,
+         nullptr,nullptr,&rows)!=JNI_TRUE ||
+       rows.count==0u || rows.count>8u ||
+       rows.viewport_width!=width || rows.viewport_height!=height ||
+       rows.tab<0 || rows.tab>4)
+        return nullptr;
+    const auto after=r514_read_disabled_owner(
+        handle,expectedTick,expectedGeneration);
+    if(!after || *after!=*before)return nullptr;
+
+    std::array<jlong,93> values{};
+    values[0]=3;values[1]=static_cast<jlong>(rows.count);
+    values[2]=rows.tab;values[3]=width;values[4]=height;
+    for(unsigned i=0;i<rows.count;++i) {
+        const auto& row=rows.rows[i];
+        const auto& sw=rows.switches[i];
+        const std::size_t rowAt=5u+5u*i;
+        const std::size_t swAt=45u+5u*i;
+        values[rowAt]=row.catalog_index;
+        values[rowAt+1]=row.left;values[rowAt+2]=row.top;
+        values[rowAt+3]=row.right;values[rowAt+4]=row.bottom;
+        if(sw.origin!=0 && sw.origin!=1)return nullptr;
+        values[swAt]=sw.left;values[swAt+1]=sw.top;
+        values[swAt+2]=sw.right;values[swAt+3]=sw.bottom;
+        values[swAt+4]=sw.origin; // R512 local preview only.
+    }
+    for(std::size_t i=0;i<before->size();++i)
+        values[85u+i]=(*before)[i];
+    jlongArray result=env->NewLongArray(
+        static_cast<jsize>(values.size()));
+    if(result)env->SetLongArrayRegion(
+        result,0,static_cast<jsize>(values.size()),values.data());
+    return result;
+}
+
+// R515: version-4 single native GL11 draw receipt. This endpoint
+// paints the actual DISABLED native Sprint state on the real Sprint row
+// of the read-only Move tab, not on synthetic GUI-owned module flags.
+// Wire: 96 longs: [v4, R511 eight row slots, R512 eight preview switches,
+// R514 genuine owner 8-long tail, source row 25, tick, generation].
+// All three predecessor JNI receipt methods are left unchanged.
+static jlongArray r516_draw_sprint_row(
+    JNIEnv* env,jlong handle,jlong expectedTick,jlong expectedGeneration,
+    jlong context,jlong dc,jint width,jint height,
+    jlong exactDrawFrameSequence) {
+    if(!env || exactDrawFrameSequence<0)return nullptr;
+    const auto before=r514_read_disabled_owner(
+        handle,expectedTick,expectedGeneration);
+    if(!before || (*before)[5]!=0 || (*before)[6]!=0)return nullptr;
+    const slinkywinky::MenuNativeReadOnlySprintPaint source{
+        static_cast<std::uint64_t>(expectedTick),
+        static_cast<std::uint64_t>(expectedGeneration),
+        25u,false,false
+    };
+    slinkywinky::BoundedPaintedRowReceipt rows{};
+    if(drawValidatedMenuOverlay(
+         context,dc,width,height,
+         slinkywinky::MenuGL11Mode::BoundedOverlay,
+         nullptr,nullptr,&rows,&source)!=JNI_TRUE ||
+       rows.count==0u || rows.count>8u ||
+       rows.tab!=static_cast<int>(slinkywinky::MenuTab::Move) ||
+       rows.viewport_width!=width || rows.viewport_height!=height)
+        return nullptr;
+    const auto after=r514_read_disabled_owner(
+        handle,expectedTick,expectedGeneration);
+    if(!after || *after!=*before)return nullptr;
+    unsigned match=0;
+    for(unsigned i=0;i<rows.count;++i)
+        if(rows.rows[i].catalog_index==25 &&
+           rows.switches[i].origin==1)++match;
+    if(match!=1u)return nullptr;
+
+    // R516: only a purpose-built original input-intent painter may
+    // publish this actual native drawn rectangle to the SAME opaque
+    // observation session. No Java-provided geometry can enter it.
+    if(exactDrawFrameSequence>0) {
+        const slinkywinky::BoundedPaintedPreviewSwitch* switchBox=nullptr;
+        for(unsigned i=0;i<rows.count;++i)
+            if(rows.rows[i].catalog_index==25)
+                switchBox=&rows.switches[i];
+        if(!switchBox || switchBox->origin!=1)return nullptr;
+        std::lock_guard<std::mutex> guard(observationMutex);
+        const auto found=observationContexts.find(handle);
+        if(found==observationContexts.end())return nullptr;
+        const auto observed=found->second->original_sprint.snapshot();
+        const auto current=found->second->disabled_sprint_owner.snapshot();
+        if(!observed || !current ||
+           observed->source_tick!=static_cast<std::uint64_t>(expectedTick) ||
+           observed->world_generation!=static_cast<std::uint64_t>(expectedGeneration) ||
+           current->source_tick!=observed->source_tick ||
+           current->generation!=observed->world_generation ||
+           current->requested_enabled || current->active_in_world ||
+           current->original_gui_state!=1 ||
+           !found->second->sprint_input_lease.publish({
+               static_cast<std::uint64_t>(expectedTick),
+               static_cast<std::uint64_t>(expectedGeneration),
+               static_cast<std::uint64_t>(exactDrawFrameSequence),
+               width,height,switchBox->left,switchBox->top,
+               switchBox->right,switchBox->bottom,25,1}))
+            return nullptr;
+    }
+
+    std::array<jlong,96> values{};
+    values[0]=4;values[1]=static_cast<jlong>(rows.count);
+    values[2]=rows.tab;values[3]=width;values[4]=height;
+    for(unsigned i=0;i<rows.count;++i) {
+        const auto& row=rows.rows[i];
+        const auto& sw=rows.switches[i];
+        const std::size_t k=5u+5u*i;
+        const std::size_t t=45u+5u*i;
+        values[k]=row.catalog_index;
+        values[k+1]=row.left;values[k+2]=row.top;
+        values[k+3]=row.right;values[k+4]=row.bottom;
+        if(sw.origin!=0 && sw.origin!=1)return nullptr;
+        values[t]=sw.left;values[t+1]=sw.top;
+        values[t+2]=sw.right;values[t+3]=sw.bottom;
+        values[t+4]=sw.origin; // Native action authority = NONE.
+    }
+    for(std::size_t i=0;i<before->size();++i)
+        values[85u+i]=(*before)[i];
+    values[93]=25;values[94]=expectedTick;
+    values[95]=expectedGeneration;
+    jlongArray out=env->NewLongArray(
+        static_cast<jsize>(values.size()));
+    if(out)env->SetLongArrayRegion(out,0,
+        static_cast<jsize>(values.size()),values.data());
+    return out;
+}
+
+// R515 ABI preserved. R516 adds a separate explicit opt-in endpoint
+// that captures the actual source frame sequence for ONE future intent.
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeDrawBoundedSprintOwnerRow(
+    JNIEnv* env,jclass,jlong handle,jlong tick,jlong generation,
+    jlong context,jlong dc,jint width,jint height) {
+    return r516_draw_sprint_row(env,handle,tick,generation,
+                               context,dc,width,height,0);
+}
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeDrawSprintIntentFrame(
+    JNIEnv* env,jclass,jlong handle,jlong tick,jlong generation,
+    jlong drawFrameSequence,jlong context,jlong dc,jint width,jint height) {
+    if(drawFrameSequence<=0)return nullptr;
+    return r516_draw_sprint_row(env,handle,tick,generation,
+                               context,dc,width,height,drawFrameSequence);
+}
+
+// R516: source owner tick consumes ONE original GUI callback candidate
+// against the switch rectangle that the native GL11 host actually drew.
+// This endpoint creates an INTENT RECEIPT only. Neither manager changes,
+// module requests, GUI input suppression nor gameplay writes occur.
+static jlongArray r517_consume_sprint_intent(
+    JNIEnv* env,jlong handle,jlong observedTick,
+    jlong generation,jlong candidateId,jlong drawFrameSequence,
+    jint button,jint downX,jint downY,jint upX,jint upY,
+    bool stage_request) {
+    if(!env || handle<=0 || observedTick<=0 || generation<=0 ||
+       candidateId<=0 || drawFrameSequence<=0)return nullptr;
+    std::optional<slinkywinky::OriginalSprintInputIntent> intent;
+    {
+        std::lock_guard<std::mutex> guard(observationMutex);
+        const auto found=observationContexts.find(handle);
+        if(found==observationContexts.end())return nullptr;
+        const auto source=found->second->original_sprint.snapshot();
+        const auto nativeOwner=found->second->disabled_sprint_owner.snapshot();
+        if(!source || !nativeOwner ||
+           source->source_tick!=static_cast<std::uint64_t>(observedTick) ||
+           source->world_generation!=static_cast<std::uint64_t>(generation) ||
+           nativeOwner->source_tick!=source->source_tick ||
+           nativeOwner->generation!=source->world_generation ||
+           !nativeOwner->world_ready || nativeOwner->original_gui_state!=1 ||
+           nativeOwner->requested_enabled || nativeOwner->active_in_world) {
+            found->second->sprint_input_lease.revoke();
+            return nullptr;
+        }
+        intent=found->second->sprint_input_lease.consume(
+            static_cast<std::uint64_t>(candidateId),
+            static_cast<std::uint64_t>(drawFrameSequence),
+            static_cast<std::uint64_t>(observedTick),
+            static_cast<std::uint64_t>(generation),
+            button,downX,downY,upX,upY);
+        if(stage_request && (!intent ||
+           !found->second->sprint_request_gate.offer(
+               *intent,*nativeOwner)))
+            return nullptr;
+    }
+    if(!intent || intent->native_module_request ||
+       intent->native_module_ack ||
+       intent->candidate_id>static_cast<std::uint64_t>(
+           std::numeric_limits<jlong>::max()))
+        return nullptr;
+    const jlong values[9]={
+        1,static_cast<jlong>(intent->candidate_id),
+        static_cast<jlong>(intent->painted_tick),
+        static_cast<jlong>(intent->observed_tick),
+        static_cast<jlong>(intent->world_generation),
+        static_cast<jlong>(intent->frame_sequence),
+        25,0,0
+    };
+    jlongArray out=env->NewLongArray(9);
+    if(out)env->SetLongArrayRegion(out,0,9,values);
+    return out;
+}
+
+// ABI retained for R516 and existing read-only mouse intent consumers.
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeConsumeSprintIntent(
+    JNIEnv* env,jclass,jlong handle,jlong tick,jlong generation,
+    jlong id,jlong frame,jint button,jint x0,jint y0,jint x1,jint y1) {
+    return r517_consume_sprint_intent(
+        env,handle,tick,generation,id,frame,button,x0,y0,x1,y1,false);
+}
+
+// R517: only this separately consented endpoint submits the R516
+// original source-authenticated intent to the SAME actual C++ game owner
+// request gate. The source actual Sprint selection is NOT changed.
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeConsumeSprintIntentForOwnerReview(
+    JNIEnv* env,jclass,jlong handle,jlong tick,jlong generation,
+    jlong id,jlong frame,jint button,jint x0,jint y0,jint x1,jint y1) {
+    return r517_consume_sprint_intent(
+        env,handle,tick,generation,id,frame,button,x0,y0,x1,y1,true);
+}
+
+// The authentic original Sprint module owner performs a source-matched
+// review; with no authenticated movement/key/item-use input it explicitly
+// DENIES the enable request, never returns an activation ACK.
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeReviewSprintOwnerRequest(
+    JNIEnv* env,jclass,jlong handle,jlong candidateId,
+    jlong expectedTick,jlong expectedGeneration) {
+    if(!env || handle<=0 || candidateId<=0 ||
+       expectedTick<=0 || expectedGeneration<=0)return nullptr;
+    std::optional<slinkywinky::OriginalSprintRequestReview> review;
+    {
+        std::lock_guard<std::mutex> guard(observationMutex);
+        const auto found=observationContexts.find(handle);
+        if(found==observationContexts.end())return nullptr;
+        const auto source=found->second->original_sprint.snapshot();
+        const auto actual=found->second->disabled_sprint_owner.snapshot();
+        if(!source || !actual ||
+           source->source_tick!=static_cast<std::uint64_t>(expectedTick) ||
+           source->world_generation!=static_cast<std::uint64_t>(expectedGeneration) ||
+           actual->source_tick!=source->source_tick ||
+           actual->generation!=source->world_generation ||
+           actual->requested_enabled || actual->active_in_world) {
+            found->second->sprint_request_gate.retire();
+            return nullptr;
+        }
+        review=found->second->sprint_request_gate.review_on_real_owner(
+            found->second->disabled_sprint_owner,
+            static_cast<std::uint64_t>(candidateId),*actual);
+    }
+    if(!review || review->request_id==0 ||
+       review->request_id>static_cast<std::uint64_t>(
+           std::numeric_limits<jlong>::max()) ||
+       review->dispatched_to_live_controller || review->acknowledged ||
+       review->active_in_world || !review->denied_missing_authenticated_inputs)
+        return nullptr;
+    const jlong values[11]={
+        1,static_cast<jlong>(review->request_id),
+        static_cast<jlong>(review->candidate_id),
+        static_cast<jlong>(review->source_tick),
+        static_cast<jlong>(review->world_generation),
+        25,1,0,0,0,1
+    };
+    jlongArray out=env->NewLongArray(11);
+    if(out)env->SetLongArrayRegion(out,0,11,values);
+    return out;
+}
+
+
+/**
+ * R521: Java's already source-admitted original owner tick submits the
+ * movement/key/item-use primitives. Native independently matches these
+ * coordinates to its current ORIGINAL observation and disabled Sprint
+ * manager. This is data-only; JNI does NOT itself attest Java field
+ * provenance or grant module/gameplay authority.
+ */
+extern "C" JNIEXPORT jint JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeStoreOriginalSprintSourceTriple(
+    JNIEnv*,jclass,jlong handle,jlong tick,jlong generation,
+    jfloat forward,jfloat strafe,jboolean sprintPressed,
+    jboolean usingItem) {
+    if(handle<=0 || tick<=0 || generation<=0 ||
+       (sprintPressed!=JNI_TRUE && sprintPressed!=JNI_FALSE) ||
+       (usingItem!=JNI_TRUE && usingItem!=JNI_FALSE) ||
+       !std::isfinite(forward) || !std::isfinite(strafe))
+        return 0;
+    std::lock_guard<std::mutex> guard(observationMutex);
+    const auto found=observationContexts.find(handle);
+    if(found==observationContexts.end())return 0;
+    auto& session=*found->second;
+    const auto source=session.original_sprint.snapshot();
+    const auto owner=session.disabled_sprint_owner.snapshot();
+    if(!source || !owner ||
+       source->source_tick!=static_cast<std::uint64_t>(tick) ||
+       source->world_generation!=static_cast<std::uint64_t>(generation) ||
+       !source->world_ready || !source->sprint_known ||
+       owner->source_tick!=source->source_tick ||
+       owner->generation!=source->world_generation ||
+       !session.disabled_sprint_owner.deny_unverified_sprint_enable(
+           static_cast<std::uint64_t>(tick),
+           static_cast<std::uint64_t>(generation)))
+        return 0;
+    return session.sprint_input_sources.record(
+        *owner,static_cast<std::uint64_t>(tick),
+        static_cast<std::uint64_t>(generation),
+        forward,strafe,sprintPressed==JNI_TRUE,usingItem==JNI_TRUE)?1:0;
+}
+
+/** R521: INDEPENDENT readback of current native read-only sample.
+ * The 12-long result is a SOURCE receipt, never gameplay/action ACK:
+ * [admitted,tick,worldGen,forwardFloatRawBits,strafeFloatRawBits,
+ *  sprintKeyPressed,usingItem,movementKnown,sprintKeyKnown,itemUseKnown,
+ *  physicalInputOwned,gameplayPermissionOrModuleActivated].
+ * The last TWO permissions are always 0.
+ */
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeReadOriginalSprintSourceTriple(
+    JNIEnv* env,jclass,jlong handle,jlong tick,jlong generation) {
+    if(!env || handle<=0 || tick<=0 || generation<=0)return nullptr;
+    std::optional<slinkywinky::OriginalSprintReadOnlyInputs> sample;
+    {
+        std::lock_guard<std::mutex> guard(observationMutex);
+        const auto found=observationContexts.find(handle);
+        if(found==observationContexts.end())return nullptr;
+        const auto source=found->second->original_sprint.snapshot();
+        const auto owner=found->second->disabled_sprint_owner.snapshot();
+        if(!source || !owner ||
+           source->source_tick!=static_cast<std::uint64_t>(tick) ||
+           source->world_generation!=static_cast<std::uint64_t>(generation) ||
+           !source->world_ready || !source->sprint_known ||
+           owner->source_tick!=source->source_tick ||
+           owner->generation!=source->world_generation)
+            return nullptr;
+        sample=found->second->sprint_input_sources.snapshot(*owner);
+    }
+    if(!sample || sample->source_tick!=static_cast<std::uint64_t>(tick) ||
+       sample->world_generation!=static_cast<std::uint64_t>(generation) ||
+       !sample->movement_known || !sample->sprint_key_known ||
+       !sample->item_use_known || sample->physical_input_owned ||
+       sample->gameplay_permission || sample->module_activated)
+        return nullptr;
+    std::uint32_t forwardBits=0,strafeBits=0;
+    static_assert(sizeof(float)==sizeof(std::uint32_t),"float raw bits");
+    std::memcpy(&forwardBits,&sample->forward,sizeof(float));
+    std::memcpy(&strafeBits,&sample->strafe,sizeof(float));
+    const jlong values[12]={
+        1,static_cast<jlong>(sample->source_tick),
+        static_cast<jlong>(sample->world_generation),
+        static_cast<jlong>(forwardBits),
+        static_cast<jlong>(strafeBits),
+        sample->sprint_key_pressed?1L:0L,
+        sample->using_item?1L:0L,
+        1,1,1,0,0
+    };
+    jlongArray out=env->NewLongArray(12);
+    if(out)env->SetLongArrayRegion(out,0,12,values);
+    return out;
+}
+
+
+/** R523: same-owner R522 source-matched Sprint request DENIAL.
+ * No game input, packet, native module activation or gameplay ACK.
+ * [accepted,requestId,candidate,tick,generation,catalog,enable,
+ *  forwardRawBits,strafeRawBits,keyPressed,usingItem,sourceMatched,
+ *  physicalOwned,gameplayPermission,dispatched,acknowledged,active,denied].
+ */
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_dev_slinkywinky_instrument_RendererWglEvidence_nativeReviewSprintSourceMatchedDenial(
+    JNIEnv* env,jclass,jlong handle,jlong candidateId,
+    jlong expectedTick,jlong expectedGeneration) {
+    if(!env || handle<=0 || candidateId<=0 ||
+       expectedTick<=0 || expectedGeneration<=0)return nullptr;
+    std::optional<slinkywinky::OriginalSprintSourceControlDenial> result;
+    {
+        std::lock_guard<std::mutex> guard(observationMutex);
+        const auto found=observationContexts.find(handle);
+        if(found==observationContexts.end())return nullptr;
+        auto& session=*found->second;
+        const auto source=session.original_sprint.snapshot();
+        const auto owner=session.disabled_sprint_owner.snapshot();
+        if(!source || !owner ||
+           source->source_tick!=static_cast<std::uint64_t>(expectedTick) ||
+           source->world_generation!=static_cast<std::uint64_t>(expectedGeneration) ||
+           owner->source_tick!=source->source_tick ||
+           owner->generation!=source->world_generation ||
+           !source->world_ready || !source->sprint_known ||
+           owner->requested_enabled || owner->active_in_world) {
+            session.sprint_request_gate.retire();
+            return nullptr;
+        }
+        result=slinkywinky::OriginalSprintSourceControlJoin::review(
+            session.sprint_request_gate,session.disabled_sprint_owner,
+            session.sprint_input_sources,
+            static_cast<std::uint64_t>(candidateId),
+            static_cast<std::uint64_t>(expectedTick),
+            static_cast<std::uint64_t>(expectedGeneration));
+    }
+    if(!result || result->request_id==0 ||
+       result->request_id>static_cast<std::uint64_t>(
+           std::numeric_limits<jlong>::max()) ||
+       !result->source_inputs_matched || result->physical_input_owned ||
+       result->gameplay_permission || result->dispatched_to_live_controller ||
+       result->acknowledged || result->active_in_world)return nullptr;
+    std::uint32_t forwardBits=0,strafeBits=0;
+    static_assert(sizeof(float)==sizeof(std::uint32_t),"float raw bits");
+    std::memcpy(&forwardBits,&result->forward,sizeof(float));
+    std::memcpy(&strafeBits,&result->strafe,sizeof(float));
+    const jlong values[18]={
+        1,static_cast<jlong>(result->request_id),
+        static_cast<jlong>(result->candidate_id),
+        static_cast<jlong>(result->source_tick),
+        static_cast<jlong>(result->world_generation),
+        25,1,static_cast<jlong>(forwardBits),
+        static_cast<jlong>(strafeBits),
+        result->sprint_key_pressed?1L:0L,
+        result->using_item?1L:0L,
+        1,0,0,0,0,0,1
+    };
+    jlongArray out=env->NewLongArray(18);
+    if(out)env->SetLongArrayRegion(out,0,18,values);
+    return out;
+}
+
 // R99 owner-bound opt-in model. These exports are not called by R94/R95.
 namespace {
 std::mutex retained_preview_mutex;

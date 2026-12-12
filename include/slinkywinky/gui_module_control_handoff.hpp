@@ -4,6 +4,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <thread>
 
 namespace slinkywinky {
@@ -61,6 +62,15 @@ public:
         std::uint64_t expected_source_sequence);
     // The caller must be the externally admitted game/module owner.
     // Its thread identity is pinned on first successful dequeue.
+    // R430: prefer this admission immediately before applying an owner
+    // action. A changed source sequence, world epoch or requested bit
+    // retires only this pending handoff; the new live feed is preserved.
+    // The true game owner and thread must still be independently admitted.
+    std::optional<GuiModuleControlRequest> take_on_module_owner_if_current(
+        const ModuleArrayListFeed& source);
+    // Legacy copy-only dequeue, retained for older offline consumers.
+    // It does NOT revalidate the source and must not be used to execute
+    // effects in a newly connected runtime.
     std::optional<GuiModuleControlRequest> take_on_module_owner();
     bool acknowledge_on_module_owner(std::uint64_t id,
         const ModuleArrayListSnapshot& acknowledged,
@@ -71,6 +81,11 @@ public:
 private:
     bool module_owner_locked() const noexcept;
     void retire_locked() noexcept;
+    // Commit one already validated, immutable owner-source snapshot. Both
+    // focused and painted paths use this single queue transaction. The true
+    // module owner must still revalidate against its current feed on dequeue.
+    bool queue_verified_toggle(std::string_view selected,
+                               const ModuleArrayListSnapshot& source);
     mutable std::mutex mutex_;
     const std::thread::id gui_owner_;
     std::thread::id module_owner_{};

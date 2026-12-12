@@ -1,4 +1,8 @@
 #include "slinkywinky/menu_preview_document.hpp"
+#include "../src/prefs_file_io.hpp"
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif
 #include "slinkywinky/menu_profile.hpp"
 #include "slinkywinky/recovered_settings.hpp"
 #include <algorithm>
@@ -8,6 +12,7 @@
 #include <limits>
 #include <random>
 #include <stdexcept>
+#include <thread>
 #include <utility>
 using namespace slinkywinky;
 namespace fs=std::filesystem;
@@ -73,6 +78,23 @@ int main(){
     auto parsed=decode_menu_preview_document(*encoded);
     CHECK(parsed && parsed->values.size()==373u && parsed->profiles.size()==3u);
     CHECK(encode_menu_preview_document(*parsed)==encoded);
+    // R429: native GUI accepts these two nine-character key labels.
+    // The identical labels must survive version-1 persistence and
+    // transactional MenuState restoration (not just frame geometry).
+    auto longBinds=*parsed;
+    longBinds.profiles[1].bind="BACKSPACE";
+    longBinds.profiles[2].bind="BACKSLASH";
+    CHECK(menu_preview_document_valid(longBinds));
+    const auto longBindsBytes=encode_menu_preview_document(longBinds);
+    CHECK(longBindsBytes);
+    const auto decodedLongBinds=decode_menu_preview_document(*longBindsBytes);
+    CHECK(decodedLongBinds &&
+          decodedLongBinds->profiles[1].bind=="BACKSPACE" &&
+          decodedLongBinds->profiles[2].bind=="BACKSLASH");
+    MenuState restoredLongBinds;
+    CHECK(restoredLongBinds.restore_local_preview(*decodedLongBinds));
+    CHECK(encode_menu_preview_document(capture_local_preview(restoredLongBinds))
+          ==longBindsBytes);
     std::reverse(d.values.begin(),d.values.end());
     CHECK(encode_menu_preview_document(d)==encoded);
     // Import never changes runtime-model profile state, module preview enable,
@@ -94,6 +116,161 @@ int main(){
     CHECK(menu.append_profile_name_preview("X"));
     CHECK(menu.restore_local_preview(*parsed));
     CHECK(!menu.profile_name_focused() && menu.profile_name_draft().empty());
+    // ABI-neutral active color modal state is keyed by the original MenuState
+    // address, not contained in its staged value copy. A valid import must
+    // retire that picker so a later popup can open; a rejected import must
+    // leave the current picker and all pending user edits intact.
+    {
+        MenuState pickerOwner;
+        const auto& widgets=recovered_widget_catalog();
+        std::size_t accent=widgets.size();
+        for(std::size_t i=0;i<widgets.size();++i)
+            if(widgets[i].kind==RecoveredWidgetKind::Color &&
+               std::string_view(widgets[i].module)=="GUI" &&
+               std::string_view(widgets[i].label)=="Accent color")
+                accent=i;
+        CHECK(accent<widgets.size());
+        CHECK(pickerOwner.select(MenuTab::Visual));
+        CHECK(pickerOwner.scroll_by(5)); // Visual GUI card #32 is now visible.
+        CHECK(pickerOwner.page().front().catalog_index==32u);
+        CHECK(pickerOwner.toggle_expanded(32u));
+        CHECK(pickerOwner.open_recovered_color_popup(32u,accent));
+        CHECK(pickerOwner.color_popup_model() &&
+              pickerOwner.color_popup_model()->active());
+        auto malformed=*parsed;
+        malformed.accent_rgb=0x1000000u;
+        CHECK(!pickerOwner.restore_local_preview(malformed));
+        CHECK(pickerOwner.modal_input_owned() &&
+              pickerOwner.color_popup_model() &&
+              pickerOwner.color_popup_model()->active());
+        CHECK(pickerOwner.restore_local_preview(*parsed));
+        CHECK(!pickerOwner.dropdown_preview() &&
+              !pickerOwner.color_popup_model() &&
+              !pickerOwner.color_popup_owner() &&
+              !pickerOwner.modal_input_owned());
+        CHECK(pickerOwner.select(MenuTab::Visual));
+        CHECK(pickerOwner.scroll_by(5));
+        if(!pickerOwner.expanded(32u))
+            CHECK(pickerOwner.toggle_expanded(32u));
+        CHECK(pickerOwner.open_recovered_color_popup(32u,accent));
+        CHECK(pickerOwner.close_color_popup(false));
+    }
+
+    // Copy/move must not inherit an active popup descriptor while its
+    // actual picker and search text live at another MenuState address.
+    // The source is not canceled by a copy; replacing a destination
+    // retires that destination's previously active sidecar atomically.
+    {
+        const auto& widgets=recovered_widget_catalog();
+        std::size_t accent=widgets.size();
+        for(std::size_t i=0;i<widgets.size();++i)
+            if(widgets[i].kind==RecoveredWidgetKind::Color &&
+               std::string_view(widgets[i].module)=="GUI" &&
+               std::string_view(widgets[i].label)=="Accent color")
+                accent=i;
+        CHECK(accent<widgets.size());
+        const auto openPicker=[&](MenuState& owner) {
+            if(owner.tab()!=MenuTab::Visual)
+                CHECK(owner.select(MenuTab::Visual));
+            if(owner.scroll()!=5u)CHECK(owner.scroll_by(
+                5-static_cast<int>(owner.scroll())));
+            if(!owner.expanded(32u))CHECK(owner.toggle_expanded(32u));
+            CHECK(owner.open_recovered_color_popup(32u,accent));
+            CHECK(owner.color_popup_model());
+        };
+        MenuState original;
+        openPicker(original);
+        CHECK(original.set_color_popup_hsl_channel(0u,0.2f));
+        const auto originalPicker=original.color_popup_model();
+        CHECK(originalPicker && originalPicker->active());
+        MenuState copied(original);
+        CHECK(!copied.modal_input_owned() && !copied.color_popup_owner() &&
+              !copied.color_popup_model() && original.color_popup_model() &&
+              original.color_popup_model()->active());
+        CHECK(copied.appearance().accent_rgb==
+              original.appearance().accent_rgb);
+        CHECK(copied.tab()==original.tab() &&
+              copied.expanded(32u)==original.expanded(32u));
+        CHECK(copied.open_recovered_color_popup(32u,accent));
+        MenuState replaced;
+        openPicker(replaced);
+        replaced=original;
+        CHECK(!replaced.modal_input_owned() && !replaced.color_popup_model());
+        CHECK(original.color_popup_model() && original.color_popup_model()->active());
+        CHECK(replaced.open_recovered_color_popup(32u,accent));
+        // Self-assignment is an identity operation, not a cancel.
+        replaced=replaced;
+        CHECK(replaced.color_popup_model() && replaced.color_popup_model()->active());
+        MenuState moved(std::move(copied));
+        CHECK(!moved.modal_input_owned() && !moved.color_popup_owner());
+        CHECK(!copied.modal_input_owned() && !copied.color_popup_model());
+        CHECK(moved.open_recovered_color_popup(32u,accent));
+        MenuState movedInto;
+        openPicker(movedInto);
+        movedInto=std::move(moved);
+        CHECK(!movedInto.modal_input_owned() && !movedInto.color_popup_model());
+        CHECK(!moved.modal_input_owned() && !moved.color_popup_model());
+        CHECK(movedInto.open_recovered_color_popup(32u,accent));
+        movedInto=std::move(movedInto);
+        CHECK(movedInto.color_popup_model() && movedInto.color_popup_model()->active());
+        CHECK(movedInto.close_color_popup(false));
+        CHECK(replaced.close_color_popup(false));
+        CHECK(original.close_color_popup(false));
+    }
+    {
+        const auto& modules=official_module_catalog();
+        const auto& widgets=recovered_widget_catalog();
+        std::size_t module=modules.size(),widget=widgets.size();
+        for(std::size_t i=0;i<modules.size();++i)
+            if(std::string_view(modules[i].name)=="Inv Manager")
+                module=i;
+        for(std::size_t i=0;i<widgets.size();++i)
+            if(std::string_view(widgets[i].module)=="Inv Manager" &&
+               std::string_view(widgets[i].label)=="Slot 1" &&
+               widgets[i].kind==RecoveredWidgetKind::Dropdown)
+                widget=i;
+        CHECK(module<modules.size() && widget<widgets.size());
+        const auto openSearch=[&](MenuState& owner) {
+            if(owner.tab()!=MenuTab::Utility)
+                CHECK(owner.select(MenuTab::Utility));
+            while(owner.page().front().catalog_index!=module)
+                CHECK(owner.scroll_by_visible(1,8));
+            if(!owner.expanded(module))
+                CHECK(owner.toggle_expanded(module));
+            bool visible=false;
+            for(unsigned page=0u;page<12u && !visible;++page){
+                std::array<const RecoveredWidget*,5> pageWidgets{};
+                CHECK(recovered_widget_visible_page(
+                    "Inv Manager",owner.settings_offset(module),
+                    static_cast<int>(owner.aim_preview_mode()),
+                    static_cast<int>(owner.target_preview_mode()),pageWidgets));
+                for(const auto* item:pageWidgets)
+                    if(item==&widgets[widget])visible=true;
+                if(!visible)CHECK(owner.change_settings_page(module,1));
+            }
+            CHECK(visible && owner.open_recovered_choice_preview(module,widget));
+            CHECK(owner.append_search_preview_popup_text("GO"));
+            CHECK(owner.search_preview_popup_query()=="GO");
+        };
+        MenuState source;
+        openSearch(source);
+        MenuState copied(source);
+        CHECK(source.search_preview_popup_query()=="GO");
+        CHECK(!copied.modal_input_owned() &&
+              copied.search_preview_popup_query().empty());
+        CHECK(copied.open_recovered_choice_preview(module,widget));
+        CHECK(copied.search_preview_popup_query().empty());
+        MenuState moveAssigned;
+        openSearch(moveAssigned);
+        moveAssigned=std::move(source);
+        CHECK(!moveAssigned.modal_input_owned() &&
+              !source.modal_input_owned() &&
+              source.search_preview_popup_query().empty());
+        CHECK(moveAssigned.open_recovered_choice_preview(module,widget));
+        CHECK(moveAssigned.search_preview_popup_query().empty());
+        CHECK(moveAssigned.close_preview_dropdown());
+        CHECK(copied.close_preview_dropdown());
+    }
     // A malformed import never partially changes the visible state.
     auto reject=[&](const MenuPreviewDocument& invalid){
         CHECK(!menu_preview_document_valid(invalid));
@@ -107,6 +284,7 @@ int main(){
     {auto x=*parsed;x.profiles[1].name="Default";reject(x);}
     {auto x=*parsed;x.profiles[1].name=" trailing ";reject(x);}
     {auto x=*parsed;x.profiles[0].description="wrong";reject(x);}
+    {auto x=*parsed;x.profiles[1].bind="ABCDEFGHIJ";reject(x);}
     {auto x=*parsed;x.values.push_back(x.values.front());reject(x);}
     {auto x=*parsed;x.values[0].widget_index=385;reject(x);}
     {auto x=*parsed;x.values[0].value=PreviewColorValue{0};reject(x);}
@@ -188,9 +366,49 @@ int main(){
     std::cout<<"R325_RECHECKSUMMED_MUTATIONS_ACCEPTED="<<accepted
              <<" REJECTED="<<rejected<<'\n';
     Scratch scratch;
+    // Shared local-file publisher: verify failure preserves the output and
+    // existing filesystem object. No game state is involved.
+    const auto raw=scratch.path/"local-prefs";
+    std::string raw_read="unchanged";
+    CHECK(prefs_file_io::create_new(raw,"1234"));
+    CHECK(prefs_file_io::read(raw,4,raw_read) && raw_read=="1234");
+    CHECK(!prefs_file_io::read(raw,3,raw_read) && raw_read=="1234");
+    CHECK(!prefs_file_io::read(scratch.path,128,raw_read) && raw_read=="1234");
+    CHECK(!prefs_file_io::replace(scratch.path,"replacement"));
+    CHECK(fs::is_directory(scratch.path));
+    CHECK(!prefs_file_io::replace(raw/"child","replacement"));
+    CHECK(!prefs_file_io::create_new(raw,"replacement"));
+    CHECK(prefs_file_io::read(raw,4,raw_read) && raw_read=="1234");
+#ifndef _WIN32
+    const auto fifo=scratch.path/"fifo";
+    CHECK(::mkfifo(fifo.c_str(),0600)==0);
+    CHECK(!prefs_file_io::read(fifo,128,raw_read) && raw_read=="1234");
+    CHECK(!prefs_file_io::replace(fifo,"replacement"));
+    CHECK(fs::is_fifo(fs::symlink_status(fifo)));
+#endif
+    const auto link=scratch.path/"local-link";
+    std::error_code link_error;
+    fs::create_symlink(raw,link,link_error);
+    if(!link_error) {
+        CHECK(!prefs_file_io::replace(link,"replacement"));
+        CHECK(fs::is_symlink(fs::symlink_status(link)));
+        CHECK(prefs_file_io::read(raw,4,raw_read) && raw_read=="1234");
+    }
     const auto file=scratch.path/fs::u8path(u8"preview-\u00e5.swp");
-    CHECK(save_menu_preview_document(file,*parsed));
+    CHECK(create_menu_preview_document(file,*parsed));
+    CHECK(!create_menu_preview_document(file,MenuPreviewDocument{}));
     CHECK(load_menu_preview_document(file));
+    CHECK(encode_menu_preview_document(*load_menu_preview_document(file))==encoded);
+    // Competing create-new calls cannot both publish, even if both start
+    // before either destination exists. Retain the winning complete file.
+    const auto race=scratch.path/"concurrent.swp";
+    bool first=false,second=false;
+    std::thread a([&]{first=create_menu_preview_document(race,*parsed);});
+    std::thread b([&]{second=create_menu_preview_document(race,MenuPreviewDocument{});});
+    a.join();b.join();
+    CHECK(first!=second);
+    const auto winner=load_menu_preview_document(race);
+    CHECK(winner && encode_menu_preview_document(*winner)==(first?encoded:initial));
     auto bad=*parsed;bad.scale=0;
     CHECK(!save_menu_preview_document(file,bad));
     const auto still=load_menu_preview_document(file);

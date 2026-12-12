@@ -33,6 +33,20 @@ std::optional<std::string> encode_menu_preview_document(const MenuPreviewDocumen
 std::optional<MenuPreviewDocument> decode_menu_preview_document(std::string_view data);
 bool save_menu_preview_document(const std::filesystem::path& path,
                                 const MenuPreviewDocument& doc) noexcept;
+// Atomic no-overwrite publication for a new standalone preview document.
+bool create_menu_preview_document(const std::filesystem::path& path,
+                                  const MenuPreviewDocument& doc) noexcept;
+// Explicit, offline-only replacement with an exact-byte, no-clobber
+// recovery copy. Caller must exclusively own both paths in trusted directories.
+// Two publications, not a crash-durable transaction.
+enum class PreviewReplacementResult {
+    replaced, invalid_document, invalid_destination,
+    backup_not_published, replacement_failed_backup_retained
+};
+PreviewReplacementResult replace_menu_preview_document_with_backup(
+    const std::filesystem::path& destination,
+    const std::filesystem::path& backup,
+    const MenuPreviewDocument& doc) noexcept;
 std::optional<MenuPreviewDocument> load_menu_preview_document(
     const std::filesystem::path& path) noexcept;
 } // namespace slinkywinky

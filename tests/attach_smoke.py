@@ -3,6 +3,7 @@ import faulthandler
 import pathlib
 import subprocess
 import sys
+import threading
 import time
 import zipfile
 
@@ -470,6 +471,25 @@ try:
 
     line = target.stdout.readline().strip()
     assert line == "SLINKYWINKY_ATTACH_TARGET_READY", repr(line)
+    # R468.2: stdout=PIPE is finite on Windows. The old harness read
+    # only READY and then left all three attached sessions' Java logs
+    # unread until target termination. Its pipe filled at the third
+    # NATIVE_SESSION_OPEN_PASS, blocking the GAME THREAD inside println:
+    # no next tick could poll the already-signaled stop event, and no
+    # bytecode restoration could finish. Always drain independently of
+    # subprocess.run() against the separate loader process.
+    target_output = [line + "\n"]
+    target_drain_error = []
+    def drain_target_output():
+        try:
+            for log_line in target.stdout:
+                target_output.append(log_line)
+        except (OSError, UnicodeError) as failure:
+            target_drain_error.append(str(failure))
+    target_reader = threading.Thread(
+        target=drain_target_output, name="r468-2-disposable-jvm-log-drain",
+        daemon=True)
+    target_reader.start()
     # R359: never attach a source-mode probe to a disposable fake JVM.
     # Negative controls may run only after test target reports ready.
     for source_flag in ("--source-tick-readonly",
@@ -540,6 +560,22 @@ try:
         raise AssertionError("R359 fake JVM bypass accepted or incorrectly denied: " +
                              denied_test.stdout + denied_test.stderr)
     print("PASS: R359 source mode requires independent consent, exact spelling and original JVM")
+
+    # R465: a legacy tick argument must never be converted into a regular
+    # native probe success in the test-bypass mode or production mode.
+    for synthetic_test in (True, False):
+        gate_env = env.copy()
+        if not synthetic_test:
+            gate_env.pop("SLINKYWINKY_ATTACH_TEST", None)
+        disabled_tick = subprocess.run(
+            [str(loader), "attach", str(target.pid), str(home), "--tick-probe"],
+            capture_output=True, text=True, env=gate_env, timeout=15)
+        if (disabled_tick.returncode == 0 or
+                "R465_UNSUPPORTED_LATE_JVMTI_TICK_PROBE" not in disabled_tick.stderr or
+                "ATTACH_RESULT=SUCCESS" in disabled_tick.stdout):
+            raise AssertionError("R465 unsupported JVMTI option bypassed loader denial: " +
+                                 disabled_tick.stdout + disabled_tick.stderr)
+    print("R465_STANDALONE_LATE_JVMTI_TICK_OPTION_REJECTED test_and_production=1")
 
     result = subprocess.run([str(loader), "attach", str(target.pid), str(home)],
                             capture_output=True, text=True, env=env, timeout=22)
@@ -709,6 +745,20 @@ try:
     if stop.returncode != 0 or "mode=stop-observation" not in stop.stdout:
         raise AssertionError("Explicit continuous stop command failed: " +
                              stop.stdout + stop.stderr)
+    # R468.1: the stop event is MANUAL RESET; another SetEvent would
+    # incorrectly report success while the original client has yet to
+    # poll and destroy its native observation context. Test the exact
+    # dangerous interval, not just eventual cleanup.
+    print("R468_1_TEST_PHASE=immediate-duplicate-stop-denial", flush=True)
+    immediate_duplicate_stop = subprocess.run(
+        [str(loader), "attach", str(target.pid), str(home), "--stop-observation"],
+        capture_output=True, text=True, env=env, timeout=15)
+    if immediate_duplicate_stop.returncode == 0:
+        raise AssertionError(
+            "One-shot stop must reject an immediately repeated request: " +
+            immediate_duplicate_stop.stdout + immediate_duplicate_stop.stderr)
+    # The original game thread must still acknowledge and restore after
+    # the refused duplicate; rejection cannot reset the original event.
     time.sleep(1.8)
     print("R61_TEST_PHASE=post-cleanup-denial", flush=True)
     duplicate_stop = subprocess.run(
@@ -718,7 +768,27 @@ try:
         raise AssertionError("Duplicate stop must reject after native cleanup")
     print("R61_TEST_PHASE=target-termination", flush=True)
     target.terminate()
-    tail, _ = target.communicate(timeout=5)
+    target.wait(timeout=5)
+    target_reader.join(timeout=5)
+    if target_reader.is_alive() or target_drain_error:
+        raise AssertionError(
+            "R468.2 disposable JVM log drain did not reach EOF: " +
+            repr(target_drain_error))
+    tail = "".join(target_output)
+    # R466: exact native source state, not the GUI's requested Sprint bit.
+    # This disposable named-class fixture cannot authenticate a real
+    # original 1.8.9 sprint method and must report known=0.
+    if tail.count("R466_SPRINT_SOURCE_NATIVE_PASS tick=1")!=3 or (
+        tail.count("world=1 known=0 sprinting=0 gameplayWrites=0 moduleEnabled=0")!=3):
+        raise AssertionError("R466 read-only source receipts missing/forged: " + tail[-3200:])
+    if tail.count("R467_SPRINT_NATIVE_DISABLED_OWNER_PASS tick=1")!=3 or (
+        tail.count("selection=0 active=0 gameplayWrites=0")!=3):
+        raise AssertionError("R467 actual native Sprint manager source path not verified: " +
+                             tail[-3200:])
+    if tail.count("R468_ORIGINAL_GUI_SOURCE_OWNER_PASS tick=1")!=3 or (
+        tail.count("guiState=-1 verified=0 nativeClickDelivery=0 gameplayWrites=0")!=3):
+        raise AssertionError("R468 fixture must remain UNKNOWN GUI, never claim original input: " +
+                             tail[-3200:])
     for marker in ("OBSERVATION_RELEASE_PASS", "NATIVE_SESSION_OPEN_PASS", "NATIVE_SESSION_CLOSE_PASS", "OBSERVATION_MAPPING_ADMITTED", "NATIVE_OBSERVATION_PASS world=1 player=1 target=1", "NATIVE_CXX_PREFLIGHT_PASS", "NATIVE_GAME_THREAD_CXX_PASS", "GAME_THREAD_TICK_ENTRY_PASS", "GAME_THREAD_TICK_20_PASS ticks=20", "DIAGNOSTIC_TICK_LIMIT=120",
                    "GAME_THREAD_TICK_120_PASS ticks=120",
                    "CLASS_BYTECODE_RESTORE_PASS", "GAME_THREAD_HOOK_CLEANUP_PASS"):
@@ -753,6 +823,8 @@ try:
     if tail.count("NATIVE_WORLD_PLAYER_OBSERVED tick=1") != 3 or (
         tail.count("NATIVE_RAY_ENTITY_OBSERVED tick=1") != 3):
         raise AssertionError("Per-attachment world and ray markers were not reset")
+    print("R468_2_DISPOSABLE_JVM_STDOUT_DRAIN_PASS bytes=" +
+          str(len(tail.encode("utf-8"))))
     print("PASS: 20, 120, and stop-driven continuous native observation; restored bytecode x3")
 
     print("PASS: standalone Windows loader -> Java 8 Attach API -> native JVMTI agent")

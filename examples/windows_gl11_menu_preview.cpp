@@ -10,6 +10,8 @@
 #include "slinkywinky/menu.hpp"
 #include "slinkywinky/menu_utf8.hpp"
 #include "slinkywinky/menu_profile.hpp"
+#include "slinkywinky/standalone_preview_application.hpp"
+#include "slinkywinky/windows_preview_profile_recovery.hpp"
 #include "slinkywinky/menu_preview_document.hpp"
 #include "slinkywinky/menu_navigation.hpp"
 #include "slinkywinky/menu_hit_test.hpp"
@@ -26,6 +28,7 @@
 #include "slinkywinky/recovered_settings.hpp"
 #include "slinkywinky/windows_menu_gl11.hpp"
 #include "slinkywinky/windows_menu_overlay_host.hpp"
+#include "slinkywinky/windows_preview_foreground.hpp"
 #include <cmath>
 #include <algorithm>
 #include <cstdint>
@@ -39,16 +42,24 @@
 namespace {
 using slinkywinky::MenuTab;
 using slinkywinky::recovered_widget_visible_count;
-slinkywinky::MenuState menu;
-slinkywinky::MenuProfileBridge profile(menu);
-slinkywinky::MenuNavigation navigation(menu,profile);
+// This owner contains MenuState, whose destructor retires ABI-neutral
+// popup sidecars in another translation unit. Explicitly destroy the
+// application BEFORE wWinMain returns: static cross-TU destruction order
+// is otherwise undefined and can access already-destroyed sidecar maps.
+std::optional<slinkywinky::StandalonePreviewApplication> applicationLifetime{
+    std::in_place};
+auto& application=*applicationLifetime;
+auto& menu=application.menu();
+auto& profile=application.profile();
+auto& navigation=application.navigation();
 slinkywinky::MenuMouseGesture mouseGesture;
 // R149 standalone-window visual clock only; no Minecraft/WGL host hook.
 slinkywinky::MenuVisualMotionClock visualMotion;
 slinkywinky::MenuControlMotionClock controlMotion;
 constexpr UINT_PTR kVisualTimer=149u;
 ULONGLONG visualLastTick=0u;
-bool visualTimerEnabled=false;
+bool visualTimerEnabled=false; // Animation available, independent of idle timer state.
+bool visualTimerActive=false;
 std::uint16_t pendingTextHigh=0; // R137 UTF-16 surrogate pairing
 slinkywinky::MenuRenderSession session;
 slinkywinky::WglMenuOverlayHost overlayHost;
@@ -57,33 +68,15 @@ constexpr wchar_t className[]=L"SlinkyWinkyGL11Preview";
 HDC device=nullptr;
 HGLRC graphics=nullptr;
 HWND window=nullptr;
-std::filesystem::path preferences;
-std::filesystem::path profilePreferences;
-std::filesystem::path piercingPreferences; // separate sandbox only
 bool overlayDemo=false; // Standalone-only demonstration, never attached to Minecraft.
 slinkywinky::MenuGL11Mode overlayMode=slinkywinky::MenuGL11Mode::BoundedOverlay;
 
-std::filesystem::path settings_file() {
-    wchar_t buffer[32768]{};
-    const DWORD len=GetEnvironmentVariableW(L"LOCALAPPDATA",buffer,32768);
-    if(len==0 || len>=32768)return {};
-    return std::filesystem::path(buffer)/L"SlinkyWinky"/L"menu-gl-preview.conf";
-}
-std::filesystem::path profile_file() {
-    wchar_t buffer[32768]{};
-    const DWORD len=GetEnvironmentVariableW(L"LOCALAPPDATA",buffer,32768);
-    if(len==0 || len>=32768)return {};
-    return std::filesystem::path(buffer)/L"SlinkyWinky"/
-           L"module-profile-preview.conf";
-}
-std::filesystem::path piercing_preview_file() {
-    const auto profilePath=profile_file();
-    if(profilePath.empty())return {};
-    return profilePath.parent_path()/L"piercing-preview-only.conf";
-}
-void persist() {
-    if(!preferences.empty())
-        slinkywinky::save_menu_appearance(preferences,menu.appearance());
+void persist(HWND hwnd) {
+    if(!application.save_appearance())
+        MessageBoxW(hwnd,application.appearance_conflict()?
+            L"Another preview changed this appearance document. Unsaved values remain here. Press R to reload before saving again.":
+            L"Local appearance save failed. The current appearance remains in memory.",
+            title,MB_OK|MB_ICONERROR);
 }
 void refresh_caption(HWND hwnd) {
     std::wstring label=overlayDemo?
@@ -150,6 +143,31 @@ bool visual_motion_busy() noexcept {
        (menu.dropdown_preview().has_value() &&
         controlMotion.value().popup_opacity<1.0f);
 }
+void stop_visual_timer(HWND hwnd) noexcept {
+    if(visualTimerActive)KillTimer(hwnd,kVisualTimer);
+    visualTimerActive=false;
+}
+void update_visual_timer(HWND hwnd) noexcept {
+    // The existing motion clocks already know whether work remains.
+    // Avoid periodic wakeups after both clocks settle; a later paint
+    // retargets the clocks and re-arms the timer on this same UI thread.
+    const bool needed=visualTimerEnabled &&
+        (!visualMotion.settled() ||
+         std::fabs(visualMotion.value().tab_position-
+                   static_cast<float>(menu.tab()))>=0.001f ||
+         !controlMotion.settled());
+    if(!needed || IsIconic(hwnd)) {
+        stop_visual_timer(hwnd);
+        return;
+    }
+    if(!visualTimerActive) {
+        visualLastTick=GetTickCount64();
+        visualTimerActive=SetTimer(hwnd,kVisualTimer,16u,nullptr)!=0u;
+        // A timer failure falls back to static paint, not a permanently
+        // unsettled animation which could suppress local input.
+        if(!visualTimerActive)visualTimerEnabled=false;
+    }
+}
 bool advance_visual_motion(HWND hwnd,float seconds) {
     if(!visualTimerEnabled || !hwnd)return false;
     RECT viewport{};
@@ -164,12 +182,8 @@ bool advance_visual_motion(HWND hwnd,float seconds) {
     visualMotion.advance(menu.tab(),seconds,panel->logical_height());
     return before || visual_motion_busy();
 }
-bool preview_focused(HWND hwnd) {
-    return hwnd && GetForegroundWindow()==hwnd &&
-           IsWindowVisible(hwnd) && !IsIconic(hwnd);
-}
 std::optional<slinkywinky::MenuRenderFrame> mouse_frame(HWND hwnd) {
-    if(!preview_focused(hwnd) || !graphics || !device ||
+    if(!slinkywinky::preview_foreground_window(hwnd) || !graphics || !device ||
        wglGetCurrentContext()!=graphics)return std::nullopt;
     RECT client{};if(!GetClientRect(hwnd,&client) ||
        client.right<320 || client.bottom<240 ||
@@ -225,10 +239,12 @@ bool create_context(HWND hwnd) {
     if(!format || !SetPixelFormat(device,format,&desc))return false;
     graphics=wglCreateContext(device);
     if(!graphics || !wglMakeCurrent(device,graphics))return false;
-    RECT client{};GetClientRect(hwnd,&client);
+    RECT client{};
+    if(!GetClientRect(hwnd,&client) ||
+       client.right<320 || client.bottom<240 ||
+       client.right>8192 || client.bottom>8192)return false;
     const unsigned w=static_cast<unsigned>(client.right);
     const unsigned h=static_cast<unsigned>(client.bottom);
-    if(w<320 || h<240)return false;
     glViewport(0,0,static_cast<GLsizei>(w),static_cast<GLsizei>(h));
     return session.attach(1,w,h);
 }
@@ -254,6 +270,10 @@ void adjust_client(HWND hwnd) {
 // automatic import, client discovery, or native profile mutation.
 void preview_document_dialog(HWND hwnd,bool saving) {
     try {
+        // The native dialog owns input until it closes. No preview drag or
+        // pending UTF-16 character may survive entry into either dialog.
+        cancel_mouse(hwnd);
+        pendingTextHigh=0;
         wchar_t file[32768]{};
         OPENFILENAMEW dialog{};
         dialog.lStructSize=sizeof(dialog);
@@ -309,18 +329,29 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
         case WM_CREATE: {
             // Match Windows actual double-click timeout for this preview.
             mouseGesture.set_double_click_window(GetDoubleClickTime());
-            if(!create_context(hwnd))return -1;
+            if(!create_context(hwnd)) {
+                // Release partial DC/GL ownership while the actual window
+                // still exists, not later with a null CreateWindow result.
+                close_context(hwnd);
+                return -1;
+            }
             visualMotion.reset();
             controlMotion.reset();
-            visualLastTick=GetTickCount64();
-            visualTimerEnabled=SetTimer(
-                hwnd,kVisualTimer,16u,nullptr)!=0u;
-            if(visualTimerEnabled)
-                advance_visual_motion(hwnd,0.0f);
+            visualTimerEnabled=true;
+            advance_visual_motion(hwnd,0.0f);
+            update_visual_timer(hwnd);
             return 0;
         }
         case WM_TIMER:
-            if(wp==kVisualTimer && visualTimerEnabled) {
+            if(wp==kVisualTimer) {
+                if(!visualTimerEnabled || !visualTimerActive)return 0;
+                RECT bounds{};
+                if(IsIconic(hwnd) || !GetClientRect(hwnd,&bounds) ||
+                   bounds.right<320 || bounds.bottom<240 ||
+                   bounds.right>8192 || bounds.bottom>8192) {
+                    stop_visual_timer(hwnd);
+                    return 0;
+                }
                 const ULONGLONG now=GetTickCount64();
                 const ULONGLONG elapsed=now>=visualLastTick?
                     now-visualLastTick:0u;
@@ -330,6 +361,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                 const bool pageChanged=advance_visual_motion(hwnd,dt);
                 const bool controlsChanged=controlMotion.advance(dt);
                 if(pageChanged || controlsChanged)request_paint(hwnd);
+                update_visual_timer(hwnd);
                 return 0;
             }
             break;
@@ -337,8 +369,10 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             cancel_mouse(hwnd); // Resize invalidates pressed coordinates.
             if(!graphics || !device)return 0;
             const unsigned width=LOWORD(lp),height=HIWORD(lp);
-            if(width<320u || height<240u || width>8192u || height>8192u)
+            if(width<320u || height<240u || width>8192u || height>8192u) {
+                stop_visual_timer(hwnd);
                 return 0;
+            }
             if(wglGetCurrentContext()!=graphics &&
                !wglMakeCurrent(device,graphics))return 0;
             glViewport(0,0,static_cast<GLsizei>(width),
@@ -352,13 +386,15 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
         case WM_PAINT: {
             PAINTSTRUCT paint{};
             BeginPaint(hwnd,&paint);
-            RECT client{};GetClientRect(hwnd,&client);
+            RECT client{};
             if(graphics && device && wglGetCurrentContext()==graphics &&
-               client.right>=320 && client.bottom>=240) {
+               GetClientRect(hwnd,&client) &&
+               client.right>=320 && client.bottom>=240 &&
+               client.right<=8192 && client.bottom<=8192 &&
+               session.resize(static_cast<unsigned>(client.right),
+                              static_cast<unsigned>(client.bottom))) {
                 // The menu render session holds no Windows handles and never
                 // acquires the GL context from an unknown thread.
-                session.resize(static_cast<unsigned>(client.right),
-                               static_cast<unsigned>(client.bottom));
                 // Only the standalone demo application clears this test
                 // background. The bounded host itself never clears anything.
                 if(overlayDemo) {
@@ -366,16 +402,20 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                     glClear(GL_COLOR_BUFFER_BIT);
                     if(overlayHost.draw(menu,&profile,
                             overlayMode,&navigation))SwapBuffers(device);
+                    update_visual_timer(hwnd);
                 } else {
                     auto frame=session.next(menu,&profile,&navigation);
                     if(frame && visualTimerEnabled) {
                         advance_visual_motion(hwnd,0.0f);
-                        frame->visual_motion=visualMotion.value();
                         controlMotion.retarget(
                             frame->dropdown_preview.has_value(),
                             controlMotion.hover_target(),
                             controlMotion.expander_target());
-                        frame->control_motion=controlMotion.value();
+                        update_visual_timer(hwnd);
+                        if(visualTimerEnabled) {
+                            frame->visual_motion=visualMotion.value();
+                            frame->control_motion=controlMotion.value();
+                        }
                     }
                     if(frame && slinkywinky::draw_menu_gl11(
                         *frame,graphics,device,
@@ -383,6 +423,8 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                         navigation.visible_focus()))
                         SwapBuffers(device);
                 }
+            } else {
+                stop_visual_timer(hwnd);
             }
             EndPaint(hwnd,&paint);
             return 0;
@@ -397,14 +439,14 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                 // Source lists can contain up to 16 options. Wheel changes
                 // only the popup's bounded six-row viewport, never the
                 // underlying module list, and invalidates held gestures.
-                if(preview_focused(hwnd) && GetFocus()==hwnd) {
+                if(slinkywinky::preview_foreground_window(hwnd) && GetFocus()==hwnd) {
                     const auto delta=GET_WHEEL_DELTA_WPARAM(wp);
                     if(delta)menu.scroll_preview_popup(delta>0?-1:1);
                 }
                 request_paint(hwnd);
                 return 0;
             }
-            if(!preview_focused(hwnd) || GetFocus()!=hwnd)return 0;
+            if(!slinkywinky::preview_foreground_window(hwnd) || GetFocus()!=hwnd)return 0;
             RECT client{};GetClientRect(hwnd,&client);
             const auto mode=panel_mode();
             const auto panel=slinkywinky::menu_panel_geometry(
@@ -456,6 +498,9 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             request_paint(hwnd);return 0;
         }
         case WM_KILLFOCUS:
+            // Match GDI: an old row/expanded numeric selection is not
+            // an editing lease after foreground or exact-focus loss.
+            navigation.clear_focus();
             pendingTextHigh=0;
             menu.blur_recovered_text_preview();
             menu.blur_profile_name_preview();
@@ -471,6 +516,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             return 0;
         case WM_ACTIVATEAPP:
             if(!wp) {
+                navigation.clear_focus();
                 pendingTextHigh=0;
                 menu.blur_recovered_text_preview();
                 menu.blur_profile_name_preview();
@@ -493,12 +539,12 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             mouseGesture.set_double_click_window(GetDoubleClickTime());
             return 0;
         case WM_CAPTURECHANGED:
-            mouseGesture.cancel(); // Capture was taken by another window.
-            return 0;
-        case WM_LBUTTONDBLCLK:
-            // Explicit OS-recognized double-click: the first committed
-            // action is enough. Never start a second gesture on this down.
-            cancel_mouse(hwnd);
+            // Losing our actual Win32 capture must retire BOTH ownership
+            // leases. Previously only the gesture was canceled; a numeric
+            // drag preview remained stuck and blocked the next drag.
+            mouseGesture.cancel();
+            if(menu.cancel_numeric_drag_preview() && IsWindow(hwnd))
+                request_paint(hwnd);
             return 0;
         case WM_MBUTTONDOWN:
         case WM_RBUTTONDOWN:
@@ -506,7 +552,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             // Reconstructed DOM button ordering: middle=MOUSE2,
             // right=MOUSE3 and XBUTTON1/2=MOUSE4/5.
             if(menu.profile_bind_capture_index()) {
-                if(!preview_focused(hwnd) || GetFocus()!=hwnd)
+                if(!slinkywinky::preview_foreground_window(hwnd) || GetFocus()!=hwnd)
                     menu.cancel_profile_bind_capture();
                 else {
                     const std::uint16_t code=message==WM_MBUTTONDOWN?
@@ -523,7 +569,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                 return 1;
             }
             if(menu.bind_capture_index()) {
-                if(!preview_focused(hwnd) || GetFocus()!=hwnd)
+                if(!slinkywinky::preview_foreground_window(hwnd) || GetFocus()!=hwnd)
                     menu.cancel_bind_capture();
                 else {
                     const std::uint16_t code=message==WM_MBUTTONDOWN?
@@ -541,12 +587,36 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             }
             break;
         }
+        case WM_LBUTTONDBLCLK:
         case WM_LBUTTONDOWN:{
+            if(message==WM_LBUTTONDBLCLK) {
+                // A platform-recognized second down is still a valid *new*
+                // slider or range drag, not a second toggle or button.
+                // Keep one shared down/capture route instead of duplicating
+                // the gesture admission and temporary-value logic.
+                if(!slinkywinky::preview_exclusive_input(hwnd)) {
+                    cancel_mouse(hwnd);return 0;
+                }
+                const auto secondFrame=mouse_frame(hwnd);
+                const auto secondHit=secondFrame?
+                    slinkywinky::hit_test_menu(
+                        *secondFrame,panel_mode(),
+                        static_cast<short>(LOWORD(lp)),
+                        static_cast<short>(HIWORD(lp))):
+                    std::nullopt;
+                if(!secondHit ||
+                   (secondHit->kind!=
+                        slinkywinky::MenuHitKind::RecoveredSliderPreview &&
+                    secondHit->kind!=
+                        slinkywinky::MenuHitKind::RecoveredRangePreview)) {
+                    cancel_mouse(hwnd);return 0;
+                }
+            }
             // Animated card geometry is presentation-only. Do not admit
             // coordinates while the current source page is displaced.
             if(visual_motion_busy())return 0;
             if(menu.profile_bind_capture_index()) {
-                if(preview_focused(hwnd) && GetFocus()==hwnd)
+                if(slinkywinky::preview_foreground_window(hwnd) && GetFocus()==hwnd)
                     menu.commit_profile_bind_capture(
                         slinkywinky::menu_bind_mouse1);
                 else menu.cancel_profile_bind_capture();
@@ -559,7 +629,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             // a waiting key chip clears it and never falls through to GUI
             // activation. Capture ownership is only this native window.
             if(menu.bind_capture_index()) {
-                if(preview_focused(hwnd) && GetFocus()==hwnd)
+                if(slinkywinky::preview_foreground_window(hwnd) && GetFocus()==hwnd)
                     menu.commit_bind_capture(0u);
                 else menu.cancel_bind_capture();
                 pendingTextHigh=0;
@@ -604,7 +674,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                 return 0;
             }
             if(mouseGesture.press(*frame,panel_mode(),x,y,
-                                  GetTickCount64(),preview_focused(hwnd))) {
+                                  GetTickCount64(),slinkywinky::preview_foreground_window(hwnd))) {
                 SetCapture(hwnd);
                 if(GetCapture()!=hwnd) {
                     cancel_mouse(hwnd);
@@ -635,7 +705,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                 std::optional<slinkywinky::MenuProfileIconHover> iconHover;
                 std::optional<slinkywinky::MenuNumericHover> numericHover;
                 const auto frame=mouse_frame(hwnd);
-                if(frame && preview_focused(hwnd)) {
+                if(frame && slinkywinky::preview_foreground_window(hwnd)) {
                     const auto panel=slinkywinky::menu_panel_geometry(
                         frame->viewport_width,frame->viewport_height,
                         frame->appearance.wide,panel_mode());
@@ -729,7 +799,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                 }
                 std::optional<std::size_t> hoveredBoolean;
                 std::optional<std::size_t> hoveredExpander;
-                if(frame && preview_focused(hwnd) &&
+                if(frame && slinkywinky::preview_foreground_window(hwnd) &&
                    !frame->dropdown_preview &&
                    !frame->unload_confirmation_preview) {
                     const auto hit=slinkywinky::hit_test_menu(
@@ -763,7 +833,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             const int y=static_cast<short>(HIWORD(lp));
             if(!frame || GetCapture()!=hwnd ||
                !mouseGesture.move(*frame,panel_mode(),x,y,
-                                  preview_focused(hwnd))) {
+                                  slinkywinky::preview_foreground_window(hwnd))) {
                 cancel_mouse(hwnd); // R98 target and ownership remain strict.
             } else if(const auto captured=menu.numeric_drag_preview()) {
                 const slinkywinky::MenuHit source{
@@ -796,7 +866,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                     *frame,panel_mode(),
                     static_cast<short>(LOWORD(lp)),
                     static_cast<short>(HIWORD(lp)),
-                    GetTickCount64(),preview_focused(hwnd));
+                    GetTickCount64(),slinkywinky::preview_foreground_window(hwnd));
             cancel_mouse(hwnd);
             if(hit) {
                 using slinkywinky::MenuHitKind;
@@ -832,9 +902,10 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                     menu.open_unload_confirmation_preview();
                 }
                 else if(hit->kind==MenuHitKind::DropdownOption) {
-                    // Only a verified visible popup option can mutate the
-                    // inert GUI preview, and the popup closes on selection.
-                    menu.select_preview_dropdown_option(
+                    // Reuse the canonical profile owner for mapped
+                    // dropdown settings. Unmapped recovered options remain
+                    // inert GUI previews; no gameplay action is dispatched.
+                    profile.select_preview_dropdown_option(
                         static_cast<unsigned>(hit->control_index));
                 } else if(hit->kind==MenuHitKind::Tab) {
                     menu.blur_profile_name_preview();
@@ -996,7 +1067,7 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
         case WM_CHAR: {
             if((!menu.focused_text_widget() &&
                  !menu.profile_name_focused()) ||
-               !preview_focused(hwnd) || GetFocus()!=hwnd)
+               !slinkywinky::preview_foreground_window(hwnd) || GetFocus()!=hwnd)
                 return 0;
             const std::uint32_t unit=static_cast<std::uint16_t>(wp);
             std::uint32_t scalar=unit;
@@ -1023,10 +1094,10 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             return 0;
         }
         case WM_KEYDOWN:{
-            cancel_mouse(hwnd); // Keyboard can change tab/page/appearance.
-            // Never act on a spoofed/late key message while this demo
-            // window has lost its exact focus or foreground ownership.
-            if(!preview_focused(hwnd) || GetFocus()!=hwnd)return 0;
+            // A background key must not mutate even transient mouse state.
+            if(!slinkywinky::preview_exclusive_input(hwnd))return 0;
+            cancel_mouse(hwnd); // Admitted keyboard input retires held mouse.
+
             if(menu.profile_bind_capture_index()) {
                 // The source's profile bind chip listens only while
                 // selected; this separate window never registers global
@@ -1166,16 +1237,16 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                 return 0;
             }
             if(wp==VK_F12) {
-                if((static_cast<std::uint32_t>(lp)&(1u<<30))==0 &&
-                   !piercingPreferences.empty()) {
-                    if(GetKeyState(VK_SHIFT)&0x8000) {
-                        slinkywinky::PiercingPreview loaded{};
-                        if(slinkywinky::load_piercing_preview(
-                                piercingPreferences,loaded))
-                            menu.adopt_piercing_preview(loaded);
-                    } else
-                        slinkywinky::save_piercing_preview(
-                            piercingPreferences,menu.piercing_preview());
+                if((static_cast<std::uint32_t>(lp)&(1u<<30))==0u) {
+                    const bool loading=(GetKeyState(VK_SHIFT)&0x8000)!=0;
+                    if(!(loading?application.reload_piercing():
+                                 application.save_piercing()))
+                        MessageBoxW(hwnd,loading?
+                            L"Piercing preview load failed. Current preview values were retained.":
+                            application.piercing_conflict()?
+                            L"Another preview changed Piercing settings. Unsaved values remain here. Shift+F12 reloads the document.":
+                            L"Piercing preview save failed. Current values remain in memory.",
+                            title,MB_OK|MB_ICONERROR);
                 }
                 refresh_caption(hwnd);
                 request_paint(hwnd);
@@ -1213,12 +1284,29 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                 navigation.apply(slinkywinky::MenuNavAction::IncreaseSetting);
             if(wp==VK_OEM_MINUS || wp==VK_SUBTRACT)
                 navigation.apply(slinkywinky::MenuNavAction::DecreaseSetting);
-            // The only effect of P/L is saving/loading a local native
-            // configuration document. No module action is dispatched to MC.
-            if(wp==L'P' && !profilePreferences.empty())
-                profile.save(profilePreferences);
-            if(wp==L'L' && !profilePreferences.empty())
-                profile.load(profilePreferences);
+            // Persistence keys edit only owned local documents, never MC.
+            // Suppress auto-repeat of writes/reloads and appearance toggles.
+            if((static_cast<std::uint32_t>(lp)&(1u<<30))!=0u &&
+               (wp==L'P'||wp==L'L'||wp==L'R'||wp==L'C'||
+                wp==L'G'||wp==L'W'))return 0;
+            if(wp==L'P') {
+                if(!application.save_profile())
+                    MessageBoxW(hwnd,application.profile_conflict()?
+                        L"Another preview changed the saved profile. Your unsaved values remain here. Reload with L before saving again.":
+                        L"Local profile save failed. Current values remain in memory.",
+                        title,MB_OK|MB_ICONERROR);
+            }
+            if(wp==L'L') {
+                if(!application.reload_profile())
+                    MessageBoxW(hwnd,L"Local profile load failed. Current settings were retained.",
+                                title,MB_OK|MB_ICONERROR);
+            }
+            if(wp==L'R') {
+                if(!application.reload_appearance())
+                    MessageBoxW(hwnd,L"Appearance reload failed. Current values were retained.",
+                                title,MB_OK|MB_ICONERROR);
+                else adjust_client(hwnd);
+            }
             if(wp==L'K'){
                 // Switch bounded/compact only within this inert preview.
                 overlayMode=(overlayMode==slinkywinky::MenuGL11Mode::CompactOverlay)?
@@ -1240,25 +1328,26 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
                 refresh_caption(hwnd);
             }
             if(wp==L'C'){
-                menu.set_compact(!menu.appearance().compact);persist();
+                menu.set_compact(!menu.appearance().compact);persist(hwnd);
             }
             if(wp==L'G'){
                 menu.set_accent(menu.appearance().accent_rgb==0xF35D12u
-                    ?0x779ADBu:0xF35D12u);persist();
+                    ?0x779ADBu:0xF35D12u);persist(hwnd);
             }
             if(wp==L'W'){
                 menu.set_wide(!menu.appearance().wide);
-                persist();
+                persist(hwnd);
                 adjust_client(hwnd);
             }
             refresh_caption(hwnd);
             request_paint(hwnd);return 0;
         }
         case WM_DESTROY:
-            if(visualTimerEnabled)KillTimer(hwnd,kVisualTimer);
+            stop_visual_timer(hwnd);
             visualTimerEnabled=false;
             visualMotion.reset();
             close_context(hwnd);
+            application.shutdown();
             PostQuitMessage(0);
             return 0;
     }
@@ -1266,23 +1355,26 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
 }
 }
 
+struct ReleaseDesktopApplication {
+    ~ReleaseDesktopApplication() noexcept {
+        // A failed class/window creation never reaches normal WM_DESTROY.
+        // Keep explicit application retirement even on those early exits.
+        if(application.running())application.shutdown();
+        applicationLifetime.reset(); // Retire model before process static maps.
+    }
+};
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR arguments,int show) {
+    ReleaseDesktopApplication retire;
     // Refuse any external process argument: this is never a loader or injector.
     if(arguments && *arguments)return 3;
-    preferences=settings_file();
-    profilePreferences=profile_file();
-    if(!profilePreferences.empty())profile.load(profilePreferences);
-    // Independent, strictly-validated GUI sandbox file, not ClientSettings.
-    piercingPreferences=piercing_preview_file();
-    if(!piercingPreferences.empty()) {
-        slinkywinky::PiercingPreview saved{};
-        if(slinkywinky::load_piercing_preview(piercingPreferences,saved))
-            menu.adopt_piercing_preview(saved);
+    const auto root=slinkywinky::preview_local_app_data_root();
+    const auto loaded=slinkywinky::start_preview_with_profile_recovery_prompt(
+        application,root,slinkywinky::PreviewRenderer::Gl11,title);
+    if(loaded!=slinkywinky::PreviewStartResult::ready) {
+        MessageBoxW(nullptr,slinkywinky::preview_start_error(loaded),
+                    title,MB_OK|MB_ICONERROR);
+        return 5;
     }
-    slinkywinky::MenuAppearance stored{};
-    if(!preferences.empty() &&
-       slinkywinky::load_menu_appearance(preferences,stored))
-        menu.set_appearance(stored);
     WNDCLASSEXW wc{};wc.cbSize=sizeof(wc);
     wc.lpfnWndProc=window_proc;
     wc.style=CS_OWNDC|CS_DBLCLKS; // R98 explicit double-click path.
@@ -1297,17 +1389,26 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR arguments,int show) {
          140,100,rect.right-rect.left,rect.bottom-rect.top,
          nullptr,nullptr,instance,nullptr);
     if(!window) {
-        if(graphics || device)close_context(window);
+        // WM_CREATE unwinds partial context ownership using its real HWND.
         UnregisterClassW(className,instance);
         return 2;
     }
     ShowWindow(window,show==SW_HIDE?SW_SHOWNORMAL:show);
     UpdateWindow(window);
     MSG message{};
-    while(GetMessageW(&message,nullptr,0,0)>0){
+    BOOL result=0;
+    while((result=GetMessageW(&message,nullptr,0,0))>0){
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
-    UnregisterClassW(className,instance);
-    return static_cast<int>(message.wParam);
+    // WM_QUIT can arrive independently of WM_DESTROY. Do not exit the
+    // owner thread with a live HWND or WGL/GDI resources still attached.
+    // Normal WM_DESTROY has already destroyed it, making this a no-op.
+    const bool had_live_window=IsWindow(window)!=0;
+    const bool retired=!had_live_window || DestroyWindow(window)!=0;
+    // Class retirement is the OS-visible proof that no window of this
+    // locally registered preview class remains alive on message-loop exit.
+    const bool unregistered=UnregisterClassW(className,instance)!=0;
+    if(!retired || !unregistered)return 6;
+    return result<0?4:static_cast<int>(message.wParam);
 }

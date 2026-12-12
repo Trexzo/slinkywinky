@@ -7,8 +7,39 @@
 #include <algorithm>
 #include <limits>
 #include <string_view>
+#include <utility>
 
 namespace slinkywinky {
+namespace {
+// One GUI acknowledgement is a transaction for exactly one requested
+// module. A valid version/epoch and a matching target bit alone are not
+// sufficient: an unrelated owner state, roster, or world-readiness change
+// must be published independently before another GUI request is admitted.
+bool single_request_delta(const ModuleArrayListSnapshot& before,
+                          const ModuleArrayListSnapshot& after,
+                          const GuiModuleControlRequest& request) {
+    if(before.contract_version!=after.contract_version ||
+       before.source_sequence!=request.observed_source_sequence ||
+       before.world_generation!=request.world_generation ||
+       before.world_generation!=after.world_generation ||
+       before.world_ready!=after.world_ready ||
+       before.modules.size()!=after.modules.size())return false;
+    bool targeted=false;
+    for(std::size_t i=0;i<before.modules.size();++i) {
+        const auto& old=before.modules[i];
+        const auto& now=after.modules[i];
+        if(old.canonical_name!=now.canonical_name ||
+           old.world_generation!=now.world_generation)return false;
+        if(old.canonical_name==request.canonical_name) {
+            if(targeted || old.requested_enabled==request.enable ||
+               now.requested_enabled!=request.enable)return false;
+            targeted=true;
+        } else if(old.requested_enabled!=now.requested_enabled ||
+                  old.active_in_world!=now.active_in_world)return false;
+    }
+    return targeted;
+}
+}
 GuiModuleControlHandoff::GuiModuleControlHandoff()
     :gui_owner_(std::this_thread::get_id()) {}
 
@@ -20,6 +51,38 @@ void GuiModuleControlHandoff::retire_locked() noexcept {
     view_.phase=GuiModuleControlPhase::Retired;
     view_.request.reset();
     view_.last_confirmed_active=false;
+}
+bool GuiModuleControlHandoff::queue_verified_toggle(
+        std::string_view selected,
+        const ModuleArrayListSnapshot& snapshot) {
+    // The caller has already checked source validity and (for painted
+    // requests) the entire immutable render receipt. Do NOT re-read the
+    // independently published feed here: it can advance between checks,
+    // creating a different pending request even after a failed gesture.
+    const auto it=std::find_if(
+        snapshot.modules.begin(),snapshot.modules.end(),
+        [selected](const ModuleArrayListState& row){
+            return std::string_view(row.canonical_name)==selected;
+        });
+    if(it==snapshot.modules.end())return false;
+    std::lock_guard<std::mutex> guard(mutex_);
+    if(view_.phase==GuiModuleControlPhase::Retired ||
+       view_.phase==GuiModuleControlPhase::Pending ||
+       view_.phase==GuiModuleControlPhase::Dispatched ||
+       next_request_id_==0 ||
+       next_request_id_==std::numeric_limits<std::uint64_t>::max() ||
+       snapshot.source_sequence<view_.last_confirmed_source_sequence)
+        return false;
+    GuiModuleControlRequest request;
+    request.id=next_request_id_;
+    request.observed_source_sequence=snapshot.source_sequence;
+    request.world_generation=snapshot.world_generation;
+    request.canonical_name=std::string(selected);
+    request.enable=!it->requested_enabled;
+    view_.request=std::move(request);
+    ++next_request_id_;
+    view_.phase=GuiModuleControlPhase::Pending;
+    return true;
 }
 bool GuiModuleControlHandoff::request_focused_toggle(
         const MenuState& menu,const MenuNavigation& navigation,
@@ -50,28 +113,7 @@ bool GuiModuleControlHandoff::request_focused_toggle(
     if(!copy || !make_module_arraylist_display(*copy) ||
        (expected_source_sequence &&
         copy->source_sequence!=expected_source_sequence))return false;
-    const auto it=std::find_if(copy->modules.begin(),copy->modules.end(),
-        [selected](const ModuleArrayListState& row){
-            return std::string_view(row.canonical_name)==selected;
-        });
-    if(it==copy->modules.end())return false;
-    std::lock_guard<std::mutex> guard(mutex_);
-    if(view_.phase==GuiModuleControlPhase::Retired ||
-       view_.phase==GuiModuleControlPhase::Pending ||
-       view_.phase==GuiModuleControlPhase::Dispatched ||
-       next_request_id_==0 ||
-       next_request_id_==std::numeric_limits<std::uint64_t>::max() ||
-       copy->source_sequence<view_.last_confirmed_source_sequence)
-        return false;
-    GuiModuleControlRequest request;
-    request.id=next_request_id_++;
-    request.observed_source_sequence=copy->source_sequence;
-    request.world_generation=copy->world_generation;
-    request.canonical_name=std::string(selected);
-    request.enable=!it->requested_enabled;
-    view_.request=std::move(request);
-    view_.phase=GuiModuleControlPhase::Pending;
-    return true;
+    return queue_verified_toggle(selected,*copy);
 }
 // R404: source-row and native-state identity for a GUI-owner verified
 // click. Any unpainted, preview-only, stale, conflicting or retargeted
@@ -109,6 +151,10 @@ bool GuiModuleControlHandoff::request_painted_native_toggle(
     const auto current=source.latest();
     if(!current || current->source_sequence!=expected_source_sequence ||
        !make_module_arraylist_display(*current))return false;
+    // R426: validate the ENTIRE painted owner epoch, not just the clicked
+    // switch. A conflicting or duplicated other-module receipt must not
+    // authorize a GUI gesture, even if the focused receipt is correct.
+    // The bounded four-entry scan needs no allocations or extra locks.
     const MenuNativeOwnerPaint* receipt=nullptr;
     for(const auto& entry:frame.native_owner_paint) {
         if(entry.source_sequence!=expected_source_sequence ||
@@ -118,33 +164,76 @@ bool GuiModuleControlHandoff::request_painted_native_toggle(
            module_control_capability(catalog[entry.catalog_index].name)!=
                ModuleControlCapability::NativeOwnerProbe)
             return false;
-        if(entry.catalog_index==*focus) {
-            if(receipt)return false;
-            receipt=&entry;
+        for(const auto& prior:frame.native_owner_paint) {
+            if(&prior==&entry)break;
+            if(prior.catalog_index==entry.catalog_index)return false;
         }
+        const auto painted=std::find_if(
+            frame.visible.begin(),frame.visible.end(),
+            [&entry](const MenuItem& row) {
+                return row.catalog_index==entry.catalog_index;
+            });
+        if(painted==frame.visible.end() ||
+           painted->title!=catalog[entry.catalog_index].name)
+            return false;
+        const auto native=std::find_if(
+            current->modules.begin(),current->modules.end(),
+            [&entry,&catalog](const ModuleArrayListState& row) {
+                return row.canonical_name==catalog[entry.catalog_index].name;
+            });
+        if(native==current->modules.end() ||
+           native->world_generation!=entry.world_generation ||
+           native->requested_enabled!=entry.requested_enabled)
+            return false;
+        if(entry.catalog_index==*focus)receipt=&entry;
     }
     if(!receipt)return false;
-    const ModuleArrayListState* native=nullptr;
-    for(const auto& row:current->modules) {
-        if(row.canonical_name!=catalog[*focus].name)continue;
-        if(native)return false;
-        native=&row;
+    // Queue ONLY the already checked source/paint epoch. There must not be
+    // a second feed read between receipt validation and admission. If the
+    // owner publishes another epoch concurrently, its dequeue-time current
+    // feed validation refuses this pending request without retiring a
+    // healthy newer publication.
+    return queue_verified_toggle(catalog[*focus].name,*current);
+}
+
+std::optional<GuiModuleControlRequest>
+GuiModuleControlHandoff::take_on_module_owner_if_current(
+    const ModuleArrayListFeed& source) {
+    // Read an immutable publication before taking the handoff lock.
+    // The actual owner must also fence the game/world state at application.
+    const auto current=source.latest();
+    std::lock_guard<std::mutex> guard(mutex_);
+    if(view_.phase!=GuiModuleControlPhase::Pending ||
+       !view_.request)return std::nullopt;
+    if(module_owner_!=std::thread::id{} && !module_owner_locked())
+        return std::nullopt;
+    const auto& request=*view_.request;
+    bool valid=current.has_value();
+    if(valid) {
+        valid=make_module_arraylist_display(*current).has_value() &&
+              current->source_sequence==request.observed_source_sequence &&
+              current->world_generation==request.world_generation;
     }
-    if(!native ||
-       native->requested_enabled!=receipt->requested_enabled ||
-       native->world_generation!=receipt->world_generation)
-        return false;
-    // R404: the preflight alone does not grant authority. The unchanged
-    // GUI-owner queue re-reads the immutable source with the same sequence.
-    if(!request_focused_toggle(
-        menu,navigation,source,expected_source_sequence))
-        return false;
-    const auto queued=view();
-    return queued.request &&
-        queued.request->canonical_name==catalog[*focus].name &&
-        queued.request->observed_source_sequence==expected_source_sequence &&
-        queued.request->world_generation==receipt->world_generation &&
-        queued.request->enable!=receipt->requested_enabled;
+    if(valid) {
+        const auto it=std::find_if(
+            current->modules.begin(),current->modules.end(),
+            [&request](const ModuleArrayListState& row){
+                return row.canonical_name==request.canonical_name;
+            });
+        valid=it!=current->modules.end() &&
+              it->world_generation==request.world_generation &&
+              it->requested_enabled!=request.enable;
+    }
+    if(!valid) {
+        // An older request may be stale while the source feed is HEALTHY.
+        // Never retire an independently published newer world snapshot.
+        retire_locked();
+        return std::nullopt;
+    }
+    if(module_owner_==std::thread::id{})
+        module_owner_=std::this_thread::get_id();
+    view_.phase=GuiModuleControlPhase::Dispatched;
+    return view_.request;
 }
 
 std::optional<GuiModuleControlRequest>
@@ -166,22 +255,37 @@ bool GuiModuleControlHandoff::acknowledge_on_module_owner(
        view_.phase!=GuiModuleControlPhase::Dispatched ||
        !view_.request || view_.request->id!=id)return false;
     const auto& request=*view_.request;
+    // Compare the entire immutable owner baseline before conditional publish.
+    // publish_if_current() subsequently checks that it is still the exact
+    // baseline under the feed lock (no check-then-publish race).
+    const auto prior=published_view.latest();
     const auto result=make_module_arraylist_display(acknowledged);
     const auto match=std::find_if(acknowledged.modules.begin(),
         acknowledged.modules.end(),[&request](const ModuleArrayListState& row){
             return row.canonical_name==request.canonical_name;
         });
-    if(!result || match==acknowledged.modules.end() ||
+    if(!result || !prior ||
+       !single_request_delta(*prior,acknowledged,request) ||
+       match==acknowledged.modules.end() ||
        acknowledged.source_sequence<=request.observed_source_sequence ||
-       acknowledged.world_generation<request.world_generation ||
+       // An admitted GUI request belongs to exactly one world epoch.
+       // Do not complete an old title/world request against a new world,
+       // even if its module name and desired state happen to match.
+       acknowledged.world_generation!=request.world_generation ||
        match->requested_enabled!=request.enable) {
+        // Invalid or out-of-epoch acknowledgement retires only its
+        // request. An independently healthy owner feed is not revoked.
         retire_locked();
-        published_view.retire();
         return false;
     }
-    if(!published_view.publish(acknowledged)) {
+    // A producer can publish a newer valid snapshot AFTER dequeue.
+    // A checked publish against the exact consumed source version
+    // prevents either a stale ACK or an invalid ACK from destroying
+    // that independently owned state.
+    if(!published_view.publish_if_current(
+           acknowledged,request.observed_source_sequence,
+           request.world_generation)) {
         retire_locked();
-        published_view.retire();
         return false;
     }
     view_.phase=GuiModuleControlPhase::Acknowledged;

@@ -41,6 +41,11 @@ typedef struct SWOutput {
  float reach_distance, yaw, pitch;
 } SWOutput;
 // Returns 0 on success; negative error on invalid arguments/version/thread.
+// If a non-null SWOutput is supplied, negative sw_step/sw_disable results
+// zero every output field (abi_version=0, no actionable proposal).
+// This is NOT a release acknowledgement. The host must check return codes
+// and separately handle physical/synthetic input restoration on lifecycle
+// loss; the bridge does not modify any OS or Minecraft input.
 SW_API int32_t sw_create(const uint32_t seed[4], SWContext** out);
 SW_API int32_t sw_step(SWContext* context, const SWFrame* frame,
                        const SWSettings* settings, SWOutput* out);

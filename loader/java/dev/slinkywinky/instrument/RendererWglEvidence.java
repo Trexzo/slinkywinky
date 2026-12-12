@@ -10,6 +10,11 @@ import java.io.File;
  */
 public final class RendererWglEvidence {
     private static native long[] nativeCurrentWglSnapshot();
+    // R509: reuse the existing passive JNI query; must have an explicit
+    // canonical DLL admission before first-party GUI draw callback use.
+    static long[] currentOriginalGuiWglSnapshot() {
+        return nativeCurrentWglSnapshot();
+    }
     private static native int nativeAuditRenderWindow(long context,long dc,int width,int height);
     // R172: passive physical cursor evidence only in original-only window
     // audit; NEVER forwarded to native retained GUI or original game keys.
@@ -17,6 +22,125 @@ public final class RendererWglEvidence {
         long context,long dc,int width,int height);
     private static native boolean nativeDrawReadOnlyOverlay(
         long context,long dc,int width,int height);
+    // R511: complete post-GL-state-checked painted row receipt in one
+    // JNI draw; never read native input or send a module-owner command.
+    private static native int[] nativeDrawBoundedRowReceipt(
+        long context,long dc,int width,int height);
+    // R512 extends the read-only GL11 receipt with EXACT painted
+    // switch rectangles and preview-only provenance; never an ACK.
+    private static native int[] nativeDrawBoundedToggleReceipt(
+        long context,long dc,int width,int height);
+    // R514: one GL11-painted preview-frame receipt joined to the
+    // EXISTING real native Sprint owner observation; never module ACK.
+    private static native long[] nativeDrawBoundedNativeOwnerReceipt(
+        long ownerHandle,long expectedTick,long expectedGeneration,
+        long context,long dc,int width,int height);
+    // R515 paints the actual disabled native Sprint source at its
+    // first-party Move-tab row, without GUI module-action authority.
+    private static native long[] nativeDrawBoundedSprintOwnerRow(
+        long ownerHandle,long expectedTick,long expectedGeneration,
+        long context,long dc,int width,int height);
+    static long[] paintOriginalSprintOwnerRow(
+        long ownerHandle,long tick,long generation,
+        long context,long dc,int width,int height) {
+        return nativeDrawBoundedSprintOwnerRow(ownerHandle,tick,generation,
+            context,dc,width,height);
+    }
+    // R516: distinct opt-in paint-and-capture of the actual native
+    // Sprint preview switch and source-owned original GUI draw frame.
+    private static native long[] nativeDrawSprintIntentFrame(
+        long ownerHandle,long tick,long generation,long drawSequence,
+        long context,long dc,int width,int height);
+    static long[] paintOriginalSprintInputLease(
+        long ownerHandle,long tick,long generation,long drawSequence,
+        long context,long dc,int width,int height) {
+        return nativeDrawSprintIntentFrame(
+            ownerHandle,tick,generation,drawSequence,context,dc,width,height);
+    }
+    // Read-only one-shot intent, NOT an action request and NOT an ACK.
+    private static native long[] nativeConsumeSprintIntent(
+        long ownerHandle,long currentTick,long generation,
+        long candidateId,long paintSequence,int button,
+        int downX,int downY,int upX,int upY);
+    static long[] consumeOriginalSprintIntent(
+        long ownerHandle,long currentTick,long generation,
+        long candidateId,long paintSequence,int button,
+        int downX,int downY,int upX,int upY) {
+        return nativeConsumeSprintIntent(
+            ownerHandle,currentTick,generation,candidateId,
+            paintSequence,button,downX,downY,upX,upY);
+    }
+    // R517: an independently consented original-only path submits the
+    // real source-painted intent to the actual C++ Sprint owner request
+    // gate. It cannot acknowledge or apply module activation.
+    private static native long[] nativeConsumeSprintIntentForOwnerReview(
+        long ownerHandle,long currentTick,long generation,
+        long candidateId,long paintSequence,int button,
+        int downX,int downY,int upX,int upY);
+    static long[] stageOriginalSprintOwnerRequest(
+        long ownerHandle,long currentTick,long generation,
+        long candidateId,long paintSequence,int button,
+        int downX,int downY,int upX,int upY) {
+        return nativeConsumeSprintIntentForOwnerReview(
+            ownerHandle,currentTick,generation,candidateId,
+            paintSequence,button,downX,downY,upX,upY);
+    }
+    private static native long[] nativeReviewSprintOwnerRequest(
+        long ownerHandle,long candidateId,long sourceTick,long generation);
+    static long[] reviewOriginalSprintOwnerRequest(
+        long ownerHandle,long candidateId,long sourceTick,long generation) {
+        return nativeReviewSprintOwnerRequest(
+            ownerHandle,candidateId,sourceTick,generation);
+    }
+    // R523 is an opt-in source-matched DENIAL, never activation/ACK.
+    private static native long[] nativeReviewSprintSourceMatchedDenial(
+        long ownerHandle,long candidateId,long sourceTick,long generation);
+    static long[] reviewOriginalSprintSourceMatchedDenial(
+        long ownerHandle,long candidateId,long sourceTick,long generation) {
+        return nativeReviewSprintSourceMatchedDenial(
+            ownerHandle,candidateId,sourceTick,generation);
+    }
+    // R521: separate same-tick Java original-source assertions enter
+    // native C++ ONLY as read-only data, with a second native readback.
+    private static native int nativeStoreOriginalSprintSourceTriple(
+        long handle,long tick,long generation,float forward,
+        float strafe,boolean sprintPressed,boolean usingItem);
+    private static native long[] nativeReadOriginalSprintSourceTriple(
+        long handle,long tick,long generation);
+    static OriginalVanillaSprintSourceHandoff.Transport
+            originalSprintSourceTransport() {
+        return new OriginalVanillaSprintSourceHandoff.Transport() {
+            @Override public int store(long handle,long tick,long generation,
+                    float forward,float strafe,boolean key,boolean item) {
+                return nativeStoreOriginalSprintSourceTriple(
+                    handle,tick,generation,forward,strafe,key,item);
+            }
+            @Override public long[] read(long handle,long tick,long generation) {
+                return nativeReadOriginalSprintSourceTriple(
+                    handle,tick,generation);
+            }
+        };
+    }
+
+    static long[] paintOriginalGuiWithNativeOwner(
+        long handle,long tick,long generation,
+        long context,long dc,int width,int height) {
+        return nativeDrawBoundedNativeOwnerReceipt(
+            handle,tick,generation,context,dc,width,height);
+    }
+    static int[] paintOriginalGuiBoundedToggles(
+        long context,long dc,int width,int height) {
+        return nativeDrawBoundedToggleReceipt(context,dc,width,height);
+    }
+    static int[] paintOriginalGuiBoundedRows(
+        long context,long dc,int width,int height) {
+        return nativeDrawBoundedRowReceipt(context,dc,width,height);
+    }
+    // R510 reuses the already-tested R91 bounded GL11 overlay.
+    static boolean paintOriginalGuiBoundedOverlay(
+            long context,long dc,int width,int height) {
+        return nativeDrawReadOnlyOverlay(context,dc,width,height);
+    }
     private static native boolean nativeDrawCompactOverlay(
         long context,long dc,int width,int height);
     private static native boolean nativeOpenManualVisibility();

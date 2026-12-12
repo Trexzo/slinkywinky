@@ -6,6 +6,7 @@
 #endif
 #include <windows.h>
 #include "slinkywinky/menu_render.hpp"
+#include "slinkywinky/menu_bounded_painted_row_receipt.hpp"
 #include "slinkywinky/windows_menu_gl11.hpp"
 #include "slinkywinky/module_arraylist.hpp"
 #include <string_view>
@@ -22,6 +23,8 @@ namespace slinkywinky {
  * changed HGLRC/HDC can be accepted; stale tokens never reopen it.
  */
 class MenuNavigation;
+class AntiDebuffGuiSettingsFeed;
+struct WorldEffectsReadOnlyReceipt;
 class WglMenuOverlayHost {
 public:
     bool open(HGLRC context,HDC dc,unsigned width,unsigned height) noexcept;
@@ -32,6 +35,18 @@ public:
               MenuGL11Mode mode); // R93 ABI retained
     bool draw(const MenuState& menu,const MenuProfileBridge* profile,
               MenuGL11Mode mode,const MenuNavigation* navigation); // R96 focus
+    // R511: same-frame bounded GL11 paint + immutable read-only rows.
+    // No original game mouse owner or native module activation.
+    bool draw_bounded_preview_rows(const MenuState& menu,
+        const MenuProfileBridge* profile,
+        BoundedPaintedRowReceipt& result);
+    // R515: native observation is REAL but explicitly read-only.
+    // Paint exactly one disabled Sprint row on the original Move tab,
+    // with no MenuNativeOwnerPaint and no module request permissions.
+    bool draw_bounded_readonly_sprint_rows(
+        const MenuState& menu,const MenuProfileBridge* profile,
+        const MenuNativeReadOnlySprintPaint& source,
+        BoundedPaintedRowReceipt& result);
     // R217: presentation-only acknowledged Sprint switch override.
     // Caller must validate the source; no profile or gameplay write.
     // The input-owner retained frame remains preview-only.
@@ -50,6 +65,22 @@ public:
               MenuGL11Mode mode,const MenuNavigation* navigation,
               const ModuleArrayListFeed& source,
               std::uint64_t expected_source_sequence);
+    // R447: both original Anti Debuff source settings are painted from
+    // the same retained native owner, not from inert widget previews.
+    bool draw_with_native_anti_debuff_settings(
+        const MenuState& menu,const MenuProfileBridge* profile,
+        MenuGL11Mode mode,const MenuNavigation* navigation,
+        const ModuleArrayListFeed& source,
+        const AntiDebuffGuiSettingsFeed& settings,
+        std::uint64_t expected_source_sequence);
+    // R451: a different DLL receives R450 JNI values as COPY-ONLY data.
+    // This source-stamped paint cannot authorize settings or game input.
+    bool draw_with_world_effects_readonly(
+        const MenuState& menu,const MenuProfileBridge* profile,
+        MenuGL11Mode mode,const MenuNavigation* navigation,
+        const ModuleArrayListFeed& source,
+        const WorldEffectsReadOnlyReceipt& receipt,
+        std::uint64_t expected_source_sequence);
     // R208: render ONLY a validated owner-published module-state feed.
     // No ClickGUI preview flags and no synthetic active toggles.
     bool draw_active_modules(const ModuleArrayListFeed& feed);
@@ -61,6 +92,10 @@ public:
     WglMenuOverlayHost& operator=(const WglMenuOverlayHost&)=delete;
 private:
     bool current() const noexcept;
+    // One graphics-owner viewport preflight for every rendering operation.
+    // Rejected calls do not consume frame sequences or change GL state.
+    bool matches_viewport(unsigned width,unsigned height) const noexcept;
+    bool admitted_viewport() const noexcept;
     MenuRenderSession session_;
     std::thread::id owner_{};
     HGLRC context_=nullptr;

@@ -1,18 +1,20 @@
 #include "slinkywinky/settings.hpp"
+#include "prefs_file_io.hpp"
 #include <cmath>
-#include <fstream>
 #include <iomanip>
-#include <map>
+#include <limits>
+#include <locale>
+#include <mutex>
 #include <set>
 #include <sstream>
 #include <stdexcept>
-#ifdef _WIN32
-#define NOMINMAX
-#include <windows.h>
-#endif
 
 namespace slinkywinky {
 namespace {
+constexpr std::size_t profile_limit=65536u;
+// GUI and CLI calls in the same process serialize publication and backup.
+// Cross-process writers still need an exclusive application owner.
+std::mutex profile_save_mutex;
 std::string trim(std::string s) {
     const auto start = s.find_first_not_of(" \t\r\n");
     if (start == std::string::npos) return "";
@@ -25,10 +27,13 @@ bool parse_bool(std::string s) {
     throw std::invalid_argument("expected true or false");
 }
 float parse_float(const std::string& s,float lo,float hi) {
-    std::size_t consumed = 0;
-    const float value = std::stof(s, &consumed);
-    if (consumed != s.size() || !std::isfinite(value) || value < lo || value > hi)
+    std::istringstream input(s);
+    input.imbue(std::locale::classic());
+    float value=0;
+    if(!(input>>value) || !std::isfinite(value) || value<lo || value>hi)
         throw std::out_of_range("invalid numeric setting");
+    input>>std::ws;
+    if(!input.eof())throw std::out_of_range("invalid numeric setting");
     return value;
 }
 unsigned parse_uint(const std::string& s, unsigned lo, unsigned hi) {
@@ -43,6 +48,8 @@ void put_bool(std::ostringstream& out, const char* name,bool b) { out<<name<<'='
 void put_float(std::ostringstream& out,const char* name,float v) {out<<name<<'='<<v<<'\n';}
 }
 SettingsResult parse_settings(const std::string& text) {
+    if(text.size()>profile_limit || text.find('\0')!=std::string::npos)
+        return {ClientSettings{},false,"profile exceeds size limit or contains NUL"};
     ClientSettings parsed;
     std::set<std::string> seen;
     std::istringstream stream(text);
@@ -88,6 +95,39 @@ SettingsResult parse_settings(const std::string& text) {
             else if(name=="sprint_using_item") parsed.sprint.allow_using_item=parse_bool(value);
             else if(name=="sprint_backwards") parsed.sprint.allow_backwards=parse_bool(value);
             else if(name=="sprint_sideways") parsed.sprint.allow_sideways=parse_bool(value);
+            else if(name=="strafe_enabled") parsed.strafe_enabled=parse_bool(value);
+            else if(name=="strafe_hurt_limit") parsed.strafe.max_hurt_time=parse_float(value,0,500);
+            else if(name=="strafe_air") parsed.strafe.strength_air=parse_float(value,0,1);
+            else if(name=="strafe_jump") parsed.strafe.strength_jump=parse_float(value,0,1);
+            else if(name=="strafe_ground") parsed.strafe.strength_ground=parse_float(value,0,1);
+            else if(name=="strafe_weapon") parsed.strafe.require_weapon=parse_bool(value);
+            else if(name=="fast_accel_enabled") parsed.fast_accel_enabled=parse_bool(value);
+            else if(name=="fast_accel_strength") parsed.fast_accel.acceleration=parse_float(value,0,1);
+            else if(name=="fast_accel_weapon") parsed.fast_accel.require_weapon=parse_bool(value);
+            else if(name=="fast_accel_undamaged") parsed.fast_accel.require_not_damaged=parse_bool(value);
+            else if(name=="safe_walk_enabled") parsed.safe_walk_enabled=parse_bool(value);
+            else if(name=="safe_walk_look_down") parsed.safe_walk.require_looking_down=parse_bool(value);
+            else if(name=="safe_walk_no_forward") parsed.safe_walk.require_not_forward=parse_bool(value);
+            else if(name=="safe_walk_blocks") parsed.safe_walk.require_holding_blocks=parse_bool(value);
+            else if(name=="safe_walk_multiplier") parsed.safe_walk.motion_multiplier=parse_float(value,0,1);
+            else if(name=="null_move_enabled") parsed.null_move_enabled=parse_bool(value);
+            else if(name=="instant_stop_enabled") parsed.instant_stop_enabled=parse_bool(value);
+            else if(name=="keep_sprint_enabled") parsed.keep_sprint_enabled=parse_bool(value);
+            else if(name=="keep_sprint_require_ground") parsed.keep_sprint_require_ground=parse_bool(value);
+            else if(name=="keep_sprint_allow_reduce") parsed.keep_sprint_allow_reduce=parse_bool(value);
+            else if(name=="keep_sprint_multiplier") parsed.keep_sprint_multiplier=parse_float(value,0,2);
+            else if(name=="no_slow_enabled") parsed.no_slow_enabled=parse_bool(value);
+            else if(name=="no_slow_bow_multiplier") parsed.no_slow.bow_multiplier=parse_float(value,0,2);
+            else if(name=="no_slow_sword_multiplier") parsed.no_slow.sword_multiplier=parse_float(value,0,2);
+            else if(name=="no_slow_consumable_multiplier") parsed.no_slow.consumable_multiplier=parse_float(value,0,2);
+            else if(name=="no_hit_delay_enabled") parsed.no_hit_delay_enabled=parse_bool(value);
+            else if(name=="no_hit_delay_mode") parsed.no_hit_delay_mode=parse_uint(value,0,1);
+            else if(name=="item_use_fix_enabled") parsed.item_use_fix_enabled=parse_bool(value);
+            else if(name=="no_use_delay_enabled") parsed.no_use_delay_enabled=parse_bool(value);
+            else if(name=="no_use_delay_allow_desync") parsed.no_use_delay_allow_desync=parse_bool(value);
+            else if(name=="no_item_release_enabled") parsed.no_item_release_enabled=parse_bool(value);
+            else if(name=="no_item_release_mode") parsed.no_item_release_mode=parse_uint(value,0,2);
+            else if(name=="ping_fix_enabled") parsed.ping_fix_enabled=parse_bool(value);
             else if(name=="backtrack_enabled") parsed.backtrack_enabled=parse_bool(value);
             else if(name=="backtrack_ms") parsed.backtrack_ms=parse_uint(value,0,1000);
             // Unknown keys deliberately ignored and never silently materialized.
@@ -100,9 +140,11 @@ SettingsResult parse_settings(const std::string& text) {
 }
 std::string serialize_settings(const ClientSettings& s) {
     std::ostringstream out;
-    out<<std::setprecision(9);
+    out.imbue(std::locale::classic());
+    out<<std::setprecision(std::numeric_limits<float>::max_digits10);
     out<<"# SlinkyWinky standalone profile; no secrets or account data\n";
-    out<<"version=1\n";
+    // Never coerce an unsupported in-memory schema into a valid v1 file.
+    out<<"version="<<s.version<<'\n';
     const auto& c=s.combat;
     put_bool(out,"auto_clicker_enabled",c.auto_clicker_enabled);
     put_float(out,"clicks_per_second",c.clicks_per_second);
@@ -132,55 +174,83 @@ std::string serialize_settings(const ClientSettings& s) {
     put_bool(out,"sprint_using_item",s.sprint.allow_using_item);
     put_bool(out,"sprint_backwards",s.sprint.allow_backwards);
     put_bool(out,"sprint_sideways",s.sprint.allow_sideways);
+    put_bool(out,"strafe_enabled",s.strafe_enabled);
+    put_float(out,"strafe_hurt_limit",static_cast<float>(s.strafe.max_hurt_time));
+    put_float(out,"strafe_air",static_cast<float>(s.strafe.strength_air));
+    put_float(out,"strafe_jump",static_cast<float>(s.strafe.strength_jump));
+    put_float(out,"strafe_ground",static_cast<float>(s.strafe.strength_ground));
+    put_bool(out,"strafe_weapon",s.strafe.require_weapon);
+    put_bool(out,"fast_accel_enabled",s.fast_accel_enabled);
+    put_float(out,"fast_accel_strength",s.fast_accel.acceleration);
+    put_bool(out,"fast_accel_weapon",s.fast_accel.require_weapon);
+    put_bool(out,"fast_accel_undamaged",s.fast_accel.require_not_damaged);
+    put_bool(out,"safe_walk_enabled",s.safe_walk_enabled);
+    put_bool(out,"safe_walk_look_down",s.safe_walk.require_looking_down);
+    put_bool(out,"safe_walk_no_forward",s.safe_walk.require_not_forward);
+    put_bool(out,"safe_walk_blocks",s.safe_walk.require_holding_blocks);
+    put_float(out,"safe_walk_multiplier",s.safe_walk.motion_multiplier);
+    put_bool(out,"null_move_enabled",s.null_move_enabled);
+    put_bool(out,"instant_stop_enabled",s.instant_stop_enabled);
+    put_bool(out,"keep_sprint_enabled",s.keep_sprint_enabled);
+    put_bool(out,"keep_sprint_require_ground",s.keep_sprint_require_ground);
+    put_bool(out,"keep_sprint_allow_reduce",s.keep_sprint_allow_reduce);
+    put_float(out,"keep_sprint_multiplier",s.keep_sprint_multiplier);
+    put_bool(out,"no_slow_enabled",s.no_slow_enabled);
+    put_float(out,"no_slow_bow_multiplier",s.no_slow.bow_multiplier);
+    put_float(out,"no_slow_sword_multiplier",s.no_slow.sword_multiplier);
+    put_float(out,"no_slow_consumable_multiplier",s.no_slow.consumable_multiplier);
+    put_bool(out,"no_hit_delay_enabled",s.no_hit_delay_enabled);
+    out<<"no_hit_delay_mode="<<s.no_hit_delay_mode<<'\n';
+    put_bool(out,"item_use_fix_enabled",s.item_use_fix_enabled);
+    put_bool(out,"no_use_delay_enabled",s.no_use_delay_enabled);
+    put_bool(out,"no_use_delay_allow_desync",s.no_use_delay_allow_desync);
+    put_bool(out,"no_item_release_enabled",s.no_item_release_enabled);
+    out<<"no_item_release_mode="<<s.no_item_release_mode<<'\n';
+    put_bool(out,"ping_fix_enabled",s.ping_fix_enabled);
     put_bool(out,"backtrack_enabled",s.backtrack_enabled);
     out<<"backtrack_ms="<<s.backtrack_ms<<'\n';
     return out.str();
 }
 SettingsResult load_settings(const std::filesystem::path& path) {
-    std::ifstream file(path,std::ios::binary);
-    if(!file) return {ClientSettings{},false,"could not open settings file"};
-    std::ostringstream buffer; buffer<<file.rdbuf();
-    if(!file.eof() && file.fail()) return {ClientSettings{},false,"could not read settings file"};
-    return parse_settings(buffer.str());
+    try {
+        std::string contents;
+        if(!prefs_file_io::read(path,profile_limit,contents))
+            return {ClientSettings{},false,"could not read bounded settings file"};
+        return parse_settings(contents);
+    } catch(const std::exception& e) {
+        return {ClientSettings{},false,e.what()};
+    }
 }
 bool save_settings(const std::filesystem::path& path, const ClientSettings& settings,
                    std::string* error) {
-    const auto serialized=serialize_settings(settings);
-    const auto validated=parse_settings(serialized);
-    if (!validated.valid) {
-        if(error) *error="refusing to persist invalid settings: "+validated.error;
-        return false;
-    }
-    const auto temporary=std::filesystem::path(path.string()+".tmp");
     try {
-        if (!path.parent_path().empty()) std::filesystem::create_directories(path.parent_path());
-        {
-            std::ofstream out(temporary,std::ios::binary|std::ios::trunc);
-            if(!out) throw std::runtime_error("unable to create temporary file");
-            out<<serialized;
-            out.flush();
-            if(!out) throw std::runtime_error("temporary file write failed");
+        if(path.empty())throw std::invalid_argument("empty profile path");
+        const auto serialized=serialize_settings(settings);
+        const auto validated=parse_settings(serialized);
+        if(!validated.valid)
+            throw std::invalid_argument("refusing to persist invalid settings: "+validated.error);
+        std::lock_guard<std::mutex> guard(profile_save_mutex);
+        // Keep the last valid document as a backup using the same closed,
+        // uniquely owned scratch-file publisher as the standalone GUI.
+        // Never overwrite unreadable/corrupt input or an unrelated .tmp.
+        // Backup and destination are separate atomic publications, not
+        // a single cross-process or crash-durable filesystem transaction.
+        if(std::filesystem::exists(path)) {
+            std::string previous;
+            if(!prefs_file_io::read(path,profile_limit,previous) ||
+               !parse_settings(previous).valid)
+                throw std::runtime_error("existing profile is invalid or unreadable; choose a different path");
+            auto backup=path;
+            backup += ".bak";
+            if(!prefs_file_io::replace(backup,previous))
+                throw std::runtime_error("profile backup publication failed");
         }
-        // Write to temporary location first; rename can fail without touching the original.
-        // Windows cannot atomically replace an existing target via standard rename.
-        const auto backup=std::filesystem::path(path.string()+".bak");
-        if (std::filesystem::exists(path)) {
-            std::filesystem::copy_file(path,backup,std::filesystem::copy_options::overwrite_existing);
-        }
-#ifdef _WIN32
-        if (!MoveFileExW(temporary.c_str(),path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-            throw std::runtime_error("atomic Windows profile replace failed");
-#else
-        std::filesystem::rename(temporary,path);
-#endif
+        if(!prefs_file_io::replace(path,serialized))
+            throw std::runtime_error("profile publication failed");
+        if(error)error->clear();
         return true;
-    } catch (const std::exception& e) {
-        if(error) *error=e.what();
-        std::error_code ignored;
-        std::filesystem::remove(temporary,ignored);
-        const auto backup=std::filesystem::path(path.string()+".bak");
-        if(!std::filesystem::exists(path) && std::filesystem::exists(backup))
-            std::filesystem::copy_file(backup,path,std::filesystem::copy_options::overwrite_existing,ignored);
+    } catch(const std::exception& e) {
+        if(error)*error=e.what();
         return false;
     }
 }

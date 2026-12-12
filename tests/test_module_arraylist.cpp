@@ -5,6 +5,7 @@
 #include <string_view>
 #include <stdexcept>
 #include <string>
+#include <thread>
 using namespace slinkywinky;
 #define CHECK(x) do{ if(!(x))throw std::runtime_error("R207 " #x); }while(false)
 
@@ -126,6 +127,47 @@ int main() {
     CHECK(feed.retired() && !feed.latest());
     next.source_sequence=14u;
     CHECK(!feed.publish(next) && !feed.latest());
+    // An ACK candidate is not the independent producer. Conditional
+    // publication must not quarantine valid state for a wrong version,
+    // a wrong world, or malformed/duplicate rows.
+    ModuleArrayListFeed ackFeed;
+    CHECK(ackFeed.publish(original));
+    auto ack=original;
+    ack.source_sequence=11u;
+    CHECK(!ackFeed.publish_if_current(ack,9u,7u));
+    CHECK(!ackFeed.publish_if_current(ack,10u,8u));
+    CHECK(!ackFeed.publish_if_current(original,10u,7u));
+    auto badAck=ack;
+    badAck.contract_version=2u;
+    CHECK(!ackFeed.publish_if_current(badAck,10u,7u));
+    badAck=ack;
+    badAck.modules.push_back(badAck.modules.front());
+    CHECK(!ackFeed.publish_if_current(badAck,10u,7u));
+    CHECK(!ackFeed.retired() && ackFeed.latest() &&
+          ackFeed.latest()->source_sequence==10u);
+    CHECK(ackFeed.publish_if_current(ack,10u,7u));
+    CHECK(ackFeed.latest() && ackFeed.latest()->source_sequence==11u);
+    CHECK(!ackFeed.publish_if_current(ack,10u,7u));
+    auto newer=ack;
+    newer.source_sequence=12u;
+    newer.world_generation=8u;
+    for(auto& row:newer.modules)row.world_generation=8u;
+    bool newerPublished=false;
+    std::thread independentProducer([&] {
+        newerPublished=ackFeed.publish(newer);
+    });
+    independentProducer.join();
+    CHECK(newerPublished);
+    ack.source_sequence=13u;
+    CHECK(!ackFeed.publish_if_current(ack,11u,7u));
+    CHECK(!ackFeed.retired() && ackFeed.latest() &&
+          ackFeed.latest()->source_sequence==12u &&
+          ackFeed.latest()->world_generation==8u);
+    ackFeed.retire();
+    CHECK(!ackFeed.publish_if_current(newer,12u,8u));
+    CHECK(ackFeed.retired() && !ackFeed.latest());
+    std::cout<<"R208_CONDITIONAL_ACK_PUBLICATION_PRESERVES_HEALTHY_FEED_PASS\n";
+
     ModuleArrayListFeed replay;
     CHECK(replay.publish(original));
     CHECK(!replay.publish(original)); // duplicate sequence quarantines

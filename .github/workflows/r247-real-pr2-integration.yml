@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - reconstruction/r1-core-fidelity
-  pull_request:
   workflow_dispatch:
 
 jobs:

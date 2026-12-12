@@ -1,0 +1,36 @@
+name: R1187 Windows workflow syntax and original mouse source preflight
+on:
+  push:
+    branches:
+      - reconstruction/r423-candidate-dispatch-static
+    paths:
+      - '.github/workflows/native-attach.yml'
+      - '.github/workflows/r1187-workflow-syntax.yml'
+      - 'tests/test_r1187_workflow_syntax.py'
+      - 'tests/test_r1187_original_mouse_topology.py'
+      - 'tests/java/dev/slinkywinky/attach/R526OriginalMousePollingChainAudit.java'
+      - 'tests/official_189_render_audit.py'
+      - 'loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  syntax-and-source-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Enforce quoting on native workflow embedded colons
+        run: python3 -m unittest discover -s tests -p test_r1187_workflow_syntax.py -v
+      - name: Audit pinned Mojang split input owner source contracts
+        run: python3 -m unittest discover -s tests -p test_r1187_original_mouse_topology.py -v
+      - name: Report source-only gate without runtime claims
+        run: echo "R1187_WORKFLOW_AND_MOUSE_TOPOLOGY_SOURCE_GATES_PASS originalGame=UNVERIFIED sourceOnly=1 gameWrites=0"

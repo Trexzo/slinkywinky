@@ -14,7 +14,7 @@ static bool admit_on_worker(GuiModuleControlHandoff& handoff,
     bool should_accept) {
     bool result=false;
     std::thread module([&] {
-        const auto request=handoff.take_on_module_owner();
+        const auto request=handoff.take_on_module_owner_if_current(feed);
         if(!request)return;
         result=should_accept ?
             handoff.acknowledge_on_module_owner(request->id,ack,feed) :
@@ -133,6 +133,303 @@ static void r397_anti_debuff_native_gui_request_fixture() {
     CHECK(disable.view().phase==GuiModuleControlPhase::Acknowledged);
 }
 
+// R427: a GUI request admitted on the title screen must NOT be
+// acknowledged in a subsequently created singleplayer world. The owner
+// must re-admit a fresh request in the new generation.
+static void r427_world_transition_fixture() {
+    MenuState menu;
+    MenuProfileBridge profile(menu);
+    MenuNavigation nav(menu,profile);
+    CHECK(nav.select_tab(MenuTab::Move));
+    for(unsigned i=0;i<8u;++i)
+        CHECK(nav.apply(MenuNavAction::NextRow));
+    CHECK(nav.visible_focus() && *nav.visible_focus()==25u);
+
+    ModuleArrayListSnapshot title;
+    title.source_sequence=50u;
+    title.world_generation=0u;
+    title.world_ready=false;
+    title.modules={{"Sprint",false,false,0u}};
+    ModuleArrayListFeed feed;
+    CHECK(feed.publish(title));
+    GuiModuleControlHandoff oldRequest;
+    CHECK(oldRequest.request_focused_toggle(menu,nav,feed,50u));
+    CHECK(oldRequest.view().request &&
+          oldRequest.view().request->world_generation==0u);
+    auto newWorld=title;
+    newWorld.source_sequence=51u;
+    newWorld.world_generation=1u;
+    newWorld.world_ready=true;
+    newWorld.modules[0].world_generation=1u;
+    newWorld.modules[0].requested_enabled=true;
+    newWorld.modules[0].active_in_world=true;
+    CHECK(make_module_arraylist_display(newWorld));
+    CHECK(!admit_on_worker(oldRequest,feed,newWorld,true));
+    CHECK(oldRequest.view().phase==GuiModuleControlPhase::Retired);
+    CHECK(!feed.retired() && feed.latest() &&
+          feed.latest()->source_sequence==50u &&
+          feed.latest()->world_generation==0u);
+
+    // A genuine same-generation, later owner acknowledgement remains
+    // valid even when the world is absent (requested != active).
+    ModuleArrayListFeed fresh;
+    auto sameWorld=title;
+    sameWorld.source_sequence=60u;
+    CHECK(fresh.publish(sameWorld));
+    GuiModuleControlHandoff allowed;
+    CHECK(allowed.request_focused_toggle(menu,nav,fresh,60u));
+    sameWorld.source_sequence=61u;
+    sameWorld.modules[0].requested_enabled=true;
+    CHECK(admit_on_worker(allowed,fresh,sameWorld,true));
+    CHECK(allowed.view().phase==GuiModuleControlPhase::Acknowledged);
+    CHECK(!allowed.view().last_confirmed_active);
+    CHECK(fresh.latest() && fresh.latest()->world_generation==0u);
+    std::cout<<"R427_GUI_REQUEST_WORLD_GENERATION_FENCE_PASS\n";
+}
+
+// R430: stale queued UI work must be fenced BEFORE the module owner
+// applies any effect; a healthy newer owner feed must not be retired.
+static void r430_predequeue_world_fence_fixture() {
+    MenuState menu;
+    MenuProfileBridge profile(menu);
+    MenuNavigation nav(menu,profile);
+    CHECK(nav.select_tab(MenuTab::Move));
+    for(unsigned i=0;i<8u;++i)
+        CHECK(nav.apply(MenuNavAction::NextRow));
+    CHECK(nav.visible_focus() && *nav.visible_focus()==25u);
+    auto initial=ModuleArrayListSnapshot{};
+    initial.source_sequence=100u;
+    initial.world_generation=7u;
+    initial.world_ready=true;
+    initial.modules={{"Sprint",false,false,7u}};
+    ModuleArrayListFeed feed;
+    CHECK(feed.publish(initial));
+    GuiModuleControlHandoff handoff;
+    CHECK(handoff.request_focused_toggle(menu,nav,feed,100u));
+
+    auto worldChange=initial;
+    worldChange.source_sequence=101u;
+    worldChange.world_generation=8u;
+    worldChange.modules[0].world_generation=8u;
+    CHECK(feed.publish(worldChange));
+    bool accepted=true;
+    std::thread owner([&] {
+        accepted=handoff.take_on_module_owner_if_current(feed).has_value();
+    });
+    owner.join();
+    CHECK(!accepted && handoff.view().phase==GuiModuleControlPhase::Retired);
+    CHECK(!feed.retired() && feed.latest() &&
+          feed.latest()->world_generation==8u);
+
+    // Even when the world stays the same, any intervening authoritative
+    // publication makes an unconsumed request stale.
+    GuiModuleControlHandoff changedSequence;
+    CHECK(changedSequence.request_focused_toggle(menu,nav,feed,101u));
+    worldChange.source_sequence=102u;
+    CHECK(feed.publish(worldChange));
+    accepted=true;
+    std::thread owner2([&] {
+        accepted=changedSequence.take_on_module_owner_if_current(feed)
+                     .has_value();
+    });
+    owner2.join();
+    CHECK(!accepted &&
+          changedSequence.view().phase==GuiModuleControlPhase::Retired);
+    CHECK(!feed.retired() && feed.latest()->source_sequence==102u);
+
+    // A matched source snapshot remains admissible and can still
+    // acknowledge a later, same-generation owner publication.
+    GuiModuleControlHandoff valid;
+    CHECK(valid.request_focused_toggle(menu,nav,feed,102u));
+    auto ack=worldChange;
+    ack.source_sequence=103u;
+    ack.modules[0].requested_enabled=true;
+    ack.modules[0].active_in_world=true;
+    CHECK(admit_on_worker(valid,feed,ack,true));
+    CHECK(valid.view().phase==GuiModuleControlPhase::Acknowledged);
+    CHECK(feed.latest() && feed.latest()->source_sequence==103u);
+    std::cout<<"R430_PREDEQUEUE_SOURCE_WORLD_FENCE_PASS\n";
+}
+
+// A separately published state can advance AFTER the owner dequeues a
+// request but BEFORE its response. Rejecting that ACK must not destroy
+// the healthy newer source, even if the request bit happens to agree.
+static void post_dequeue_ack_owner_transaction_fixture() {
+    MenuState menu;
+    MenuProfileBridge profile(menu);
+    MenuNavigation nav(menu,profile);
+    CHECK(nav.select_tab(MenuTab::Move));
+    for(unsigned i=0;i<8u;++i)
+        CHECK(nav.apply(MenuNavAction::NextRow));
+    CHECK(nav.visible_focus() && *nav.visible_focus()==25u);
+
+    ModuleArrayListSnapshot initial;
+    initial.source_sequence=800u;
+    initial.world_generation=80u;
+    initial.world_ready=true;
+    initial.modules={{"Sprint",false,false,80u}};
+    ModuleArrayListFeed feed;
+    CHECK(feed.publish(initial));
+    GuiModuleControlHandoff staleWorld;
+    CHECK(staleWorld.request_focused_toggle(menu,nav,feed,800u));
+    bool dequeued=false,advanced=false,acknowledged=true;
+    std::thread module([&] {
+        const auto request=staleWorld.take_on_module_owner_if_current(feed);
+        if(!request)return;
+        dequeued=true;
+        auto advancedWorld=initial;
+        advancedWorld.source_sequence=801u;
+        advancedWorld.world_generation=81u;
+        advancedWorld.modules[0].world_generation=81u;
+        advanced=feed.publish(advancedWorld);
+        auto oldWorldAck=initial;
+        oldWorldAck.source_sequence=802u;
+        oldWorldAck.modules[0].requested_enabled=true;
+        oldWorldAck.modules[0].active_in_world=true;
+        acknowledged=staleWorld.acknowledge_on_module_owner(
+            request->id,oldWorldAck,feed);
+    });
+    module.join();
+    CHECK(dequeued && advanced && !acknowledged);
+    CHECK(staleWorld.view().phase==GuiModuleControlPhase::Retired);
+    CHECK(!feed.retired() && feed.latest() &&
+          feed.latest()->source_sequence==801u &&
+          feed.latest()->world_generation==81u);
+    CHECK(!staleWorld.request_focused_toggle(menu,nav,feed));
+
+    // Same-generation advancement also closes the version window, even
+    // if the eventual ACK has a newer sequence and the requested bit.
+    GuiModuleControlHandoff sameWorld;
+    CHECK(sameWorld.request_focused_toggle(menu,nav,feed,801u));
+    dequeued=false;advanced=false;acknowledged=true;
+    std::thread module2([&] {
+        const auto request=sameWorld.take_on_module_owner_if_current(feed);
+        if(!request)return;
+        dequeued=true;
+        auto parallel=initial;
+        parallel.source_sequence=802u;
+        parallel.world_generation=81u;
+        parallel.modules[0].world_generation=81u;
+        advanced=feed.publish(parallel);
+        auto lateAck=parallel;
+        lateAck.source_sequence=803u;
+        lateAck.modules[0].requested_enabled=true;
+        lateAck.modules[0].active_in_world=true;
+        acknowledged=sameWorld.acknowledge_on_module_owner(
+            request->id,lateAck,feed);
+    });
+    module2.join();
+    CHECK(dequeued && advanced && !acknowledged);
+    CHECK(sameWorld.view().phase==GuiModuleControlPhase::Retired);
+    CHECK(!feed.retired() && feed.latest() &&
+          feed.latest()->source_sequence==802u);
+
+    // Reject malformed owner answers without retiring the source, then
+    // accept a clean same-world transaction through a FRESH handoff.
+    GuiModuleControlHandoff malformed;
+    CHECK(malformed.request_focused_toggle(menu,nav,feed,802u));
+    auto bad=initial;
+    bad.source_sequence=803u;
+    bad.world_generation=81u;
+    bad.modules[0].world_generation=81u;
+    bad.modules[0].requested_enabled=true;
+    bad.modules[0].active_in_world=true;
+    bad.contract_version=2u;
+    CHECK(!admit_on_worker(malformed,feed,bad,true));
+    CHECK(malformed.view().phase==GuiModuleControlPhase::Retired);
+    CHECK(!feed.retired() && feed.latest() &&
+          feed.latest()->source_sequence==802u);
+    GuiModuleControlHandoff valid;
+    CHECK(valid.request_focused_toggle(menu,nav,feed,802u));
+    bad.contract_version=1u;
+    CHECK(admit_on_worker(valid,feed,bad,true));
+    CHECK(valid.view().phase==GuiModuleControlPhase::Acknowledged &&
+          valid.view().last_confirmed_source_sequence==803u &&
+          valid.view().last_confirmed_active);
+    CHECK(!feed.retired() && feed.latest() &&
+          feed.latest()->source_sequence==803u);
+    std::cout<<"R430_POSTDEQUEUE_ACK_VERSION_CAS_PASS\n";
+}
+
+// A GUI ACK must never smuggle unrelated module state or roster changes.
+// Both native-only and combined owner adapters reach this shared fence.
+static void single_request_owner_delta_fixture() {
+    MenuState menu;
+    MenuProfileBridge profile(menu);
+    MenuNavigation nav(menu,profile);
+    CHECK(nav.select_tab(MenuTab::Move));
+    for(unsigned i=0;i<8u;++i)
+        CHECK(nav.apply(MenuNavAction::NextRow));
+    CHECK(nav.visible_focus() && *nav.visible_focus()==25u);
+
+    ModuleArrayListSnapshot before;
+    before.source_sequence=920u;
+    before.world_generation=92u;
+    before.world_ready=true;
+    before.modules={
+        {"No Jump Delay",true,true,92u},
+        {"Sprint",false,false,92u},
+        {"No Slow",false,false,92u}
+    };
+    ModuleArrayListFeed feed;
+    CHECK(feed.publish(before));
+    auto good=before;
+    good.source_sequence=921u;
+    good.modules[1].requested_enabled=true;
+    good.modules[1].active_in_world=true;
+    CHECK(make_module_arraylist_display(good));
+
+    const auto rejected=[&](const ModuleArrayListSnapshot& invalid) {
+        GuiModuleControlHandoff handoff;
+        CHECK(handoff.request_focused_toggle(menu,nav,feed,920u));
+        CHECK(!admit_on_worker(handoff,feed,invalid,true));
+        CHECK(handoff.view().phase==GuiModuleControlPhase::Retired);
+        const auto preserved=feed.latest();
+        CHECK(!feed.retired() && preserved &&
+              preserved->source_sequence==920u &&
+              preserved->modules.size()==3u &&
+              preserved->modules[0].requested_enabled &&
+              !preserved->modules[1].requested_enabled &&
+              !preserved->modules[2].requested_enabled);
+    };
+    auto changedOther=good;
+    changedOther.modules[2].requested_enabled=true;
+    changedOther.modules[2].active_in_world=true;
+    CHECK(make_module_arraylist_display(changedOther));
+    rejected(changedOther);
+
+    changedOther=good;
+    changedOther.modules[0].requested_enabled=false;
+    changedOther.modules[0].active_in_world=false;
+    CHECK(make_module_arraylist_display(changedOther));
+    rejected(changedOther);
+
+    changedOther=good;
+    std::swap(changedOther.modules[0],changedOther.modules[2]);
+    CHECK(make_module_arraylist_display(changedOther));
+    rejected(changedOther);
+
+    changedOther=good;
+    changedOther.modules.pop_back();
+    CHECK(make_module_arraylist_display(changedOther));
+    rejected(changedOther);
+
+    changedOther=good;
+    changedOther.world_ready=false;
+    changedOther.modules[0].active_in_world=false;
+    changedOther.modules[1].active_in_world=false;
+    CHECK(make_module_arraylist_display(changedOther));
+    rejected(changedOther);
+
+    GuiModuleControlHandoff accepted;
+    CHECK(accepted.request_focused_toggle(menu,nav,feed,920u));
+    CHECK(admit_on_worker(accepted,feed,good,true));
+    CHECK(accepted.view().phase==GuiModuleControlPhase::Acknowledged);
+    CHECK(feed.latest() && feed.latest()->source_sequence==921u);
+    CHECK(make_module_arraylist_display(*feed.latest())->active_names.size()==2u);
+    std::cout<<"GUI_ACK_SINGLE_REQUEST_DELTA_PASS\n";
+}
+
 int main() {
     MenuState menu;
     MenuProfileBridge profile(menu);
@@ -218,8 +515,9 @@ int main() {
     CHECK(replay.request_focused_toggle(menu,navigation,feed));
     CHECK(!admit_on_worker(replay,feed,source,true)); // stale ack sequence
     CHECK(replay.view().phase==GuiModuleControlPhase::Retired);
-    CHECK(feed.retired() && !feed.latest());
-    std::cout<<"R210_REPLAY_QUARANTINES_RUNTIME_FEED_PASS\n";
+    CHECK(!feed.retired() && feed.latest() &&
+          feed.latest()->source_sequence==14u);
+    std::cout<<"R210_REPLAY_ACK_RETIRES_HANDOFF_ONLY_PASS\n";
 
     ModuleArrayListFeed deniedFeed;
     ModuleArrayListSnapshot ready;
@@ -280,5 +578,9 @@ int main() {
     std::cout<<"R245_THREE_MODULE_SOURCE_GUI_REQUEST_AND_ACK_PASS\n";
     r397_anti_debuff_native_gui_request_fixture();
     std::cout<<"R397_ANTI_DEBUFF_REAL_GUI_REQUEST_ACK_PASS\n";
+    r427_world_transition_fixture();
+    r430_predequeue_world_fence_fixture();
+    post_dequeue_ack_owner_transaction_fixture();
+    single_request_owner_delta_fixture();
     std::cout<<"R245_OTHER_MODULES_REMAIN_PREVIEW_ONLY_PASS\n";
 }

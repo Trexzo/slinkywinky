@@ -5,6 +5,7 @@
 #include "slinkywinky/menu_text_geometry.hpp"
 #include "slinkywinky/menu_profile_preview.hpp"
 #include "slinkywinky/menu_slider_aliases.hpp"
+#include "slinkywinky/menu_numeric_quantization.hpp"
 #include "prefs_file_io.hpp"
 #include <algorithm>
 #include <cmath>
@@ -99,10 +100,9 @@ bool record_valid(const PreviewWidgetRecord& r) noexcept {
     case RecoveredWidgetKind::Boolean:return true;
     case RecoveredWidgetKind::Slider:{
         const float v=std::get<float>(r.value);
-        if(!numeric_bounds(w,v))return false;
-        const double lo=w.min_value,hi=w.max_value,step=w.step;
-        const double units=std::floor((static_cast<double>(v)-lo)/step+0.5);
-        return v==static_cast<float>(std::clamp(lo+units*step,lo,hi));
+        const auto snapped=menu_quantize_source_value(
+            v,w.min_value,w.max_value,w.step);
+        return snapped && v==*snapped;
     }
     case RecoveredWidgetKind::Dropdown:{
         const auto count=menu_source_choice_count(r.widget_index);
@@ -193,10 +193,14 @@ bool menu_preview_document_valid(const MenuPreviewDocument& doc) noexcept {
            (i==0 && (p.name!="Default" ||
                p.description!="Contains the default configuration.")) ||
            (!p.description.empty() && !menu_profile_text_valid(p.description,62)) ||
-           (!p.bind.empty() && !menu_profile_text_valid(p.bind,8)))return false;
+           (!p.bind.empty() &&
+            !menu_profile_text_valid(p.bind,menu_profile_bind_label_limit)))return false;
         for(std::size_t j=0;j<i;++j)if(doc.profiles[j].name==p.name)return false;
     }
     std::array<const PreviewWidgetRecord*,385> indexed{};
+    // Fail closed rather than index beyond this fixed wire-v1 registry if
+    // a future catalog revision expands without updating the storage shape.
+    if(recovered_widget_catalog().size()>indexed.size())return false;
     for(const auto& r:doc.values) {
         if(!record_valid(r) || indexed[r.widget_index])return false;
         indexed[r.widget_index]=&r;
@@ -266,7 +270,8 @@ std::optional<MenuPreviewDocument> decode_menu_preview_document(std::string_view
         if(!profiles || profiles>6)return std::nullopt;
         doc.profiles.clear();doc.profiles.reserve(profiles);
         for(unsigned i=0;i<profiles;++i)
-            doc.profiles.push_back({r.text(28),r.text(62),r.text(8)});
+            doc.profiles.push_back({r.text(28),r.text(62),
+                                    r.text(menu_profile_bind_label_limit)});
         const auto records=r.u32();
         if(records>recovered_widget_catalog().size())return std::nullopt;
         doc.values.reserve(records);
@@ -286,6 +291,43 @@ bool save_menu_preview_document(const std::filesystem::path& path,
         const auto data=encode_menu_preview_document(doc);
         return data && prefs_file_io::replace(path,*data);
     }catch(...){return false;}
+}
+bool create_menu_preview_document(const std::filesystem::path& path,
+                                  const MenuPreviewDocument& doc) noexcept {
+    try {
+        const auto data=encode_menu_preview_document(doc);
+        return data && prefs_file_io::create_new(path,*data);
+    }catch(...){return false;}
+}
+PreviewReplacementResult replace_menu_preview_document_with_backup(
+    const std::filesystem::path& destination,
+    const std::filesystem::path& backup,
+    const MenuPreviewDocument& doc) noexcept {
+    using Result=PreviewReplacementResult;
+    bool backup_published=false;
+    try {
+        const auto replacement=encode_menu_preview_document(doc);
+        if(!replacement)return Result::invalid_document;
+        // A symlink is not an owned regular destination. Reject it before
+        // capturing a backup, consistent with the shared publisher.
+        std::error_code error;
+        if(!std::filesystem::is_regular_file(
+            std::filesystem::symlink_status(destination,error)) || error)
+            return Result::invalid_destination;
+        std::string original;
+        if(!prefs_file_io::read(destination,menu_preview_document_limit,original)
+           || !decode_menu_preview_document(original))
+            return Result::invalid_destination;
+        if(!prefs_file_io::create_new(backup,original))
+            return Result::backup_not_published;
+        backup_published=true;
+        if(!prefs_file_io::replace(destination,*replacement))
+            return Result::replacement_failed_backup_retained;
+        return Result::replaced;
+    }catch(...){
+        return backup_published ? Result::replacement_failed_backup_retained
+                                : Result::backup_not_published;
+    }
 }
 std::optional<MenuPreviewDocument> load_menu_preview_document(
     const std::filesystem::path& path) noexcept {
@@ -338,6 +380,9 @@ if(!staged.select(staged.selected_))return false;
         staged.settings_offsets_.fill(0);
         static_assert(std::is_nothrow_move_assignable<MenuState>::value,
                       "preview publication must be nonthrowing");
+        // The now-canonical no-throw move assignment retires both owners'
+        // transient input leases and address-keyed sidecars *after*
+        // staging succeeds. No separate cleanup path may diverge.
         *this=std::move(staged);
         return true;
     }catch(...){return false;}

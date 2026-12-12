@@ -50,7 +50,9 @@ public final class NativeHudIpcSmoke {
                 published++;
             }
             check(process.waitFor(1,TimeUnit.SECONDS),"Separate Windows reader hung");
-            check(process.exitValue()==0,"Separate process did not see a fresh JNI-published frame");
+            check(process.exitValue()==0,
+                  "Separate process did not see a fresh JNI-published frame (reader exit "+
+                  process.exitValue()+")");
             System.out.println("JNI_CROSS_PROCESS_HUD_IPC_PASS");
         } finally {
             check((Integer)close.invoke(null,handle)==1,

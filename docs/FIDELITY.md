@@ -1,5 +1,7 @@
 # Fidelity and acceptance criteria
 
+**Current authoritative assessment:** [COMPLETION_MATRIX.json](COMPLETION_MATRIX.json), `completion_dimensions`, and [COMPLETION_ACCEPTANCE.md](COMPLETION_ACCEPTANCE.md). The older evidence tiers below are historical context, not a current fidelity score. Static source correspondence, independent implementation, provenance and runtime acceptance are separate; an independently passing test does not establish recovered original source fidelity. Reference use remains limited to authorized analysis and legitimately licensed or independently specified work.
+
 ## Reference inputs (not distributed)
 
 - Candidate decrypted native DLL supplied in chat; official provenance unverified.

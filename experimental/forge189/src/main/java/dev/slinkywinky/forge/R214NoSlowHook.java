@@ -16,5 +16,6 @@ public final class R214NoSlowHook {
             System.out.println("[SlinkyWinkyR214] " +
                 "R214_REAL_ENTITYPLAYER_ONLIVINGUPDATE_HOOK_REACHED");
         ForgePreview.afterR214VanillaSlowdown(player);
+        ForgeR533NaturalJumpTrial.r546AfterVanillaSlowdown(player);
     }
 }

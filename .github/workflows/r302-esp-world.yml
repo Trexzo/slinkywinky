@@ -7,13 +7,7 @@ on:
       - 'tools/run_r207_independent_forge_loader.ps1'
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
       - '.github/workflows/r302-esp-world.yml'
-  pull_request:
-    paths:
-      - 'tests/r302_esp_world_receipt.py'
-      - 'tools/verify_r302_esp_windows.ps1'
-      - 'tools/run_r207_independent_forge_loader.ps1'
-      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
-      - '.github/workflows/r302-esp-world.yml'
+  workflow_dispatch:
 jobs:
   synthetic-negative-controls:
     runs-on: ubuntu-latest

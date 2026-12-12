@@ -2,7 +2,6 @@
 #include "slinkywinky/menu.hpp"
 #include <cstddef>
 #include <optional>
-#include <thread>
 
 namespace slinkywinky {
 
@@ -19,8 +18,9 @@ enum class MenuNavAction : unsigned char {
     ActivatePiercingControl
 };
 
-// The navigation controller is bound to one menu/profile pair and the
-// construction thread. Its only mutations are in inert local configuration.
+// Navigation borrows the canonical owner thread from its profile bridge,
+// so construction on another thread cannot accidentally assume authority.
+// Its only mutations are in inert local configuration.
 class MenuNavigation final {
 public:
     MenuNavigation(MenuState& menu, MenuProfileBridge& profile);
@@ -35,6 +35,10 @@ public:
     // Standalone preview mouse/tab controls also need to synchronize focus.
     bool select_tab(MenuTab tab);
     bool focus_visible_row(std::size_t catalog_index);
+    // Called by a real standalone window on WM_KILLFOCUS. Retires a
+    // pending row selection without touching the model or profile; the
+    // next keyboard arrow must reselect a visible row before editing.
+    bool clear_focus() noexcept;
     // Focus is reported only for an actual visible row. Never leak an old
     // row selection into a different tab or scrolled page.
     std::optional<std::size_t> visible_focus() const;
@@ -44,7 +48,6 @@ private:
     bool focused_visible(std::size_t* index) const;
     MenuState& menu_;
     MenuProfileBridge& profile_;
-    std::thread::id thread_;
     std::optional<std::size_t> focused_;
 };
 

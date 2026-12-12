@@ -113,8 +113,39 @@ int main() {
         CHECK(profile.set_recovered_slider(
             committed->catalog_index,committed->control_index,
             *releaseValue));
-        const auto stored=model.recovered_slider_override(cps);
+        auto stored=model.recovered_slider_override(cps);
         CHECK(stored && std::fabs(*stored-*sample)<0.5f);
+        // A second legitimate numeric gesture can begin and commit well
+        // inside the OS double-click interval for the SAME source track.
+        // Ordinary toggle/button double-click suppression remains in the
+        // separate established MenuMouseGesture regression.
+        frame=session.next(model,&profile,&nav);
+        CHECK(frame && gate.press(*frame,mode,start.first,start.second,
+                                  1240u,true));
+        CHECK(model.begin_numeric_drag_preview(2u,cps,0u));
+        const auto quickEnd=xy(track->x+track->width*0.55f,
+                               track->y+track->height*0.5f);
+        const auto quickSample=menu_slider_value_at_x(
+            all[cps],*track,track->x+track->width*0.55f);
+        CHECK(quickSample && model.move_numeric_drag_preview(*quickSample));
+        const auto quickFrame=session.next(model,&profile,&nav);
+        CHECK(quickFrame && gate.move(*quickFrame,mode,
+                                     quickEnd.first,quickEnd.second,true));
+        const auto quickRelease=gate.release(*quickFrame,mode,
+            quickEnd.first,quickEnd.second,1320u,true);
+        CHECK(quickRelease && quickRelease->control_index==cps &&
+              quickRelease->kind==MenuHitKind::RecoveredSliderPreview);
+        CHECK(model.cancel_numeric_drag_preview());
+        const float quickX=(static_cast<float>(quickEnd.first)-
+            static_cast<float>(panel->left))/panel->scale;
+        const auto quickValue=menu_slider_value_at_x(
+            all[cps],*track,quickX);
+        CHECK(quickValue &&
+              profile.set_recovered_slider(
+                  quickRelease->catalog_index,
+                  quickRelease->control_index,*quickValue));
+        stored=model.recovered_slider_override(cps);
+        CHECK(stored && std::fabs(*stored-*quickSample)<0.5f);
         // A canceled drag must not rewrite the accepted source value.
         frame=session.next(model,&profile,&nav);
         CHECK(frame && gate.press(*frame,mode,start.first,start.second,
@@ -259,6 +290,29 @@ int main() {
         CHECK(storedRange &&
               storedRange->lower==storedRange->upper);
         CHECK(!ranges.enabled(0u) && !ranged.preview_enabled(0u));
+        // Range handles have the same continuous-input rule. The second
+        // press/release is independent even if Windows reports it as a
+        // double-click on the identical source widget.
+        rangeFrame=rangeSession.next(ranged,&ranges,&rangeNav);
+        CHECK(rangeFrame);
+        const auto secondRangeHit=hit_test_menu(
+            *rangeFrame,mode,nearEnd.first,nearEnd.second);
+        CHECK(secondRangeHit &&
+              secondRangeHit->kind==MenuHitKind::RecoveredRangePreview);
+        CHECK(rangeGate.press(*rangeFrame,mode,
+              nearEnd.first,nearEnd.second,310u,true));
+        CHECK(ranged.begin_numeric_drag_preview(
+            0u,targetRange,secondRangeHit->sub_index));
+        const auto nextRangeFrame=rangeSession.next(ranged,&ranges,&rangeNav);
+        CHECK(nextRangeFrame &&
+              rangeGate.move(*nextRangeFrame,mode,
+                  nearEnd.first,nearEnd.second,true));
+        const auto secondRangeRelease=rangeGate.release(
+            *nextRangeFrame,mode,nearEnd.first,nearEnd.second,390u,true);
+        CHECK(secondRangeRelease &&
+              secondRangeRelease->kind==MenuHitKind::RecoveredRangePreview &&
+              secondRangeRelease->control_index==targetRange);
+        CHECK(ranged.cancel_numeric_drag_preview());
         CHECK(rangeSession.detach());
     }
     return 0;

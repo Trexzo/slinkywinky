@@ -39,9 +39,68 @@ public final class InstrumentationProbe {
     private static native long nativeOpenObservation();
     private static native int nativeEnableStopSignal(long handle);
     private static native int nativePollStopSignal(long handle);
+    // R467.1: preserve the original six-argument native observation wire.
+    // Read-only Sprint source fields use a NEW JNI symbol; never mutate the
+    // old method descriptor or silently reinterpret its default values.
     private static native int nativeObserveFrame(long handle,long timeMs,long generation,int flags,
                                                   double[] xyz,float[] angles);
+    private static native int nativeObserveFrameWithSprint(long handle,long timeMs,long generation,int flags,
+                                                  double[] xyz,float[] angles,
+                                                  boolean sprintKnown,boolean sprinting);
+    // R468 keeps both earlier observation ABI symbols unchanged.
+    // guiScreenState is -1 unknown, 0 original screen absent, 1 present.
+    private static native int nativeObserveFrameWithGuiSource(long handle,long timeMs,long generation,int flags,
+                                                  double[] xyz,float[] angles,
+                                                  boolean sprintKnown,boolean sprinting,int guiScreenState);
+    // R466 native owner copy-only Sprint observation, not a module state.
+    private static native long[] nativeReadOriginalSprintSource(long handle);
+    private static native long[] nativeReadOriginalSprintOwner(long handle);
+    private static native long[] nativeReadOriginalSprintOwnerWithGui(long handle);
     private static native int nativeCloseObservation(long handle);
+    // R1270 original source -> real R211 C++ module owner, source-thread only.
+    private static native long nativeR1270OriginalOwnerOpen();
+    private static native long[] nativeR1270OriginalOwnerTick(
+        long handle,long tick,int requestedMask,int jumpTicks,
+        float forward,boolean usingItem,boolean observedSprinting);
+    private static native int nativeR1270OriginalOwnerClose(long handle);
+    static long r1270OriginalOwnerOpen(){
+        return nativeR1270OriginalOwnerOpen();
+    }
+    static long[] r1270OriginalOwnerTick(
+        long handle,long tick,int requestedMask,int jumpTicks,
+        float forward,boolean usingItem,boolean observedSprinting){
+        return nativeR1270OriginalOwnerTick(handle,tick,requestedMask,
+            jumpTicks,forward,usingItem,observedSprinting);
+    }
+    static boolean r1270OriginalOwnerClose(long handle){
+        return nativeR1270OriginalOwnerClose(handle)==1;
+    }
+    // R1130: five thin symbol bridges into the exact SAME first-party
+    // C++ R536 JNI NoHitDelayController. Proposals only: no game write,
+    // input replay, field action or actual Minecraft module activation.
+    private static native long nativeR1130NoHitCreate();
+    private static native boolean nativeR1130NoHitRequest(long h,boolean requested);
+    private static native long[] nativeR1130NoHitState(long h);
+    private static native long[] nativeR1130NoHitEvaluate(
+        long h,long[] clocks,int[] context);
+    private static native void nativeR1130NoHitClose(long h);
+    // R513 original GuiScreen uses the already-existing R467/R468
+    // JNI observation + real C++ Sprint owner, NEVER a second fake
+    // native manager and NEVER a GUI-driven request/ACK.
+    static long r513OpenNativeOwner() {
+        return nativeOpenObservation();
+    }
+    static int r513ObserveNativeOwner(long handle,ObservedState.Frame frame) {
+        return nativeObserveFrameWithGuiSource(
+            handle,frame.timeMs,frame.generation,frame.flags,
+            frame.xyz,frame.angles,frame.sprintKnown,frame.sprinting,1);
+    }
+    static long[] r513ReadNativeOwner(long handle) {
+        return nativeReadOriginalSprintOwnerWithGui(handle);
+    }
+    static boolean r513CloseNativeOwner(long handle) {
+        return nativeCloseObservation(handle)==1;
+    }
     /** R53: read-only native sample status, query on the owning client thread. */
     private static native double[] nativeReadObservationStatus(long handle);
     /** Read-only cross-thread copy; null for unknown, closed or unpublished sessions.
@@ -59,12 +118,33 @@ public final class InstrumentationProbe {
     private static long lastAcceptedGeneration = -1L;
     // R359: set only after claiming original agent owner, never a global flag.
     private static volatile boolean r358SourceReadOnly;
+    // R468: only exact SHA-pinned original source mode can bind this
+    // already-audited ave.A().m/Laxu; read-only GUI observer.
+    private static OriginalGuiScreenProbe r468GuiScreenProbe;
     private static final String R358_ORIGINAL_AVE_SHA256 =
         "430a17aa1911bcd0251aa4dcecb013b6c5b251bb5d0122c7305de0e36dc33e82";
     private static SourceRuntimePreview r358Source;
     private static SourceAttackTickFence r360AttackFence;
     private static SourceClickAttackFence r362ClickFence;
     private static volatile boolean r362ExactClickMode,r362CallbackFault;
+    // R1091: ONLY the independently opted-in original click diagnostic
+    // reuses the already SHA-pinned ave.aw()V normal-return callback.
+    // Read-only: never touches a JNI gameplay controller or field writer.
+    private static volatile boolean r1090OriginalCounterReadOnly;
+    private static OriginalVanillaClickCounter189Port r1090CounterSource;
+    private static long r1090ClickCounterReads,r1090CounterTickReads,
+                        r1090LastCounterSequence;
+    private static volatile boolean r1130NoHitShadowReadOnly;
+    private static long r1130NoHitShadowHandle,r1130NoHitShadowProposals,
+                        r1130NoHitShadowEvents,r1130NoHitShadowLastSequence;
+    private static boolean r1130NoHitShadowClosed;
+    // R1155: original ave.s()V LWJGL2 Mouse queue primitive-only
+    // correlation. Not an authenticated hardware mouse press and never
+    // an authorization to write the original cooldown field.
+    private static OriginalVanillaMousePressCandidate189 r1151MouseCandidate;
+    private static int r1151MouseMatchedClickReturns,
+                       r1151TotalPolls,r1151PressCandidates;
+    private static boolean r1151MouseRetired;
     private static Thread r362OwnerThread;
     private static int r358Executed,r358CandidateTargets,r360AttackCallbacks;
     private static long r362ClickReturns,r362AcceptedClicks;
@@ -160,6 +240,85 @@ public final class InstrumentationProbe {
                     new int[]{1,1},new double[0]);
                 if(attack.sourceEvent!=15||attack.at(2)!=1||attack.at(3)!=1)
                     throw new IllegalStateException("R362 native e15 click receipt denied");
+                if(r1090OriginalCounterReadOnly) {
+                    final OriginalVanillaClickCounter189Port source=
+                        r1090CounterSource;
+                    if(source==null)
+                        throw new IllegalStateException(
+                            "R1091 original click counter not source-bound");
+                    final OriginalVanillaClickCounter189Port.Sample sample=
+                        source.read();
+                    if(sample.sequence<=r1090LastCounterSequence ||
+                       sample.leftClickCounter<0 ||
+                       sample.leftClickCounter>10000)
+                        throw new IllegalStateException(
+                            "R1091 stale/unbounded original cooldown receipt");
+                    r1090LastCounterSequence=sample.sequence;
+                    if(r1130NoHitShadowReadOnly) {
+                        final long h=r1130NoHitShadowHandle;
+                        if(h<=0 || evidence.generation<=0 ||
+                           sample.sequence<=r1130NoHitShadowLastSequence)
+                            throw new IllegalStateException(
+                                "R1134 shadow native source stale or unbound");
+                        // Original ave.aw()V normal-return is ONE genuine
+                        // Minecraft click-function event, but does NOT prove
+                        // a hardware left-mouse press or target kind.
+                        // Always use mode 0 and UNKNOWN target, and never
+                        // call an original field writer even if C++ proposes.
+                        final long[] decision=nativeR1130NoHitEvaluate(
+                            h,new long[]{evidence.generation,sample.sequence},
+                            new int[]{1,1,sample.leftClickCounter,0,0,0,0});
+                        final long expectedClear=sample.leftClickCounter>0?1:0;
+                        if(decision==null || decision.length!=7 ||
+                           decision[0]!=1 || decision[1]!=1 ||
+                           decision[2]!=1 || decision[3]!=1 ||
+                           decision[4]!=expectedClear ||
+                           decision[5]!=0 ||
+                           decision[6]!=evidence.generation)
+                            throw new IllegalStateException(
+                                "R1134 native R536 shadow event14 proposal contradicted source");
+                        // R1148 require a SECOND independent JNI state
+                        // read after the native policy evaluation. A lone
+                        // proposal array cannot claim an active, current
+                        // first-party C++ module owner.
+                        final long[] after=nativeR1130NoHitState(h);
+                        if(after==null || after.length!=4 ||
+                           after[0]!=1 || after[1]!=1 ||
+                           after[2]!=1 || after[3]!=evidence.generation)
+                            throw new IllegalStateException(
+                                "R1148 first-party C++ native shadow state ACK drift");
+                        r1130NoHitShadowLastSequence=sample.sequence;
+                        ++r1130NoHitShadowEvents;
+                        if(expectedClear==1)++r1130NoHitShadowProposals;
+                        final OriginalVanillaMousePressCandidate189 queued=
+                            r1151MouseCandidate;
+                        final boolean correlated=queued!=null &&
+                            queued.correlateClick(ticks.get());
+                        if(correlated) {
+                            ++r1151MouseMatchedClickReturns;
+                            if(r1151MouseMatchedClickReturns==1)
+                                System.out.println(PREFIX+
+                                    "R1155_ORIGINAL_LWJGL_PRIMARY_CANDIDATE_CORRELATED "+
+                                    "sameClientTick=1 priorMouseQueuePress=1 "+
+                                    "hardwareInput=UNVERIFIED nativeAction=0 "+
+                                    "gameWrites=0");
+                        }
+                        if(r1130NoHitShadowEvents==1)
+                            System.out.println(PREFIX+
+                                "R1134_ORIGINAL_AVE_AW_CPP_EVENT14_SHADOW_PASS "+
+                                "cooldown="+sample.leftClickCounter+
+                                " nativeAdmitted=1 clearProposed="+expectedClear+
+                                " actualPrimaryMouse=UNVERIFIED "+
+                                "gameplayEnabled=0 fieldWrites=0");
+                    }
+                    if(++r1090ClickCounterReads==1)
+                        System.out.println(PREFIX+
+                            "R1091_ORIGINAL_AVE_AW_COOLDOWN_RETURN_READONLY_PASS "+
+                            "source=ave.aw normalReturn=1 "+
+                            "cooldown="+sample.leftClickCounter+" "+
+                            "sameOwner=1 nativeAction=0 gameWrites=0 "+
+                            "originalPhysicalMouse=UNVERIFIED");
+                }
                 ++r362AcceptedClicks;
                 if(r362AcceptedClicks==1)
                     System.out.println(PREFIX+
@@ -169,6 +328,61 @@ public final class InstrumentationProbe {
         }catch(Throwable failure){
             r362CallbackFault=true;
             System.err.println(PREFIX+"R362_CLICK_CALLBACK_ABORT "+failure);
+        }
+    }
+
+    /** R1155: after original Mouse.next()Z; copies a Boolean result only. */
+    public static void onOriginalMouseNext(boolean available) {
+        if(!active || !r1130NoHitShadowReadOnly || r362CallbackFault)return;
+        try {
+            if(Thread.currentThread()!=r362OwnerThread)
+                throw new IllegalStateException("R1155 original queued mouse poll on foreign thread");
+            final OriginalVanillaMousePressCandidate189 source=r1151MouseCandidate;
+            if(source!=null)source.next(available);
+        }catch(Throwable failure) {
+            r362CallbackFault=true;
+            System.err.println(PREFIX+"R1155_ORIGINAL_MOUSE_POLL_ABORT "+failure);
+        }
+    }
+    /** R1241 source-pinned original game tick action, not an Attach-thread write. */
+    public static void onR1241JumpTick(){
+        OriginalVanillaNoJumpDelay189Trial.onOriginalTick();
+    }
+    /** R1205 independent original tick/Mouse.next source-only callbacks. */
+    public static void onR1205TickStart(){OriginalTwoClassMouseTrial.tickStart();}
+    public static void onR1205TickEnd(){OriginalTwoClassMouseTrial.tickEnd();}
+    public static void onR1205MouseNext(boolean b){OriginalTwoClassMouseTrial.next(b);}
+
+    /** R1155: after original Mouse.getEventButton()I; no new poll. */
+    public static void onOriginalMouseButton(int button) {
+        if(OriginalTwoClassMouseTrial.observing()){
+            OriginalTwoClassMouseTrial.button(button);return;
+        }
+        if(!active || !r1130NoHitShadowReadOnly || r362CallbackFault)return;
+        try {
+            if(Thread.currentThread()!=r362OwnerThread)
+                throw new IllegalStateException("R1155 original mouse button on foreign thread");
+            final OriginalVanillaMousePressCandidate189 source=r1151MouseCandidate;
+            if(source!=null)source.button(button);
+        }catch(Throwable failure) {
+            r362CallbackFault=true;
+            System.err.println(PREFIX+"R1155_ORIGINAL_MOUSE_BUTTON_ABORT "+failure);
+        }
+    }
+    /** R1155: after original Mouse.getEventButtonState()Z; no new poll. */
+    public static void onOriginalMouseButtonState(boolean pressed) {
+        if(OriginalTwoClassMouseTrial.observing()){
+            OriginalTwoClassMouseTrial.state(pressed);return;
+        }
+        if(!active || !r1130NoHitShadowReadOnly || r362CallbackFault)return;
+        try {
+            if(Thread.currentThread()!=r362OwnerThread)
+                throw new IllegalStateException("R1155 original mouse state on foreign thread");
+            final OriginalVanillaMousePressCandidate189 source=r1151MouseCandidate;
+            if(source!=null)source.state(pressed);
+        }catch(Throwable failure) {
+            r362CallbackFault=true;
+            System.err.println(PREFIX+"R1155_ORIGINAL_MOUSE_STATE_ABORT "+failure);
         }
     }
 
@@ -199,9 +413,112 @@ public final class InstrumentationProbe {
                 if(signal<0) throw new IllegalStateException("Win32 stop gate lost");
                 if(signal==1) stopRequested.set(true);
             }
-            nativeOk=nativeContext!=0 && nativeObserveFrame(nativeContext,
+            // The original GUI probe is pinned to this Minecraft tick
+            // thread. Other modes MUST report unknown, not "screen closed".
+            final OriginalGuiScreenProbe guiProbe=r468GuiScreenProbe;
+            final int guiState=guiProbe==null ?
+                OriginalGuiScreenProbe.REFUSED : guiProbe.observe();
+            if(r358SourceReadOnly && guiState==OriginalGuiScreenProbe.REFUSED)
+                throw new IllegalStateException("R468 original GUI source observation refused");
+            nativeOk=nativeContext!=0 && nativeObserveFrameWithGuiSource(nativeContext,
                 observed.timeMs,observed.generation,observed.flags,
-                observed.xyz,observed.angles)==1;
+                observed.xyz,observed.angles,
+                observed.sprintKnown,observed.sprinting,guiState)==1;
+            if(nativeOk && r1130NoHitShadowReadOnly) {
+                if((observed.flags&3)==3 && guiState==0) {
+                    if(r1151MouseCandidate==null)
+                        r1151MouseCandidate=new OriginalVanillaMousePressCandidate189();
+                    r1151MouseCandidate.beginTick(n,true,true);
+                } else if(r1151MouseCandidate!=null) {
+                    // Once source-bound, GUI/world loss retires original
+                    // queued-input provenance rather than replaying a press.
+                    r1151MouseCandidate.beginTick(n,false,false);
+                }
+            }
+            // Bind the new read-only port on the already admitted EXACT
+            // original game thread and same JNI-observed world. Never
+            // turn a GUI/menu callback into a cooldown source.
+            if(nativeOk && r1090OriginalCounterReadOnly) {
+                if(r1090CounterSource!=null && guiState!=0)
+                    throw new IllegalStateException(
+                        "R1091 original click source GUI epoch closed");
+                if((observed.flags&3)==3 && guiState==0 &&
+                   r1090CounterSource==null) {
+                    final Class<?> gameType=installedClass;
+                    if(gameType==null || !"ave".equals(gameType.getName()))
+                        throw new IllegalStateException(
+                            "R1091 original Minecraft class not installed");
+                    r1090CounterSource=
+                        OriginalVanillaClickCounter189Port.bind(
+                            gameType,gameType.getClassLoader());
+                    System.out.println(PREFIX+
+                        "R1091_ORIGINAL_COOLDOWN_READONLY_SOURCE_BOUND "+
+                        "owner=ave.ag fieldWrites=0 originalModule=OFF");
+                    if(r1130NoHitShadowReadOnly) {
+                        // This native session is source-observation-only.
+                        // Even a positive native clear proposal can NEVER
+                        // reach the dormant original field-action writer.
+                        final long h=nativeR1130NoHitCreate();
+                        if(h<=0)throw new IllegalStateException(
+                            "R1130 native No Hit Delay shadow owner unavailable");
+                        r1130NoHitShadowHandle=h;
+                        if(!nativeR1130NoHitRequest(h,true))
+                            throw new IllegalStateException(
+                                "R1130 native shadow requested-state refused");
+                        final long[] initial=nativeR1130NoHitState(h);
+                        if(initial==null || initial.length!=4 ||
+                           initial[0]!=1 || initial[1]!=1 ||
+                           initial[2]!=0 || initial[3]!=0)
+                            throw new IllegalStateException(
+                                "R1130 native No Hit Delay shadow admission mismatch");
+                        System.out.println(PREFIX+
+                            "R1134_ORIGINAL_NOHIT_CPP_SHADOW_OPEN_PASS "+
+                            "owner=original-client-thread nativeR536=REAL "+
+                            "nativeRequested=1 gameplayEnabled=0 "+
+                            "fieldWrites=0 inputOrigin=UNVERIFIED");
+                    }
+                }
+                if(r1090CounterSource!=null) {
+                    // R1095 independently recheck the *same* original
+                    // field owner on EACH actual tick; world/player/GUI
+                    // drift fails closed even when nobody clicks again.
+                    final OriginalVanillaClickCounter189Port.Sample tickSource=
+                        r1090CounterSource.read();
+                    if(tickSource.sequence<=r1090LastCounterSequence ||
+                       tickSource.leftClickCounter<0 ||
+                       tickSource.leftClickCounter>10000)
+                        throw new IllegalStateException(
+                            "R1095 original source tick counter stale");
+                    r1090LastCounterSequence=tickSource.sequence;
+                    ++r1090CounterTickReads;
+                }
+            }
+            if(nativeOk&&(n==1 || lastAcceptedGeneration!=observed.generation)){
+                final long[] source=nativeReadOriginalSprintOwnerWithGui(nativeContext);
+                final boolean worldPlayer=(observed.flags&3)==3;
+                if(source==null || source.length!=8 ||
+                   source[0]!=n || source[1]!=observed.generation ||
+                   source[2]!=(worldPlayer?1L:0L) ||
+                   source[3]!=(observed.sprintKnown?1L:0L) ||
+                   source[4]!=(observed.sprinting?1L:0L) ||
+                   source[5]!=0L || source[6]!=0L ||
+                   source[7]!=guiState)
+                    throw new IllegalStateException(
+                        "R467 native Sprint manager/source receipt diverged from admitted original tick");
+                System.out.println(PREFIX+"R466_SPRINT_SOURCE_NATIVE_PASS "+
+                    "tick="+n+" generation="+observed.generation+
+                    " world="+source[2]+" known="+source[3]+
+                    " sprinting="+source[4]+" gameplayWrites=0 moduleEnabled=0");
+                System.out.println(PREFIX+"R467_SPRINT_NATIVE_DISABLED_OWNER_PASS "+
+                    "tick="+n+" generation="+source[1]+
+                    " selection="+source[5]+" active="+source[6]+
+                    " gameplayWrites=0");
+                System.out.println(PREFIX+"R468_ORIGINAL_GUI_SOURCE_OWNER_PASS "+
+                    "tick="+n+" generation="+source[1]+
+                    " guiState="+source[7]+
+                    " verified="+(source[7]<0?0:1)+
+                    " nativeClickDelivery=0 gameplayWrites=0");
+            }
             if(nativeOk&&r358SourceReadOnly){
                 if(r358Source==null)r358Source=new SourceRuntimePreview();
                 final Vanilla189SourceEvidence.Sample remote=observed.source;
@@ -389,6 +706,85 @@ public final class InstrumentationProbe {
                     System.err.println(PREFIX+"R366_PACKET_PRIMITIVE_CLOSE_FAIL "+failure);
                 } finally{r366Outbound=null;r366WorldGeneration=0;}
             }
+            if(r1151MouseCandidate!=null) {
+                try {
+                    r1151TotalPolls=r1151MouseCandidate.polls();
+                    r1151PressCandidates=r1151MouseCandidate.candidates();
+                    if(r1151MouseCandidate.correlations()!=
+                       r1151MouseMatchedClickReturns)
+                        throw new IllegalStateException(
+                            "R1157 original mouse candidate/callback counts diverged");
+                    r1151MouseCandidate.retire();
+                    r1151MouseRetired=true;
+                    System.out.println(PREFIX+
+                        "R1157_ORIGINAL_MOUSE_QUEUE_CORRELATION_SUMMARY "+
+                        "polls="+r1151TotalPolls+
+                        " primaryCandidates="+r1151PressCandidates+
+                        " correlatedClicks="+r1151MouseMatchedClickReturns+
+                        " retired=1 hardwareInput=UNVERIFIED "+
+                        "gameplayEnabled=0 fieldWrites=0");
+                } catch(Throwable failure) {
+                    sourceClosed=false;
+                    System.err.println(PREFIX+
+                        "R1157_ORIGINAL_MOUSE_QUEUE_RETIRE_FAILED "+failure);
+                } finally {
+                    r1151MouseCandidate=null;
+                }
+            }
+            if(r1130NoHitShadowReadOnly) {
+                final long h=r1130NoHitShadowHandle;
+                r1130NoHitShadowHandle=0;
+                if(h<=0) {
+                    sourceClosed=false;
+                    System.err.println(PREFIX+
+                        "R1135_ORIGINAL_CPP_SHADOW_UNOPENED");
+                } else {
+                    try {
+                        nativeR1130NoHitClose(h);
+                        // R1149 JNI nativeClose returns void; that alone
+                        // was never evidence the C++ handle was erased.
+                        // Ask the SAME first-party native owner to reject
+                        // this exact closed handle, on the same game thread.
+                        boolean postCloseRefused=false;
+                        try {
+                            nativeR1130NoHitState(h);
+                        } catch(IllegalStateException expected) {
+                            postCloseRefused=true;
+                        }
+                        if(!postCloseRefused)
+                            throw new IllegalStateException(
+                                "R1149 native C++ shadow handle survived close");
+                        r1130NoHitShadowClosed=true;
+                    } catch(Throwable failure) {
+                        sourceClosed=false;
+                        System.err.println(PREFIX+
+                            "R1135_ORIGINAL_CPP_SHADOW_CLOSE_FAILED "+failure);
+                    }
+                }
+                System.out.println(PREFIX+
+                    "R1135_ORIGINAL_CPP_SHADOW_SUMMARY nativeEvents="+
+                    r1130NoHitShadowEvents+
+                    " nativeClearProposals="+r1130NoHitShadowProposals+
+                    " closed="+(r1130NoHitShadowClosed?1:0)+
+                    " postCloseStateDenied="+(r1130NoHitShadowClosed?1:0)+
+                    " originalHardwareInput=UNVERIFIED "+
+                    "gameplayEnabled=0 fieldWrites=0");
+            }
+            if(r1090CounterSource!=null){
+                try { r1090CounterSource.retire(); }
+                catch(Throwable failure) {
+                    sourceClosed=false;
+                    System.err.println(PREFIX+
+                        "R1091_ORIGINAL_COUNTER_RETIRE_FAILED "+failure);
+                } finally {r1090CounterSource=null;}
+            }
+            if(r1090OriginalCounterReadOnly)
+                System.out.println(PREFIX+
+                    "R1091_ORIGINAL_COUNTER_READONLY_SUMMARY reads="+
+                    r1090ClickCounterReads+
+                    " ownerTicks="+r1090CounterTickReads+
+                    " fieldWrites=0 nativeActivation=0 "+
+                    "sourceClosed="+(sourceClosed?1:0));
             if(r362ClickFence!=null){
                 try{r362ClickFence.close();}
                 catch(Throwable failure){
@@ -451,11 +847,50 @@ public final class InstrumentationProbe {
                     System.err.println(PREFIX+"R258_EVENT8_CLOSE_FAIL "+failure);
                 } finally {event8Observation=null;}
             }
+            // R1105: only after successful native/source retirement and a
+            // FULL original 20-tick session may the async restore worker
+            // eventually emit its exact source+native+bytecode witness.
+            // These are immutable primitives; no world/player object escapes
+            // the game thread and no module gains input/action authority.
+            final long r1105CapturedClicks=r1090ClickCounterReads;
+            final long r1105CapturedTicks=r1090CounterTickReads;
+            final long r1105CapturedE15=r362AcceptedClicks;
+            final boolean r1135ShadowMode=r1130NoHitShadowReadOnly;
+            final long r1135CapturedShadowEvents=r1130NoHitShadowEvents;
+            final long r1135CapturedShadowProposals=r1130NoHitShadowProposals;
+            final int r1157CapturedMouseMatches=r1151MouseMatchedClickReturns;
+            final int r1157CapturedMousePolls=r1151TotalPolls;
+            final boolean r1105Candidate=
+                r1090OriginalCounterReadOnly &&
+                r1090CounterSource==null &&
+                r1105CapturedClicks>=1 &&
+                r1105CapturedTicks>=1 &&
+                r1105CapturedTicks<=DEFAULT_TICK_LIMIT &&
+                r1105CapturedClicks==r1105CapturedE15 &&
+                r362ClickReturns>=r1105CapturedE15 &&
+                !r362CallbackFault && nativeOk && sourceClosed &&
+                closed && nativeSessionCloseOk &&
+                n==DEFAULT_TICK_LIMIT &&
+                tickLimit==DEFAULT_TICK_LIMIT && r358Executed==n;
+            final boolean r1135ShadowCandidate=
+                r1105Candidate && r1135ShadowMode &&
+                r1130NoHitShadowClosed &&
+                r1135CapturedShadowEvents>=1 &&
+                r1135CapturedShadowEvents==r1105CapturedClicks &&
+                r1135CapturedShadowProposals<=r1135CapturedShadowEvents;
+            final boolean r1157Candidate=r1135ShadowCandidate &&
+                r1151MouseRetired &&
+                r1157CapturedMouseMatches>=1 &&
+                r1157CapturedMouseMatches<=r1135CapturedShadowEvents &&
+                r1157CapturedMousePolls>=r1157CapturedMouseMatches;
             // Drop Java world, player and reflection references on the exact client
             // thread before the asynchronous class restoration worker begins.
             ObservedState.release();
+            r468GuiScreenProbe=null;
             r366PacketMode=false;r366PacketFault=false;
             r362ExactClickMode=false;r362CallbackFault=false;
+            r1090OriginalCounterReadOnly=false;r1090CounterSource=null;
+            r1130NoHitShadowReadOnly=false;r1130NoHitShadowHandle=0;
             r362OwnerThread=null;
             r358SourceReadOnly=false;
             System.out.println(PREFIX+"OBSERVATION_RELEASE_PASS");
@@ -524,6 +959,30 @@ public final class InstrumentationProbe {
                                 "R366_ORIGINAL_NETWORK_MANAGER_RESTORE_PASS sha256="+
                                 hex(networkExpected));
                         System.out.println(PREFIX + "GAME_THREAD_HOOK_CLEANUP_PASS");
+                        if(r1105Candidate)
+                            System.out.println(PREFIX+
+                                "R1105_ORIGINAL_CLICK_DIAGNOSTIC_SOURCE_NATIVE_RESTORED_PASS "+
+                                "ticks=20 sourceReads="+r1105CapturedClicks+
+                                " ownerTicks="+r1105CapturedTicks+
+                                " nativeClickE15="+r1105CapturedE15+
+                                " fieldWrites=0 originalPhysicalMouse=UNVERIFIED "+
+                                "moduleEnabled=0");
+                        if(r1135ShadowCandidate)
+                            System.out.println(PREFIX+
+                                "R1135_ORIGINAL_REAL_CPP_EVENT14_SHADOW_RESTORED_PASS "+
+                                "ticks=20 events="+r1135CapturedShadowEvents+
+                                " clearProposals="+r1135CapturedShadowProposals+
+                                " nativeController=R536 postCloseStateDenied=1 "+
+                                "originalHardware=UNVERIFIED "+
+                                "gameplayEnabled=0 fieldWrites=0");
+                        if(r1157Candidate)
+                            System.out.println(PREFIX+
+                                "R1157_ORIGINAL_MOUSE_QUEUE_CPP_SHADOW_RESTORED_PASS "+
+                                "ticks=20 mouseCorrelations="+r1157CapturedMouseMatches+
+                                " mousePolls="+r1157CapturedMousePolls+
+                                " cppEvent14="+r1135CapturedShadowEvents+
+                                " hardwareInput=UNVERIFIED "+
+                                "gameplayEnabled=0 fieldWrites=0");
                     } catch (Throwable problem) {
                         System.err.println(PREFIX + "GAME_THREAD_HOOK_CLEANUP_FAIL " + problem);
                     } finally {
@@ -593,6 +1052,454 @@ public final class InstrumentationProbe {
     }
 
     public static void agentmain(String options, Instrumentation instrumentation) {
+        // R1230: second attach only requests source-owner STOP. It must
+        // not claim restoration, write an entity field or bypass existing
+        // exclusive first-attach admission for any gameplay action.
+        if("minecraft-render-no-hurt-cam-stop-r1230".equals(options)){
+            if(!OriginalNoHurtCam189RenderTrial.requestExternalStop())
+                throw new IllegalStateException("R1230 no admitted original render action");
+            System.out.println("R1230_ORIGINAL_RENDER_STOP_REQUESTED "+
+                "oldPlayerRestore=PENDING_OWNER_RENDER_CALLBACK");
+            return;
+        }
+        // R1271: separate opt-in original game thread + real native R211 ACK.
+        final String nativeControllerPrefix=
+            "minecraft-original-module-hotkeys-native-r1271|";
+        if(options!=null && options.startsWith(nativeControllerPrefix)){
+            if(!"1".equals(System.getenv(
+                    "SLINKYWINKY_ORIGINAL_CONTROLLER_NATIVE")))
+                throw new IllegalStateException("R1271 native consent absent");
+            final String dll=options.substring(nativeControllerPrefix.length());
+            if(!dll.endsWith("slinkywinky_jni.dll") ||
+               !new java.io.File(dll).isAbsolute() ||
+               !new java.io.File(dll).isFile())
+                throw new IllegalArgumentException("R1271 native path invalid");
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("R1271 instrumentation busy");
+            try{
+                System.load(dll);
+                OriginalVanillaNoJumpDelay189Trial.start(
+                    instrumentation,true,true,true);
+            }catch(Throwable failure){
+                throw new IllegalStateException(
+                    "R1271 original native module owner refused",failure);
+            }
+            return;
+        }
+        // R1260: original game-thread hotkey controller, both modules
+        // initially OFF. F7/F9 change per-module state, F8 retires
+        // the single source-authenticated Java8 game tick owner.
+        if("minecraft-original-module-hotkeys-r1260".equals(options)){
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("R1260 instrumentation busy");
+            try{OriginalVanillaNoJumpDelay189Trial.start(instrumentation,true,true);}
+            catch(Exception denied){
+                throw new IllegalStateException("R1260 module controller refused",denied);
+            }
+            return;
+        }
+        // R1250: one original ave.s tick drives two independent game
+        // actions, with distinct source-verified Sprint opt-in and
+        // shared F8/world/player/GUI/thread retirement.
+        if("minecraft-original-jump-and-sprint-r1250".equals(options)){
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("R1250 instrumentation busy");
+            try{OriginalVanillaNoJumpDelay189Trial.start(instrumentation,true);}
+            catch(Exception denied){
+                throw new IllegalStateException("R1250 combined source refused",denied);
+            }
+            return;
+        }
+        // R1241 independent original 1.8.9 No Jump Delay original tick.
+        if("minecraft-original-no-jump-delay-r1241".equals(options)){
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("R1241 original instrumentation busy");
+            try{OriginalVanillaNoJumpDelay189Trial.start(instrumentation);}
+            catch(Exception denied){
+                throw new IllegalStateException("R1241 original jump field action refused",denied);
+            }
+            return;
+        }
+        // R1205 exclusive opt-in, finite, read-only two-class input owner.
+        if("minecraft-original-two-class-source-r1205".equals(options)){
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Original source instrumentation busy");
+            try{OriginalTwoClassMouseTrial.start(instrumentation);}
+            catch(Exception failure){
+                // Restoration releases this lock ONLY when BOTH original
+                // classes are verified. Ambiguous source remains locked.
+                throw new IllegalStateException("R1205 original source refused",failure);
+            }
+            return;
+        }
+        // R527: explicit read-only original ave+axu execution-shape proof.
+        // R526's SHA-pinned static Mouse.next branch must be identical to
+        // the classes loaded by the current JVM. No input interception.
+        if("minecraft-original-mouse-polling-loaded-r527".equals(options)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            boolean removalConfirmed=true;
+            boolean admitted=false;
+            try {
+                OriginalMouseLoadedPollingPreflight.run(instrumentation);
+                admitted=true;
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                removalConfirmed=false; // Never allow unsafe second Attach.
+                throw new IllegalStateException(
+                    "R527 passive original mouse observer cleanup uncertain",
+                    uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R527 loaded original mouse-polling preflight refused",
+                    failure);
+            } catch(Error error) {
+                removalConfirmed=false;
+                throw error;
+            } finally {
+                if(removalConfirmed) {
+                    hookInstalled.set(false);
+                    if(admitted) {
+                        System.out.println(
+                            "R527_PASSIVE_MOUSE_POLLING_ADMISSION_RELEASED");
+                        System.out.flush();
+                    }
+                }
+            }
+            return;
+        }
+        // R521: native owner receives an immutable, separately read-back
+        // source TRIPLE. Never interpret this as an activation or ACK.
+        final String originalNativeTriplePrefix=
+            "minecraft-original-guiscreen-native-source-triple-r521|";
+        if(options!=null && options.startsWith(originalNativeTriplePrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalNativeTriplePrefix.length()),
+                    true,true,true,true,true,true,true,true,true,true,true,true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R521 original source-triple transformer cleanup uncertain",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R521 source triple native receipt refused",failure);
+            }
+            return;
+        }
+        // R520: actual vanilla EntityPlayer.isUsingItem() source joins
+        // R519 key memory and R518 movement on the SAME owner tick.
+        // Never enable Sprint or claim physical input ownership.
+        final String originalItemUsePrefix=
+            "minecraft-original-guiscreen-item-use-source-r520|";
+        if(options!=null && options.startsWith(originalItemUsePrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalItemUsePrefix.length()),
+                    true,true,true,true,true,true,true,true,true,true,true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R520 original source item-use transformer cleanup uncertain",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R520 original item-use source rejected",failure);
+            }
+            return;
+        }
+        // R519: exact original in-game sprint binding memory state,
+        // with R518 movement from the SAME original source tick.
+        // Hardware key and item-use provenance remain UNKNOWN.
+        final String originalKeyPrefix=
+            "minecraft-original-guiscreen-sprint-key-source-r519|";
+        if(options!=null && options.startsWith(originalKeyPrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalKeyPrefix.length()),
+                    true,true,true,true,true,true,true,true,true,true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R519 original source key transformer cleanup uncertain",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R519 original keybinding memory source refused",failure);
+            }
+            return;
+        }
+        // R518: actual vanilla EntityPlayerSP.b MovementInput.a/b on
+        // the SAME authenticated original Minecraft owner tick.
+        // No key-binding / item-use provenance yet; native Sprint OFF.
+        final String originalMovementPrefix=
+            "minecraft-original-guiscreen-movement-source-r518|";
+        if(options!=null && options.startsWith(originalMovementPrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalMovementPrefix.length()),
+                    true,true,true,true,true,true,true,true,true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R518 original source movement transformer cleanup uncertain",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R518 original player MovementInput source refused",failure);
+            }
+            return;
+        }
+        // R517: a source-authenticated Sprint input is sent only to
+        // the REAL native owner for a denied, non-actionable review.
+        final String originalRequestReviewPrefix=
+            "minecraft-original-guiscreen-sprint-owner-review-r517|";
+        if(options!=null && options.startsWith(originalRequestReviewPrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalRequestReviewPrefix.length()),
+                    true,true,true,true,true,true,true,true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R517 original owner review cleanup uncertain",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R517 native Sprint owner request review refused",failure);
+            }
+            return;
+        }
+        // R516: the original Sprint switch's physically drawn source
+        // geometry creates only a read-only one-shot native input intent.
+        final String originalSprintIntentPrefix=
+            "minecraft-original-guiscreen-sprint-intent-r516|";
+        if(options!=null && options.startsWith(originalSprintIntentPrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalSprintIntentPrefix.length()),
+                    true,true,true,true,true,true,true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R516 original input transformer cleanup uncertain",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R516 original Sprint intent read-only trial refused",failure);
+            }
+            return;
+        }
+        // R515: actual disabled Sprint is rendered on its original
+        // Move-tab row, but remains an unclickable read-only preview.
+        final String originalSprintRowPrefix=
+            "minecraft-original-guiscreen-sprint-source-gl11-r515|";
+        if(options!=null && options.startsWith(originalSprintRowPrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalSprintRowPrefix.length()),
+                    true,true,true,true,true,true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R515 original Sprint row transformer cleanup uncertain",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R515 native Sprint source GL11 row refused",failure);
+            }
+            return;
+        }
+        // R514: original WGL paint and independent genuine disabled
+        // Sprint owner state are verified in the SAME JNI draw.
+        final String originalNativePaintPrefix=
+            "minecraft-original-guiscreen-native-owner-gl11-r514|";
+        if(options!=null && options.startsWith(originalNativePaintPrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalNativePaintPrefix.length()),
+                    true,true,true,true,true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R514 original owner/GL11 transformer cleanup uncertain",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R514 native-owner painted-frame diagnostic refused",failure);
+            }
+            return;
+        }
+        // R513: join actual source game ticks with the already-existing
+        // disabled native Sprint owner, while native GUI remains preview.
+        final String originalNativeOwnerPrefix=
+            "minecraft-original-guiscreen-native-owner-readonly-r513|";
+        if(options!=null && options.startsWith(originalNativeOwnerPrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalNativeOwnerPrefix.length()),
+                    true,true,true,true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R513 original source transformer cleanup unconfirmed",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R513 original native Sprint owner read refused",failure);
+            }
+            return;
+        }
+        // R512: opt-in native GL11 painted switch geometry only. No
+        // native owner source, requests, ACKs or preview-state writes.
+        final String originalSwitchPrefix=
+            "minecraft-original-guiscreen-switches-r512|";
+        if(options!=null && options.startsWith(originalSwitchPrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalSwitchPrefix.length()),
+                    true,true,true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R512 source transformer cleanup unconfirmed",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R512 original GUI switch receipt refused",failure);
+            }
+            return;
+        }
+        // R511: six owner-tick GL11 preview paint frames with
+        // read-only native-painted row geometry and no module actions.
+        final String originalRowsPrefix=
+            "minecraft-original-guiscreen-rows-r511|";
+        if(options!=null && options.startsWith(originalRowsPrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalRowsPrefix.length()),true,true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R511 source transformer cleanup unconfirmed",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R511 original GUI painted row diagnostic refused",failure);
+            }
+            return;
+        }
+        // R510: separately opted-in, finite original GUI GL11 paint.
+        // No real module toggle or input interception.
+        final String originalGl11Prefix=
+            "minecraft-original-guiscreen-gl11-r510|";
+        if(options!=null && options.startsWith(originalGl11Prefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalGl11Prefix.length()),true);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R510 source transformer cleanup unconfirmed",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R510 original GUI GL11 bounded paint refused",failure);
+            }
+            return;
+        }
+        // R509: a separate, explicit WGL-only read audit of original
+        // first-party GuiScreen callbacks. The original source SHA+ABI
+        // gate and R504 restoration requirements are unchanged.
+        final String originalWglPrefix=
+            "minecraft-original-guiscreen-wgl-r509|";
+        if(options!=null && options.startsWith(originalWglPrefix)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation,
+                    options.substring(originalWglPrefix.length()));
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R509 source transformer cleanup unconfirmed",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R509 original GUI WGL read audit refused",failure);
+            }
+            return;
+        }
+        // R504: finite explicit original game-thread first-party GUI lifecycle.
+        // Never enabled by R502/R503; native gameplay modules stay disabled.
+        if("minecraft-original-guiscreen-mount-r504".equals(options)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            try {
+                OriginalVanillaGuiMountedTrial.start(instrumentation);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                throw new IllegalStateException(
+                    "R504 source transformer cleanup unconfirmed",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R504 original GUI lifecycle refused",failure);
+            }
+            return;
+        }
+        // R503: explicitly requested original classloader definition trial.
+        // R502 SHA/loaded-VM admission MUST succeed first; this defines
+        // exactly one r503 subclass but NEVER opens a GUI or owns input.
+        if("minecraft-original-guiscreen-define-r503".equals(options)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            boolean removalConfirmed=true;
+            try {
+                OriginalVanillaGuiSubclassInstaller.run(instrumentation);
+            } catch(RendererLivePreflight.InspectorRemovalUncertain bad) {
+                removalConfirmed=false; // Don't allow unsafe reattach.
+                throw new IllegalStateException(
+                    "R503 original screen source observer leaked",bad);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R503 first-party GuiScreen definition refused",failure);
+            } catch(Error error) {
+                removalConfirmed=false;
+                throw error;
+            } finally {
+                if(removalConfirmed)hookInstalled.set(false);
+            }
+            return;
+        }
+        // R502: independent, opt-in PASSIVE original GuiScreen classloader
+        // and runtime source admission. It never opens a GUI or owns input.
+        if("minecraft-original-guiscreen-loaded-r502".equals(options)) {
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Instrumentation already active");
+            boolean removalConfirmed=true;
+            boolean admitted=false;
+            try {
+                OriginalGuiLoadedClassPreflight.run(instrumentation);
+                admitted=true;
+            } catch(RendererLivePreflight.InspectorRemovalUncertain uncertain) {
+                removalConfirmed=false; // Never allow unsafe second Attach.
+                throw new IllegalStateException(
+                    "R502 passive class observer removal unconfirmed",uncertain);
+            } catch(Exception failure) {
+                throw new IllegalStateException(
+                    "R502 live original GuiScreen preflight refused",failure);
+            } catch(Error error) {
+                removalConfirmed=false;
+                throw error;
+            } finally {
+                if(removalConfirmed) {
+                    hookInstalled.set(false);
+                    if(admitted) {
+                        System.out.println(
+                            "R502_PASSIVE_ORIGINAL_GUISCREEN_ADMISSION_RELEASED");
+                        System.out.flush();
+                    }
+                }
+            }
+            return;
+        }
         // R240: opt-in original ave.s()V method-entry counter, not an
         // input queue hook. No vanilla event is intercepted or suppressed.
         if("minecraft-input-dispatch-readonly-r240".equals(options)) {
@@ -722,6 +1629,61 @@ public final class InstrumentationProbe {
             }
             return;
         }
+        // R1230: one bounded long-lived source-only ORIGINAL game field
+        // mode. The same renderer owner MUST restore the old player
+        // either at the frame cap or via a second explicit stop attach.
+        if("minecraft-render-no-hurt-cam-action-session-r1230".equals(options)){
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Minecraft instrumentation already active");
+            try {
+                OriginalNoHurtCam189RenderTrial.start(instrumentation,36000);
+            }catch(Exception error) {
+                throw new IllegalStateException(
+                    "R1230 extended original render action refused",error);
+            }
+            return;
+        }
+        // R482: a second independent, explicit EIGHT-FRAME operator
+        // admission. It is finite and cannot be selected by a native
+        // GUI or enabled automatically. It preserves the R478 one-frame ABI.
+        if("minecraft-render-no-hurt-cam-action-trial-r482".equals(options)){
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Minecraft instrumentation already active");
+            try {
+                OriginalNoHurtCam189RenderTrial.start(instrumentation,8);
+            }catch(Exception error) {
+                throw new IllegalStateException(
+                    "R482 eight-frame original renderer action refused",error);
+            }
+            return;
+        }
+        // R478: independent, explicit external OPERATOR permission for
+        // exactly one original renderer field action. No retained GUI,
+        // automatic enablement, server interaction or action-loop mode.
+        if("minecraft-render-no-hurt-cam-action-trial-r478".equals(options)){
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Minecraft instrumentation already active");
+            try {
+                OriginalNoHurtCam189RenderTrial.start(instrumentation);
+            }catch(Exception error) {
+                throw new IllegalStateException(
+                    "R478 original-source one-frame field action refused",error);
+            }
+            return;
+        }
+        // R476: separate opt-in, finite, READ-ONLY live canary for R473's
+        // exception-safe original bfk wrapper. No field actions or GUI hooks.
+        if("minecraft-render-no-hurt-cam-canary-r476".equals(options)){
+            if(!hookInstalled.compareAndSet(false,true))
+                throw new IllegalStateException("Minecraft instrumentation already active");
+            try {
+                OriginalNoHurtCam189RenderCanary.start(instrumentation);
+            }catch(Exception error){
+                throw new IllegalStateException(
+                    "R476 original-source read-only renderer canary refused",error);
+            }
+            return;
+        }
         // R75: explicit finite original-only renderer diagnostic. Neither
         // continuous nor auto-enabled. Does not render or read game state.
         if ("minecraft-render-callback-r75".equals(options)) {
@@ -780,7 +1742,13 @@ public final class InstrumentationProbe {
         final boolean continuous = "hook-continuous".equals(mode) ||
                                    "minecraft-continuous".equals(mode);
         final boolean packetMode="minecraft-network-source-readonly".equals(mode);
-        final boolean clickMode="minecraft-click-source-readonly".equals(mode)||packetMode;
+        final boolean shadowMode=
+            "minecraft-original-nohit-native-shadow-readonly-r1130".equals(mode);
+        final boolean counterMode=
+            "minecraft-original-click-counter-readonly-r1090".equals(mode) ||
+            shadowMode;
+        final boolean clickMode=
+            "minecraft-click-source-readonly".equals(mode)||packetMode||counterMode;
         final boolean sourceMode="minecraft-source-readonly".equals(mode)||clickMode;
         final boolean test = "probe".equals(mode) || "hook-probe".equals(mode) ||
                              "hook-continuous".equals(mode);
@@ -848,6 +1816,9 @@ public final class InstrumentationProbe {
                 final AtomicInteger exact = new AtomicInteger();
                 final AtomicInteger clickMethods = new AtomicInteger();
                 final AtomicInteger clickReturns = new AtomicInteger();
+                final AtomicInteger r1156PollNext=new AtomicInteger();
+                final AtomicInteger r1156PollButton=new AtomicInteger();
+                final AtomicInteger r1156PollState=new AtomicInteger();
                 ClassVisitor visitor = new ClassVisitor(Opcodes.ASM5, writer) {
                     @Override public MethodVisitor visitMethod(int access, String method,
                             String descriptor, String signature, String[] exceptions) {
@@ -861,7 +1832,8 @@ public final class InstrumentationProbe {
                         if (isTickMethod(method,test,"ave".equals(type.getName())) && "()V".equals(descriptor) &&
                             (access & (Opcodes.ACC_STATIC | Opcodes.ACC_ABSTRACT)) == 0) {
                             exact.incrementAndGet();
-                            return new MethodVisitor(Opcodes.ASM5, downstream) {
+                            MethodVisitor tickEntry=new MethodVisitor(
+                                    Opcodes.ASM5, downstream) {
                                 @Override public void visitCode() {
                                     super.visitCode();
                                     super.visitMethodInsn(Opcodes.INVOKESTATIC,
@@ -869,6 +1841,13 @@ public final class InstrumentationProbe {
                                         "onGameTick", "()V", false);
                                 }
                             };
+                            if(r1130NoHitShadowReadOnly &&
+                               Vanilla189MousePollValueWeaver.matches(
+                                   method,descriptor,access))
+                                return Vanilla189MousePollValueWeaver.wrap(
+                                    tickEntry,r1156PollNext,
+                                    r1156PollButton,r1156PollState);
+                            return tickEntry;
                         }
                         return downstream;
                     }
@@ -880,6 +1859,13 @@ public final class InstrumentationProbe {
                     (clickMethods.get()!=1||clickReturns.get()<1))
                     throw new IllegalStateException(
                         "R362 exact original ave.aw()V click return mapping unavailable");
+                if(r1130NoHitShadowReadOnly &&
+                   (r1156PollNext.get()!=1 || r1156PollButton.get()<1 ||
+                    r1156PollState.get()<1 ||
+                    r1156PollButton.get()>64 || r1156PollState.get()>64))
+                    throw new IllegalStateException(
+                        "R1187 source mismatch: ave.s()V mouse event values unavailable; "+
+                        "original axu.k()V needs separate exact-source admission");
                 modified.incrementAndGet();
                 return writer.toByteArray();
             }
@@ -894,6 +1880,8 @@ public final class InstrumentationProbe {
             r358SourceReadOnly=sourceMode||
                 Boolean.getBoolean("slinkywinky.r358OriginalSourceTickReadOnly");
             r362ExactClickMode=clickMode;
+            r1090OriginalCounterReadOnly=counterMode;
+            r1130NoHitShadowReadOnly=shadowMode;
             r366PacketMode=packetMode;
             try {
                 if (delimiter < 0 || delimiter == options.length() - 1)
@@ -909,6 +1897,9 @@ public final class InstrumentationProbe {
                 }
                 if (!path.endsWith("slinkywinky_jni.dll"))
                     throw new IllegalArgumentException("Unexpected JNI library path");
+                if(counterMode && requestedLimit!=DEFAULT_TICK_LIMIT)
+                    throw new IllegalArgumentException(
+                        "R1091 original counter bounded to 20 game ticks");
                 System.load(path);
                 tickLimit = requestedLimit;
                 if (nativeZeroActionTick() != 1)
@@ -925,6 +1916,11 @@ public final class InstrumentationProbe {
                     if(test||!"ave".equals(target.getName()))
                         throw new IllegalStateException("R358 only admits original vanilla Minecraft");
                     ObservedState.enableOriginalSourceReadOnly(true);
+                    // The pinned R173 original ave.A().m and axu shape is
+                    // independently checked, but merely observing it grants
+                    // no ClickGUI input ownership.
+                    r468GuiScreenProbe=OriginalGuiScreenProbe.bind(
+                        target,target.getClassLoader());
                 }
                 verifyCallbackVisibility(target);
                 if(packetMode){
@@ -961,8 +1957,13 @@ public final class InstrumentationProbe {
                 }
             } catch (RuntimeException | LinkageError | ReflectiveOperationException failure) {
                 ObservedState.release();
+                r468GuiScreenProbe=null;
                 r358SourceReadOnly=false;
                 r362ExactClickMode=false;
+                r1090OriginalCounterReadOnly=false;
+                r1090CounterSource=null;
+                r1130NoHitShadowReadOnly=false;
+                r1130NoHitShadowHandle=0;
                 r366PacketMode=false;
                 installedNetworkClass=null;
                 r368ActiveNetworkManager=null;
@@ -991,6 +1992,14 @@ public final class InstrumentationProbe {
             lastAcceptedGeneration=-1L;
             r358Source=null;r360AttackFence=null;r362ClickFence=null;
             r362OwnerThread=null;r362CallbackFault=false;
+            r1090CounterSource=null;r1090ClickCounterReads=0;
+            r1090CounterTickReads=r1090LastCounterSequence=0;
+            r1130NoHitShadowHandle=r1130NoHitShadowEvents=0;
+            r1130NoHitShadowProposals=r1130NoHitShadowLastSequence=0;
+            r1130NoHitShadowClosed=false;
+            r1151MouseCandidate=null;
+            r1151MouseMatchedClickReturns=r1151TotalPolls=r1151PressCandidates=0;
+            r1151MouseRetired=false;
             r366Outbound=null;r366PacketFault=false;r366WorldGeneration=0;
             r368ActiveNetworkManager=null;
             r366Packets=r366NativeEvent3=r366HoldProposals=0;

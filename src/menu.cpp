@@ -6,12 +6,14 @@
 #include "slinkywinky/menu_bind_preview.hpp"
 #include "slinkywinky/menu_slider_aliases.hpp"
 #include "slinkywinky/menu_numeric_formats.hpp"
+#include "slinkywinky/menu_numeric_quantization.hpp"
 #include <algorithm>
 #include <cmath>
 #include <mutex>
 #include <unordered_map>
 #include <set>
 #include <string_view>
+#include <utility>
 
 namespace slinkywinky {
 namespace {
@@ -53,10 +55,156 @@ std::unordered_map<const MenuState*,MenuColorPopupPreview>
 std::unordered_map<const MenuState*,std::string> popup_search_sidecars;
 } // namespace
 
-MenuState::~MenuState() noexcept {
+
+void MenuState::retire_transient_input_leases() noexcept {
+    dropdown_preview_.reset();
+    unload_confirmation_preview_=false;
+    profile_action_preview_.reset();
+    profile_icon_hover_.reset();
+    profile_bind_capture_index_.reset();
+    profile_name_focused_=false;
+    profile_name_draft_.clear();
+    profile_name_taken_=false;
+    bind_capture_index_.reset();
+    bind_hover_row_.reset();
+    numeric_hover_.reset();
+    numeric_drag_preview_.reset();
+    focused_text_widget_.reset();
+}
+
+// MenuState's data remains value-copyable. The two ABI-neutral sidecars
+// are tied to the *object address*, not the fields being copied/moved.
+// A newly copied/moved object therefore starts with no input/modal lease,
+// while its regular model settings, catalog state and edits survive.
+MenuState::MenuState(const MenuState& source)
+    : selected_(source.selected_),
+      scroll_(source.scroll_),
+      appearance_(source.appearance_),
+      local_profiles_(source.local_profiles_),
+      profile_name_draft_(source.profile_name_draft_),
+      profile_name_focused_(source.profile_name_focused_),
+      profile_name_taken_(source.profile_name_taken_),
+      profile_action_preview_(source.profile_action_preview_),
+      profile_icon_hover_(source.profile_icon_hover_),
+      profile_bind_capture_index_(source.profile_bind_capture_index_),
+      enabled_(source.enabled_),
+      bind_previews_(source.bind_previews_),
+      bind_capture_index_(source.bind_capture_index_),
+      bind_hover_row_(source.bind_hover_row_),
+      numeric_hover_(source.numeric_hover_),
+      numeric_drag_preview_(source.numeric_drag_preview_),
+      expanded_(source.expanded_),
+      settings_offsets_(source.settings_offsets_),
+      aim_preview_mode_(source.aim_preview_mode_),
+      target_preview_mode_(source.target_preview_mode_),
+      piercing_preview_(source.piercing_preview_),
+      piercing_selected_(source.piercing_selected_),
+      dropdown_preview_(source.dropdown_preview_),
+      unload_confirmation_preview_(source.unload_confirmation_preview_),
+      recovered_boolean_overrides_(source.recovered_boolean_overrides_),
+      recovered_choice_overrides_(source.recovered_choice_overrides_),
+      recovered_multi_overrides_(source.recovered_multi_overrides_),
+      recovered_color_overrides_(source.recovered_color_overrides_),
+      recovered_text_overrides_(source.recovered_text_overrides_),
+      focused_text_widget_(source.focused_text_widget_),
+      recovered_slider_overrides_(source.recovered_slider_overrides_),
+      recovered_range_overrides_(source.recovered_range_overrides_) {
+    retire_transient_input_leases();
+}
+MenuState& MenuState::operator=(const MenuState& source) {
+    if(this==&source)return *this;
+    // Stage allocation before modifying either existing owner. The
+    // no-throw move publication retains copy assignment's strong guarantee.
+    MenuState staged(source);
+    return *this=std::move(staged);
+}
+MenuState::MenuState(MenuState&& source) noexcept
+    : selected_(std::move(source.selected_)),
+      scroll_(std::move(source.scroll_)),
+      appearance_(std::move(source.appearance_)),
+      local_profiles_(std::move(source.local_profiles_)),
+      profile_name_draft_(std::move(source.profile_name_draft_)),
+      profile_name_focused_(std::move(source.profile_name_focused_)),
+      profile_name_taken_(std::move(source.profile_name_taken_)),
+      profile_action_preview_(std::move(source.profile_action_preview_)),
+      profile_icon_hover_(std::move(source.profile_icon_hover_)),
+      profile_bind_capture_index_(std::move(source.profile_bind_capture_index_)),
+      enabled_(std::move(source.enabled_)),
+      bind_previews_(std::move(source.bind_previews_)),
+      bind_capture_index_(std::move(source.bind_capture_index_)),
+      bind_hover_row_(std::move(source.bind_hover_row_)),
+      numeric_hover_(std::move(source.numeric_hover_)),
+      numeric_drag_preview_(std::move(source.numeric_drag_preview_)),
+      expanded_(std::move(source.expanded_)),
+      settings_offsets_(std::move(source.settings_offsets_)),
+      aim_preview_mode_(std::move(source.aim_preview_mode_)),
+      target_preview_mode_(std::move(source.target_preview_mode_)),
+      piercing_preview_(std::move(source.piercing_preview_)),
+      piercing_selected_(std::move(source.piercing_selected_)),
+      dropdown_preview_(std::move(source.dropdown_preview_)),
+      unload_confirmation_preview_(std::move(source.unload_confirmation_preview_)),
+      recovered_boolean_overrides_(std::move(source.recovered_boolean_overrides_)),
+      recovered_choice_overrides_(std::move(source.recovered_choice_overrides_)),
+      recovered_multi_overrides_(std::move(source.recovered_multi_overrides_)),
+      recovered_color_overrides_(std::move(source.recovered_color_overrides_)),
+      recovered_text_overrides_(std::move(source.recovered_text_overrides_)),
+      focused_text_widget_(std::move(source.focused_text_widget_)),
+      recovered_slider_overrides_(std::move(source.recovered_slider_overrides_)),
+      recovered_range_overrides_(std::move(source.recovered_range_overrides_)) {
+    source.clear_transient_popup_sidecars();
+    source.retire_transient_input_leases();
+    retire_transient_input_leases();
+}
+MenuState& MenuState::operator=(MenuState&& source) noexcept {
+    if(this==&source)return *this;
+    // Old destination sidecars cannot survive replacement. An active
+    // source modal cannot be inherited by a different address either.
+    clear_transient_popup_sidecars();
+    source.clear_transient_popup_sidecars();
+    selected_=std::move(source.selected_);
+    scroll_=std::move(source.scroll_);
+    appearance_=std::move(source.appearance_);
+    local_profiles_=std::move(source.local_profiles_);
+    profile_name_draft_=std::move(source.profile_name_draft_);
+    profile_name_focused_=std::move(source.profile_name_focused_);
+    profile_name_taken_=std::move(source.profile_name_taken_);
+    profile_action_preview_=std::move(source.profile_action_preview_);
+    profile_icon_hover_=std::move(source.profile_icon_hover_);
+    profile_bind_capture_index_=std::move(source.profile_bind_capture_index_);
+    enabled_=std::move(source.enabled_);
+    bind_previews_=std::move(source.bind_previews_);
+    bind_capture_index_=std::move(source.bind_capture_index_);
+    bind_hover_row_=std::move(source.bind_hover_row_);
+    numeric_hover_=std::move(source.numeric_hover_);
+    numeric_drag_preview_=std::move(source.numeric_drag_preview_);
+    expanded_=std::move(source.expanded_);
+    settings_offsets_=std::move(source.settings_offsets_);
+    aim_preview_mode_=std::move(source.aim_preview_mode_);
+    target_preview_mode_=std::move(source.target_preview_mode_);
+    piercing_preview_=std::move(source.piercing_preview_);
+    piercing_selected_=std::move(source.piercing_selected_);
+    dropdown_preview_=std::move(source.dropdown_preview_);
+    unload_confirmation_preview_=std::move(source.unload_confirmation_preview_);
+    recovered_boolean_overrides_=std::move(source.recovered_boolean_overrides_);
+    recovered_choice_overrides_=std::move(source.recovered_choice_overrides_);
+    recovered_multi_overrides_=std::move(source.recovered_multi_overrides_);
+    recovered_color_overrides_=std::move(source.recovered_color_overrides_);
+    recovered_text_overrides_=std::move(source.recovered_text_overrides_);
+    focused_text_widget_=std::move(source.focused_text_widget_);
+    recovered_slider_overrides_=std::move(source.recovered_slider_overrides_);
+    recovered_range_overrides_=std::move(source.recovered_range_overrides_);
+    retire_transient_input_leases();
+    source.retire_transient_input_leases();
+    return *this;
+}
+
+void MenuState::clear_transient_popup_sidecars() noexcept {
     std::lock_guard<std::mutex> lock(color_sidecar_mutex);
     color_sidecars.erase(this);
     popup_search_sidecars.erase(this);
+}
+MenuState::~MenuState() noexcept {
+    clear_transient_popup_sidecars();
 }
 const std::array<MenuModule,67>& official_module_catalog() noexcept {return catalog;}
 
@@ -203,22 +351,10 @@ bool MenuState::move_numeric_drag_preview(float requested) noexcept {
     const auto& all=recovered_widget_catalog();
     if(drag.widget_index>=all.size())return false;
     const auto& source=all[drag.widget_index];
-    if(!std::isfinite(source.min_value) ||
-       !std::isfinite(source.max_value) ||
-       !std::isfinite(source.step) ||
-       source.max_value<=source.min_value ||
-       source.step<=0.0f ||
-       requested<source.min_value ||
-       requested>source.max_value)return false;
-    const double minimum=source.min_value, maximum=source.max_value;
-    const double units=std::floor(
-        (static_cast<double>(requested)-minimum)/
-        static_cast<double>(source.step)+0.5);
-    const double snapped=std::clamp(
-        minimum+units*static_cast<double>(source.step),
-        minimum,maximum);
-    if(!std::isfinite(snapped))return false;
-    const float result=static_cast<float>(snapped);
+    const auto snapped=menu_quantize_source_value(
+        requested,source.min_value,source.max_value,source.step);
+    if(!snapped)return false;
+    const float result=*snapped;
     if(source.kind==RecoveredWidgetKind::Slider && drag.handle==0u) {
         if(drag.lower==result)return false;
         drag.lower=result;
@@ -1296,17 +1432,9 @@ bool MenuState::set_recovered_slider_preview(
             return widget==&all[widget_index];}))
         return false;
     const auto& widget=all[widget_index];
-    const double min=widget.min_value;
-    const double max=widget.max_value;
-    const double step=widget.step;
-    if(!std::isfinite(min) || !std::isfinite(max) ||
-       !std::isfinite(step) || max<=min || step<=0.0 ||
-       requested_value<min || requested_value>max)
-        return false;
-    const double steps=std::floor(
-        (static_cast<double>(requested_value)-min)/step+0.5);
-    const double snapped=std::clamp(min+steps*step,min,max);
-    if(!std::isfinite(snapped))return false;
+    const auto snapped=menu_quantize_source_value(
+        requested_value,widget.min_value,widget.max_value,widget.step);
+    if(!snapped)return false;
     // The native candidate's Aim Assist registration contains one
     // Horizontal speed and one Vertical speed parameter. The two
     // conditional display branches for each are aliases, not independent
@@ -1315,9 +1443,9 @@ bool MenuState::set_recovered_slider_preview(
     const bool aliasCandidate=menu_is_aim_speed_branch(widget_index);
     const auto peer=menu_aim_speed_alias_peer(widget_index);
     if(aliasCandidate && !peer)return false;
-    recovered_slider_overrides_[widget_index]=static_cast<float>(snapped);
+    recovered_slider_overrides_[widget_index]=*snapped;
     if(peer)
-        recovered_slider_overrides_[*peer]=static_cast<float>(snapped);
+        recovered_slider_overrides_[*peer]=*snapped;
     return true;
 }
 
@@ -1360,20 +1488,15 @@ bool MenuState::set_recovered_range_preview(
     const auto& widget=all[widget_index];
     const double min=widget.min_value;
     const double max=widget.max_value;
-    const double step=widget.step;
-    if(!std::isfinite(min) || !std::isfinite(max) ||
-       !std::isfinite(step) || !std::isfinite(widget.example_value) ||
+    if(!std::isfinite(widget.example_value) ||
        !std::isfinite(widget.example_other) ||
-       max<=min || step<=0.0 ||
        widget.example_value<min || widget.example_value>max ||
        widget.example_other<min || widget.example_other>max ||
-       widget.example_value>widget.example_other ||
-       requested_value<min || requested_value>max)
+       widget.example_value>widget.example_other)
         return false;
-    const double units=std::floor(
-        (static_cast<double>(requested_value)-min)/step+0.5);
-    const double snapped=std::clamp(min+units*step,min,max);
-    if(!std::isfinite(snapped))return false;
+    const auto snapped=menu_quantize_source_value(
+        requested_value,widget.min_value,widget.max_value,widget.step);
+    if(!snapped)return false;
     RecoveredRangePreview next=recovered_range_overrides_[widget_index]
         .value_or(RecoveredRangePreview{
             widget.example_value,widget.example_other});
@@ -1386,10 +1509,10 @@ bool MenuState::set_recovered_range_preview(
     // handle, which produced the wrong result. Keep the DOWN-selected
     // handle and the source step/snapping admission unchanged.
     if(handle==0u) {
-        next.lower=static_cast<float>(snapped);
+        next.lower=*snapped;
         if(next.lower>next.upper)next.upper=next.lower;
     } else {
-        next.upper=static_cast<float>(snapped);
+        next.upper=*snapped;
         if(next.upper<next.lower)next.lower=next.upper;
     }
     recovered_range_overrides_[widget_index]=next;
@@ -1554,13 +1677,13 @@ bool MenuState::expanded(std::size_t index) const noexcept {
     return index<expanded_.size() && expanded_[index];
 }
 bool MenuState::set_scale(float value) noexcept {
-    if(modal_input_owned() || !std::isfinite(value) ||
+    if(!appearance_edit_admitted() || !std::isfinite(value) ||
        value<0.65f || value>1.8f)return false;
     appearance_.scale=value;
     return true;
 }
 bool MenuState::set_accent(std::uint32_t rgb) noexcept {
-    if(modal_input_owned() || rgb>0xffffffu)return false;
+    if(!appearance_edit_admitted() || rgb>0xffffffu)return false;
     appearance_.accent_rgb=rgb;
     return true;
 }

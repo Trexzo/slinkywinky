@@ -208,10 +208,13 @@ public:
     // R200: removes the separate popup sidecar without enlarging this
     // original-JNI-facing model or its containing WGL retained object.
     MenuState() = default;
-    MenuState(const MenuState&) = default;
-    MenuState& operator=(const MenuState&) = default;
-    MenuState(MenuState&&) noexcept = default;
-    MenuState& operator=(MenuState&&) noexcept = default;
+    // Deep-copy or move persistent value state, but NEVER implicitly copy
+    // an active input/modal lease or its address-keyed popup sidecar.
+    // These out-of-line operations preserve the exact MenuState layout.
+    MenuState(const MenuState&);
+    MenuState& operator=(const MenuState&);
+    MenuState(MenuState&&) noexcept;
+    MenuState& operator=(MenuState&&) noexcept;
     ~MenuState() noexcept;
     MenuTab tab() const noexcept {return selected_;}
     std::size_t scroll() const noexcept {return scroll_;}
@@ -433,17 +436,32 @@ public:
     bool adopt_piercing_preview(const PiercingPreview& prefs) noexcept;
     bool preview_enabled(std::size_t catalog_index) const noexcept;
     bool expanded(std::size_t catalog_index) const noexcept;
-    void set_compact(bool value) noexcept {appearance_.compact=value;}
-    void set_wide(bool value) noexcept {appearance_.wide=value;}
+    // Do not change current input/paint geometry during an active editor.
+    bool appearance_edit_admitted() const noexcept {
+        return !modal_input_owned() && !numeric_drag_preview_;
+    }
+    void set_compact(bool value) noexcept {
+        if(appearance_edit_admitted())appearance_.compact=value;
+    }
+    void set_wide(bool value) noexcept {
+        if(appearance_edit_admitted())appearance_.wide=value;
+    }
     bool set_scale(float value) noexcept;
     bool set_accent(std::uint32_t rgb) noexcept;
     void set_appearance(const MenuAppearance& appearance) noexcept {
-        appearance_=appearance;
+        if(appearance_edit_admitted())appearance_=appearance;
     }
-    void set_allow_input(bool value) noexcept {appearance_.allow_input_while_open=value;}
+    void set_allow_input(bool value) noexcept {
+        if(appearance_edit_admitted())appearance_.allow_input_while_open=value;
+    }
     std::size_t tab_count(MenuTab tab) const noexcept;
     std::vector<MenuItem> page(std::size_t maximum=8) const;
 private:
+    // The popup picker and search text live in ABI-neutral per-instance
+    // sidecars, not in the value-copied MenuState. Dispose of both whenever
+    // a staged document replaces this model, and at final destruction.
+    void clear_transient_popup_sidecars() noexcept;
+    void retire_transient_input_leases() noexcept;
     MenuTab selected_=MenuTab::Combat;
     std::size_t scroll_=0;
     MenuAppearance appearance_{};

@@ -10,16 +10,7 @@ on:
       - 'CMakeLists.txt'
       - 'tests/run_r239_clutch_native_observation.cmake'
       - '.github/workflows/r239-clutch-jni-source.yml'
-  pull_request:
-    paths:
-      - 'java/dev/slinkywinky/ClutchWorldSampler.java'
-      - 'java/dev/slinkywinky/ClutchNativePreview.java'
-      - 'tests/java/dev/slinkywinky/ClutchNativePreviewSmoke.java'
-      - 'reference_compat/src/clutch_world_observation_jni.cpp'
-      - 'reference_compat/include/slinkywinky/clutch_observation_bridge.hpp'
-      - 'CMakeLists.txt'
-      - 'tests/run_r239_clutch_native_observation.cmake'
-      - '.github/workflows/r239-clutch-jni-source.yml'
+  workflow_dispatch:
 jobs:
   native-jni-readonly:
     runs-on: ubuntu-latest

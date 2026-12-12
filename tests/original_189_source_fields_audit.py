@@ -14,7 +14,7 @@ MOJANG_189_SIZE = 8461484
 # Only these NAME+TYPE facts are admitted, not source module behavior.
 EXPECTED = {
     "pk": {"W": "I"},                    # Entity ticksExisted original JNI variant 1
-    "pr": {"bl": "I"},                   # EntityLivingBase lastAttackerTime
+    "pr": {"bl": "I", "av": "I"},        # lastAttackerTime + maxHurtTime (No Hurt Cam)
     "bex": {"c": "D", "d": "D", "e": "D"}, # EntityOtherPlayerMP xyz
     "ip": {"g": "Z", "a": "D", "b": "D", "c": "D"}, # original C03PacketPlayer
     "bcy": {"c": "Lek;"},              # original NetHandlerPlayClient.netManager
@@ -22,7 +22,7 @@ EXPECTED = {
 }
 
 
-def class_members(raw):
+def class_members(raw, include_class_flags=False):
     """Minimal bounds-checked JVM ClassFile metadata decoder; no bytecode."""
     data = memoryview(raw)
     offset = 0
@@ -82,7 +82,7 @@ def class_members(raw):
             raise ValueError("Untrusted class UTF8 index")
         return cp[index][1]
 
-    u2()  # flags
+    class_flags = u2()
     owner = u2()
     u2()  # super
     if owner <= 0 or owner >= count or cp[owner] is None or cp[owner][0] != "class":
@@ -129,12 +129,76 @@ def class_members(raw):
         take(u4())
     if offset != len(data):
         raise ValueError("Unexpected trailing class bytes")
+    if include_class_flags:
+        return class_name, fields, methods, class_flags
     return class_name, fields, methods
 
 
 def class_fields(raw):
     name, fields, _ = class_members(raw)
     return name, fields
+
+
+def audit_original_item_use(read_class):
+    """R520: SHA-pinned Mojang 1.8.9 original item-use method/field.
+
+    The official MCP 1.8.9 joined.srg maps wn.bS()Z to
+    EntityPlayer.func_71039_bw / isUsingItem, and wn.g:Lzx; to
+    EntityPlayer.field_71074_e / itemInUse. Source metadata only.
+    """
+    player, fields, methods = class_members(read_class("wn.class"))
+    if player != "wn" or fields.get("g") != "Lzx;":
+        raise ValueError("R520 original EntityPlayer item-use field denied")
+    key = methods.get(("bS", "()Z"))
+    if key is None or not key[1] or not (key[0] & 0x0001) or (
+        key[0] & (0x0008 | 0x0100 | 0x0400)
+    ):
+        raise ValueError("R520 original EntityPlayer isUsingItem method denied")
+    item, _, _ = class_members(read_class("zx.class"))
+    if item != "zx":
+        raise ValueError("R520 original ItemStack class denied")
+
+
+def audit_original_sprint_key(read_class):
+    """R519: exact authentic Mojang vanilla Sprint binding fields.
+
+    Class metadata only. An original keybinding pressed memory bit is
+    NOT physical keypress provenance and never becomes action authority.
+    """
+    for owner, required in {
+        "ave": {"t": "Lavh;"},
+        "avh": {"ae": "Lavb;"},
+        "avb": {"h": "Z", "d": "Ljava/lang/String;"},
+    }.items():
+        name, fields, _ = class_members(read_class(owner + ".class"))
+        if name != owner:
+            raise ValueError("R519 original Sprint key owner mismatch: " + owner)
+        for field, descriptor in required.items():
+            if fields.get(field) != descriptor:
+                raise ValueError(
+                    "R519 original Sprint key field mismatch: " +
+                    owner + "." + field
+                )
+
+
+def audit_original_sprint_movement(read_class):
+    """R518: original SHA-pinned player movement input field descriptors.
+
+    These are the ACTUAL obfuscated vanilla 1.8.9 class members,
+    not deobfuscated names and not a gameplay-writing permission.
+    """
+    for owner, required in {
+        "bew": {"b": "Lbeu;"},
+        "beu": {"a": "F", "b": "F"},
+    }.items():
+        name, fields, _ = class_members(read_class(owner + ".class"))
+        if name != owner:
+            raise ValueError("R518 original player/input owner mismatch: " + owner)
+        for field, descriptor in required.items():
+            if fields.get(field) != descriptor:
+                raise ValueError(
+                    "R518 original movement field mismatch: " + owner + "." + field
+                )
 
 
 def audit_original_combat_packets(read_class):
@@ -148,6 +212,38 @@ def audit_original_combat_packets(read_class):
         raise ValueError("Untrusted C0BPacketEntityAction enum field mapping")
 
 
+def audit_original_left_click_counter(read_class):
+    """R1083: independently pin original vanilla 1.8.9 No Hit Delay input.
+
+    First-party classfile metadata only, following the *full* official Mojang
+    client JAR size+SHA1 check. This does not authorize a click, JNI policy,
+    source event14 callback, screen, action, or client-runtime modification.
+
+    Exact official 1.8.9 mappings: Minecraft ave.ag:I,
+    field_71429_W / leftClickCounter. Never accept MCP/SRG synonyms as
+    runtime field names in the obfuscated standalone client.
+    """
+    owner, fields, methods = class_members(read_class("ave.class"))
+    if owner != "ave" or any(fields.get(k) != v for k,v in {
+        "ag": "I", "f": "Lbdb;", "h": "Lbew;", "m": "Laxu;"
+    }.items()):
+        raise ValueError("R1083 original left click field or owner drift")
+    getter = methods.get(("A","()Lave;"))
+    if getter is None or not getter[1] or (
+        getter[0] & (0x0001 | 0x0008)) != (0x0001 | 0x0008) or (
+        getter[0] & (0x0100 | 0x0400)):
+        raise ValueError("R1083 original singleton accessor not executable")
+    for action in ("s","aw"):
+        method=methods.get((action,"()V"))
+        if method is None or not method[1] or (
+            method[0] & (0x0008 | 0x0100 | 0x0400)):
+            raise ValueError("R1083 original tick/click callback shape drift")
+    for name in ("bdb","bew","axu"):
+        actual,_,_=class_members(read_class(name+".class"))
+        if actual!=name:
+            raise ValueError("R1083 original source class owner drift: "+name)
+
+
 def audit_original_attack_method(read_class):
     """Original JNI table variant 1: Minecraft=ave, clickMouse=aw()V."""
     name, _, methods = class_members(read_class("ave.class"))
@@ -159,6 +255,113 @@ def audit_original_attack_method(read_class):
         member = methods.get((method, "()V"))
         if member is None or member[0] & (0x0008 | 0x0100 | 0x0400) or not member[1]:
             raise ValueError("Missing or non-instance original ave." + method + "()V")
+
+
+
+def audit_original_gui_screen_open(read_class):
+    """R485: only static, SHA-parented evidence for an owned GuiScreen route.
+
+    This does NOT call displayGuiScreen, capture a click, or establish that a
+    future injected screen is currently owned by the original game thread.
+    """
+    owner, fields, methods = class_members(read_class("ave.class"))
+    if owner != "ave" or fields.get("m") != "Laxu;":
+        raise ValueError("Original vanilla active GuiScreen owner/field mismatch")
+    for name, descriptor in (("A", "()Lave;"), ("a", "(Laxu;)V")):
+        entry = methods.get((name, descriptor))
+        if entry is None or not entry[1] or not (entry[0] & 0x0001):
+            raise ValueError("Original vanilla GuiScreen entrypoint denied: " + name)
+    # A() is a public STATIC singleton getter, whereas a(Laxu;)V must
+    # be a public, nonstatic, executable instance method.
+    getter = methods[("A", "()Lave;")][0]
+    opener = methods[("a", "(Laxu;)V")][0]
+    if (getter & 0x0008) == 0 or (getter & (0x0100 | 0x0400)) or (
+        opener & (0x0008 | 0x0100 | 0x0400)):
+        raise ValueError("Original vanilla GuiScreen method modifiers changed")
+    screen, _, _ = class_members(read_class("axu.class"))
+    if screen != "axu":
+        raise ValueError("Original vanilla GuiScreen class owner mismatch")
+
+
+
+
+def describe_original_gui_input_methods(read_class):
+    """R490: method DESCRIPTOR inventory, never event ownership proof.
+
+    The obfuscated names are intentionally discovered from the SHA-pinned
+    original axu ClassFile rather than inferred from Forge/SRG aliases.
+    Descriptor matches may be helpers; they are NOT semantic proof that
+    overriding them dispatches hardware keyboard or mouse events.
+    """
+    owner, _, methods = class_members(read_class("axu.class"))
+    if owner != "axu":
+        raise ValueError("Original GuiScreen callback owner mismatch")
+    descriptors = {
+        "draw": "(IIF)V",
+        "mouse": "(III)V",
+        "keyboard": "(CI)V",
+    }
+    out = {}
+    for family, descriptor in descriptors.items():
+        candidates = sorted(name for (name, signature), (flags, code)
+            in methods.items() if signature == descriptor and code and
+            # Must be genuinely override-eligible across a first-party
+            # Java 8 subclass boundary, not a private/final helper.
+            (flags & (0x0001 | 0x0004)) and
+            not (flags & (0x0002 | 0x0008 | 0x0010 | 0x0100 | 0x0400)))
+        if not candidates or len(candidates) > 16:
+            raise ValueError("Original GuiScreen candidate inventory invalid: " + family)
+        out[family] = tuple(candidates)
+    return out
+
+
+def audit_pinned_gui_candidate_names(read_class):
+    """R493: exact R490 source receipt, WITHOUT guessing event semantics."""
+    observed = describe_original_gui_input_methods(read_class)
+    expected = {"draw": ("a",), "mouse": ("a", "b"),
+                "keyboard": ("a",)}
+    if observed != expected:
+        raise ValueError("Original axu callback candidates changed: " +
+                         repr(observed))
+    return observed
+
+
+def audit_original_gui_subclass_abi(read_class):
+    """R501: authentic first-party default-constructor/subclass prerequisites.
+
+    This proves only original bytecode shape, never loaded-class provenance,
+    a working first-party classloader definition, virtual execution or input.
+    """
+    raw = read_class("axu.class")
+    owner, _, methods, flags = class_members(raw, include_class_flags=True)
+    # Exact original Mojang 1.8.9 classfile: 0x0421 = public,
+    # ACC_SUPER, ACC_ABSTRACT. Abstract base classes are legal
+    # superclasses for concrete subclasses if NO abstract members remain.
+    if owner != "axu" or flags != 0x0421:
+        raise ValueError("Original axu source class modifier contract changed")
+    abstract_members = [key for key, (access, _) in methods.items()
+                        if access & 0x0400]
+    if abstract_members:
+        raise ValueError("New abstract GuiScreen methods require implementation")
+    entry = methods.get(("<init>", "()V"))
+    if entry is None or not entry[1] or not (entry[0] & (0x0001 | 0x0004)) or (
+            entry[0] & (0x0002 | 0x0008 | 0x0100 | 0x0400)):
+        raise ValueError("Original axu default constructor is not accessible")
+    expected = (("a", "(IIF)V"), ("a", "(III)V"),
+                ("b", "(III)V"), ("a", "(CI)V"))
+    for name, descriptor in expected:
+        value = methods.get((name, descriptor))
+        if value is None or not value[1] or not (
+                value[0] & (0x0001 | 0x0004)) or (
+                value[0] & (0x0002 | 0x0008 | 0x0010 | 0x0100 | 0x0400)):
+            raise ValueError("Original GuiScreen override ABI changed: " +
+                             name + descriptor)
+    return {
+        "screen_sha256": hashlib.sha256(raw).hexdigest(),
+        "class_flags": flags,
+        "constructor_flags": entry[0],
+        "virtual_methods": 4,
+    }
 
 
 def audit_original_active_manager(read_class):
@@ -220,9 +423,52 @@ def audit_official_source_fields(client_jar):
     with zipfile.ZipFile(path, "r") as game:
         audit_entries(game.read)
         audit_original_attack_method(game.read)
+        audit_original_left_click_counter(game.read)
+        audit_original_gui_screen_open(game.read)
+        original_gui_candidates=audit_pinned_gui_candidate_names(game.read)
+        subclass_abi=audit_original_gui_subclass_abi(game.read)
         network_sha256=audit_original_network_send(game.read)
         audit_original_active_manager(game.read)
         audit_original_combat_packets(game.read)
+        audit_original_sprint_movement(game.read)
+        audit_original_sprint_key(game.read)
+        audit_original_item_use(game.read)
+    print("R1083_ORIGINAL_189_LEFT_CLICK_COUNTER_STATIC_PASS "
+          "owner=ave field=ag:I srg=field_71429_W "
+          "method=aw()V originalTick=s()V "
+          "jarSha1=verified nativeEvent14=UNVERIFIED "
+          "originalAction=OFF gameWrites=0")
+    print("R520_ORIGINAL_189_ITEM_USE_STATIC_PASS "
+          "owner=wn method=bS()Z mcp=isUsingItem "
+          "field=wn.g:Lzx; item=zx originalJarSha1=verified "
+          "liveOwner=unverified physicalInputOwned=unknown gameWrites=0")
+    print("R519_ORIGINAL_189_SPRINT_KEY_FIELDS_STATIC_PASS "
+          "owner=ave.t:Lavh; options=avh.ae:Lavb; "
+          "pressed=avb.h:Z label=avb.d:Ljava/lang/String; "
+          "jarSha1=verified physicalKey=unknown itemUse=unknown "
+          "gameplayWrites=0")
+    print("R518_ORIGINAL_189_MOVEMENT_FIELDS_STATIC_PASS "
+          "player=bew input=bew.b:Lbeu; strafe=beu.a:F "
+          "forward=beu.b:F originalJarSha1=verified "
+          "runtimeOwnership=unverified key=unknown itemUse=unknown")
+    print("R501_ORIGINAL_189_GUISCREEN_SUBCLASS_ABI_PASS "
+          "owner=axu ctor=()V callbacks=4 classFlags=" +
+          str(subclass_abi["class_flags"]) + " ctorFlags=" +
+          str(subclass_abi["constructor_flags"]) + " source=official-jar "
+          "runtimeDefinition=unverified")
+    print("R501_ORIGINAL_189_AXU_CLASS_SHA256=" +
+          subclass_abi["screen_sha256"])
+    print("R493_ORIGINAL_AXU_FOUR_CALLBACK_CANDIDATES_STATIC_PASS "
+          "draw=a(IIF)V mouseCandidates=a,b(III)V keyboard=a(CI)V "
+          "semantics=unverified source=official-jar")
+    print("R490_ORIGINAL_AXU_GUI_INPUT_SIGNATURES_STATIC_PASS "
+          "draw=" + ",".join(original_gui_candidates["draw"]) +
+          " mouse=" + ",".join(original_gui_candidates["mouse"]) +
+          " keyboard=" + ",".join(original_gui_candidates["keyboard"]) +
+          " source=official-jar semanticOwner=unverified")
+    print("R485_ORIGINAL_189_GUI_SCREEN_OPEN_STATIC_PASS "
+          "owner=ave method=a(Laxu;)V getter=A()Lave; current=m:Laxu; "
+          "physicalInput=unverified runtimeOwnership=unverified")
     print("R369_ORIGINAL_189_COMBAT_PACKET_STATIC_PASS "
           "attack=in action=is actionField=is.b:Lis$a; sourceStopOrdinal=4")
     print("R368_ORIGINAL_189_ACTIVE_NETWORK_MANAGER_STATIC_PASS "
@@ -236,4 +482,6 @@ def audit_official_source_fields(client_jar):
           "owner=ave method=aw descriptor=()V originalTick=s()V")
     print("R357_ORIGINAL_189_PRIVATE_FIELDS_STATIC_PASS "
           "Entity=pk.W:I EntityLivingBase=pr.bl:I OtherPlayerMP=bex.cde:D")
+    print("R469_ORIGINAL_189_NO_HURT_CAM_FIELD_STATIC_PASS "
+          "owner=pr field=av:I srg=field_70738_aO")
     print("R357_NO_GAME_PROCESS_NO_JAR_OR_CLASS_EXPORT")

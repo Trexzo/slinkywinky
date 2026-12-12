@@ -1,0 +1,183 @@
+name: R750 actual Minecraft Forge X11 keyboard/mouse GUI-render acceptance
+
+on:
+  # Feature branches already receive the same test under pull_request;
+  # reserve push verification for integration on main.
+  push:
+    branches:
+      - main
+    paths:
+      - 'experimental/forge189/build.gradle'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR717NoHurtCamGuiTrial.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR717NoHurtCamGuiScreen.java'
+      - 'java/dev/slinkywinky/R717NoHurtCamGuiAdmission.java'
+      - 'tests/java/dev/slinkywinky/R744NoHurtCamGuiReentryStressSmoke.java'
+      - 'tools/run_r738_x11_input.sh'
+      - 'tools/run_r1055_gradle_network_retry.sh'
+      - 'tests/test_r1055_gradle_network_retry.py'
+      - 'tools/prefetch_r925_minecraft189_assets.py'
+      - 'tests/test_r927_minecraft_asset_https.py'
+      - 'tools/audit_r980_x11_source.py'
+      - 'tests/test_r980_x11_source.py'
+      - 'tests/test_r842_x11_driver_exec.py'
+      - 'tools/audit_r750_real_forge_os_input.py'
+      - 'tests/test_r750_real_forge_os_input.py'
+      - 'tests/test_r1012_vanilla_f6_stream_binding.py'
+      - 'tools/verify_r1013_x11_evidence.py'
+      - 'tests/test_r1013_x11_evidence.py'
+      - 'tests/test_r1013_f6_epoch_source.py'
+      - 'tests/test_r1017_esp_wiring.py'
+      - 'CMakeLists.txt'
+      - 'tools/collect_r785_minecraft_forensics.py'
+      - 'tests/test_r785_minecraft_forensics.py'
+      - '.github/workflows/r750-real-forge-x11-gui.yml'
+  pull_request:
+    paths:
+      - 'experimental/forge189/build.gradle'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR717NoHurtCamGuiTrial.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeR717NoHurtCamGuiScreen.java'
+      - 'java/dev/slinkywinky/R717NoHurtCamGuiAdmission.java'
+      - 'tests/java/dev/slinkywinky/R744NoHurtCamGuiReentryStressSmoke.java'
+      - 'tools/run_r738_x11_input.sh'
+      - 'tools/run_r1055_gradle_network_retry.sh'
+      - 'tests/test_r1055_gradle_network_retry.py'
+      - 'tools/prefetch_r925_minecraft189_assets.py'
+      - 'tests/test_r927_minecraft_asset_https.py'
+      - 'tools/audit_r980_x11_source.py'
+      - 'tests/test_r980_x11_source.py'
+      - 'tests/test_r842_x11_driver_exec.py'
+      - 'tools/audit_r750_real_forge_os_input.py'
+      - 'tests/test_r750_real_forge_os_input.py'
+      - 'tests/test_r1012_vanilla_f6_stream_binding.py'
+      - 'tools/verify_r1013_x11_evidence.py'
+      - 'tests/test_r1013_x11_evidence.py'
+      - 'tests/test_r1013_f6_epoch_source.py'
+      - 'tests/test_r1017_esp_wiring.py'
+      - 'CMakeLists.txt'
+      - 'tools/collect_r785_minecraft_forensics.py'
+      - 'tests/test_r785_minecraft_forensics.py'
+      - '.github/workflows/r750-real-forge-x11-gui.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  source-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 tools/audit_r750_real_forge_os_input.py
+          python3 -m unittest discover -s tests -p test_r750_real_forge_os_input.py -v
+          python3 -m unittest discover -s tests -p test_r1012_vanilla_f6_stream_binding.py -v
+          python3 -m unittest discover -s tests -p 'test_r1013_*.py' -v
+          python3 -m unittest discover -s tests -p test_r1017_esp_wiring.py -v
+
+  java8-field-session-stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Run 2048 complete or interrupted real source-shaped field sessions
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build-r750/classes
+          javac -source 8 -target 8 -d build-r750/classes \
+            java/dev/slinkywinky/NoHurtCamFieldActions.java \
+            java/dev/slinkywinky/NoHurtCamRenderLease.java \
+            java/dev/slinkywinky/R717NoHurtCamGuiAdmission.java \
+            tests/java/dev/slinkywinky/R721NoHurtCamGuiFieldTransactionSmoke.java \
+            tests/java/dev/slinkywinky/R744NoHurtCamGuiReentryStressSmoke.java
+          java -cp build-r750/classes dev.slinkywinky.R744NoHurtCamGuiReentryStressSmoke
+
+  actual-os-input-to-forge-render:
+    # R1040: legacy Forge 1.8.9 Mesa/X11/OpenAL apt package names are
+    # available on Ubuntu 24.04; ubuntu-latest can resolve to 26.04,
+    # where x11-xserver-utils and libopenal1 no longer install.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Checkout exact tested Git head
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: R842 execute actual shell receipt verifiers before expensive real-client launch
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n tools/run_r738_x11_input.sh
+          bash -n tools/run_r1055_gradle_network_retry.sh
+          python3 -m unittest discover -s tests -p test_r1055_gradle_network_retry.py -v
+          bash -n tools/run_r766_chest_x11_input.sh
+          python3 -m unittest discover -s tests -p test_r842_x11_driver_exec.py -v
+      - name: Java 8 and actual Minecraft 1.8.9
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: Legacy ForgeGradle 2.1 / Gradle 2.14.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '2.14.1'
+          cache-disabled: true
+      - name: Install software renderer, isolated Xvfb and XTEST automation
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb x11-xserver-utils xdotool libgl1-mesa-dri libgl1 libxrandr2 libxcursor1 libxi6 libxtst6 libopenal1
+          command -v xvfb-run
+          command -v xdotool
+          xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' \
+            bash -c 'xrandr --query; xrandr --query | grep -q " connected "'
+      - name: R950 hash-verify official Minecraft assets for CI-only F6 input
+        shell: bash
+        env:
+          SLINKYWINKY_R717_NO_HURT_GUI: "1"
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p test_r927_minecraft_asset_https.py -v
+          timeout --signal=TERM 240s python3 tools/prefetch_r925_minecraft189_assets.py \
+            --profile r738 \
+            --asset-root "${GRADLE_USER_HOME:-$HOME/.gradle}/caches/minecraft/assets" \
+            --workers 16
+      - name: Send real X11 F6 and button events, verify original Forge render and restoration
+        shell: bash
+        env:
+          SLINKYWINKY_R717_NO_HURT_GUI: "1"
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          MESA_GL_VERSION_OVERRIDE: "2.1"
+          JAVA_TOOL_OPTIONS: "-Djava.awt.headless=false"
+        run: |
+          set -euo pipefail
+          xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' \
+            bash tools/run_r738_x11_input.sh
+
+      - name: R785 collect exact Minecraft crash report and gameplay logs
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/collect_r785_minecraft_forensics.py \
+            --profile r738 \
+            --game-dir "$(python3 -c 'import tempfile; print(tempfile.gettempdir())')/slinkywinky-r717-independent-forge-R738CI" \
+            --stdout-log "${RUNNER_TEMP}/r738-real-minecraft-x11.log" \
+            --out "${RUNNER_TEMP}/r785-r738"
+      - name: Upload R785 bounded crash evidence for exact commit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r785-r738-${{ github.run_id }}
+          path: ${{ runner.temp }}/r785-r738
+          if-no-files-found: warn
+          retention-days: 7

@@ -134,3 +134,324 @@ jar {
         attributes 'Premain-Class': 'dev.slinkywinky.forge.R214NoSlowAgent'
     }
 }
+
+
+// R733: real Minecraft 1.8.9 integrated-world, GUI callback and
+// eight native-render-boundary field writes/restore in isolated CI only.
+// The GUI click is programmatic CI simulation, NEVER a physical-click
+// acceptance or a standalone original-client fidelity claim.
+if (project.hasProperty('r733NoHurtCamGuiCi')) {
+    if (System.getenv('GITHUB_ACTIONS') != 'true' ||
+        System.getenv('SLINKYWINKY_R717_NO_HURT_GUI') != '1' ||
+        project.hasProperty('r381NoHurtCamCi') ||
+        project.hasProperty('r386AntiDebuffCi') ||
+        project.hasProperty('r391NativeAntiDebuffCi'))
+        throw new GradleException('R733 requires exclusive, separately consented CI-only admission')
+    def tempRoot = new File(System.getProperty('java.io.tmpdir'))
+        .canonicalFile
+    def trialRoot = new File(tempRoot,
+        'slinkywinky-r717-independent-forge-R733CI')
+    if (trialRoot.exists())
+        throw new GradleException('R733 refuses reused game directory')
+    minecraft.runDir = trialRoot.absolutePath
+    project.afterEvaluate {
+        def client = tasks.getByName('runClient')
+        client.jvmArgs(
+            '-Dslinkywinky.r717NoHurtCamGuiTrial=true',
+            '-Dslinkywinky.r733NoHurtCamCi=true',
+            '-Xmx1536m'
+        )
+        client.args('--username', 'R717Offline',
+                    '--accessToken', '0')
+    }
+}
+
+
+// R738: separate CI-only real X11 keyboard/mouse event path through
+// LWJGL 2 and a genuine Forge 1.8.9 GuiScreen.actionPerformed.
+// Unlike R733, no programmatic callback invocation is permitted.
+// X11 events are automation, NOT evidence of a human physical click.
+if (project.hasProperty('r738NoHurtCamOsInputCi')) {
+    if (System.getenv('GITHUB_ACTIONS') != 'true' ||
+        System.getenv('SLINKYWINKY_R717_NO_HURT_GUI') != '1' ||
+        project.hasProperty('r733NoHurtCamGuiCi') ||
+        project.hasProperty('r381NoHurtCamCi') ||
+        project.hasProperty('r386AntiDebuffCi') ||
+        project.hasProperty('r391NativeAntiDebuffCi'))
+        throw new GradleException('R738 requires exclusive, consented CI-only OS input')
+    def tempRoot = new File(System.getProperty('java.io.tmpdir'))
+        .canonicalFile
+    def trialRoot = new File(tempRoot,
+        'slinkywinky-r717-independent-forge-R738CI')
+    if (trialRoot.exists())
+        throw new GradleException('R738 refuses reused TEMP game directory')
+    minecraft.runDir = trialRoot.absolutePath
+    project.afterEvaluate {
+        def client = tasks.getByName('runClient')
+        client.jvmArgs(
+            '-Dslinkywinky.r717NoHurtCamGuiTrial=true',
+            '-Dslinkywinky.r738NoHurtCamOsInputCi=true',
+            '-Xmx1536m'
+        )
+        client.args('--username', 'R717Offline',
+                    '--accessToken', '0')
+    }
+}
+
+
+// R766-R780: CI-only *real* integrated Minecraft 1.8.9 Chest GUI test.
+// The native DLL is built from the same commit, a server-local CHEST
+// fixture is placed once, the client JNI observer must see >0 rows,
+// and the GUI is activated exclusively by X11 F4 + mouse events.
+// No physical input, commercial Slinky GUI, or pixel parity is asserted.
+if (project.hasProperty('r766ChestEspGuiX11Ci')) {
+    if (System.getenv('GITHUB_ACTIONS') != 'true' ||
+        System.getenv('SLINKYWINKY_R751_CHEST_GUI') != '1' ||
+        project.hasProperty('r733NoHurtCamGuiCi') ||
+        project.hasProperty('r738NoHurtCamOsInputCi') ||
+        project.hasProperty('r381NoHurtCamCi') ||
+        project.hasProperty('r386AntiDebuffCi') ||
+        project.hasProperty('r391NativeAntiDebuffCi'))
+        throw new GradleException(
+            'R766 requires an exclusive real Forge Chest CI profile')
+    def tempRoot = new File(System.getProperty('java.io.tmpdir'))
+        .canonicalFile
+    def trialRoot = new File(tempRoot,
+        'slinkywinky-r303-independent-forge-R766CI')
+    if (trialRoot.exists())
+        throw new GradleException('R766 refuses reused Minecraft gameDir')
+    def repositoryRoot=project.projectDir.parentFile.parentFile.canonicalFile
+    def nativeDir=new File(repositoryRoot,'build-r766')
+    if (!new File(nativeDir,'libslinkywinky_jni.so').isFile())
+        throw new GradleException('R766 matching real C++ JNI library absent')
+    minecraft.runDir=trialRoot.absolutePath
+    project.afterEvaluate {
+        def client=tasks.getByName('runClient')
+        client.jvmArgs(
+            '-Djava.library.path='+nativeDir.absolutePath,
+            '-Dslinkywinky.sprintObservation=true',
+            '-Dslinkywinky.r300EspReadOnlyProbe=true',
+            '-Dslinkywinky.r301NativeEspReadOnlyProbe=true',
+            '-Dslinkywinky.r303ChestRenderProbe=true',
+            '-Dslinkywinky.r303ChestLocalWorldTest=true',
+            '-Dslinkywinky.r751ChestEspGuiTrial=true',
+            '-Dslinkywinky.r766ChestEspGuiX11Ci=true',
+            '-Xmx1536m'
+        )
+        client.args('--username','R303Offline',
+                    '--accessToken','0')
+    }
+}
+
+
+// R861-R875: exact same-commit native R298 Item ESP -> real local EntityItem
+// -> actual Forge RenderWorldLast OpenGL. Ordinary profiles untouched.
+if (project.hasProperty('r861RealItemEspCi')) {
+    if (System.getenv('GITHUB_ACTIONS') != 'true' ||
+        System.getenv('SLINKYWINKY_R861_ITEM_CI') != '1' ||
+        project.hasProperty('r766ChestEspGuiX11Ci') ||
+        project.hasProperty('r1022RealPlayerEspCi') ||
+        project.hasProperty('r1027RealPlayerScreenCi') ||
+        project.hasProperty('r738NoHurtCamOsInputCi') ||
+        project.hasProperty('r733NoHurtCamGuiCi') ||
+        project.hasProperty('r381NoHurtCamCi') ||
+        project.hasProperty('r386AntiDebuffCi') ||
+        project.hasProperty('r391NativeAntiDebuffCi'))
+        throw new GradleException(
+            'R861 exclusive item ESP integrated-world profile denied')
+    def tempRoot=new File(System.getProperty('java.io.tmpdir')).canonicalFile
+    def trialRoot=new File(tempRoot,
+        'slinkywinky-r304-independent-forge-R861CI')
+    if (trialRoot.exists())
+        throw new GradleException('R861 refuses reused Minecraft gameDir')
+    def root=project.projectDir.parentFile.parentFile.canonicalFile
+    def nativeDir=new File(root,'build-r861')
+    if(!new File(nativeDir,'libslinkywinky_jni.so').isFile())
+        throw new GradleException('R861 first-party C++ JNI library absent')
+    minecraft.runDir=trialRoot.absolutePath
+    project.afterEvaluate {
+        def client=tasks.getByName('runClient')
+        client.jvmArgs(
+            '-Djava.library.path='+nativeDir.absolutePath,
+            '-Dslinkywinky.sprintObservation=true',
+            '-Dslinkywinky.r300EspReadOnlyProbe=true',
+            '-Dslinkywinky.r301NativeEspReadOnlyProbe=true',
+            '-Dslinkywinky.r303ChestRenderProbe=true',
+            '-Dslinkywinky.r304EntityRenderProbe=true',
+            '-Dslinkywinky.r304EntityLocalWorldTest=true',
+            '-Dslinkywinky.r861RealItemEspCi=true',
+            '-Xmx1536m')
+        client.args('--username','R304Offline','--accessToken','0')
+    }
+}
+
+
+// R1022-R1024: exactly one client-world dummy EntityOtherPlayerMP, owned by
+// the REAL isolated Forge 1.8.9 test world. Native R299 Player ESP remains
+// read-only, no synthetic native rows, no remote server/player mutation.
+if (project.hasProperty('r1022RealPlayerEspCi')) {
+    if (System.getenv('GITHUB_ACTIONS') != 'true' ||
+        System.getenv('SLINKYWINKY_R1022_PLAYER_CI') != '1' ||
+        project.hasProperty('r861RealItemEspCi') ||
+        project.hasProperty('r1027RealPlayerScreenCi') ||
+        project.hasProperty('r766ChestEspGuiX11Ci') ||
+        project.hasProperty('r738NoHurtCamOsInputCi') ||
+        project.hasProperty('r733NoHurtCamGuiCi') ||
+        project.hasProperty('r381NoHurtCamCi') ||
+        project.hasProperty('r386AntiDebuffCi') ||
+        project.hasProperty('r391NativeAntiDebuffCi'))
+        throw new GradleException('R1022 requires exclusive CI-only Player ESP profile')
+    def tmp=new File(System.getProperty('java.io.tmpdir')).canonicalFile
+    def trialRoot=new File(tmp,'slinkywinky-r304-independent-forge-R1022CI')
+    if(trialRoot.exists())
+        throw new GradleException('R1022 refuses reused Minecraft gameDir')
+    def root=project.projectDir.parentFile.parentFile.canonicalFile
+    def nativeDir=new File(root,'build-r1022')
+    if(!new File(nativeDir,'libslinkywinky_jni.so').isFile())
+        throw new GradleException('R1022 first-party C++ JNI library absent')
+    minecraft.runDir=trialRoot.absolutePath
+    project.afterEvaluate {
+        def client=tasks.getByName('runClient')
+        client.jvmArgs(
+            '-Djava.library.path='+nativeDir.absolutePath,
+            '-Dslinkywinky.sprintObservation=true',
+            '-Dslinkywinky.r300EspReadOnlyProbe=true',
+            '-Dslinkywinky.r301NativeEspReadOnlyProbe=true',
+            '-Dslinkywinky.r303ChestRenderProbe=true',
+            '-Dslinkywinky.r304EntityRenderProbe=true',
+            '-Dslinkywinky.r304EntityLocalWorldTest=true',
+            '-Dslinkywinky.r1022RealPlayerEspCi=true',
+            '-Xmx1536m')
+        client.args('--username','R304Offline','--accessToken','0')
+    }
+}
+
+
+// R1027-R1029: genuine first-party C++ R299 JNI -> source event-7 screen
+// projection in a disposable real Minecraft Forge 1.8.9 singleplayer world.
+// Not the commercial standalone Slinky renderer or real multiplayer users.
+if (project.hasProperty('r1027RealPlayerScreenCi')) {
+    if (System.getenv('GITHUB_ACTIONS') != 'true' ||
+        System.getenv('SLINKYWINKY_R1027_PLAYER_SCREEN_CI') != '1' ||
+        project.hasProperty('r1022RealPlayerEspCi') ||
+        project.hasProperty('r861RealItemEspCi') ||
+        project.hasProperty('r766ChestEspGuiX11Ci') ||
+        project.hasProperty('r738NoHurtCamOsInputCi') ||
+        project.hasProperty('r733NoHurtCamGuiCi') ||
+        project.hasProperty('r381NoHurtCamCi') ||
+        project.hasProperty('r386AntiDebuffCi') ||
+        project.hasProperty('r391NativeAntiDebuffCi'))
+        throw new GradleException('R1027 exclusive Player ESP 2D CI profile refused')
+    def tmp=new File(System.getProperty('java.io.tmpdir')).canonicalFile
+    def trialRoot=new File(tmp,'slinkywinky-r307-independent-forge-R1027CI')
+    if(trialRoot.exists())
+        throw new GradleException('R1027 refuses reused Minecraft gameDir')
+    def root=project.projectDir.parentFile.parentFile.canonicalFile
+    def nativeDir=new File(root,'build-r1027')
+    if(!new File(nativeDir,'libslinkywinky_jni.so').isFile())
+        throw new GradleException('R1027 first-party native Player ESP JNI absent')
+    minecraft.runDir=trialRoot.absolutePath
+    project.afterEvaluate {
+        def client=tasks.getByName('runClient')
+        client.jvmArgs(
+            '-Djava.library.path='+nativeDir.absolutePath,
+            '-Dslinkywinky.sprintObservation=true',
+            '-Dslinkywinky.r300EspReadOnlyProbe=true',
+            '-Dslinkywinky.r301NativeEspReadOnlyProbe=true',
+            '-Dslinkywinky.r303ChestRenderProbe=true',
+            '-Dslinkywinky.r304EntityRenderProbe=true',
+            '-Dslinkywinky.r305SourcePhaseTest=true',
+            '-Dslinkywinky.r305SourcePhaseLocalWorldTest=true',
+            '-Dslinkywinky.r306PlayerScreenRenderProbe=true',
+            '-Dslinkywinky.r306PlayerScreenLocalWorldTest=true',
+            '-Dslinkywinky.r307SourceScreenGeometryTest=true',
+            '-Dslinkywinky.r307SourceScreenLocalWorldTest=true',
+            '-Dslinkywinky.r1027RealPlayerScreenCi=true',
+            '-Xmx1536m')
+        client.args('--username','R307Offline','--accessToken','0')
+        if(project.hasProperty('r1034StyledPlayerScreenCi'))
+            client.jvmArgs('-Dslinkywinky.r1034StyledPlayerScreenCi=true')
+        if(project.hasProperty('r1043StyledUnloadCi'))
+            client.jvmArgs('-Dslinkywinky.r1043StyledUnloadCi=true')
+        if(project.hasProperty('r1050TwoWorldStyledCi'))
+            client.jvmArgs('-Dslinkywinky.r1050TwoWorldStyledCi=true')
+        if(project.hasProperty('r1056TwoPaletteCi'))
+            client.jvmArgs('-Dslinkywinky.r1056TwoPaletteCi=true')
+    }
+}
+
+
+// R1034-R1035: additional first-party R308 JNI style and real GL trial,
+// using R1027's distinct ephemeral GitHub Actions Minecraft CI world.
+// Source relationship, name RGB, target and GUI settings are explicit
+// synthetic-fixture inputs, NOT derived commercial/client facts.
+if(project.hasProperty('r1034StyledPlayerScreenCi')) {
+    if(!project.hasProperty('r1027RealPlayerScreenCi') ||
+       System.getenv('GITHUB_ACTIONS') != 'true' ||
+       System.getenv('SLINKYWINKY_R1027_PLAYER_SCREEN_CI') != '1' ||
+       System.getenv('SLINKYWINKY_R1034_STYLED_SCREEN_CI') != '1' ||
+       project.hasProperty('r861RealItemEspCi') ||
+       project.hasProperty('r1022RealPlayerEspCi') ||
+       project.hasProperty('r766ChestEspGuiX11Ci') ||
+       project.hasProperty('r738NoHurtCamOsInputCi'))
+        throw new GradleException('R1034 independent styled Player ESP CI refused')
+}
+
+
+// R1043-R1044: separate CI-world *unload* after native R308 source
+// styled event7 acceptance. Reuses only the disposable R1027 offline
+// Forge WorldClient, never a normal user world or commercial client.
+if(project.hasProperty('r1043StyledUnloadCi')) {
+    if(!project.hasProperty('r1027RealPlayerScreenCi') ||
+       !project.hasProperty('r1034StyledPlayerScreenCi') ||
+       System.getenv('GITHUB_ACTIONS') != 'true' ||
+       System.getenv('SLINKYWINKY_R1027_PLAYER_SCREEN_CI') != '1' ||
+       System.getenv('SLINKYWINKY_R1034_STYLED_SCREEN_CI') != '1' ||
+       System.getenv('SLINKYWINKY_R1043_STYLED_UNLOAD_CI') != '1' ||
+       project.hasProperty('r861RealItemEspCi') ||
+       project.hasProperty('r1022RealPlayerEspCi') ||
+       project.hasProperty('r766ChestEspGuiX11Ci'))
+        throw new GradleException('R1043 genuine styled world-unload CI consent refused')
+}
+
+
+// R1049-R1051: two real disposable Minecraft 1.8.9 singleplayer
+// WorldClient instances using SAME first-party R299/R308 C++ JNI
+// handle. Separate strict opt-in; no live players, no local install.
+if(project.hasProperty('r1050TwoWorldStyledCi')) {
+    if(!project.hasProperty('r1027RealPlayerScreenCi') ||
+       !project.hasProperty('r1034StyledPlayerScreenCi') ||
+       !project.hasProperty('r1043StyledUnloadCi') ||
+       System.getenv('GITHUB_ACTIONS') != 'true' ||
+       System.getenv('SLINKYWINKY_R1027_PLAYER_SCREEN_CI') != '1' ||
+       System.getenv('SLINKYWINKY_R1034_STYLED_SCREEN_CI') != '1' ||
+       System.getenv('SLINKYWINKY_R1043_STYLED_UNLOAD_CI') != '1' ||
+       System.getenv('SLINKYWINKY_R1050_TWO_WORLD_CI') != '1' ||
+       project.hasProperty('r861RealItemEspCi') ||
+       project.hasProperty('r1022RealPlayerEspCi') ||
+       project.hasProperty('r766ChestEspGuiX11Ci') ||
+       project.hasProperty('r738NoHurtCamOsInputCi'))
+        throw new GradleException('R1050 two-world same-JNI Player ESP CI refused')
+}
+
+
+// R1056 separate same-JNI two-WorldClient R308 style transaction.
+// Never part of normal game or existing R1050 base acceptance.
+// Both first-world and second-world RGB values are fixture-only.
+if(project.hasProperty('r1056TwoPaletteCi')) {
+    if(!project.hasProperty('r1050TwoWorldStyledCi') ||
+       !project.hasProperty('r1043StyledUnloadCi') ||
+       !project.hasProperty('r1034StyledPlayerScreenCi') ||
+       !project.hasProperty('r1027RealPlayerScreenCi') ||
+       System.getenv('GITHUB_ACTIONS') != 'true' ||
+       System.getenv('SLINKYWINKY_R1056_TWO_PALETTE_CI') != '1' ||
+       System.getenv('SLINKYWINKY_R1050_TWO_WORLD_CI') != '1' ||
+       System.getenv('SLINKYWINKY_R1043_STYLED_UNLOAD_CI') != '1' ||
+       System.getenv('SLINKYWINKY_R1034_STYLED_SCREEN_CI') != '1' ||
+       System.getenv('SLINKYWINKY_R1027_PLAYER_SCREEN_CI') != '1' ||
+       project.hasProperty('r738NoHurtCamOsInputCi') ||
+       project.hasProperty('r766ChestEspGuiX11Ci') ||
+       project.hasProperty('r861RealItemEspCi') ||
+       project.hasProperty('r1022RealPlayerEspCi'))
+        throw new GradleException('R1056 native two-palette world-source CI refused')
+}

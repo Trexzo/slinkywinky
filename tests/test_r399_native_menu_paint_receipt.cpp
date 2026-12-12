@@ -150,6 +150,47 @@ static void roundtrip(std::string_view name,MenuTab tab) {
           refreshed->native_owner_paint.front().source_sequence==124u &&
           !refreshed->native_owner_paint.front().requested_enabled);
     CHECK(!menu.preview_enabled(index));
+    // A verified mouse release against an old painted epoch must never
+    // enqueue a newer authoritative request behind the caller's back.
+    GuiModuleControlHandoff stalePaint;
+    CHECK(!stalePaint.request_painted_native_toggle(
+        menu,nav,feed,*frame,*release,123u));
+    CHECK(stalePaint.view().phase==GuiModuleControlPhase::Idle &&
+          !stalePaint.view().request);
+    // The newly painted epoch is independently admissible. A subsequent
+    // source publication makes the pending copy stale only at OWNER dequeue;
+    // it must not poison the newer authoritative feed or execute an action.
+    MenuMouseGesture refreshedMouse;
+    CHECK(refreshedMouse.press(*refreshed,MenuPanelMode::CompactOverlay,
+                               px,py,3000u,true));
+    const auto refreshedRelease=refreshedMouse.release(
+        *refreshed,MenuPanelMode::CompactOverlay,px,py,3030u,true);
+    CHECK(refreshedRelease && refreshedRelease->kind==MenuHitKind::Toggle &&
+          refreshedRelease->catalog_index==index);
+    GuiModuleControlHandoff copiedPaint;
+    CHECK(copiedPaint.request_painted_native_toggle(
+        menu,nav,feed,*refreshed,*refreshedRelease,124u));
+    const auto queued=copiedPaint.view();
+    CHECK(queued.phase==GuiModuleControlPhase::Pending &&
+          queued.request &&
+          queued.request->canonical_name==name &&
+          queued.request->observed_source_sequence==124u &&
+          queued.request->world_generation==0u &&
+          queued.request->enable);
+    auto newer=native;
+    newer.source_sequence=125u;
+    CHECK(feed.publish(newer));
+    bool admittedStale=true;
+    std::thread staleOwner([&]{
+        admittedStale=copiedPaint.take_on_module_owner_if_current(feed)
+                          .has_value();
+    });
+    staleOwner.join();
+    CHECK(!admittedStale &&
+          copiedPaint.view().phase==GuiModuleControlPhase::Retired &&
+          !copiedPaint.view().request);
+    CHECK(!feed.retired() && feed.latest() &&
+          feed.latest()->source_sequence==125u);
     MenuMouseGesture stale;
     CHECK(stale.press(*frame,MenuPanelMode::CompactOverlay,
                       px,py,2000u,true));

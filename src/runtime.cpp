@@ -1,8 +1,30 @@
 #include "slinkywinky/runtime.hpp"
+#include <cmath>
 #include <stdexcept>
 #include <utility>
 
 namespace slinkywinky {
+namespace {
+// The mailbox is a producer/consumer queue, never a second lifecycle
+// owner. Release and world transition are exclusive to the existing
+// HostSession/RuntimeMailbox owner methods, not submitted actions.
+bool admitted_producer_command(CommandKind kind,float first,float second) noexcept {
+    if(!std::isfinite(first) || !std::isfinite(second))return false;
+    switch(kind) {
+        case CommandKind::set_rotation:
+            return true;
+        case CommandKind::set_attack:
+        case CommandKind::set_block:
+            return (first==0.f || first==1.f) && second==0.f;
+        case CommandKind::attack_pulse:
+            return first==0.f && second==0.f;
+        case CommandKind::release_all:
+        case CommandKind::world_changed:
+            return false;
+    }
+    return false; // Reject unknown future/forged underlying enum values.
+}
+}
 RuntimeMailbox::RuntimeMailbox(std::size_t capacity) : capacity_(capacity) {
     if (!capacity) throw std::invalid_argument("mailbox capacity must be positive");
 }
@@ -13,6 +35,7 @@ bool RuntimeMailbox::attach_owner() {
     owner_ = std::this_thread::get_id();
     phase_ = RuntimePhase::attached;
     queue_.clear();
+    overflowed_=false;
     return true;
 }
 bool RuntimeMailbox::begin_world() {
@@ -21,12 +44,38 @@ bool RuntimeMailbox::begin_world() {
     ++generation_;
     phase_ = RuntimePhase::running;
     queue_.clear();
+    overflowed_=false;
     return true;
 }
 bool RuntimeMailbox::submit(CommandKind kind, float first, float second) {
+    // Without a source epoch only the synchronous owner may submit.
+    if(!admitted_producer_command(kind,first,second))return false;
     std::lock_guard<std::mutex> lock(mutex_);
-    if (phase_ != RuntimePhase::running || queue_.size() >= capacity_) return false;
-    queue_.push_back({kind, generation_, ++sequence_, first, second});
+    if(!is_owner() || phase_!=RuntimePhase::running)return false;
+    if(overflowed_)return false; // loss cannot be hidden by draining
+    if(queue_.size()>=capacity_) {
+        overflowed_=true; // A valid active-world command was lost.
+        return false;
+    }
+    queue_.push_back({kind,generation_,++sequence_,first,second});
+    return true;
+}
+bool RuntimeMailbox::submit_for_generation(
+        std::uint64_t source_generation,CommandKind kind,
+        float first,float second) {
+    // Compare the source epoch under the SAME lock as world rotation:
+    // delayed producers cannot be relabeled or consume sequence/capacity.
+    if(source_generation==0u ||
+       !admitted_producer_command(kind,first,second))return false;
+    std::lock_guard<std::mutex> lock(mutex_);
+    if(phase_!=RuntimePhase::running ||
+       generation_!=source_generation)return false;
+    if(overflowed_)return false; // loss cannot be hidden by draining
+    if(queue_.size()>=capacity_) {
+        overflowed_=true; // Only the current source epoch can fault it.
+        return false;
+    }
+    queue_.push_back({kind,source_generation,++sequence_,first,second});
     return true;
 }
 std::vector<Command> RuntimeMailbox::drain() {
@@ -45,6 +94,7 @@ bool RuntimeMailbox::world_changed() {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!is_owner() || phase_ != RuntimePhase::running) return false;
     queue_.clear();
+    overflowed_=false;
     ++generation_;
     phase_ = RuntimePhase::attached;
     return true;
@@ -53,6 +103,7 @@ bool RuntimeMailbox::shutdown() {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!is_owner() || phase_ == RuntimePhase::detached || phase_ == RuntimePhase::stopped) return false;
     queue_.clear();
+    overflowed_=false;
     ++generation_;
     phase_ = RuntimePhase::stopped;
     return true;
@@ -72,6 +123,10 @@ std::uint64_t RuntimeMailbox::generation() const {
 std::size_t RuntimeMailbox::queued() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return queue_.size();
+}
+bool RuntimeMailbox::overflowed() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return overflowed_;
 }
 PacketHoldQueue::PacketHoldQueue(std::size_t capacity): max_pending_(capacity) {
     if (!capacity) throw std::invalid_argument("packet capacity must be positive");

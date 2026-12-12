@@ -19,6 +19,12 @@ namespace slinkywinky::prefs_file_io {
 // A bounded read also checks the actual stream length, not a stale file_size.
 inline bool read(const std::filesystem::path& path, std::size_t limit,
                  std::string& output) {
+    // Do not follow symlinks: readers admit the same regular-file object
+    // class as publication. This does not defend hostile parent-directory
+    // races, since admission and open are distinct operations.
+    std::error_code status_error;
+    const auto status = std::filesystem::symlink_status(path, status_error);
+    if (status_error || !std::filesystem::is_regular_file(status)) return false;
     std::ifstream input(path, std::ios::binary);
     if (!input) return false;
     std::string contents;
@@ -70,12 +76,28 @@ public:
 // Same-filesystem replacement. A failed write/close/rename leaves the
 // existing destination in place. No crash-durability or hostile-directory
 // guarantee; the destination directory must be trusted by the caller.
-inline bool replace(const std::filesystem::path& path,
-                    const std::string& contents) {
-    if (path.empty() || contents.empty()) return false;
+inline bool publish(const std::filesystem::path& path,
+                    const std::string& contents,bool overwrite,
+                    bool allow_empty_archive=false) {
+    // Ordinary settings publications always require a nonempty document.
+    // Exact-byte damaged-file archives may legitimately contain zero bytes,
+    // but must use exclusive create-new, never replacement.
+    if (path.empty() || (contents.empty() &&
+        (!allow_empty_archive || overwrite))) return false;
     const auto parent = path.parent_path().empty()
         ? std::filesystem::path(".") : path.parent_path();
-    std::filesystem::create_directories(parent);
+    std::error_code directory_error;
+    std::filesystem::create_directories(parent, directory_error);
+    if (directory_error) return false;
+    // Do not silently replace a symlink, FIFO, device, socket or directory.
+    // Atomic create-new still handles a concurrent regular-file creator.
+    std::error_code destination_error;
+    const auto destination = std::filesystem::symlink_status(path, destination_error);
+    if (destination_error &&
+        destination_error != std::errc::no_such_file_or_directory) return false;
+    if (!destination_error &&
+        destination.type() != std::filesystem::file_type::not_found &&
+        (!overwrite || !std::filesystem::is_regular_file(destination))) return false;
     ScratchDirectory scratch;
     if (!scratch.create(parent)) return false;
     const auto temp = scratch.file();
@@ -89,12 +111,37 @@ inline bool replace(const std::filesystem::path& path,
         if (!output) return false;
     }
 #ifdef _WIN32
-    return MoveFileExW(temp.c_str(), path.c_str(),
-        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    const DWORD flags=MOVEFILE_WRITE_THROUGH |
+        (overwrite?MOVEFILE_REPLACE_EXISTING:0);
+    return MoveFileExW(temp.c_str(), path.c_str(), flags) != 0;
 #else
-    std::filesystem::rename(temp, path);
-    return true;
+    if(overwrite) {
+        std::error_code error;
+        std::filesystem::rename(temp, path, error);
+        return !error;
+    }
+    // A hard link publishes the already closed file atomically and fails
+    // if the destination exists. The scratch owner removes its own link.
+    // On filesystems without hard-link support, fail closed; never fall
+    // back to a check-then-overwrite sequence.
+    std::error_code error;
+    std::filesystem::create_hard_link(temp,path,error);
+    return !error;
 #endif
+}
+inline bool replace(const std::filesystem::path& path,
+                    const std::string& contents) {
+    return publish(path,contents,true);
+}
+inline bool create_new(const std::filesystem::path& path,
+                       const std::string& contents) {
+    return publish(path,contents,false);
+}
+// Recovery-only: an empty malformed original still needs an exact-byte
+// immutable copy. This does not relax ordinary settings publication.
+inline bool create_new_exact_archive(const std::filesystem::path& path,
+                                     const std::string& contents) {
+    return publish(path,contents,false,true);
 }
 
 } // namespace slinkywinky::prefs_file_io
