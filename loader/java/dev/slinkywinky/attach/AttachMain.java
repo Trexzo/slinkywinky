@@ -50,6 +50,31 @@ public final class AttachMain {
         // These are necessary but not sufficient checks: R502/R527
         // independently pins loaded original Mojang bytecode and JAR.
     }
+    // R1271 native owner requires independently opted-in launcher AND
+    // target JVM environments. The launcher cannot set a running JVM's env.
+    static final String ORIGINAL_NATIVE_OPTION =
+        "--original-module-hotkeys-native=36000";
+    static final String ORIGINAL_NATIVE_AGENT_PREFIX =
+        "minecraft-original-module-hotkeys-native-r1271|";
+    static void requireOriginalNativeControllerConsent(
+            String option,String nativeConsent,boolean syntheticTest) {
+        if(!ORIGINAL_NATIVE_OPTION.equals(option) ||
+           !"1".equals(nativeConsent) || syntheticTest)
+            throw new IllegalArgumentException(
+                "R1271 requires exact native mode, separate consent and real Java8 target");
+    }
+    static String originalNativeControllerAgentOption(File agent)
+            throws java.io.IOException {
+        if(agent==null || !agent.isAbsolute() || !agent.isFile() ||
+           !"slinkywinky_agent.dll".equalsIgnoreCase(agent.getName()))
+            throw new IllegalArgumentException("R1271 original agent DLL unavailable");
+        // Adjacent file existence is necessary, not a binary trust proof.
+        final File nativeDll=new File(
+            agent.getCanonicalFile().getParentFile(),"slinkywinky_jni.dll");
+        if(!nativeDll.isFile())
+            throw new IllegalArgumentException("R1271 adjacent JNI DLL unavailable");
+        return ORIGINAL_NATIVE_AGENT_PREFIX+nativeDll.getCanonicalPath();
+    }
     private static VirtualMachineDescriptor descriptor(String pid) {
         for (VirtualMachineDescriptor d : VirtualMachine.list()) {
             if (d.id().equals(pid)) return d;
@@ -139,18 +164,26 @@ public final class AttachMain {
                 "--original-no-jump-and-sprint=36000".equals(requestedOption);
             final boolean originalHotkeysR1260=
                 "--original-module-hotkeys=36000".equals(requestedOption);
+            final boolean originalNativeR1271=
+                ORIGINAL_NATIVE_OPTION.equals(requestedOption);
+            if(originalNativeR1271)
+                requireOriginalNativeControllerConsent(
+                    requestedOption,
+                    System.getenv("SLINKYWINKY_ORIGINAL_CONTROLLER_NATIVE"),
+                    "1".equals(System.getenv("SLINKYWINKY_ATTACH_TEST")));
             if((originalNoJumpR1241||originalJumpSprintR1250||
-                originalHotkeysR1260) &&
+                originalHotkeysR1260||originalNativeR1271) &&
                (!"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_NO_JUMP_ACTION")) ||
                 !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_NO_JUMP_SOURCE")) ||
                 "1".equals(System.getenv("SLINKYWINKY_ATTACH_TEST"))))
                 throw new IllegalArgumentException(
                     "R1241/R1250 explicit original source/action consent required");
-            if((originalJumpSprintR1250||originalHotkeysR1260) &&
+            if((originalJumpSprintR1250||originalHotkeysR1260||
+                originalNativeR1271) &&
                !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_SPRINT_ACTION")))
                 throw new IllegalArgumentException(
                     "R1250/R1260 requires separately approved original Sprint action");
-            if(originalHotkeysR1260 &&
+            if((originalHotkeysR1260||originalNativeR1271) &&
                !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_CONTROLLER")))
                 throw new IllegalArgumentException(
                     "R1260 requires separately approved original module controller");
@@ -335,19 +368,23 @@ public final class AttachMain {
                 !renderPreflight && !renderCallback && !noHurtCamCanary && !noHurtCamActionTrial && !noHurtCamEightFrames &&
                 !noHurtCamLongSession && !noHurtCamStopSession && !renderContext && !renderWindowAudit && !renderOverlay && !renderMultiframe && !renderRetained && !renderOperator && !renderVisibility && !manualVisibility && !originalGuiNative && !originalMouseR527 && !originalTwoClassR1205 &&
                 !originalNoJumpR1241 && !originalJumpSprintR1250 &&
-                !originalHotkeysR1260 && !hookProbe && !sourceDiagnostic) throw new IllegalArgumentException("Unknown option");
+                !originalHotkeysR1260 && !originalNativeR1271 &&
+                !hookProbe && !sourceDiagnostic) throw new IllegalArgumentException("Unknown option");
             final String pid = args[1];
             if (!pid.matches("[0-9]{1,10}"))
                 throw new IllegalArgumentException("Numeric PID required");
             final File dll = new File(args[2]);
             if (!dll.isAbsolute() || !dll.isFile() || !dll.getName().equalsIgnoreCase("slinkywinky_agent.dll"))
                 throw new IllegalArgumentException("Expected an absolute path to slinkywinky_agent.dll");
+            // Preflight library location before touching a running JVM.
+            final String nativeAgentOptions=originalNativeR1271 ?
+                originalNativeControllerAgentOption(dll) : null;
             VirtualMachineDescriptor target = descriptor(pid);
             if (target == null) throw new IllegalArgumentException("Target is not an attachable JVM owned by this user");
             final boolean test = "1".equals(System.getenv("SLINKYWINKY_ATTACH_TEST"));
             if((originalMouseR527||originalTwoClassR1205||
                 originalNoJumpR1241||originalJumpSprintR1250||
-                originalHotkeysR1260) && test)
+                originalHotkeysR1260||originalNativeR1271) && test)
                 throw new IllegalArgumentException(
                     "R532 original loaded mouse preflight forbids fixture JVMs");
             // Never allow the synthetic Attach-test bypass for the original-only R75 hook.
@@ -373,7 +410,7 @@ public final class AttachMain {
             try {
                 if(originalMouseR527 || originalTwoClassR1205 ||
                    originalNoJumpR1241 || originalJumpSprintR1250 ||
-                   originalHotkeysR1260) {
+                   originalHotkeysR1260 || originalNativeR1271) {
                     // Must happen before loadAgent. A launcher label alone
                     // is not enough; JVM properties must independently
                     // identify Java 8 and an original-compatible main.
@@ -384,7 +421,8 @@ public final class AttachMain {
                 }
                 if (originalMouseR527 || originalTwoClassR1205 ||
                     originalNoJumpR1241 || originalJumpSprintR1250 ||
-                    originalHotkeysR1260 || instrumentProbe || hookProbe || sourceDiagnostic || renderPreflight || renderCallback || noHurtCamCanary || noHurtCamActionTrial || noHurtCamEightFrames ||
+                    originalHotkeysR1260 || originalNativeR1271 ||
+                    instrumentProbe || hookProbe || sourceDiagnostic || renderPreflight || renderCallback || noHurtCamCanary || noHurtCamActionTrial || noHurtCamEightFrames ||
                  noHurtCamLongSession || noHurtCamStopSession || renderContext || renderWindowAudit || renderOverlay || renderMultiframe || renderRetained || renderOperator || renderVisibility || manualVisibility || originalGuiNative) {
                     File instrumentationJar = new File(dll.getParentFile(), "slinkywinky_instrument.jar");
                     if (!instrumentationJar.isFile())
@@ -453,6 +491,8 @@ public final class AttachMain {
                         options="minecraft-original-jump-and-sprint-r1250";
                     if(originalHotkeysR1260)
                         options="minecraft-original-module-hotkeys-r1260";
+                    if(originalNativeR1271)
+                        options=nativeAgentOptions;
                     if (hookProbe || sourceDiagnostic) {
                         File jniLibrary = new File(dll.getParentFile(), "slinkywinky_jni.dll");
                         if (!jniLibrary.isFile())
@@ -512,6 +552,16 @@ public final class AttachMain {
             if(originalGuiSprintKey)receipt=" mode=original-gui-sprint-key-source-r519";
             if(originalGuiItemUse)receipt=" mode=original-gui-item-use-source-r520";
             if(originalGuiNativeTriple)receipt=" mode=original-gui-native-source-triple-r521";
+            if(originalNativeR1271) {
+                // loadAgent return does not certify target native ACK,
+                // world actions, restoration or original parity.
+                System.out.println("R1271_NATIVE_CONTROLLER_ATTACH_RETURNED "+
+                    "pid="+pid+" originalRuntimeAcceptance=UNVERIFIED "+
+                    "targetJvmNativeConsent=REQUIRED_BEFORE_GAME_LAUNCH "+
+                    "bothModulesInitially=OFF F7=JumpToggle "+
+                    "F9=SprintToggle F8=Stop nativeAck=TARGET_JVM_REQUIRED");
+                return;
+            }
             if(originalHotkeysR1260) {
                 System.out.println("R1260_ORIGINAL_CONTROLLER_ATTACH_RETURNED "+
                     "pid="+pid+" originalRuntimeAcceptance=UNVERIFIED "+

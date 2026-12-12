@@ -32,3 +32,27 @@ ClickGUI authority and 66-module reconstruction are unverified.
 ## Reconciliation after native Java integration
 
 At assessed source commit `b1b460c12625dcc1e1ecbe38a964bfa99a586a70`, `OriginalVanillaNoJumpDelay189Trial` calls the real native R211 owner before Java field actions when its separately gated `nativeOwnerMode` is active. The Windows loader and `AttachMain` have **not** yet exposed that dormant mode, and no authorized original standalone real-game JNI acceptance test establishes parity. The prior text saying Java still needs a JNI connection refers to an earlier revision. A source-wired JNI proposal is not an enabled or released original module.
+
+## R1271 — independently opted-in native-owner launcher route
+
+The previously dormant original-game-thread / R211 JNI controller mode now
+has an explicit Windows launcher selector:
+`--original-module-hotkeys-native=36000`.
+The existing No Jump action/source, Sprint action and controller opt-ins
+remain necessary, with an additional R1271 native consent. The
+`slinkywinky_jni.dll` must be adjacent to the existing native agent.
+The original SHA-pinned Java8 game source and native tick/close receipts
+remain the only admitted game action route. Both modules start OFF.
+
+**Target-side consent is not interchangeable with launcher consent.**
+The existing Java agent requires
+`SLINKYWINKY_ORIGINAL_CONTROLLER_NATIVE=1` in the TARGET Minecraft
+JVM environment, inherited before the game starts. Setting this variable
+on the PowerShell launcher after the game is already running cannot satisfy
+that agent check. The helper explicitly warns about this requirement.
+
+The Java8 production AttachMain policy test uses disposable local fixture
+files only, never loads those files, discovers a PID or attaches to
+Minecraft. Its results cannot establish native action, source restoration
+or original historical parity. Live source-mode acceptance requires the
+actual target-JVM consent, native ACK and separate real-game evidence.

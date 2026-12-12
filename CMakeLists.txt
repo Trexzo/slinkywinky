@@ -1366,6 +1366,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
     "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/instrument/OriginalKeyboardBridgeWeaver.java"
     "${CMAKE_CURRENT_SOURCE_DIR}/loader/java/dev/slinkywinky/attach/AttachMain.java"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/R532OriginalMouseAttachPolicySmoke.java"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/R1271NativeControllerAttachPolicySmoke.java"
     "${CMAKE_CURRENT_SOURCE_DIR}/loader/instrument-agent.mf"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/net/minecraft/launchwrapper/LaunchClassLoader.java"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/ClassLoaderSmoke.java"
@@ -1597,6 +1598,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-classes;${SW_TOOLS_JAR}"
       -d "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/R532OriginalMouseAttachPolicySmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/R1271NativeControllerAttachPolicySmoke.java"
     COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:slinkywinky_loader>/instrument-classes"
     COMMAND "${Java_JAVAC_EXECUTABLE}" -source 8 -target 8 -cp "${SW_ASM_JAR}"
       -d "$<TARGET_FILE_DIR:slinkywinky_loader>/instrument-classes"
@@ -3090,6 +3092,14 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;${SW_TOOLS_JAR}"
           dev.slinkywinky.attach.R532OriginalMouseAttachPolicySmoke)
       set_tests_properties(r532_java8_original_mouse_attach_policy
+        PROPERTIES TIMEOUT 30)
+      # R1271: exact production launcher selection and adjacent JNI gate,
+      # without opening a PID or executing any original Minecraft code.
+      add_test(NAME r1271_java8_native_controller_attach_policy
+        COMMAND "${Java_JAVA_EXECUTABLE}"
+          -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;${SW_TOOLS_JAR}"
+          dev.slinkywinky.attach.R1271NativeControllerAttachPolicySmoke)
+      set_tests_properties(r1271_java8_native_controller_attach_policy
         PROPERTIES TIMEOUT 30)
       # R531: real Java8 JVM executes generated ave.s -> Mouse.next ->
       # axu.k, using the same read-only production R527/R528/R529 gates.
