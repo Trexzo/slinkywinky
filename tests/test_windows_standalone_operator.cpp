@@ -343,9 +343,30 @@ int main(int argc,char** argv){
                 CHECK(deliver(child.hwnd,WM_KEYDOWN,L'P'));
                 CHECK(!load_settings(savedProfile).settings.combat.auto_clicker_enabled);
                 CHECK(deliver(child.hwnd,WM_LBUTTONDOWN,MK_LBUTTON,onToggle));
+                // Diagnostic observation only. Do not retry clicks or
+                // relax the executable input/persistence acceptance rule.
+                GUITHREADINFO beforeRelease{};beforeRelease.cbSize=sizeof(beforeRelease);
+                const DWORD menuOwnerThread=GetWindowThreadProcessId(child.hwnd,nullptr);
+                const bool captureObserved=GetGUIThreadInfo(menuOwnerThread,&beforeRelease)!=0;
+                const bool ownedCapture=captureObserved &&
+                    beforeRelease.hwndCapture==child.hwnd;
+                const bool ownerForeground=focused(child.hwnd);
                 CHECK(deliver(child.hwnd,WM_LBUTTONUP,0,onToggle));
                 CHECK(deliver(child.hwnd,WM_KEYDOWN,L'P'));
-                CHECK(load_settings(savedProfile).settings.combat.auto_clicker_enabled);
+                const auto secondToggleProfile=load_settings(savedProfile);
+                if(!secondToggleProfile.valid ||
+                   !secondToggleProfile.settings.combat.auto_clicker_enabled)
+                    std::fprintf(stderr,
+                        "GDI_SECOND_TOGGLE_RECEIPT_DIAG profile_valid=%d "
+                        "captured_before_release=%d capture_observed=%d "
+                        "foreground_before_release=%d foreground_after=%d "
+                        "actual_enabled=%d\\n",
+                        secondToggleProfile.valid?1:0,ownedCapture?1:0,
+                        captureObserved?1:0,ownerForeground?1:0,
+                        focused(child.hwnd)?1:0,
+                        secondToggleProfile.settings.combat.auto_clicker_enabled?1:0);
+                CHECK(secondToggleProfile.valid &&
+                      secondToggleProfile.settings.combat.auto_clicker_enabled);
                 // Bit-30 auto-repeat may not flip the appearance again.
                 CHECK(deliver(child.hwnd,WM_KEYDOWN,L'G',1L<<30));
                 CHECK(load_menu_appearance(gdiPrefs,appearance));

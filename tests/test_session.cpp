@@ -799,12 +799,25 @@ int main(){
               after->proposed_motion &&
               std::abs(after->proposed_motion->x-0.285)<0.000001);
         CHECK(!owner.keep_sprint_event15(gen,6,post));
+        // New receipt number, same originating attack: a second post
+        // must not multiply the stored motion again or publish a new
+        // pending sprint action. Rejected sequence 7 remains available
+        // to the actual event-17 update source phase.
+        CHECK(!owner.keep_sprint_event15(gen,7,post));
         const auto update=owner.keep_sprint_event17(
             gen,7,KeepSprintUpdateInput{true});
         CHECK(update && update->propose_set_sprinting);
         CHECK(!owner.keep_sprint_event17(gen,7,
             KeepSprintUpdateInput{true}));
         CHECK(!owner.keep_sprint_event14(gen-1,8,attack));
+        // A fresh admitted attack has an independent post allowance.
+        auto nextAttack=owner.keep_sprint_event14(gen,9,attack);
+        CHECK(nextAttack && nextAttack->armed);
+        auto nextPost=owner.keep_sprint_event15(gen,10,post);
+        CHECK(nextPost && nextPost->sprint_reapply_pending &&
+              nextPost->proposed_motion &&
+              std::abs(nextPost->proposed_motion->x-0.285)<0.000001);
+        CHECK(!owner.keep_sprint_event15(gen,11,post));
         bool foreignDenied=false;
         std::thread foreign([&]{
             foreignDenied=!owner.evaluate_input_event0(e) &&

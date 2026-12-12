@@ -40,6 +40,7 @@ void HostSession::reset_movement() noexcept {
     last_input_event0_sequence_=0;
     last_keep_attack_sequence_=0;
     last_keep_post_sequence_=0;
+    last_keep_post_attack_sequence_=0;
     last_keep_update_sequence_=0;
     observed_sprint_sequence_=0;
     last_event22_sequence_=0;
@@ -299,9 +300,13 @@ std::optional<KeepSprintPostDecision> HostSession::keep_sprint_event15(
        seq==0 || last_keep_attack_sequence_==0 ||
        seq<last_keep_attack_sequence_ ||
        seq<=last_keep_post_sequence_ ||
+       // A repeated post under a new source sequence must not re-scale
+       // the previous saved motion or schedule a second Sprint reapply.
+       last_keep_post_attack_sequence_==last_keep_attack_sequence_ ||
        seq<last_keep_update_sequence_)
         return std::nullopt;
     last_keep_post_sequence_=seq;
+    last_keep_post_attack_sequence_=last_keep_attack_sequence_;
     if(!configured_settings_.keep_sprint_enabled)
         return KeepSprintPostDecision{};
     auto checked=source;

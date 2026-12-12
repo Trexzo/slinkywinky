@@ -130,6 +130,9 @@ private:
     std::uint64_t last_input_event0_sequence_=0;
     std::uint64_t last_keep_attack_sequence_=0;
     std::uint64_t last_keep_post_sequence_=0;
+    // One source post-attack receipt per admitted attack event, even when
+    // different source sequences refer to the same attack.
+    std::uint64_t last_keep_post_attack_sequence_=0;
     std::uint64_t last_keep_update_sequence_=0;
     std::uint64_t observed_sprint_sequence_=0;
     std::uint64_t last_event22_sequence_=0;

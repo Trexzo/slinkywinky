@@ -448,7 +448,7 @@ public:
                              (in.sprinting ? 1.3 : 1.0);
         double best = out.predicted_speed_squared;
         InstantStopChoice chosen = InstantStopChoice::none;
-        for (const auto [strafe, choice] : {
+        for (const auto& [strafe, choice] : {
                  std::pair<float, InstantStopChoice>{-1.0f, InstantStopChoice::back_right},
                  std::pair<float, InstantStopChoice>{ 0.0f, InstantStopChoice::back_only},
                  std::pair<float, InstantStopChoice>{ 1.0f, InstantStopChoice::back_left}

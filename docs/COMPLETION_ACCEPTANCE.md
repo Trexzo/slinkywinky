@@ -348,3 +348,29 @@ original standalone executable acceptance, and per-target authenticated
 parity comparison. NONE of the 66 targets is promoted from its recorded
 completion or original-parity status because these source-level policies
 compile or produce independently tested offline values.
+
+
+## Exact-head 4619b72d integration evidence and subsequent owner hardening
+
+The 4619b72d head completed 8/13 GitHub workflows. R780, R875 and
+R1050 Linux native compilation were blocked by GCC's
+-Werror=range-loop-construct on the canonical Instant Stop range-loop
+structured binding; the native source is corrected by borrowing its
+const pair rather than copying. The R1024 Minecraft asset acquisition
+timed out externally, not at a C++ source assertion. Offline Windows
+Debug test 152 failed its real operator profile-save assertion at line
+348 following the second synthetic same-control release. The maintained
+input contract remains strict; a read-only Win32 capture/foreground
+receipt will identify whether the next failure occurred under admitted
+operator ownership without retrying, fabricating focus or weakening the
+assertion. Neither failure is counted as accepted until exact-head CI.
+
+The independently supported Keep Sprint HostSession event-15 phase now
+admits at most one post-attack receipt per source-identified event-14
+attack. A new monotonically advancing event-15 sequence cannot apply
+saved-motion scaling twice for the same attack. Its source-phase receipt
+is reset with the already owned world/profile lifecycle, and a distinct
+new attack may admit its own post-attack phase. This is a conservative
+first-party state-integrity rule, not evidence of authentic original
+callback scheduling. All original-source parity and completion counts
+remain unchanged. No gameplay action executor is added.
