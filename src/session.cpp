@@ -305,6 +305,33 @@ std::optional<HostInputProposal> HostSession::evaluate_input_event0(
     last_input_event0_sequence_=source.sequence;
     return combined;
 }
+// The three independently maintained event-0 policies observe one source
+// epoch. A rejected Null Move / Instant Stop key conflict must not consume
+// the Safe Walk receipt, or a corrected same-event snapshot could advance
+// only two of the three controllers. Safe Walk is pure and modifies only its
+// local monotonic source-sequence floor; restore that floor if the joint
+// input policy rejects. Neither branch performs an external game action.
+std::optional<HostSourceDecision0> HostSession::evaluate_source_event0(
+        const HostSourceEvent0& source) {
+    if(!source.world_valid || !source.player_valid ||
+       source.generation==0 || source.sequence==0 ||
+       source.generation!=source.input.generation ||
+       source.sequence!=source.input.sequence ||
+       !source.input.world_valid || !source.input.player_valid)
+        return std::nullopt;
+    const auto previous_safe_walk=last_safe_walk_sequence_;
+    const auto edge=evaluate_safe_walk_event0(
+        source.generation,source.sequence,source.safe_walk);
+    if(!edge)return std::nullopt;
+    const auto keys=evaluate_input_event0(source.input);
+    if(!keys) {
+        // The other input controllers preflight and copy their state
+        // before any commit; an invalid/conflicting source is nonmutating.
+        last_safe_walk_sequence_=previous_safe_walk;
+        return std::nullopt;
+    }
+    return HostSourceDecision0{*keys,*edge};
+}
 std::optional<KeepSprintAttackDecision> HostSession::keep_sprint_event14(
         std::uint64_t gen,std::uint64_t seq,
         const KeepSprintAttackInput& source) {

@@ -40,6 +40,19 @@ struct HostInputProposal {
     bool null_move_consulted=false;
     bool instant_stop_consulted=false;
 };
+// One authoritative event-0 receipt for Safe Walk, Null Move and Instant
+// Stop. The existing individual methods remain available for independent
+// offline consumers; this compound entry does not write game state.
+struct HostSourceEvent0 {
+    std::uint64_t generation=0,sequence=0;
+    bool world_valid=false,player_valid=false;
+    HostInputEvent0 input{};
+    SafeWalkInput safe_walk{};
+};
+struct HostSourceDecision0 {
+    HostInputProposal input{};
+    SafeWalkDecision safe_walk{};
+};
 // Source event-14 shares one value-only observation receipt.
 struct HostInteractionEvent14 {
     std::uint64_t generation=0,sequence=0;
@@ -145,6 +158,11 @@ public:
     // On a conflict, neither stateful controller advances.
     std::optional<HostInputProposal> evaluate_input_event0(
                                 const HostInputEvent0& source);
+    // Compound source event-0 admission: reject malformed, conflicting
+    // or stale input without consuming Safe Walk's independent sequence.
+    // No original-client action or physical input authority is implied.
+    std::optional<HostSourceDecision0> evaluate_source_event0(
+                                const HostSourceEvent0& source);
     // Keep Sprint's distinct source event-14, -15, -17 callback phases.
     // Same owner, world and monotonic source sequence, no game action.
     std::optional<KeepSprintAttackDecision> keep_sprint_event14(

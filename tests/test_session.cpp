@@ -1356,6 +1356,100 @@ int main(){
         std::cout<<"HOST_PACKET_POLICIES_SOURCE_OWNER_PASS\n";
     }
 
+    // Compound event-0 source owner: Safe Walk and movement key policies
+    // must share an admitted epoch, with no partial receipt on a rejected
+    // Null Move / Instant Stop source conflict.
+    {
+        ClientSettings cfg{};
+        cfg.null_move_enabled=true;
+        cfg.instant_stop_enabled=true;
+        cfg.safe_walk_enabled=true;
+        cfg.safe_walk.motion_multiplier=0.95f;
+        HostSession joined({1001,1002,1003,1004});
+        CHECK(joined.attach());
+        CHECK(joined.configure(cfg,false,false));
+        CHECK(joined.start_world());
+        const auto generation=joined.mailbox().generation();
+        HostSourceEvent0 source{};
+        source.generation=source.input.generation=generation;
+        source.sequence=source.input.sequence=1u;
+        source.world_valid=source.player_valid=true;
+        source.input.world_valid=source.input.player_valid=true;
+        source.input.null_move.in_game=true;
+        source.input.instant_stop.in_game=true;
+        source.input.null_move.ticks_existed=1;
+        source.input.null_move.game_pressed[0]=true;
+        source.input.null_move.physically_held[0]=true;
+        source.input.instant_stop.forward_pressed=true;
+        source.input.instant_stop.physically_held=
+            source.input.null_move.physically_held;
+        source.input.instant_stop.on_ground=true;
+        source.input.instant_stop.motion_x=0.25;
+        source.input.instant_stop.motion_z=0.1;
+        source.input.instant_stop.land_movement_factor=0.3f;
+        source.safe_walk.in_game=source.safe_walk.on_ground=true;
+        source.safe_walk.motion_x=0.4;
+        source.safe_walk.motion_y=0.2;
+        source.safe_walk.motion_z=0.5;
+        source.safe_walk.motion_x=std::numeric_limits<double>::quiet_NaN();
+        CHECK(!joined.evaluate_source_event0(source));
+        source.safe_walk.motion_x=0.4;
+        auto good=joined.evaluate_source_event0(source);
+        CHECK(good && good->input.null_move_consulted &&
+              good->input.instant_stop_consulted &&
+              good->safe_walk.proposed_edge_guard_active &&
+              *good->safe_walk.proposed_edge_guard_active &&
+              good->safe_walk.proposed_motion &&
+              std::abs(good->safe_walk.proposed_motion->x-0.38)<0.000001);
+        CHECK(!joined.evaluate_source_event0(source)); // duplicate
+
+        source.sequence=source.input.sequence=2u;
+        source.input.null_move.ticks_existed=2;
+        source.input.null_move.game_pressed.fill(false);
+        source.input.null_move.game_pressed[1]=true;
+        source.input.null_move.game_pressed[3]=true;
+        source.input.null_move.physically_held.fill(false);
+        source.input.null_move.physically_held[1]=true;
+        source.input.null_move.physically_held[3]=true;
+        source.input.instant_stop.forward_pressed=false;
+        source.input.instant_stop.physically_held=
+            source.input.null_move.physically_held;
+        CHECK(!joined.evaluate_source_event0(source));
+        // A corrected observation with the same sequence must be
+        // admitted by ALL three policies, not just the input pair.
+        source.input.null_move.game_pressed.fill(false);
+        source.input.null_move.physically_held.fill(false);
+        source.input.instant_stop.physically_held=
+            source.input.null_move.physically_held;
+        good=joined.evaluate_source_event0(source);
+        CHECK(good && good->input.instant_stop_choice==
+              InstantStopChoice::back_right &&
+              good->safe_walk.proposed_edge_guard_active &&
+              *good->safe_walk.proposed_edge_guard_active);
+        CHECK(!joined.evaluate_source_event0(source));
+        source.sequence=source.input.sequence=3u;
+        source.input.generation=generation+1u;
+        CHECK(!joined.evaluate_source_event0(source));
+        source.input.generation=generation;
+        bool rejectedElsewhere=false;
+        std::thread foreign([&]{
+            rejectedElsewhere=!joined.evaluate_source_event0(source);
+        });
+        foreign.join();
+        CHECK(rejectedElsewhere);
+        CHECK(joined.evaluate_source_event0(source));
+        const auto retired=joined.leave_world(false,false);
+        CHECK(retired.valid && retired.commands.size()==1u);
+        CHECK(!joined.evaluate_source_event0(source));
+        CHECK(joined.acknowledge_release_applied(retired.commands[0]));
+        CHECK(joined.start_world());
+        source.generation=source.input.generation=joined.mailbox().generation();
+        source.sequence=source.input.sequence=1u;
+        CHECK(joined.evaluate_source_event0(source));
+        CHECK(joined.shutdown(false,false).valid);
+        std::cout<<"HOST_COMPOUND_EVENT0_ATOMIC_OWNER_PASS\\n";
+    }
+
     std::cout<<"PASS host session, GUI persisted profile to owner-only "
                 "dispatch, release acknowledgements before rearm, "
                 "idempotent admission, atomic profile switch, "
