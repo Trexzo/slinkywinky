@@ -427,3 +427,29 @@ native compile correction. The failure must not be erased, conflated with
 this independent source-policy batch, or treated as authenticated original
 parity. Original module dispatcher provenance, rights, game-side action
 permissions and complete executable integration remain blocked.
+
+
+## Shared source receipt integrity — event 21 and paired 14/15
+
+The maintained source-event owner now has optional grouped **value-only**
+callbacks for the already present first-party policies. A single validated
+source event 21 atomically admits Sprint observation and No Slow input scaling.
+Grouped source event 14 observes Keep Sprint, No Hit Delay and Item Use Fix
+under one admitted epoch and receipt, and source event 15 must identify the
+exact originating event-14 sequence before either Keep Sprint post or Item
+Use Fix restoration may advance. Delayed post events from a different attack
+are refused. Existing independent offline methods remain for compatibility,
+but only grouped receipts can assert source correspondence at these joint
+call sites. The established Item Use Fix model's retained restoration flag
+is reset at the beginning of each new admitted host attack, including a
+skip=true before-phase, so a later valid post cannot restore the preceding
+attack's obsolete state. Safe Walk's session owner rejects non-finite motion
+snapshots before consuming its source sequence. Duplicate reset calls during
+HostSession::attach were consolidated.
+
+New host-session regression cases exercise valid and inconsistent source
+observations, replay refusal, skipped-before restoration, exact post-to-attack
+matching, wrong owner thread, retired profile epochs and disabled mode. This
+is not an original dispatcher, active Minecraft input, packet manipulation,
+or authenticated original behavior. The prior 66 module and 20 foundation
+status counts and protected authorization boundaries remain unchanged.

@@ -994,6 +994,145 @@ int main(){
         std::cout<<"HOST_FOUR_INTERACTION_MODELS_OWNER_PASS\n";
     }
 
+    // Grouped real-source *observation* receipts: event 21 Sprint+No
+    // Slow and one event 14/15 pair for Keep Sprint, No Hit Delay and
+    // Item Use Fix. No original dispatcher or game action is inferred.
+    {
+        ClientSettings cfg{};
+        cfg.no_slow_enabled=true;
+        cfg.no_slow.bow_multiplier=0.8f;
+        cfg.keep_sprint_enabled=true;
+        cfg.keep_sprint_multiplier=0.95f;
+        cfg.no_hit_delay_enabled=true;
+        cfg.no_hit_delay_mode=1;
+        cfg.item_use_fix_enabled=true;
+        cfg.safe_walk_enabled=true;
+        cfg.safe_walk.motion_multiplier=0.95f;
+        HostSession host({9011,9012,9013,9014});
+        CHECK(host.attach());
+        CHECK(host.configure(cfg,false,false));
+        CHECK(host.start_world());
+        const auto gen=host.mailbox().generation();
+        HostSourceEvent21 e21{};
+        e21.generation=gen;
+        e21.sequence=1;
+        e21.world_valid=e21.player_valid=true;
+        e21.sprinting=true;
+        e21.no_slow.using_item=e21.no_slow.held_item_present=true;
+        e21.no_slow.item_id=261;
+        e21.no_slow.strafe=0.1f;
+        e21.no_slow.forward=0.2f;
+        const auto first21=host.evaluate_source_event21(e21);
+        CHECK(first21 && first21->replace_input &&
+              std::abs(first21->strafe-0.4f)<0.00001f);
+        CHECK(!host.evaluate_source_event21(e21));
+        // A bad event-21 companion input never publishes a Sprint
+        // observation or consumes the source sequence.
+        e21.sequence=2;
+        e21.no_slow.forward=std::numeric_limits<float>::quiet_NaN();
+        CHECK(!host.evaluate_source_event21(e21));
+        e21.no_slow.forward=0.2f;
+        CHECK(host.evaluate_source_event21(e21));
+        SafeWalkInput edge{};
+        edge.in_game=edge.on_ground=true;
+        edge.motion_x=std::numeric_limits<double>::quiet_NaN();
+        CHECK(!host.evaluate_safe_walk_event0(gen,1,edge));
+        edge.motion_x=0.4;edge.motion_y=0.2;edge.motion_z=0.5;
+        const auto validEdge=host.evaluate_safe_walk_event0(gen,1,edge);
+        CHECK(validEdge && validEdge->proposed_motion &&
+              std::abs(validEdge->proposed_motion->x-0.38)<0.000001);
+        HostSourceEvent14 before{};
+        before.generation=gen;
+        before.sequence=4;
+        before.world_valid=before.player_valid=true;
+        before.keep_sprint.phase_active=true;
+        before.keep_sprint.in_game=true;
+        before.keep_sprint.player_present=true;
+        before.keep_sprint.sprinting=true;
+        before.keep_sprint.chance_succeeded=true;
+        before.keep_sprint.motion={0.3,0.2,0.4};
+        before.no_hit_delay.attack_click=true;
+        before.no_hit_delay.jvm_ready=true;
+        before.no_hit_delay.left_click_counter=3;
+        before.item_use_fix.hitting_block=true;
+        const auto armed=host.evaluate_source_event14(before);
+        CHECK(armed && armed->keep_sprint.armed &&
+              armed->interaction.no_hit_delay_consulted &&
+              armed->interaction.item_use_fix_consulted &&
+              armed->interaction.no_hit_delay.swing_arm &&
+              armed->interaction.item_use_fix.restore_pending);
+        CHECK(!host.evaluate_source_event14(before));
+        HostSourceEvent15 after{};
+        after.generation=gen;
+        after.sequence=5;
+        after.world_valid=after.player_valid=true;
+        after.keep_sprint.phase_active=true;
+        after.keep_sprint.player_present=true;
+        after.keep_sprint.on_ground=true;
+        after.keep_sprint.ticks_existed=10;
+        after.keep_sprint.last_attacker_time=10;
+        after.originating_attack_sequence=3; // forged older attack
+        CHECK(!host.evaluate_source_event15(after));
+        after.originating_attack_sequence=4;
+        const auto committed=host.evaluate_source_event15(after);
+        CHECK(committed && committed->keep_sprint.sprint_reapply_pending &&
+              committed->keep_sprint.proposed_motion &&
+              std::abs(committed->keep_sprint.proposed_motion->x-0.285)<0.000001 &&
+              committed->item_use_fix.proposed_hitting_block &&
+              *committed->item_use_fix.proposed_hitting_block);
+        after.sequence=6;
+        CHECK(!host.evaluate_source_event15(after)); // no replay
+        // Previously Item Use Fix's skip=true could inherit a saved
+        // restoration from the last attack. The canonical owner retires
+        // the prior flag when a new source event-14 begins.
+        before.sequence=7;
+        before.item_use_fix.skip=true;
+        const auto skipped=host.evaluate_source_event14(before);
+        CHECK(skipped && !skipped->interaction.item_use_fix.restore_pending);
+        after.sequence=8;
+        after.originating_attack_sequence=7;
+        const auto skippedPost=host.evaluate_source_event15(after);
+        CHECK(skippedPost && !skippedPost->item_use_fix.restore_pending &&
+              !skippedPost->item_use_fix.proposed_hitting_block);
+        before.sequence=9;
+        before.item_use_fix.skip=false;
+        before.item_use_fix.hitting_block=true;
+        CHECK(host.evaluate_source_event14(before));
+        after.sequence=10;
+        after.originating_attack_sequence=7; // genuine but stale receipt
+        CHECK(!host.evaluate_source_event15(after));
+        after.originating_attack_sequence=9;
+        const auto latest=host.evaluate_source_event15(after);
+        CHECK(latest && latest->item_use_fix.proposed_hitting_block &&
+              *latest->item_use_fix.proposed_hitting_block);
+        bool foreignDenied=false;
+        std::thread foreign([&]{
+            foreignDenied=!host.evaluate_source_event21(e21) &&
+                !host.evaluate_source_event14(before) &&
+                !host.evaluate_source_event15(after);
+        });
+        foreign.join();
+        CHECK(foreignDenied);
+        auto off=cfg;
+        off.no_slow_enabled=off.keep_sprint_enabled=
+            off.no_hit_delay_enabled=off.item_use_fix_enabled=false;
+        const auto release=host.configure(off,false,false);
+        CHECK(release && release->emergency_release &&
+              release->commands.size()==1u);
+        CHECK(!host.evaluate_source_event15(after));
+        CHECK(!host.start_world());
+        CHECK(host.acknowledge_release_applied(
+            release->commands.front()));
+        CHECK(host.start_world());
+        e21.generation=host.mailbox().generation();
+        e21.sequence=1;
+        const auto inactive=host.evaluate_source_event21(e21);
+        CHECK(inactive && !inactive->replace_input);
+        CHECK(host.shutdown(false,false).valid);
+        CHECK(!host.evaluate_source_event21(e21));
+        std::cout<<"HOST_GROUPED_SOURCE_EVENTS_AND_ATTACK_RECEIPTS_PASS\n";
+    }
+
     std::cout<<"PASS host session, GUI persisted profile to owner-only "
                 "dispatch, release acknowledgements before rearm, "
                 "idempotent admission, atomic profile switch, "

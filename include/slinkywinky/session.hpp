@@ -51,6 +51,39 @@ struct HostInteractionDecision14 {
     ItemUseFixDecision item_use_fix{};
     bool no_hit_delay_consulted=false,item_use_fix_consulted=false;
 };
+// Canonical same-source read-only event groups. Existing individual
+// methods remain available for independent offline model consumers.
+// Grouped admission fences source phase mixing and delayed restoration.
+struct HostSourceEvent21 {
+    std::uint64_t generation=0,sequence=0;
+    bool world_valid=false,player_valid=false;
+    bool sprinting=false;
+    NoSlowInput no_slow{};
+};
+struct HostSourceEvent14 {
+    std::uint64_t generation=0,sequence=0;
+    bool world_valid=false,player_valid=false;
+    KeepSprintAttackInput keep_sprint{};
+    NoHitDelayInput no_hit_delay{};
+    ItemUseFixInput item_use_fix{};
+};
+struct HostSourceDecision14 {
+    KeepSprintAttackDecision keep_sprint{};
+    HostInteractionDecision14 interaction{};
+};
+struct HostSourceEvent15 {
+    std::uint64_t generation=0,sequence=0;
+    // Explicit event-14 source receipt, never inferred from an arbitrary
+    // later monotonically increasing callback sequence.
+    std::uint64_t originating_attack_sequence=0;
+    bool world_valid=false,player_valid=false;
+    KeepSprintPostInput keep_sprint{};
+    ItemUseFixInput item_use_fix{};
+};
+struct HostSourceDecision15 {
+    KeepSprintPostDecision keep_sprint{};
+    ItemUseFixDecision item_use_fix{};
+};
 struct HostBatch {
     CombatResult decision;
     std::vector<Command> commands;
@@ -131,6 +164,15 @@ public:
         const HostInteractionEvent14& source);
     std::optional<ItemUseFixDecision> evaluate_item_use_event15(
         std::uint64_t gen,std::uint64_t sequence,const ItemUseFixInput& source);
+    // Preferred compound callback admission: one observed source event
+    // updates all applicable first-party policies together. Invalid
+    // observations do not partially advance another policy's state.
+    std::optional<NoSlowDecision> evaluate_source_event21(
+        const HostSourceEvent21& source);
+    std::optional<HostSourceDecision14> evaluate_source_event14(
+        const HostSourceEvent14& source);
+    std::optional<HostSourceDecision15> evaluate_source_event15(
+        const HostSourceEvent15& source);
     bool queue_packet_notice(std::uint32_t id, std::uint64_t received_ms);
     bool queue_packet_notice_for_generation(std::uint64_t source_generation,
                                              std::uint32_t id,

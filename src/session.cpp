@@ -75,7 +75,6 @@ bool HostSession::attach() {
     configured_document_.clear();
     pending_release_.reset();
     admitted_world_generation_=0;
-    reset_source_policies();
     have_last_tick_=false;
     last_elapsed_ms_=0;
     return true;
@@ -229,7 +228,12 @@ std::optional<SafeWalkDecision> HostSession::evaluate_safe_walk_event0(
         const SafeWalkInput& input) {
     if(!configured_ || !admitted_running_world() ||
        gen!=admitted_world_generation_ || sequence==0 ||
-       sequence<=last_safe_walk_sequence_ || !input.in_game)
+       sequence<=last_safe_walk_sequence_ || !input.in_game ||
+       !std::isfinite(input.pitch_degrees) ||
+       !std::isfinite(input.move_forward) ||
+       !std::isfinite(input.motion_x) ||
+       !std::isfinite(input.motion_y) ||
+       !std::isfinite(input.motion_z))
         return std::nullopt;
     last_safe_walk_sequence_=sequence;
     if(!configured_settings_.safe_walk_enabled)return SafeWalkDecision{};
@@ -389,6 +393,10 @@ std::optional<HostInteractionDecision14> HostSession::evaluate_interaction_event
         out.no_hit_delay_consulted=true;
     }
     if(configured_settings_.item_use_fix_enabled) {
+        // The independent candidate's skip=true before hook leaves its
+        // old pending flag unchanged. A new source attack MUST NOT inherit
+        // restoration state from a different event-14 observation.
+        item_use_fix_model_.reset();
         out.item_use_fix=item_use_fix_model_.before(source.item_use_fix);
         out.item_use_fix_consulted=true;
     }
@@ -411,6 +419,83 @@ std::optional<ItemUseFixDecision> HostSession::evaluate_item_use_event15(
     last_item_use_after_sequence_=seq;
     last_item_use_after_attack_sequence_=last_interaction_attack_sequence_;
     return out;
+}
+// One authoritative source receipt across Sprint observation and
+// No Slow's input policy. The validation precedes BOTH state updates;
+// the established individual API retains separate offline consumers.
+std::optional<NoSlowDecision> HostSession::evaluate_source_event21(
+        const HostSourceEvent21& source) {
+    if(!configured_ || !admitted_running_world() ||
+       !source.world_valid || !source.player_valid ||
+       source.generation!=admitted_world_generation_ ||
+       !source.sequence ||
+       source.sequence<=observed_sprint_sequence_ ||
+       source.sequence<=last_event22_sequence_ ||
+       source.sequence<=last_no_slow_sequence_ ||
+       !std::isfinite(source.no_slow.strafe) ||
+       !std::isfinite(source.no_slow.forward))
+        return std::nullopt;
+    // No external callback can rotate the epoch on this owner thread
+    // between admission and the two value-only policy updates.
+    if(!observe_event21_sprint(source.generation,source.sequence,
+                               source.sprinting))
+        return std::nullopt;
+    return evaluate_no_slow_event21(source.generation,source.sequence,
+                                    source.no_slow);
+}
+// A single event-14 receipt covers two independent attack models and
+// Keep Sprint. Combined admission never creates a native click or input.
+std::optional<HostSourceDecision14> HostSession::evaluate_source_event14(
+        const HostSourceEvent14& source) {
+    const auto& sprint=source.keep_sprint;
+    if(!configured_ || !admitted_running_world() ||
+       !source.world_valid || !source.player_valid ||
+       source.generation!=admitted_world_generation_ ||
+       !source.sequence || !sprint.in_game || !sprint.player_present ||
+       source.sequence<=last_keep_attack_sequence_ ||
+       source.sequence<last_keep_post_sequence_ ||
+       source.sequence<last_keep_update_sequence_ ||
+       source.sequence<=last_interaction_attack_sequence_ ||
+       source.sequence<=last_item_use_after_sequence_ ||
+       !std::isfinite(sprint.motion.x) ||
+       !std::isfinite(sprint.motion.y) ||
+       !std::isfinite(sprint.motion.z))
+        return std::nullopt;
+    const HostInteractionEvent14 interaction{
+        source.generation,source.sequence,source.world_valid,
+        source.player_valid,source.no_hit_delay,source.item_use_fix};
+    const auto sprintResult=keep_sprint_event14(
+        source.generation,source.sequence,sprint);
+    const auto interactionResult=evaluate_interaction_event14(interaction);
+    // Both source admissions were validated before either update.
+    if(!sprintResult || !interactionResult)return std::nullopt;
+    return HostSourceDecision14{*sprintResult,*interactionResult};
+}
+// Exact attack provenance disallows a delayed event-15 from restoring
+// the previous attack after a new event-14 was observed. Both policies
+// share the one source event-15 receipt and fail as a group.
+std::optional<HostSourceDecision15> HostSession::evaluate_source_event15(
+        const HostSourceEvent15& source) {
+    if(!configured_ || !admitted_running_world() ||
+       !source.world_valid || !source.player_valid ||
+       source.generation!=admitted_world_generation_ ||
+       !source.sequence || !source.originating_attack_sequence ||
+       !source.keep_sprint.player_present ||
+       source.originating_attack_sequence!=last_keep_attack_sequence_ ||
+       source.originating_attack_sequence!=last_interaction_attack_sequence_ ||
+       source.sequence<source.originating_attack_sequence ||
+       source.sequence<=last_keep_post_sequence_ ||
+       source.sequence<last_keep_update_sequence_ ||
+       last_keep_post_attack_sequence_==last_keep_attack_sequence_ ||
+       source.sequence<=last_item_use_after_sequence_ ||
+       last_item_use_after_attack_sequence_==last_interaction_attack_sequence_)
+        return std::nullopt;
+    const auto sprintResult=keep_sprint_event15(
+        source.generation,source.sequence,source.keep_sprint);
+    const auto itemResult=evaluate_item_use_event15(
+        source.generation,source.sequence,source.item_use_fix);
+    if(!sprintResult || !itemResult)return std::nullopt;
+    return HostSourceDecision15{*sprintResult,*itemResult};
 }
 bool HostSession::queue_packet_notice(std::uint32_t id,std::uint64_t received_ms) {
     return queue_packet_notice_for_generation(
