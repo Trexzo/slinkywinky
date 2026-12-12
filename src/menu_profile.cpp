@@ -41,13 +41,18 @@ auto setting(ProfileSettings& settings, std::size_t index) noexcept
 // Numeric binding is intentionally based on source module+group+label+kind,
  // never only on a user-editable caption or a position on a filtered page.
 enum class NativeSlider : unsigned char {
-    None,ClickerCps,BacktrackDelay,ReachDistance,VelocityChance,BlockRange
+    None,ClickerCps,BacktrackDelay,ReachDistance,VelocityChance,BlockRange,
+    SafeWalkMotion,FastAccelBoost,StrafeAir,StrafeJump,StrafeGround,
+    StrafeHurtLimit
 };
 enum class NativeBoolean : unsigned char {
     None,AimMousePressed,BlockDamaged,ReachSprinting,
-    SprintInventory,SprintUsingItem,SprintBackwards,SprintSideways
+    SprintInventory,SprintUsingItem,SprintBackwards,SprintSideways,
+    SafeWalkLookingDown,SafeWalkNoForward,SafeWalkHoldingBlocks,
+    FastAccelWeapon,FastAccelUndamaged,StrafeWeapon,
+    KeepSprintAllowReducing,KeepSprintOnGround,NoUseDelayDesync
 };
-enum class NativeChoice : unsigned char { None,NoItemReleaseMode };
+enum class NativeChoice : unsigned char { None,NoItemReleaseMode,NoHitDelayMode };
 struct NativeBinding {
     NativeSlider slider;
     NativeBoolean boolean;
@@ -75,6 +80,17 @@ NativeBinding classify_native_binding(const RecoveredWidget& w) noexcept {
            label=="Chance")return {NativeSlider::VelocityChance,NativeBoolean::None};
         if(module=="Auto Block" && group=="Main" &&
            label=="Range")return {NativeSlider::BlockRange,NativeBoolean::None};
+        if(module=="Safe Walk" && group=="Main" &&
+           label=="Motion")return {NativeSlider::SafeWalkMotion};
+        if(module=="Fast Accel" && group=="Main" &&
+           label=="Boost")return {NativeSlider::FastAccelBoost};
+        if(module=="Strafe" && group=="Strength") {
+            if(label=="Air")return {NativeSlider::StrafeAir};
+            if(label=="Jump")return {NativeSlider::StrafeJump};
+            if(label=="Ground")return {NativeSlider::StrafeGround};
+        }
+        if(module=="Strafe" && group=="Conditions" &&
+           label=="Maximum hurt time")return {NativeSlider::StrafeHurtLimit};
     } else if(w.kind==RecoveredWidgetKind::Boolean) {
         if(module=="Aim Assist" && group=="Conditions" &&
            label=="Mouse pressed")return {NativeSlider::None,NativeBoolean::AimMousePressed};
@@ -88,11 +104,35 @@ NativeBinding classify_native_binding(const RecoveredWidget& w) noexcept {
             if(label=="Backwards")return {NativeSlider::None,NativeBoolean::SprintBackwards};
             if(label=="Sideways")return {NativeSlider::None,NativeBoolean::SprintSideways};
         }
+        if(module=="Safe Walk" && group=="Conditions") {
+            if(label=="Looking down")return {NativeSlider::None,NativeBoolean::SafeWalkLookingDown};
+            if(label=="Not moving forward")return {NativeSlider::None,NativeBoolean::SafeWalkNoForward};
+            if(label=="Holding blocks")return {NativeSlider::None,NativeBoolean::SafeWalkHoldingBlocks};
+        }
+        if(module=="Fast Accel" && group=="Conditions") {
+            if(label=="Holding weapon")return {NativeSlider::None,NativeBoolean::FastAccelWeapon};
+            if(label=="Not damaged")return {NativeSlider::None,NativeBoolean::FastAccelUndamaged};
+        }
+        if(module=="Strafe" && group=="Conditions" &&
+           label=="Holding weapon")return {NativeSlider::None,NativeBoolean::StrafeWeapon};
+        if(module=="Keep Sprint") {
+            if(group=="Main" && label=="Allow reducing")
+                return {NativeSlider::None,NativeBoolean::KeepSprintAllowReducing};
+            if(group=="Conditions" && label=="On ground")
+                return {NativeSlider::None,NativeBoolean::KeepSprintOnGround};
+        }
+        if(module=="No Use Delay" && group=="Main" &&
+           label=="Allow desync abuse")
+            return {NativeSlider::None,NativeBoolean::NoUseDelayDesync};
     } else if(w.kind==RecoveredWidgetKind::Dropdown) {
         if(module=="No Item Release" && group=="Main" &&
            label=="Mode" && std::string_view(w.options)=="Sword|Consumable|All")
             return {NativeSlider::None,NativeBoolean::None,
                     NativeChoice::NoItemReleaseMode};
+        if(module=="No Hit Delay" && group=="Main" &&
+           label=="Mode" && std::string_view(w.options)=="Regular|Legit")
+            return {NativeSlider::None,NativeBoolean::None,
+                    NativeChoice::NoHitDelayMode};
     }
     return {};
 }
@@ -227,6 +267,24 @@ std::optional<bool> MenuProfileBridge::recovered_boolean_setting(
             return settings_.sprint.allow_backwards;
         case NativeBoolean::SprintSideways:
             return settings_.sprint.allow_sideways;
+        case NativeBoolean::SafeWalkLookingDown:
+            return settings_.safe_walk.require_looking_down;
+        case NativeBoolean::SafeWalkNoForward:
+            return settings_.safe_walk.require_not_forward;
+        case NativeBoolean::SafeWalkHoldingBlocks:
+            return settings_.safe_walk.require_holding_blocks;
+        case NativeBoolean::FastAccelWeapon:
+            return settings_.fast_accel.require_weapon;
+        case NativeBoolean::FastAccelUndamaged:
+            return settings_.fast_accel.require_not_damaged;
+        case NativeBoolean::StrafeWeapon:
+            return settings_.strafe.require_weapon;
+        case NativeBoolean::KeepSprintAllowReducing:
+            return settings_.keep_sprint_allow_reduce;
+        case NativeBoolean::KeepSprintOnGround:
+            return settings_.keep_sprint_require_ground;
+        case NativeBoolean::NoUseDelayDesync:
+            return settings_.no_use_delay_allow_desync;
         default:return std::nullopt;
     }
 }
@@ -265,6 +323,33 @@ bool MenuProfileBridge::toggle_recovered_boolean(
         case NativeBoolean::SprintSideways:
             desired=!settings_.sprint.allow_sideways;
             updated.sprint.allow_sideways=desired;break;
+        case NativeBoolean::SafeWalkLookingDown:
+            desired=!settings_.safe_walk.require_looking_down;
+            updated.safe_walk.require_looking_down=desired;break;
+        case NativeBoolean::SafeWalkNoForward:
+            desired=!settings_.safe_walk.require_not_forward;
+            updated.safe_walk.require_not_forward=desired;break;
+        case NativeBoolean::SafeWalkHoldingBlocks:
+            desired=!settings_.safe_walk.require_holding_blocks;
+            updated.safe_walk.require_holding_blocks=desired;break;
+        case NativeBoolean::FastAccelWeapon:
+            desired=!settings_.fast_accel.require_weapon;
+            updated.fast_accel.require_weapon=desired;break;
+        case NativeBoolean::FastAccelUndamaged:
+            desired=!settings_.fast_accel.require_not_damaged;
+            updated.fast_accel.require_not_damaged=desired;break;
+        case NativeBoolean::StrafeWeapon:
+            desired=!settings_.strafe.require_weapon;
+            updated.strafe.require_weapon=desired;break;
+        case NativeBoolean::KeepSprintAllowReducing:
+            desired=!settings_.keep_sprint_allow_reduce;
+            updated.keep_sprint_allow_reduce=desired;break;
+        case NativeBoolean::KeepSprintOnGround:
+            desired=!settings_.keep_sprint_require_ground;
+            updated.keep_sprint_require_ground=desired;break;
+        case NativeBoolean::NoUseDelayDesync:
+            desired=!settings_.no_use_delay_allow_desync;
+            updated.no_use_delay_allow_desync=desired;break;
         default:return false;
     }
     const auto checked=parse_settings(serialize_settings(updated));
@@ -285,6 +370,18 @@ std::optional<float> MenuProfileBridge::recovered_slider_setting(
         case NativeSlider::ReachDistance: return settings_.combat.reach.distance;
         case NativeSlider::VelocityChance: return settings_.velocity.chance_percent;
         case NativeSlider::BlockRange: return settings_.combat.block_range;
+        case NativeSlider::SafeWalkMotion:
+            return settings_.safe_walk.motion_multiplier;
+        case NativeSlider::FastAccelBoost:
+            return settings_.fast_accel.acceleration*100.f;
+        case NativeSlider::StrafeAir:
+            return static_cast<float>(settings_.strafe.strength_air*100.);
+        case NativeSlider::StrafeJump:
+            return static_cast<float>(settings_.strafe.strength_jump*100.);
+        case NativeSlider::StrafeGround:
+            return static_cast<float>(settings_.strafe.strength_ground*100.);
+        case NativeSlider::StrafeHurtLimit:
+            return static_cast<float>(settings_.strafe.max_hurt_time);
         default: return std::nullopt;
     }
 }
@@ -320,6 +417,18 @@ bool MenuProfileBridge::set_recovered_slider(
             updated.velocity.chance_percent=*snapped; break;
         case NativeSlider::BlockRange:
             updated.combat.block_range=*snapped; break;
+        case NativeSlider::SafeWalkMotion:
+            updated.safe_walk.motion_multiplier=*snapped;break;
+        case NativeSlider::FastAccelBoost:
+            updated.fast_accel.acceleration=*snapped/100.f;break;
+        case NativeSlider::StrafeAir:
+            updated.strafe.strength_air=static_cast<double>(*snapped)/100.;break;
+        case NativeSlider::StrafeJump:
+            updated.strafe.strength_jump=static_cast<double>(*snapped)/100.;break;
+        case NativeSlider::StrafeGround:
+            updated.strafe.strength_ground=static_cast<double>(*snapped)/100.;break;
+        case NativeSlider::StrafeHurtLimit:
+            updated.strafe.max_hurt_time=static_cast<double>(*snapped);break;
         default:return false;
     }
     // Validate before changing either profile or GUI. A fixture value
@@ -338,15 +447,26 @@ bool MenuProfileBridge::select_preview_dropdown_option(unsigned option) {
     if(!owner_thread())return false;
     const auto popup=menu_.dropdown_preview();
     if(!popup)return false;
-    if(popup->kind!=MenuDropdownKind::RecoveredChoice ||
-       bound_choice(popup->widget_index)!=NativeChoice::NoItemReleaseMode)
+    if(popup->kind!=MenuDropdownKind::RecoveredChoice)
         return menu_.select_preview_dropdown_option(option);
-    // Only the source-identified No Item Release dropdown is a native
-    // profile setting. MenuState's existing popup transaction still
-    // decides visibility, expansion, page validity and option admission.
-    if(popup->catalog_index!=61u || option>2u)return false;
+    const auto binding=bound_choice(popup->widget_index);
+    if(binding==NativeChoice::None)
+        return menu_.select_preview_dropdown_option(option);
+    // The existing source popup still decides visibility, expansion,
+    // settings-page validity and option admission. The complete profile
+    // is validated BEFORE any widget state is committed.
     ClientSettings updated=settings_;
-    updated.no_item_release_mode=option;
+    switch(binding) {
+        case NativeChoice::NoItemReleaseMode:
+            if(popup->catalog_index!=61u || option>2u)return false;
+            updated.no_item_release_mode=option;
+            break;
+        case NativeChoice::NoHitDelayMode:
+            if(popup->catalog_index!=60u || option>1u)return false;
+            updated.no_hit_delay_mode=option;
+            break;
+        default:return false;
+    }
     const auto checked=parse_settings(serialize_settings(updated));
     if(!checked.valid ||
        !menu_.select_preview_dropdown_option(option))return false;
@@ -361,8 +481,13 @@ bool MenuProfileBridge::overlay_recovered_choice_settings(
     const auto& lookup=native_binding_index();
     for(std::size_t n=0;n<lookup.mapped_count;++n) {
         const auto index=lookup.mapped_indices[n];
-        if(lookup.by_widget[index].choice==NativeChoice::NoItemReleaseMode)
-            choices[index]=settings_.no_item_release_mode;
+        switch(lookup.by_widget[index].choice) {
+            case NativeChoice::NoItemReleaseMode:
+                choices[index]=settings_.no_item_release_mode;break;
+            case NativeChoice::NoHitDelayMode:
+                choices[index]=settings_.no_hit_delay_mode;break;
+            default:break;
+        }
     }
     return true;
 }

@@ -45,17 +45,25 @@ int main() {
     const auto chance=find("Velocity","Main","Chance");
     const auto block=find("Auto Block","Main","Range");
     const auto predict=find("Aim Assist","Aim","Predict");
+    const auto safeMotion=find("Safe Walk","Main","Motion");
+    const auto boost=find("Fast Accel","Main","Boost");
+    const auto strafeAir=find("Strafe","Strength","Air");
+    const auto strafeJump=find("Strafe","Strength","Jump");
+    const auto strafeGround=find("Strafe","Strength","Ground");
+    const auto strafeHurt=find("Strafe","Conditions","Maximum hurt time");
     MenuState menu;
     MenuProfileBridge profile(menu);
     // The full fixed 385-callsite binding index must remain exact:
-    // five first-party typed settings, never a similarly named fixture
+    // eleven first-party typed settings, never a similarly named fixture
     // slider. The profile read path is also the renderer's lookup path.
     const auto& source=recovered_widget_catalog();
     CHECK(source.size()==385u);
     std::size_t mappedSliders=0;
     for(std::size_t i=0;i<source.size();++i) {
         const bool expected=i==cps || i==back || i==reach ||
-                            i==chance || i==block;
+                            i==chance || i==block || i==safeMotion ||
+                            i==boost || i==strafeAir || i==strafeJump ||
+                            i==strafeGround || i==strafeHurt;
         const auto actual=profile.recovered_slider_setting(i);
         CHECK(actual.has_value()==expected);
         if(actual) {
@@ -63,7 +71,7 @@ int main() {
             ++mappedSliders;
         }
     }
-    CHECK(mappedSliders==5u);
+    CHECK(mappedSliders==11u);
     CHECK(!profile.recovered_slider_setting(source.size()));
     CHECK(!profile.recovered_slider_setting(
         std::numeric_limits<std::size_t>::max()));
@@ -221,6 +229,106 @@ int main() {
     std::filesystem::remove(packetFile,error);
     std::filesystem::remove(packetFile.string()+".bak",error);
     std::filesystem::remove(packetFile.string()+".tmp",error);
+
+    // Six recovered movement sliders now commit to the pre-existing
+    // first-party typed movement settings, with explicit percent/fraction
+    // transformations and no separate module owner or game writes.
+    {
+        MenuState motionMenu;
+        MenuProfileBridge motionProfile(motionMenu);
+        CHECK(motionProfile.select(MenuTab::Move));
+        CHECK(motionMenu.toggle_expanded(17));
+        CHECK(motionProfile.set_recovered_slider(17,boost,73.f));
+        CHECK(close(motionProfile.settings().fast_accel.acceleration,0.73f));
+        CHECK(motionProfile.recovered_slider_setting(boost)==73.f);
+        CHECK(!motionProfile.set_recovered_slider(17,boost,101.f));
+        CHECK(motionMenu.toggle_expanded(24));
+        CHECK(motionProfile.set_recovered_slider(24,safeMotion,0.63f));
+        CHECK(close(motionProfile.settings().safe_walk.motion_multiplier,0.63f));
+        CHECK(!motionProfile.set_recovered_slider(24,safeMotion,-0.01f));
+        CHECK(!motionProfile.set_recovered_slider(26,strafeAir,67.f));
+        CHECK(motionProfile.scroll_by(2));
+        CHECK(motionMenu.toggle_expanded(26));
+        CHECK(motionProfile.set_recovered_slider(26,strafeAir,67.f));
+        CHECK(motionProfile.set_recovered_slider(26,strafeJump,48.f));
+        CHECK(motionProfile.set_recovered_slider(26,strafeGround,32.f));
+        CHECK(motionProfile.set_recovered_slider(26,strafeHurt,125.f));
+        CHECK(close(static_cast<float>(
+              motionProfile.settings().strafe.strength_air),0.67f));
+        CHECK(close(static_cast<float>(
+              motionProfile.settings().strafe.strength_jump),0.48f));
+        CHECK(close(static_cast<float>(
+              motionProfile.settings().strafe.strength_ground),0.32f));
+        // Source max-hurt step is 10, so 125 snaps to 130.
+        CHECK(close(static_cast<float>(
+              motionProfile.settings().strafe.max_hurt_time),130.f));
+        CHECK(!motionProfile.set_recovered_slider(26,strafeHurt,510.f));
+        MenuRenderSession motionFrames;
+        CHECK(motionFrames.attach(160,900,630));
+        const auto current=motionFrames.next(motionMenu,&motionProfile);
+        CHECK(current &&
+              current->recovered_slider_overrides[boost]==73.f &&
+              current->recovered_slider_overrides[safeMotion]==0.63f &&
+              current->recovered_slider_overrides[strafeAir]==67.f &&
+              current->recovered_slider_overrides[strafeJump]==48.f &&
+              current->recovered_slider_overrides[strafeGround]==32.f &&
+              current->recovered_slider_overrides[strafeHurt]==130.f);
+        CHECK(motionFrames.detach());
+        const auto motionFile=std::filesystem::temp_directory_path()/
+            "slinkywinky-r155-native-movement-widgets.ini";
+        std::error_code cleanup;
+        std::filesystem::remove(motionFile,cleanup);
+        CHECK(motionProfile.save(motionFile));
+        MenuState restoredMotionMenu;
+        MenuProfileBridge restoredMotion(restoredMotionMenu);
+        CHECK(restoredMotion.load(motionFile));
+        CHECK(close(*restoredMotion.recovered_slider_setting(boost),73.f) &&
+              close(*restoredMotion.recovered_slider_setting(safeMotion),0.63f) &&
+              close(*restoredMotion.recovered_slider_setting(strafeAir),67.f) &&
+              close(*restoredMotion.recovered_slider_setting(strafeJump),48.f) &&
+              close(*restoredMotion.recovered_slider_setting(strafeGround),32.f) &&
+              close(*restoredMotion.recovered_slider_setting(strafeHurt),130.f));
+        std::filesystem::remove(motionFile,cleanup);
+        std::filesystem::remove(motionFile.string()+".bak",cleanup);
+        std::filesystem::remove(motionFile.string()+".tmp",cleanup);
+    }
+    // No Hit Delay has the second source-matched native mode dropdown.
+    // The local GUI mode, typed settings, immutable frame and persistence
+    // must agree after exact visible popup selection.
+    {
+        const auto& all=recovered_widget_catalog();
+        std::size_t hitMode=all.size();
+        for(std::size_t i=0;i<all.size();++i)
+            if(std::string_view(all[i].module)=="No Hit Delay" &&
+               std::string_view(all[i].group)=="Main" &&
+               std::string_view(all[i].label)=="Mode" &&
+               all[i].kind==RecoveredWidgetKind::Dropdown)
+                hitMode=i;
+        CHECK(hitMode<all.size());
+        MenuState hitMenu;
+        MenuProfileBridge hitProfile(hitMenu);
+        CHECK(hitProfile.select(MenuTab::Utility));
+        CHECK(hitProfile.scroll_by(10));
+        CHECK(hitMenu.toggle_expanded(60));
+        CHECK(hitMenu.open_recovered_choice_preview(60,hitMode));
+        CHECK(!hitProfile.select_preview_dropdown_option(2));
+        CHECK(hitMenu.dropdown_preview());
+        CHECK(hitProfile.select_preview_dropdown_option(1));
+        CHECK(hitProfile.settings().no_hit_delay_mode==1u);
+        CHECK(hitMenu.recovered_choice_overrides()[hitMode]==1u);
+        MenuRenderSession hitFrames;
+        CHECK(hitFrames.attach(161,900,630));
+        const auto hitFrame=hitFrames.next(hitMenu,&hitProfile);
+        CHECK(hitFrame && hitFrame->recovered_choice_overrides[hitMode]==1u);
+        CHECK(hitMenu.open_recovered_choice_preview(60,hitMode));
+        CHECK(hitMenu.select_preview_dropdown_option(0)); // inert preview only
+        const auto stillOwned=hitFrames.next(hitMenu,&hitProfile);
+        CHECK(stillOwned && stillOwned->recovered_choice_overrides[hitMode]==1u);
+        CHECK(hitFrames.detach());
+        CHECK(parse_settings(serialize_settings(hitProfile.settings())).settings
+              .no_hit_delay_mode==1u);
+    }
+
     CHECK(frames.detach() && restoredFrames.detach());
     std::filesystem::remove(file,error);
     std::filesystem::remove(file.string()+".bak",error);

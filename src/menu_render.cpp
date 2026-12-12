@@ -93,9 +93,8 @@ std::optional<MenuRenderFrame> MenuRenderSession::next(
     }
     frame.focused_text_widget=menu.focused_text_widget();
     frame.recovered_slider_overrides=menu.recovered_slider_overrides();
-    // Single immutable owner overlay: only twelve mapped native source
-    // widgets are touched. This replaces two full 385-widget passes
-    // without modifying unsupported local preview or historical values.
+    // Immutable owner overlay touches only exact source-matched native
+    // widgets. Unmapped controls retain local preview/historical values.
     if(profile && !profile->overlay_recovered_widget_settings(
                       frame.recovered_boolean_overrides,
                       frame.recovered_slider_overrides))

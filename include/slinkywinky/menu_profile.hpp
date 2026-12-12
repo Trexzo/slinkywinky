@@ -38,29 +38,31 @@ public:
     bool scroll_by_visible(int delta,std::size_t visible_limit);
     bool toggle(std::size_t catalog_index);
     bool enabled(std::size_t catalog_index) const noexcept;
-    // R155: exactly five source-matched slider controls now persist to
-    // existing native ClientSettings. Unmapped controls remain GUI-only.
+    // Source-matched numeric controls persist to the existing native
+    // ClientSettings, including bounded movement percent/fraction fields.
+    // Unmapped recovered controls remain GUI-only.
     // These settings do NOT execute in Minecraft until runtime admission.
     bool set_recovered_slider(std::size_t catalog_index,
                               std::size_t widget_index,float value);
     std::optional<float> recovered_slider_setting(
                               std::size_t widget_index) const noexcept;
-    // R156: source-matched Boolean controls with native settings owners.
+    // Source-matched Boolean controls share the canonical typed owner.
     bool toggle_recovered_boolean(std::size_t catalog_index,
                                   std::size_t widget_index);
     std::optional<bool> recovered_boolean_setting(
                               std::size_t widget_index) const noexcept;
     // Canonical existing-popup commit. Unmapped choices retain their
     // original inert preview behavior; the source-identified No Item
-    // Release Mode dropdown commits a validated local profile setting.
+    // Release Mode and No Hit Delay Mode dropdowns commit validated local
+    // profile settings.
     bool select_preview_dropdown_option(unsigned option);
-    // Only profile-backed immutable frames override this one matched
-    // dropdown; direct MenuState preview edits cannot replace the owner.
+    // Only profile-backed immutable frames override source-matched native
+    // dropdowns; direct MenuState previews cannot replace the owner.
     bool overlay_recovered_choice_settings(
         std::array<std::optional<unsigned>,385>& choices) const noexcept;
-    // Render-only canonical overlay for the twelve source-matched typed
-    // controls. Preserve all unrelated preview values without scanning
-    // 770 unmapped widget slots on each immutable frame. No game authority.
+    // Canonical render overlay for source-matched typed sliders/booleans.
+    // Preserve all unrelated previews without full-catalog getter scans.
+    // No original-client or game action authority.
     bool overlay_recovered_widget_settings(
         std::array<std::optional<bool>,385>& booleans,
         std::array<std::optional<float>,385>& sliders) const noexcept;

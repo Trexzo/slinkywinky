@@ -565,3 +565,31 @@ persistence and a complete separate standalone-application file snapshot to
 `HostSession` packet-event decision path. This is a legitimate independent
 UI-to-model acceptance improvement; no game packet cancellation or original
 commercial source parity is inferred.
+
+
+## Maintained movement and interaction source-widget ownership
+
+The existing immutable 385-callsite binding index now owns **29** exact
+source-matched typed settings widgets (11 sliders, 16 Booleans, 2 dropdowns)
+without a second settings system. Newly connected maintained controls:
+Safe Walk Motion and three conditions; Fast Accel Boost and two conditions;
+Strafe Air/Jump/Ground strengths, maximum hurt time and holding-weapon
+condition; Keep Sprint allow-reducing and require-ground conditions;
+No Use Delay allow-desync condition; and No Hit Delay Regular/Legit mode.
+
+Percent-valued recovered Fast Accel/Strafe sliders convert source 0–100
+into canonical first-party 0–1 fractions on validated commit, and back
+to source percentages on immutable GUI rendering. Other numeric fields use
+the established source-aware half-up quantization, original metadata ranges,
+and strict local v1 profile parser. Settings changes use the same
+`MenuProfileBridge` and `MenuState` popup/page/owner validation as earlier
+bindings. Unsupported catalog widgets remain preview-only; neither visual
+state nor a reconstructed policy proposal is a live game action. No original
+commercial source behavior, rendering parity, packet authority or module
+completion status is claimed.
+
+Regression inventory expands canonical source-binding enumeration, strict
+slider bounds, percent roundtrips, wrong page/module denial, click-popup
+admission, typed setting persistence and profile-backed immutable frame
+projection. R1050's intermittent second-world terminal unload and the
+separate pinned ASM dependency-source failure remain independent findings.
