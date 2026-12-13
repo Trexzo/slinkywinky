@@ -29,6 +29,16 @@ bool same_release(const Command& a,const Command& b) noexcept {
            a.first==0.f && a.second==0.f &&
            b.first==0.f && b.second==0.f;
 }
+// A grouped source event must be admitted atomically; malformed Java
+// counters are not real player or click observations. Validate before
+// consuming either independent policy's source receipt or pending state.
+bool valid_hit_delay_source(const NoHitDelayInput& source) noexcept {
+    return source.left_click_counter>=0 &&
+           source.target_type_ordinal>=0;
+}
+bool valid_sprint_post_source(const KeepSprintPostInput& source) noexcept {
+    return source.ticks_existed>=0 && source.last_attacker_time>=0;
+}
 }
 
 HostSession::HostSession(std::array<std::uint32_t,4> seed) : coordinator_(seed) {}
@@ -352,6 +362,7 @@ std::optional<KeepSprintPostDecision> HostSession::keep_sprint_event15(
         const KeepSprintPostInput& source) {
     if(!configured_ || !admitted_running_world() ||
        gen!=admitted_world_generation_ || !source.player_present ||
+       !valid_sprint_post_source(source) ||
        seq==0 || last_keep_attack_sequence_==0 ||
        seq<last_keep_attack_sequence_ ||
        seq<=last_keep_post_sequence_ ||
@@ -427,7 +438,8 @@ std::optional<HostInteractionDecision14> HostSession::evaluate_interaction_event
        source.generation!=admitted_world_generation_ ||
        !source.sequence ||
        source.sequence<=last_interaction_attack_sequence_ ||
-       source.sequence<=last_item_use_after_sequence_)
+       source.sequence<=last_item_use_after_sequence_ ||
+       !valid_hit_delay_source(source.no_hit_delay))
         return std::nullopt;
     HostInteractionDecision14 out{};
     if(configured_settings_.no_hit_delay_enabled) {
@@ -501,6 +513,7 @@ std::optional<HostSourceDecision14> HostSession::evaluate_source_event14(
        source.sequence<last_keep_update_sequence_ ||
        source.sequence<=last_interaction_attack_sequence_ ||
        source.sequence<=last_item_use_after_sequence_ ||
+       !valid_hit_delay_source(source.no_hit_delay) ||
        !std::isfinite(sprint.motion.x) ||
        !std::isfinite(sprint.motion.y) ||
        !std::isfinite(sprint.motion.z))
@@ -532,7 +545,8 @@ std::optional<HostSourceDecision15> HostSession::evaluate_source_event15(
        source.sequence<last_keep_update_sequence_ ||
        last_keep_post_attack_sequence_==last_keep_attack_sequence_ ||
        source.sequence<=last_item_use_after_sequence_ ||
-       last_item_use_after_attack_sequence_==last_interaction_attack_sequence_)
+       last_item_use_after_attack_sequence_==last_interaction_attack_sequence_ ||
+       !valid_sprint_post_source(source.keep_sprint))
         return std::nullopt;
     const auto sprintResult=keep_sprint_event15(
         source.generation,source.sequence,source.keep_sprint);

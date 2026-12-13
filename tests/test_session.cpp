@@ -1104,6 +1104,15 @@ int main(){
         before.no_hit_delay.jvm_ready=true;
         before.no_hit_delay.left_click_counter=3;
         before.item_use_fix.hitting_block=true;
+        // A malformed click counter in the SECOND event-14 policy must
+        // reject the whole original-shaped source. Same-sequence repair
+        // must still arm Keep Sprint AND Item Use Fix exactly once.
+        before.no_hit_delay.left_click_counter=-1;
+        CHECK(!host.evaluate_source_event14(before));
+        before.no_hit_delay.left_click_counter=3;
+        before.no_hit_delay.target_type_ordinal=-1;
+        CHECK(!host.evaluate_source_event14(before));
+        before.no_hit_delay.target_type_ordinal=0;
         const auto armed=host.evaluate_source_event14(before);
         CHECK(armed && armed->keep_sprint.armed &&
               armed->interaction.no_hit_delay_consulted &&
@@ -1123,6 +1132,16 @@ int main(){
         after.originating_attack_sequence=3; // forged older attack
         CHECK(!host.evaluate_source_event15(after));
         after.originating_attack_sequence=4;
+        // Negative player ages are malformed observations. Without a
+        // grouped preflight, Keep Sprint could consume event-15 while
+        // Item Use Fix also restored an unrelated saved state. Do not
+        // lose this attack's one valid post-receipt after correction.
+        after.keep_sprint.ticks_existed=-1;
+        CHECK(!host.evaluate_source_event15(after));
+        after.keep_sprint.ticks_existed=10;
+        after.keep_sprint.last_attacker_time=-1;
+        CHECK(!host.evaluate_source_event15(after));
+        after.keep_sprint.last_attacker_time=10;
         const auto committed=host.evaluate_source_event15(after);
         CHECK(committed && committed->keep_sprint.sprint_reapply_pending &&
               committed->keep_sprint.proposed_motion &&
@@ -1154,6 +1173,36 @@ int main(){
         const auto latest=host.evaluate_source_event15(after);
         CHECK(latest && latest->item_use_fix.proposed_hitting_block &&
               *latest->item_use_fix.proposed_hitting_block);
+        // The individual compatibility API shares the canonical source
+        // validator: an invalid click counter does not consume seq=11.
+        HostInteractionEvent14 direct{};
+        direct.generation=gen;direct.sequence=11;
+        direct.world_valid=direct.player_valid=true;
+        direct.no_hit_delay.attack_click=true;
+        direct.no_hit_delay.jvm_ready=true;
+        direct.no_hit_delay.left_click_counter=-1;
+        CHECK(!host.evaluate_interaction_event14(direct));
+        direct.no_hit_delay.left_click_counter=2;
+        CHECK(host.evaluate_interaction_event14(direct));
+        // The corresponding independent Keep Sprint event-15 API must
+        // refuse impossible negative player ages without consuming a
+        // valid post. The same source sequence then succeeds on repair.
+        KeepSprintAttackInput directSprint{};
+        directSprint.phase_active=directSprint.in_game=true;
+        directSprint.player_present=directSprint.sprinting=true;
+        directSprint.chance_succeeded=true;
+        directSprint.motion={0.25,0.0,0.3};
+        const auto directArm=host.keep_sprint_event14(gen,12,directSprint);
+        CHECK(directArm && directArm->armed);
+        KeepSprintPostInput badDirectPost{};
+        badDirectPost.phase_active=badDirectPost.player_present=true;
+        badDirectPost.ticks_existed=-1;
+        badDirectPost.last_attacker_time=15;
+        CHECK(!host.keep_sprint_event15(gen,13,badDirectPost));
+        badDirectPost.ticks_existed=15;
+        const auto directPost=host.keep_sprint_event15(gen,13,badDirectPost);
+        CHECK(directPost && directPost->sprint_reapply_pending &&
+              directPost->proposed_motion);
         bool foreignDenied=false;
         std::thread foreign([&]{
             foreignDenied=!host.evaluate_source_event21(e21) &&
