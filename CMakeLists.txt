@@ -3079,7 +3079,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
           COMMAND "${Java_JAVA_EXECUTABLE}"
             -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
             dev.slinkywinky.instrument.R1272OriginalNativeControllerJniSmoke
-            "$<TARGET_FILE:slinkywinky_jni>")
+            "$<TARGET_FILE_DIR:slinkywinky_jni>/$<TARGET_FILE_NAME:slinkywinky_jni>")
         set_tests_properties(r1272_java8_original_source_to_native_cpp_owner
           PROPERTIES TIMEOUT 30
             PASS_REGULAR_EXPRESSION "R1272_JAVA8_ORIGINAL_SHAPED_NATIVE_R211_JNI_PASS")
