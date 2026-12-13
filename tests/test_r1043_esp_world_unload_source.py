@@ -26,7 +26,11 @@ REQUIRED={
     '"SLINKYWINKY_R1043_STYLED_UNLOAD_CI"',
     "r1043PendingUnload=true;",
     "if(R1043_STYLED_UNLOAD_CI && r1043PendingUnload)return;",
+    "localChannel.disableAutoRead();",
+    "localChannel.isLocalChannel()",
+    "R1280_LOCAL_CLIENT_PACKET_READ_PAUSED",
     "client.loadWorld((net.minecraft.client.multiplayer.WorldClient)null);",
+    "leavingWorld.sendQuittingDisconnectingPacket();",
     "R1043_REAL_MINECRAFT_189_WORLDCLIENT_UNLOAD_REQUESTED",
     "r301EspNative.sourceEvent(oldReceipt,26)",
     "r301EspNative.assertRetiredScreenStyleBlocked(",
@@ -78,6 +82,7 @@ REQUIRED={
     "export SLINKYWINKY_R1043_STYLED_UNLOAD_CI=1",
     "-Pr1027RealPlayerScreenCi -Pr1034StyledPlayerScreenCi -Pr1043StyledUnloadCi runClient --stacktrace",
     'await_marker "R1035_REAL_MINECRAFT_189_PLAYER_R308_STYLED_JNI_GL_CI_PASS"',
+    'await_marker "R1280_LOCAL_CLIENT_PACKET_READ_PAUSED"',
     'await_marker "R1043_REAL_MINECRAFT_189_WORLDCLIENT_UNLOAD_REQUESTED"',
     'await_marker "R305_SOURCE_EVENT26_UNLOAD_PASS"',
     'await_marker "R1043_REAL_MINECRAFT_189_NATIVE_PLAYER_STYLE_EVENT26_RETIRE_PASS"',
@@ -110,10 +115,15 @@ def audit(source):
     marker="    @SubscribeEvent public void onClientTick(TickEvent.ClientTickEvent event) {"
     tick=(preview.split(marker,1)[-1].split('if(toggle.isPressed())',1)[0]
           if marker in preview else "")
-    if not (tick.find("r1043WorldUnloadRequested=true;")>=0 and
-            tick.find("client.loadWorld((net.minecraft.client.multiplayer.WorldClient)null)")>
-               tick.find("r1043WorldUnloadRequested=true;")):
-        errors.append("real client world unload must follow exclusive pending event")
+    mark=tick.find("r1043WorldUnloadRequested=true;")
+    pause=tick.find("localChannel.disableAutoRead();")
+    unload=tick.find("client.loadWorld((net.minecraft.client.multiplayer.WorldClient)null);")
+    close=tick.find("leavingWorld.sendQuittingDisconnectingPacket();")
+    if min(mark,pause,unload,close)<0 or not (mark<pause<unload<close) or (
+            "localChannel.isLocalChannel()" not in tick) or (
+            "client.getIntegratedServer()==null" not in tick) or (
+            "R1280_LOCAL_CLIENT_PACKET_READ_PAUSED" not in tick):
+        errors.append("R1280 local packet pause, actual Minecraft unload and post-unload close order required")
     if "client.theWorld!=null||client.thePlayer!=null" not in tick:
         errors.append("actual null world/player verification missing")
     event26=preview.split("r301EspNative.sourceEvent(oldReceipt,26)",1)[-1]
@@ -227,6 +237,15 @@ class RealWorldNativeStyleRetirement(unittest.TestCase):
         self.deny("preview",
                   "client.loadWorld((net.minecraft.client.multiplayer.WorldClient)null);",
                   "System.out.println(\"pretend world unloaded\");")
+    def test_local_autoread_pause_before_unload(self):
+        self.deny("preview","localChannel.disableAutoRead();",
+                  "System.out.println(\"pretend packet pause\");")
+    def test_reject_foreign_or_multiplayer_channel(self):
+        self.deny("preview","!localChannel.isLocalChannel()",
+                  "!true")
+    def test_original_integrated_server_must_be_present(self):
+        self.deny("preview","client.getIntegratedServer()==null",
+                  "false")
     def test_no_early_60_frame_acceptance(self):
         self.deny("preview","if(++r1027Positive2DFrames==64)",
                   "if(++r1027Positive2DFrames==1)")

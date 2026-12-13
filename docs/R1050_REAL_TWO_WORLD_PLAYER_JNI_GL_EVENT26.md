@@ -193,3 +193,49 @@ If the JVM cannot be identified or attached, the diagnostic records
 that limitation and the original test remains failed. This capture is
 exclusively for the ephemeral R1027 gameDir on GitHub Actions; it does
 not authenticate original standalone source or runtime.
+
+## R1280 · isolate the 1.8.9 integrated-server disconnect race (unaccepted)
+
+After R1272 native/JNI acceptance, exact-head R1050 run `49068587409`
+again completed two distinct genuine Forge WorldClient render phases,
+including the second 64 styled JNI GL frames, but hung during the
+**second** real network disconnect. Run `49067518548` had stalled
+on the **first** disconnect. The bounded jcmd capture shows the game
+thread in `IntegratedServer.initiateShutdown()` awaiting its server
+executor after server-side logout and shutdown. This is a genuine
+game lifecycle reliability problem, not an R308 C++ parity failure.
+
+Vanilla Minecraft 1.8.9's `Minecraft.loadWorld(null)` calls
+`IntegratedServer.initiateShutdown()`; that method synchronously
+waits for a scheduled server-thread task. Closing the local channel
+first allows `NetHandlerPlayServer.onDisconnect` to shut down the
+server independently, leaving the client's later scheduled task
+unexecuted. Relevant first-party-independent reference sources:
+https://github.com/YouM02/mcp-1.8.9 and Mojang issue MC-92255.
+
+R1280 is a **CI-only candidate lifecycle correction**, not yet real
+Minecraft acceptance or original standalone parity:
+
+1. Verify the pinned original client world/player, actual local open
+   `NetworkManager`, and active integrated server.
+2. On Minecraft's original game thread, call
+   `NetworkManager.disableAutoRead()` before cleanup to prevent
+   further local packet reads during source-world retirement.
+3. Call the unmodified `Minecraft.loadWorld(null)` while the
+   integrated server is still alive. The game itself owns its first
+   `initiateShutdown()`, not our preview or a synthetic worker.
+4. Verify the real client world and player are null, then close the
+   retained local `WorldClient` channel. The previous
+   close-before-loadWorld order is expressly rejected.
+5. Preserve both genuine native event26 zero-row and cross-world
+   stale-style denial witnesses, all 64-frame GL/first-party JNI
+   requirements, and two independent-world source identities.
+
+Markers `R1280_LOCAL_CLIENT_PACKET_READ_PAUSED`,
+`R1043_REAL_MINECRAFT_189_WORLDCLIENT_UNLOAD_REQUESTED`, and
+`R1043_REAL_MINECRAFT_189_NETWORK_CLOSE_REQUESTED` must occur in
+that order; for R1050 they must occur twice. The original R1050
+forensics capture must also trigger if the game hangs *before* the
+post-unload close marker. If this path still fails in real CI,
+retain the failure and its dump; do not infer acceptance from the
+source-contract suite alone.

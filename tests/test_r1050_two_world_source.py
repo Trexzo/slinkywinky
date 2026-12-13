@@ -163,18 +163,28 @@ def audit(source):
     if "r1050SecondLaunchTicks>=4" not in preview or (
             "client.loadWorld((net.minecraft.client.multiplayer.WorldClient)null);" not in preview):
         errors.append("first disposable world must really unload before next world")
-    # Minecraft's actual Disconnect GUI closes the connection before
-    # loadWorld(null). Without the close, old in-flight S21 chunk tasks
-    # can dereference a NetHandlerPlayClient whose WorldClient was cleared.
-    disconnect=preview.find("leavingWorld.sendQuittingDisconnectingPacket();")
+    # R1280: closing a local channel before loadWorld may cause server-side
+    # onDisconnect to shut down IntegratedServer before loadWorld waits on
+    # its scheduler. Preserve exact local-only proof and pause incoming
+    # packets, but let Minecraft own its first server shutdown.
+    pause=preview.find("localChannel.disableAutoRead();")
     unload=preview.find(
         "client.loadWorld((net.minecraft.client.multiplayer.WorldClient)null);")
-    if disconnect<0 or unload<0 or disconnect>=unload or (
-            "client.theWorld!=leavingWorld" not in preview):
-        errors.append("native Minecraft channel must close before world teardown")
-    if 'await_marker "R1043_REAL_MINECRAFT_189_NETWORK_CLOSE_REQUESTED"' not in driver or (
+    disconnect=preview.find("leavingWorld.sendQuittingDisconnectingPacket();")
+    if pause<0 or unload<0 or disconnect<0 or not (
+            pause<unload<disconnect) or (
+            "localChannel.isLocalChannel()" not in preview) or (
+            "localChannel.isChannelOpen()" not in preview) or (
+            "client.getIntegratedServer()==null" not in preview) or (
+            "oldHandler.getNetworkManager()!=localChannel" not in preview) or (
+            "R1280_LOCAL_CLIENT_PACKET_READ_PAUSED" not in preview) or (
+            "orderedAfterUnload=1 localAutoReadDisabled=1" not in preview):
+        errors.append("R1280 local packet pause and game-owned unload-before-disconnect required")
+    if 'await_marker "R1280_LOCAL_CLIENT_PACKET_READ_PAUSED"' not in driver or (
+            'data.count("R1280_LOCAL_CLIENT_PACKET_READ_PAUSED")!=2' not in driver) or (
+            'await_marker "R1043_REAL_MINECRAFT_189_NETWORK_CLOSE_REQUESTED"' not in driver) or (
             'data.count("R1043_REAL_MINECRAFT_189_NETWORK_CLOSE_REQUESTED")!=2' not in driver):
-        errors.append("two real channel closure observations not required")
+        errors.append("two local read-pause and post-unload channel closure observations required")
     second_source_marker=("if(R1050_TWO_WORLD_STYLED_CI &&\n"
                           "               r1050CompletedWorlds==1 && nativeReceipt.rawPlayers==2")
     second_source=preview.split(second_source_marker,1)[-1].split(
@@ -256,10 +266,30 @@ class RealSecondWorldSource(unittest.TestCase):
     def test_normal_minecraft_channel_close_required(self):
         self.deny("preview","leavingWorld.sendQuittingDisconnectingPacket();",
                   "System.out.println(\"pretend network closed\");")
-    def test_network_close_must_precede_world_release(self):
+    def test_network_close_must_follow_game_owned_world_release(self):
         self.deny("preview",
                   "client.loadWorld((net.minecraft.client.multiplayer.WorldClient)null);",
                   "client.theWorld=mockWorld;")
+    def test_local_packet_read_pause_is_required(self):
+        self.deny("preview","localChannel.disableAutoRead();",
+                  "System.out.println(\"fakeReadPause\");")
+    def test_original_client_channel_must_be_local(self):
+        self.deny("preview","!localChannel.isLocalChannel()",
+                  "!true")
+    def test_original_server_must_be_alive_before_unload(self):
+        self.deny("preview","client.getIntegratedServer()==null",
+                  "false")
+    def test_network_close_before_unload_is_rejected(self):
+        self.deny("preview",
+                  "leavingWorld.sendQuittingDisconnectingPacket();",
+                  "System.out.println(\"fakeClosedFirst\");")
+    def test_post_unload_close_receipt_required(self):
+        self.deny("preview","orderedAfterUnload=1 localAutoReadDisabled=1",
+                  "orderedBeforeUnload=1 localAutoReadDisabled=0")
+    def test_driver_requires_two_local_autoread_pause_receipts(self):
+        self.deny("driver",
+                  'data.count("R1280_LOCAL_CLIENT_PACKET_READ_PAUSED")!=2',
+                  'data.count("R1280_LOCAL_CLIENT_PACKET_READ_PAUSED")!=1')
     def test_driver_requires_exact_two_network_closes(self):
         self.deny("driver",
                   'data.count("R1043_REAL_MINECRAFT_189_NETWORK_CLOSE_REQUESTED")!=2',

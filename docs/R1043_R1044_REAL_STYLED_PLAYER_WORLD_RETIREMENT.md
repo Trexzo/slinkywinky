@@ -151,3 +151,26 @@ specified in `docs/R1050_REAL_TWO_WORLD_PLAYER_JNI_GL_EVENT26.md`.
 It has not yet passed exact-head real-game CI and cannot be treated
 as proven original client/module integration. Commercial original
 rendering/configuration and all 66 target modules remain unverified.
+
+## R1280 · CI-only integrated-server shutdown ordering update
+
+The original R1043 isolated WorldClient unload test closed its local
+Netty channel immediately before `Minecraft.loadWorld(null)`. When
+server-side `onDisconnect` stops the integrated server first, the
+client-side `IntegratedServer.initiateShutdown()` invoked by
+`loadWorld(null)` can wait forever on a server-thread task. Recent
+R1050 failures observed this race in first and second worlds.
+
+The R1280 trial instead verifies a live local integrated client and
+calls `NetworkManager.disableAutoRead()`, then the **unmodified**
+Minecraft `loadWorld(null)`, then closes the retained WorldClient
+channel. This protects packet cleanup and avoids deliberately stopping
+the server before the game-owned shutdown call. No server state,
+Minecraft class, JNI owner, or field behavior is patched.
+
+The single-world R1043 runner now requires the local-read-pause marker
+before the actual unload/event26 receipts. The two-world R1050 runner
+additionally requires exactly two pause and close markers in the
+correct order. R1280 remains pending exact-head real-game validation;
+previous accepted R1043/R1050 evidence applies only to its own
+historical source and runtime, not this new ordering.

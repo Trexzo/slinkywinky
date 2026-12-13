@@ -1261,24 +1261,42 @@ public final class ForgePreview {
                     "R1043 world owner changed before explicit CI unload");
             r1043PendingUnload=false;
             r1043WorldUnloadRequested=true;
-            // Deliberate CI-only world transition. Follow Minecraft 1.8.9's
-            // real GuiIngameMenu Disconnect sequence: first close the play
-            // connection, THEN unload the WorldClient. Calling loadWorld(null)
-            // directly invokes NetHandlerPlayClient.cleanup(), which clears
-            // clientWorldController while server S21 chunk tasks may still be
-            // queued; the old CI path crashed in handleChunkData after E26.
-            // Closing the actual channel is not packet fabrication/bypass.
+            // R1280: this CI-only local WorldClient used to close its
+            // channel before calling Minecraft.loadWorld(null). On 1.8.9,
+            // that can shut the integrated server down on its own thread
+            // before loadWorld queues IntegratedServer.initiateShutdown(),
+            // which then waits indefinitely for an already-dead executor.
+            //
+            // Keep the actual game-thread loadWorld and native event26.
+            // First stop NEW local channel reads so packets cannot race
+            // NetHandlerPlayClient.cleanup() while world source is cleared.
+            // Then let Minecraft itself request its integrated-server
+            // shutdown; close the retained local channel only AFTER it
+            // returns. No server-field write, JNI bypass or fake unload.
             final net.minecraft.client.multiplayer.WorldClient leavingWorld =
                 client.theWorld;
-            leavingWorld.sendQuittingDisconnectingPacket();
-            if(client.theWorld!=leavingWorld)
+            final net.minecraft.client.network.NetHandlerPlayClient oldHandler =
+                client.getNetHandler();
+            final net.minecraft.network.NetworkManager localChannel =
+                oldHandler==null ? null : oldHandler.getNetworkManager();
+            if(localChannel==null || !localChannel.isLocalChannel() ||
+               !localChannel.isChannelOpen() ||
+               client.getIntegratedServer()==null ||
+               !client.isIntegratedServerRunning())
                 throw new IllegalStateException(
-                    "CI world owner changed during normal network disconnect");
+                    "R1280 only a live local integrated client can unload");
+            localChannel.disableAutoRead();
+            if(client.theWorld!=leavingWorld ||
+               oldHandler.getNetworkManager()!=localChannel)
+                throw new IllegalStateException(
+                    "R1280 local packet source changed before world unload");
             System.out.println("[SlinkyWinkyPreview] "+
-                "R1043_REAL_MINECRAFT_189_NETWORK_CLOSE_REQUESTED "+
-                "source=WorldClient.sendQuittingDisconnectingPacket "+
-                "orderedBeforeUnload=1 originalLifecycle=UNVERIFIED");
-            // Verify R300/Event26 will now retire the exact native owner.
+                "R1280_LOCAL_CLIENT_PACKET_READ_PAUSED "+
+                "source=NetworkManager.disableAutoRead "+
+                "beforeNativeWorldUnload=1 localChannel=1 "+
+                "originalLifecycle=UNVERIFIED");
+            // Verify R300/Event26 will retire the exact native owner.
+            // The original client owns IntegratedServer.initiateShutdown().
             client.loadWorld((net.minecraft.client.multiplayer.WorldClient)null);
             if(client.theWorld!=null||client.thePlayer!=null)
                 throw new IllegalStateException(
@@ -1287,6 +1305,14 @@ public final class ForgePreview {
                 "R1043_REAL_MINECRAFT_189_WORLDCLIENT_UNLOAD_REQUESTED "+
                 "afterStyledFrames=64 realWorldToNull=1 "+
                 "firstPartyNativeSessionStillAlive=1");
+            // Network teardown follows game-owned server retirement:
+            // closing it earlier is the observed dead-server JNI hang.
+            leavingWorld.sendQuittingDisconnectingPacket();
+            System.out.println("[SlinkyWinkyPreview] "+
+                "R1043_REAL_MINECRAFT_189_NETWORK_CLOSE_REQUESTED "+
+                "source=WorldClient.sendQuittingDisconnectingPacket "+
+                "orderedAfterUnload=1 localAutoReadDisabled=1 "+
+                "originalLifecycle=UNVERIFIED");
         }
         if(toggle.isPressed()) {
             if(enabled) {stop();status="F9: enable read-only preview";}
