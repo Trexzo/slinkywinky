@@ -1,0 +1,173 @@
+package dev.slinkywinky.instrument;
+
+import java.io.File;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * R1272: real Java 8 -> slinkywinky_jni.dll -> first-party R211 native owner
+ * under the SAME production ASM-woven ave.s()V and original-shaped player
+ * source as R1241/R1260. No external JVM, Attach API or Minecraft launched.
+ * The native tick receipts are real; original-game parity remains unverified.
+ */
+public final class R1272OriginalNativeControllerJniSmoke {
+    private static void must(boolean yes,String why) {
+        if(!yes)throw new AssertionError("R1272 "+why);
+    }
+    private static OriginalVanillaNoJumpDelay189Trial.StopKey read(
+            final AtomicBoolean key) {
+        return new OriginalVanillaNoJumpDelay189Trial.StopKey() {
+            @Override public boolean down() {return key.get();}
+        };
+    }
+    private static OriginalVanillaNoJumpDelay189Trial.Session arm(
+            R1241OriginalNoJumpDelaySourceSmoke.Fixture fixture,
+            AtomicBoolean stop,AtomicBoolean jump,AtomicBoolean sprint) {
+        OriginalVanillaNoJumpDelay189Trial.Session session=
+            OriginalVanillaNoJumpDelay189Trial.testNativeControllerSession(
+                fixture.gameType,fixture.loader,
+                read(stop),read(jump),read(sprint));
+        OriginalVanillaNoJumpDelay189Trial.beginSyntheticTest(session);
+        return session;
+    }
+    private static void finish(OriginalVanillaNoJumpDelay189Trial.Session s) {
+        OriginalVanillaNoJumpDelay189Trial.finishSyntheticTest(s);
+        must(!OriginalVanillaNoJumpDelay189Trial.observing(),
+             "source lease leaked");
+        must(s.nativeClosed && s.nativeHandle==0L,
+             "R211 native owner context leaked");
+    }
+    public static void main(String[] args) throws Exception {
+        must(args.length==1,"one independently built JNI library required");
+        File dll=new File(args[0]).getCanonicalFile();
+        must(dll.isFile() && "slinkywinky_jni.dll".equalsIgnoreCase(
+                dll.getName()),"actual adjacent JNI binary required");
+        System.load(dll.getAbsolutePath());
+
+        R1241OriginalNoJumpDelaySourceSmoke.Fixture f=
+            new R1241OriginalNoJumpDelaySourceSmoke.Fixture(false);
+        AtomicBoolean stop=new AtomicBoolean(true);
+        AtomicBoolean jump=new AtomicBoolean(true);
+        AtomicBoolean sprint=new AtomicBoolean(true);
+        f.set(8);f.move(1.0F);f.use(false);f.sprinting(false);
+        OriginalVanillaNoJumpDelay189Trial.Session s=arm(f,stop,jump,sprint);
+        must(!s.jumpEnabled && !s.sprintEnabled && s.nativeOwnerMode,
+             "native controller did not start with both actions OFF");
+        f.tick(); // pre-held F8/F7/F9 never enable or stop modules
+        must(s.ticks==1 && s.nativeAcceptedTicks==1 &&
+             s.nativeHandle>0 && !s.nativeClosed && !s.failed &&
+             s.writes==0 && s.sprintWrites==0 && f.get()==8 &&
+             !f.sprinting(),"first original-shaped tick lacked real R211 ACK");
+
+        // A foreign Java thread may not take this actual JNI owner or
+        // consume the next native source tick. Main source must still win.
+        final long handle=s.nativeHandle;
+        final AtomicBoolean foreignRejected=new AtomicBoolean(false);
+        Thread foreign=new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    foreignRejected.set(
+                        InstrumentationProbe.r1270OriginalOwnerTick(
+                            handle,2L,0,8,0.0F,false,false)==null);
+                }catch(Throwable failed){foreignRejected.set(false);}
+            }
+        },"R1272-foreign-native-source");
+        foreign.start();
+        foreign.join(3000L);
+        must(!foreign.isAlive() && foreignRejected.get(),
+             "foreign JNI caller stole game source ownership");
+        f.tick();
+        must(s.ticks==2 && s.nativeAcceptedTicks==2 &&
+             !s.stopped && s.nativeHandle==handle,
+             "wrong-thread JNI probe poisoned source owner");
+
+        stop.set(false);jump.set(false);sprint.set(false);
+        f.tick(); // arm all fresh key edges
+        must(s.nativeAcceptedTicks==3 && s.released &&
+             s.jumpKeyReleased && s.sprintKeyReleased,
+             "native controller release-arm epoch missed");
+
+        jump.set(true);f.tick(); // F7 enables Jump only
+        must(s.nativeAcceptedTicks==4 && s.jumpEnabled &&
+             !s.sprintEnabled && s.jumpToggles==1 &&
+             s.writes==1 && f.get()==0 && !f.sprinting(),
+             "R211 ACK did not precede first real Jump field action");
+        f.set(6);jump.set(false);f.tick();
+        must(s.nativeAcceptedTicks==5 && s.writes==2 &&
+             f.get()==0,"held Jump module lost native owner or tick");
+
+        sprint.set(true);f.tick(); // F9 enables Sprint as second module
+        must(s.nativeAcceptedTicks==6 && s.sprintEnabled &&
+             s.jumpEnabled && s.sprintToggles==1 &&
+             s.sprintWrites==1 && f.sprinting() && f.get()==0,
+             "R211 both-enabled ACK failed before Sprint field action");
+        sprint.set(false);f.set(7);f.tick();
+        must(s.nativeAcceptedTicks==7 && f.get()==0,
+             "both modules did not survive second real JNI source tick");
+
+        jump.set(true);f.tick(); // F7 disables Jump only
+        must(s.nativeAcceptedTicks==8 && !s.jumpEnabled &&
+             s.sprintEnabled && s.jumpToggles==2,
+             "native owner did not independently disable Jump");
+        jump.set(false);f.set(9);f.sprinting(false);f.tick();
+        must(s.nativeAcceptedTicks==9 && f.get()==9 &&
+             f.sprinting(),"disabled Jump wrote field or Sprint stopped");
+        sprint.set(true);f.tick(); // F9 disables Sprint too
+        must(s.nativeAcceptedTicks==10 && !s.jumpEnabled &&
+             !s.sprintEnabled && s.sprintToggles==2,
+             "native owner did not independently disable Sprint");
+        f.set(8);f.sprinting(false);f.tick();
+        must(s.nativeAcceptedTicks==11 && f.get()==8 &&
+             !f.sprinting(),"disabled native controller wrote game state");
+
+        stop.set(true);f.tick(); // F8 stops; no further native tick
+        must(s.stopped && s.hotkeyStop && !s.failed &&
+             s.nativeClosed && s.nativeHandle==0L &&
+             s.nativeAcceptedTicks==s.ticks &&
+             f.get()==8 && !f.sprinting(),
+             "F8 did not close the same JNI owner on source thread");
+        finish(s);
+
+        // A real native handle already exists when a game-world epoch
+        // changes. Its failure path must still close on the original owner.
+        f=new R1241OriginalNoJumpDelaySourceSmoke.Fixture(false);
+        stop=new AtomicBoolean(false);
+        jump=new AtomicBoolean(false);
+        sprint=new AtomicBoolean(false);
+        f.set(6);s=arm(f,stop,jump,sprint);f.tick();
+        must(s.nativeAcceptedTicks==1 && s.nativeHandle>0,
+             "world-fault fixture lacked native handle");
+        f.world.set(f.game,Class.forName("bdb",true,f.loader).newInstance());
+        f.tick();
+        must(s.failed && s.stopped && s.nativeClosed &&
+             s.nativeAcceptedTicks==1 && f.get()==6 &&
+             s.writes==0 && s.sprintWrites==0,
+             "world drift wrote field or leaked native R211 owner");
+        finish(s);
+
+        // A new F9 activation with invalid movement must fail BEFORE
+        // any native state transition or Java field action this tick.
+        f=new R1241OriginalNoJumpDelaySourceSmoke.Fixture(false);
+        stop=new AtomicBoolean(false);
+        jump=new AtomicBoolean(false);
+        sprint=new AtomicBoolean(false);
+        f.set(8);f.move(1.0F);
+        s=arm(f,stop,jump,sprint);f.tick();
+        must(s.nativeAcceptedTicks==1 && s.nativeHandle>0,
+             "invalid source fixture lacked real native owner");
+        f.move(Float.NaN);jump.set(true);sprint.set(true);f.tick();
+        must(s.failed && s.stopped && s.nativeClosed &&
+             s.nativeAcceptedTicks==1 &&
+             s.writes==0 && s.sprintWrites==0 && f.get()==8 &&
+             !s.jumpEnabled && !s.sprintEnabled,
+             "bad Sprint source partially enabled native/Java module");
+        finish(s);
+        System.out.println("R1272_JAVA8_ORIGINAL_SHAPED_NATIVE_R211_JNI_PASS "+
+            "nativeLibraryLoaded=1 wovenGameTick=1 realJNIACK=11 "+
+            "independentF7F9=1 F8NativeClose=1 "+
+            "foreignNativeSourceDenied=1 worldDriftClosed=1 "+
+            "invalidSprintClosed=1 fieldReadback=1 "+
+            "attachCalls=0 originalMinecraft=NOT_LAUNCHED "+
+            "historicalParity=UNVERIFIED");
+    }
+    private R1272OriginalNativeControllerJniSmoke(){}
+}

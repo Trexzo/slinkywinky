@@ -1745,6 +1745,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R1241OriginalNoJumpDelaySourceSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R1250OriginalCombinedMovementActionSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R1260OriginalHotkeyControllerSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R1272OriginalNativeControllerJniSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/Vanilla189ClickExitWeaverSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/Vanilla189OutboundEntryWeaverSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/R258Event8ObservationSmoke.java"
@@ -3070,6 +3071,19 @@ if(SLINKYWINKY_BUILD_ATTACH)
           -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
           dev.slinkywinky.instrument.R1260OriginalHotkeyControllerSmoke)
       set_tests_properties(r1260_java8_original_hotkey_controller PROPERTIES TIMEOUT 30)
+      # R1272: existing ASM-woven original-shaped tick, real Java8 JNI
+      # library and actual R211 C++ owner in the SAME JVM. No Attach or
+      # Minecraft is launched; original historical parity is unverified.
+      if(SLINKYWINKY_BUILD_JNI)
+        add_test(NAME r1272_java8_original_source_to_native_cpp_owner
+          COMMAND "${Java_JAVA_EXECUTABLE}"
+            -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+            dev.slinkywinky.instrument.R1272OriginalNativeControllerJniSmoke
+            "$<TARGET_FILE:slinkywinky_jni>")
+        set_tests_properties(r1272_java8_original_source_to_native_cpp_owner
+          PROPERTIES TIMEOUT 30
+            PASS_REGULAR_EXPRESSION "R1272_JAVA8_ORIGINAL_SHAPED_NATIVE_R211_JNI_PASS")
+      endif()
       # R534: real vanilla GuiScreen callback -> same JNI owner ACK
       # fencing; refuses synthetic/out-of-order/foreign GUI input.
       add_test(NAME r534_java8_natural_jump_gui_native_ack
