@@ -6,7 +6,9 @@
 #include "slinkywinky/menu_profile.hpp"
 #include "slinkywinky/recovered_settings.hpp"
 #include <algorithm>
+#include <atomic>
 #include <filesystem>
+#include <functional>
 #include <fstream>
 #include <iostream>
 #include <limits>
@@ -409,6 +411,65 @@ int main(){
     CHECK(first!=second);
     const auto winner=load_menu_preview_document(race);
     CHECK(winner && encode_menu_preview_document(*winner)==(first?encoded:initial));
+    // R1281: two cooperating replacement writers must serialize their
+    // COMPLETE source-read / immutable-backup / destination-publication
+    // transactions. If each independently backs up the same stale source,
+    // a later successful replacement could destroy an unbacked version.
+    // The test admits either scheduler order and verifies the exact
+    // predecessor bytes in BOTH uniquely named backups.
+    const auto linear=scratch.path/"linear-destination.swp";
+    const auto backupA=scratch.path/"linear-A.bak";
+    const auto backupB=scratch.path/"linear-B.bak";
+    CHECK(create_menu_preview_document(linear,MenuPreviewDocument{}));
+    MenuPreviewDocument aDoc=*parsed,bDoc=*parsed;
+    bDoc.accent_rgb=0x654321u;
+    const auto serializedA=encode_menu_preview_document(aDoc);
+    const auto serializedB=encode_menu_preview_document(bDoc);
+    CHECK(serializedA && serializedB && *serializedA!=*serializedB &&
+          *serializedA!=*initial && *serializedB!=*initial);
+    std::atomic<unsigned> arrived{0};
+    std::atomic<bool> release{false};
+    PreviewReplacementResult resultA=PreviewReplacementResult::invalid_document;
+    PreviewReplacementResult resultB=PreviewReplacementResult::invalid_document;
+    auto replaceWhenReleased=[&](const MenuPreviewDocument& doc,
+                                 const fs::path& backup,
+                                 PreviewReplacementResult& result) {
+        arrived.fetch_add(1,std::memory_order_release);
+        while(!release.load(std::memory_order_acquire))
+            std::this_thread::yield();
+        result=replace_menu_preview_document_with_backup(linear,backup,doc);
+    };
+    std::thread replaceA(replaceWhenReleased,std::cref(aDoc),
+                         std::cref(backupA),std::ref(resultA));
+    std::thread replaceB(replaceWhenReleased,std::cref(bDoc),
+                         std::cref(backupB),std::ref(resultB));
+    while(arrived.load(std::memory_order_acquire)<2u)
+        std::this_thread::yield();
+    release.store(true,std::memory_order_release);
+    replaceA.join();replaceB.join();
+    CHECK(resultA==PreviewReplacementResult::replaced &&
+          resultB==PreviewReplacementResult::replaced);
+    const auto finalDoc=load_menu_preview_document(linear);
+    const auto oldA=load_menu_preview_document(backupA);
+    const auto oldB=load_menu_preview_document(backupB);
+    CHECK(finalDoc && oldA && oldB);
+    const auto finalData=encode_menu_preview_document(*finalDoc);
+    const auto priorA=encode_menu_preview_document(*oldA);
+    const auto priorB=encode_menu_preview_document(*oldB);
+    CHECK(finalData && priorA && priorB);
+    if(*finalData==*serializedB) {
+        CHECK(*priorA==*initial && *priorB==*serializedA);
+    }else{
+        CHECK(*finalData==*serializedA &&
+              *priorB==*initial && *priorA==*serializedB);
+    }
+    // A published backup is immutable, even when the new document
+    // is otherwise valid and its destination still exists.
+    CHECK(replace_menu_preview_document_with_backup(linear,backupA,aDoc)
+          ==PreviewReplacementResult::backup_not_published);
+    CHECK(encode_menu_preview_document(*load_menu_preview_document(linear))
+          ==finalData);
+    std::cout<<"R1281_PREVIEW_BACKUP_REPLACEMENT_SERIAL_ORDER_PASS\\n";
     auto bad=*parsed;bad.scale=0;
     CHECK(!save_menu_preview_document(file,bad));
     const auto still=load_menu_preview_document(file);

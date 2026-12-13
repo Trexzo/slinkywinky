@@ -37,8 +37,11 @@ bool save_menu_preview_document(const std::filesystem::path& path,
 bool create_menu_preview_document(const std::filesystem::path& path,
                                   const MenuPreviewDocument& doc) noexcept;
 // Explicit, offline-only replacement with an exact-byte, no-clobber
-// recovery copy. Caller must exclusively own both paths in trusted directories.
-// Two publications, not a crash-durable transaction.
+// recovery copy. Cooperating Windows preview processes share the established
+// profile/document write mutex for the full read -> backup -> replace sequence;
+// other platforms share an in-process gate. Uncooperative writers or hostile
+// parent-directory races are not excluded. These are still TWO publications,
+// never a crash-durable two-file transaction.
 enum class PreviewReplacementResult {
     replaced, invalid_document, invalid_destination,
     backup_not_published, replacement_failed_backup_retained

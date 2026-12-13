@@ -26,39 +26,11 @@ DiskState probe(const std::filesystem::path& path) {
         return DiskState::invalid;
     return DiskState::readable;
 }
-// Cooperating Windows preview PROCESSES serialize all document read/CAS/save.
-// Named mutex release on crash preserves recovery. This is not a security
-// boundary against unrelated writers or hostile filesystem directories.
-struct DocumentWriteGate {
-#ifdef _WIN32
-    HANDLE handle=nullptr;
-    bool acquired=false;
-    DocumentWriteGate() noexcept {
-        // Keep the historical name so older profile writers remain
-        // serialized with updated windows in the same Windows session.
-        handle=CreateMutexW(nullptr,FALSE,
-            L"Local\\SlinkyWinky-Standalone-Preview-Profile-v1");
-        if(handle){
-            const auto code=WaitForSingleObject(handle,2000u);
-            acquired=(code==WAIT_OBJECT_0 || code==WAIT_ABANDONED);
-        }
-    }
-    ~DocumentWriteGate() noexcept {
-        if(acquired)ReleaseMutex(handle);
-        if(handle)CloseHandle(handle);
-    }
-#else
-    static std::mutex in_process;
-    std::unique_lock<std::mutex> guard;
-    DocumentWriteGate():guard(in_process){}
-    bool acquired=true;
-#endif
-    DocumentWriteGate(const DocumentWriteGate&)=delete;
-    DocumentWriteGate& operator=(const DocumentWriteGate&)=delete;
-};
-#ifndef _WIN32
-std::mutex DocumentWriteGate::in_process;
-#endif
+// The same publication gate now owns both the standalone editor's
+// three versioned files and the explicit preview document replacement.
+// Centralized in the existing publisher; preserve the historical Windows
+// mutex name rather than creating a competing persistence lock.
+using prefs_file_io::DocumentWriteGate;
 // Store EXACT original file bytes, including formatting. This detects a
 // changed document even if the typed profile happens to parse identically.
 bool document_snapshot(const std::filesystem::path& path,

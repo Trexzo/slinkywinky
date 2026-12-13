@@ -289,14 +289,18 @@ bool save_menu_preview_document(const std::filesystem::path& path,
                                 const MenuPreviewDocument& doc) noexcept {
     try {
         const auto data=encode_menu_preview_document(doc);
-        return data && prefs_file_io::replace(path,*data);
+        if(!data)return false;
+        prefs_file_io::DocumentWriteGate gate;
+        return gate.acquired && prefs_file_io::replace(path,*data);
     }catch(...){return false;}
 }
 bool create_menu_preview_document(const std::filesystem::path& path,
                                   const MenuPreviewDocument& doc) noexcept {
     try {
         const auto data=encode_menu_preview_document(doc);
-        return data && prefs_file_io::create_new(path,*data);
+        if(!data)return false;
+        prefs_file_io::DocumentWriteGate gate;
+        return gate.acquired && prefs_file_io::create_new(path,*data);
     }catch(...){return false;}
 }
 PreviewReplacementResult replace_menu_preview_document_with_backup(
@@ -308,6 +312,15 @@ PreviewReplacementResult replace_menu_preview_document_with_backup(
     try {
         const auto replacement=encode_menu_preview_document(doc);
         if(!replacement)return Result::invalid_document;
+        // The entire read -> exact backup -> replacement is one coherent
+        // cooperating-writer transaction. Without this gate a second
+        // writer can replace the source after the backup snapshot,
+        // silently destroying the immediately preceding disk revision.
+        // On Windows this is the same historical cross-process mutex used
+        // by the standalone profile editor; on other platforms it is the
+        // same process-local gate used by all explicit preview writers.
+        prefs_file_io::DocumentWriteGate gate;
+        if(!gate.acquired)return Result::backup_not_published;
         // A symlink is not an owned regular destination. Reject it before
         // capturing a backup, consistent with the shared publisher.
         std::error_code error;

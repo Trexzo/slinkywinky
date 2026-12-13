@@ -4,6 +4,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <mutex>
 #include <random>
 #include <string>
 #include <system_error>
@@ -15,6 +16,40 @@
 #endif
 
 namespace slinkywinky::prefs_file_io {
+
+// One established cooperative publication gate for the standalone preview
+// owner and explicitly saved/imported .swp preview documents. Reuse the
+// historical Windows mutex name so existing profile editor processes keep
+// serializing their read/CAS/save/recovery transactions after this move.
+// This is NOT a security lock against uncooperative filesystem writers.
+struct DocumentWriteGate final {
+#ifdef _WIN32
+    HANDLE handle=nullptr;
+    bool acquired=false;
+    DocumentWriteGate() noexcept {
+        handle=CreateMutexW(nullptr,FALSE,
+            L"Local\\SlinkyWinky-Standalone-Preview-Profile-v1");
+        if(handle){
+            const auto code=WaitForSingleObject(handle,2000u);
+            acquired=(code==WAIT_OBJECT_0 || code==WAIT_ABANDONED);
+        }
+    }
+    ~DocumentWriteGate() noexcept {
+        if(acquired)ReleaseMutex(handle);
+        if(handle)CloseHandle(handle);
+    }
+#else
+    // The existing non-Windows standalone test scope has process-local
+    // ownership only; do not imply cross-process POSIX exclusion here.
+    inline static std::mutex in_process{};
+    std::unique_lock<std::mutex> guard;
+    DocumentWriteGate():guard(in_process){}
+    bool acquired=true;
+#endif
+    DocumentWriteGate(const DocumentWriteGate&)=delete;
+    DocumentWriteGate& operator=(const DocumentWriteGate&)=delete;
+};
+
 
 // A bounded read also checks the actual stream length, not a stale file_size.
 inline bool read(const std::filesystem::path& path, std::size_t limit,

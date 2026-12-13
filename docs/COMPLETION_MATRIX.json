@@ -5349,6 +5349,25 @@
         "linux_release_job": 149561074593,
         "scope": "Six core jobs passed, Linux Release 133/133, existing preview CLI backup tests included; no cross-process or crash durability guarantee."
       }
+    },
+    "r1281_cooperative_preview_replacement_candidate": {
+      "status_at_source_commit": "SOURCE_CANDIDATE_CI_PENDING",
+      "basis_parent_commit": "53900a5e283aaa327d52f686ba6fedb794211db2",
+      "scope": "Canonical shared standalone document publication gate reused by local application and explicit preview document replacement, including exact predecessor backup for cooperating writers.",
+      "source_paths": [
+        "src/prefs_file_io.hpp",
+        "src/standalone_preview_application.cpp",
+        "src/menu_preview_document.cpp",
+        "include/slinkywinky/menu_preview_document.hpp",
+        "tests/test_r324_preview_document.cpp"
+      ],
+      "test": "r324_offline_preview_document",
+      "limitations": [
+        "Windows cooperative cross-process named mutex; non-Windows process-local mutex only",
+        "Uncooperative writers and hostile filesystem parent-directory races not covered",
+        "Not a crash-durable two-file transaction or new original-game module",
+        "No authenticated original parity or completion promotion"
+      ]
     }
   },
   "independent_persistence": {
