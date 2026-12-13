@@ -46,12 +46,24 @@ def audit(source):
             for key,terms in REQUIRED.items()
             for part in terms if part not in source[key]]
     a=source["attach"]
-    if a.index("requireOriginalNativeControllerConsent(") >= a.index(
-            "VirtualMachine.attach(target)"):
-        errors.append("native consent must precede JVM attach")
-    if a.index("originalNativeControllerAgentOption(dll)") >= a.index(
-            "VirtualMachine.attach(target)"):
-        errors.append("native DLL must be checked before attach")
+    # A deliberately removed invariant MUST be reported as a failure,
+    # never as a ValueError that interrupts the negative test itself.
+    # Inspect the actual call (not the earlier method declaration).
+    attach_at=a.find("VirtualMachine.attach(target)")
+    gates={
+        "native consent must precede JVM attach":
+            a.find("requireOriginalNativeControllerConsent(\n"
+                   "                    requestedOption"),
+        "native DLL must be checked before attach":
+            a.find("originalNativeControllerAgentOption(dll)"),
+        "source-owned agent mode must reach loadAgent":
+            a.find("options=nativeAgentOptions;"),
+    }
+    for error,position in gates.items():
+        if position<0 or attach_at<0 or (
+                error!="source-owned agent mode must reach loadAgent" and
+                position>=attach_at):
+            errors.append(error)
     if 'System.getenv("SLINKYWINKY_ORIGINAL_CONTROLLER_NATIVE")' not in a:
         errors.append("launcher native approval lost")
     if ('SLINKYWINKY_ORIGINAL_CONTROLLER_NATIVE' not in source["agent"] or
