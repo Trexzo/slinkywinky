@@ -259,8 +259,8 @@ public final class R1272OriginalNativeControllerJniSmoke {
         System.out.println("R1272_JAVA8_ORIGINAL_SHAPED_NATIVE_R211_JNI_PASS "+
             "nativeLibraryLoaded=1 wovenGameTick=1 realJNIACK=11 "+
             "independentF7F9=1 F8NativeClose=1 "+
-            "foreignNativeSourceDenied=1 jniCapacity=2 "+ 
-            "staleHandleDenied=1 foreignCloseDenied=1 "
+            "foreignNativeSourceDenied=1 jniCapacity=2 "+
+            "staleHandleDenied=1 foreignCloseDenied=1 "+
             "worldDriftClosed=1 "+
             "invalidSprintClosed=1 fieldReadback=1 "+
             "supervisorStopDeferred=1 foreignStopOwnerClosed=1 "+
