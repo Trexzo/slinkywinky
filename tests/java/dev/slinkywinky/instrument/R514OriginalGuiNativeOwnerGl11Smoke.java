@@ -111,7 +111,8 @@ public final class R514OriginalGuiNativeOwnerGl11Smoke {
             (args.length==1?args[0]:"unknown");
         check(mode.equals("ok") || mode.equals("forged") ||
               mode.equals("stale") || mode.equals("missing") ||
-              mode.equals("context") || mode.equals("selected"),
+              mode.equals("context") || mode.equals("selected") ||
+              mode.equals("supervisor") || mode.equals("foreignTick"),
               "unknown fixture scenario");
         final FakeSource source=new FakeSource();
         final FakeBackend nativeBackend=new FakeBackend();
@@ -137,6 +138,41 @@ public final class R514OriginalGuiNativeOwnerGl11Smoke {
         final Method up=gui.getMethod("b",int.class,int.class,int.class);
         final OriginalVanillaScreenOwnerPort port=
             OriginalVanillaGuiMountedTrial.fixtureOwner();
+        if(mode.equals("supervisor") || mode.equals("foreignTick")) {
+            final AtomicBoolean requested=new AtomicBoolean(false);
+            Thread wrongOwner=new Thread(new Runnable() {
+                @Override public void run() {
+                    if(mode.equals("supervisor"))
+                        OriginalVanillaGuiMountedTrial.requestOwnerStop();
+                    else OriginalVanillaGuiMountedTrial.onOriginalTick();
+                    requested.set(true);
+                }
+            },"r514-foreign-gui-stop");
+            wrongOwner.start();wrongOwner.join(3000L);
+            check(!wrongOwner.isAlive() && requested.get() &&
+                  !OriginalVanillaGuiMountedTrial.fixtureClosed() &&
+                  f.gui.get(f.game)==screen && nativeBackend.closed==0 &&
+                  owner.acceptedTicks()==1,
+                  "foreign/supervisor thread performed game-owner cleanup");
+            // Only the admitted real source tick can retire both owners.
+            OriginalVanillaGuiMountedTrial.onOriginalTick();
+            check(OriginalVanillaGuiMountedTrial.fixtureClosed() &&
+                  OriginalVanillaGuiMountedTrial.fixtureNativeOwnerClosed() &&
+                  OriginalVanillaGuiMountedTrial.fixtureRefused()==
+                      mode.equals("foreignTick") &&
+                  f.gui.get(f.game)!=screen &&
+                  nativeBackend.opened==1 && nativeBackend.closed==1 &&
+                  owner.ownerSnapshot()==null &&
+                  OriginalVanillaGuiEventBridge.snapshot()==null,
+                  "source-owner deferred close failed or resurrected GUI");
+            OriginalVanillaGuiMountedTrial.onOriginalTick();
+            check(nativeBackend.closed==1 && owner.acceptedTicks()==1,
+                  "retired native owner accepted a late source callback");
+            System.out.println("R514_ORIGINAL_GL11_GENUINE_NATIVE_SPRINT_OWNER_PASS "+
+                "mode="+mode+" ownerClose=1 foreignClose=0 "+
+                "nativeTickAfterStop=0 noRealMinecraft=1");
+            return;
+        }
         final AtomicBoolean foreign=new AtomicBoolean();
         Thread wrong=new Thread(new Runnable() {
             @Override public void run() {

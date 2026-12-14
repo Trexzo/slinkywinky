@@ -29,6 +29,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     private static volatile boolean closedOnOwner;
     private static volatile boolean started;
     private static volatile boolean refused;
+    // A worker can request, but cannot execute, native/GuiScreen teardown.
+    private static volatile boolean ownerStopRequested;
     private static volatile Thread ownerThread;
     private static Class<?> admittedGame,admittedScreen;
     private static OriginalVanillaScreenOwnerPort port;
@@ -93,6 +95,11 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     private static long nativeIntentLastCandidate;
     private static int genuineOwnerPaintedFrames;
     private OriginalVanillaGuiMountedTrial(){}
+
+    // A source-owner stop intent, not a close receipt or restore lease.
+    static void requestOwnerStop() {
+        if(active)ownerStopRequested=true;
+    }
 
     private static boolean sampleOriginalMovementOwner() {
         if(!movementReadOnly)return true;
@@ -264,8 +271,25 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         try {
             if(ownerThread==null)ownerThread=Thread.currentThread();
             if(ownerThread!=Thread.currentThread()) {
+                // A foreign callback cannot retire the game's only valid
+                // source hook while its native owner is still open.
                 refused=true;
-                finish(false);
+                requestOwnerStop();
+                return;
+            }
+            if(ownerStopRequested) {
+                // Proper source owner closes before processing more input,
+                // frames or JNI observations; preserve vanilla successors.
+                boolean clean=true;
+                if(port!=null) {
+                    if(port.ownsScreen())
+                        clean=port.closeOwned() && port.retired();
+                    else {
+                        port.closeOwned();
+                        clean=port.retired();
+                    }
+                }
+                finish(clean);
                 return;
             }
             if(++ticks>MAX_TICKS) {
@@ -874,20 +898,30 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 try {
                     signaled=completed.await(10000L,TimeUnit.MILLISECONDS);
                     if(!signaled) {
-                        // Only the owner thread is allowed to close it.
-                        // Leave the hook gate locked when cleanup cannot
-                        // be established. No off-thread GUI mutations.
+                        // Timeout is a stop REQUEST, not proof that the
+                        // original game owner has closed GUI/JNI state.
                         refused=true;
-                        active=false;
+                        requestOwnerStop();
+                        signaled=completed.await(5000L,TimeUnit.MILLISECONDS);
                     }
                 } catch(InterruptedException interruption) {
                     Thread.currentThread().interrupt();
                     refused=true;
-                    active=false;
+                    requestOwnerStop();
                 } finally {
-                    final boolean bytecodeRestored=restore(inst,game);
-                    final boolean done=signaled && started &&
-                        closedOnOwner && !refused && bytecodeRestored;
+                    // Restoring ave.s before owner retirement would strand
+                    // the screen/JNI handle without its cleanup callback.
+                    // Preserve source hook + agent gate on uncertainty.
+                    final boolean ownerRetired=signaled &&
+                        (started ?
+                            closedOnOwner &&
+                            (!nativeOwnerReadOnly ||
+                             nativeOwnerClosedOnGameThread) :
+                            port==null && nativeOwnerProbe==null);
+                    final boolean bytecodeRestored=ownerRetired &&
+                        restore(inst,game);
+                    final boolean done=ownerRetired && started &&
+                        !refused && bytecodeRestored;
                     InstrumentationProbe.finishRenderDiagnostic(done);
                     System.out.println(
                         "R504_ORIGINAL_189_GUI_OWNER_LIFECYCLE "+
@@ -1014,6 +1048,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
             "R504 fixture already active");
         admittedGame=game;
         admittedScreen=screen;
+        ownerStopRequested=false;
         active=true;
     }
     // Fixture-only: real source-shaped owner model with injected JNI fake.
@@ -1055,6 +1090,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     static int fixtureNativeIntentRejected(){return nativeIntentRejected;}
     static long fixtureNativeIntentCandidate(){return nativeIntentLastCandidate;}
     static boolean fixtureClosed(){return closedOnOwner;}
+    static boolean fixtureRefused(){return refused;}
     static boolean fixtureOpened(){return started;}
     static int fixtureInputEvents(){return callbackEvents;}
     static int fixtureEscapeClosures(){return earlyEscapeClosures;}

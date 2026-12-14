@@ -109,6 +109,13 @@ public final class R513OriginalGuiNativeOwnerSmoke {
                   nativeOwner.closed==1 && trial.ownerSnapshot()==null &&
                   trial.refused()==(!expected),
                   "native close/denial conflated with source acceptance");
+            if(mode.equals("close")) {
+                nativeOwner.closeFailure=false;
+                check(!trial.closeOnOwner() && nativeOwner.closed==1 &&
+                      trial.ownerSnapshot()==null &&
+                      trial.nativeHandleForReadOnlyPaint()==0L,
+                      "ambiguous native close retried or erased quarantine");
+            }
         }
         check(!trial.onOwnerTick(true) && !trial.closeOnOwner(),
               "closed native owner session reused");

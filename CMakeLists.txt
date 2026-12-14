@@ -2532,6 +2532,16 @@ if(SLINKYWINKY_BUILD_ATTACH)
         COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
           dev.slinkywinky.instrument.R514OriginalGuiNativeOwnerGl11Smoke selected)
       set_tests_properties(r514_java8_original_gui_source_selection PROPERTIES TIMEOUT 30)
+      # Shutdown requests and foreign callbacks cannot act as native
+      # source-owner closure receipts. Reuse existing R514 Java8 fixture.
+      foreach(_sw_close_mode IN ITEMS supervisor foreignTick)
+        add_test(NAME "r514_java8_gui_deferred_close_${_sw_close_mode}"
+          COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
+            dev.slinkywinky.instrument.R514OriginalGuiNativeOwnerGl11Smoke
+            "${_sw_close_mode}")
+        set_tests_properties("r514_java8_gui_deferred_close_${_sw_close_mode}"
+          PROPERTIES TIMEOUT 30)
+      endforeach()
       # R513: actual source owner tick -> existing native disabled
       # Sprint owner; fixture uses an injected fake JNI backend.
       add_test(NAME r513_java8_original_gui_native_owner

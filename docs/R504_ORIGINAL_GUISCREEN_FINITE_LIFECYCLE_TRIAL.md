@@ -65,3 +65,22 @@ A trial that never actually opened the first-party GuiScreen
 is now **not** accepted merely because its passive original tick
 hook was cleanly restored. The report must distinguish a clean
 no-world/no-GUI run from a successful mount/close trial.
+
+## Source-owner teardown acceptance boundary
+
+The original `ave.s()V` GUI trial does not treat an off-thread callback or
+supervisor timeout as evidence that an owned GuiScreen or JNI session was
+closed. A timeout requests the existing game-owner callback to close and
+allows a bounded acknowledgement attempt; the callback checks the request
+before any new GUI opening, input, native observation or painted frame.
+A foreign callback only requests shutdown and cannot retire the original
+source hook. If owner-side cleanup is not acknowledged, the supervisor leaves
+the hook and the agent admission gate in quarantine rather than restoring
+bytecode that the only owner may still need for cleanup.
+
+The original read-only JNI owner now attempts native close at most once. A
+failed or throwing close preserves its opaque identity and source lease;
+it never exposes another paint snapshot, retries the ambiguous operation,
+or reports success. R513/R514 Java8 fixtures cover the close failure and
+supervisor/foreign callback paths. This does not establish original-client
+runtime acceptance or historical parity.

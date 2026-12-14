@@ -40,7 +40,7 @@ final class OriginalVanillaGuiNativeOwnerProbe {
     private long handle,lastTime,lastGeneration;
     private int acceptedTicks;
     private long[] last;
-    private boolean closed,refused;
+    private boolean closed,refused,closeAttempted;
 
     private OriginalVanillaGuiNativeOwnerProbe(Source source,
             NativeBackend backend,boolean originalSourceBound) {
@@ -73,7 +73,8 @@ final class OriginalVanillaGuiNativeOwnerProbe {
     }
 
     boolean onOwnerTick(boolean verifiedExactScreenAndWorld) {
-        if(closed || refused || Thread.currentThread()!=owner ||
+        if(closed || closeAttempted || refused ||
+           Thread.currentThread()!=owner ||
            !verifiedExactScreenAndWorld) {
             refused=true;
             last=null;
@@ -135,30 +136,37 @@ final class OriginalVanillaGuiNativeOwnerProbe {
     int acceptedTicks() {return acceptedTicks;}
     boolean refused() {return refused;}
     long[] ownerSnapshot() {
-        return !closed && !refused && Thread.currentThread()==owner &&
+        return !closed && !closeAttempted && !refused &&
+               Thread.currentThread()==owner &&
                last!=null ? last.clone():null;
     }
 
     /** R514: opaque native observation handle, never a GUI action token. */
     long nativeHandleForReadOnlyPaint() {
-        return !closed && !refused && Thread.currentThread()==owner &&
+        return !closed && !closeAttempted && !refused &&
+               Thread.currentThread()==owner &&
                handle>0 && last!=null ? handle:0L;
     }
 
     boolean closeOnOwner() {
-        if(closed || Thread.currentThread()!=owner)return false;
-        closed=true;
+        if(closed || closeAttempted || Thread.currentThread()!=owner)
+            return false;
+        // An ambiguous native close might have already freed the handle.
+        // Never repeat the operation, discard that identity, or release
+        // its original source gate unless native closure was confirmed.
+        closeAttempted=true;
         last=null;
-        boolean nativeClosed=true;
         if(handle!=0) {
+            boolean nativeClosed=false;
             try {nativeClosed=backend.close(handle);}
             catch(Throwable failure){nativeClosed=false;}
+            if(!nativeClosed)return false;
             handle=0;
         }
+        closed=true;
         if(originalSourceBound)ObservedState.release();
-        // A refused source observation and a successfully closed JNI
-        // handle are independent outcomes. The caller separately reads
-        // refused() when deciding acceptance; never misreport cleanup.
-        return nativeClosed;
+        // A source refusal is distinct from an ambiguous close; the
+        // one-shot closeAttempted fence quarantines either outcome.
+        return true;
     }
 }
