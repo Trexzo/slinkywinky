@@ -235,6 +235,7 @@ GuiModuleControlHandoff::take_on_module_owner_if_current(
             // against its current source version. Old request IDs remain
             // unacknowledgeable because this is not Dispatched.
             view_.phase=GuiModuleControlPhase::Denied;
+            view_.request.reset(); // superseded, never dispatched
         } else {
             // Missing/malformed owner source or an inconsistent same-version
             // state is not an ordinary superseded request.
