@@ -41,8 +41,11 @@ struct DocumentWriteGate final {
 #else
     // The existing non-Windows standalone test scope has process-local
     // ownership only; do not imply cross-process POSIX exclusion here.
-    inline static std::mutex in_process{};
-    std::unique_lock<std::mutex> guard;
+    // Reentrant on this thread: the standalone CAS owner already holds
+    // the gate when it calls the canonical save_settings() writer.
+    // This matches Windows' reentrant named-mutex ownership semantics.
+    inline static std::recursive_mutex in_process{};
+    std::unique_lock<std::recursive_mutex> guard;
     DocumentWriteGate():guard(in_process){}
     bool acquired=true;
 #endif

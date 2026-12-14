@@ -58,7 +58,11 @@ std::string serialize_settings(const ClientSettings& settings);
 SettingsResult load_settings(const std::filesystem::path& path);
 // Local standalone persistence: preserve a valid existing file as .bak,
 // refuse corrupt existing files, publish using a unique scratch directory.
-// The caller owns cross-process coordination and the trusted directory.
+// Uses the same cooperative cross-process named document gate on Windows
+// as StandalonePreviewApplication; POSIX gating remains process-local.
+// Nested calls from an already-admitted GUI owner are reentrant.
+// Trusted parent directories and external uncooperative writers remain
+// outside the guarantee. The two files are not crash-durable as a unit.
 bool save_settings(const std::filesystem::path& path, const ClientSettings& settings,
                    std::string* error = nullptr);
 } // namespace slinkywinky

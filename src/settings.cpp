@@ -4,7 +4,6 @@
 #include <iomanip>
 #include <limits>
 #include <locale>
-#include <mutex>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -12,9 +11,6 @@
 namespace slinkywinky {
 namespace {
 constexpr std::size_t profile_limit=65536u;
-// GUI and CLI calls in the same process serialize publication and backup.
-// Cross-process writers still need an exclusive application owner.
-std::mutex profile_save_mutex;
 std::string trim(std::string s) {
     const auto start = s.find_first_not_of(" \t\r\n");
     if (start == std::string::npos) return "";
@@ -229,12 +225,19 @@ bool save_settings(const std::filesystem::path& path, const ClientSettings& sett
         const auto validated=parse_settings(serialized);
         if(!validated.valid)
             throw std::invalid_argument("refusing to persist invalid settings: "+validated.error);
-        std::lock_guard<std::mutex> guard(profile_save_mutex);
+        // The entire read/validate/backup/replace transaction uses
+        // the SAME cooperative document gate as StandalonePreviewApplication.
+        // On Windows this spans independently running GUI/CLI processes.
+        // It is reentrant for the already-admitted GUI owner. On POSIX it
+        // remains process-local; uncooperative writers are not protected.
+        prefs_file_io::DocumentWriteGate gate;
+        if(!gate.acquired)
+            throw std::runtime_error("profile publication gate unavailable");
         // Keep the last valid document as a backup using the same closed,
         // uniquely owned scratch-file publisher as the standalone GUI.
         // Never overwrite unreadable/corrupt input or an unrelated .tmp.
-        // Backup and destination are separate atomic publications, not
-        // a single cross-process or crash-durable filesystem transaction.
+        // Backup and destination remain two distinct atomic publications,
+        // not an all-or-nothing or crash-durable two-file transaction.
         if(std::filesystem::exists(path)) {
             std::string previous;
             if(!prefs_file_io::read(path,profile_limit,previous) ||

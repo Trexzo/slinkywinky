@@ -5368,6 +5368,24 @@
         "Not a crash-durable two-file transaction or new original-game module",
         "No authenticated original parity or completion promotion"
       ]
+    },
+    "r1282_canonical_profile_publication_candidate": {
+      "status_at_source_commit": "SOURCE_CANDIDATE_CI_PENDING",
+      "basis_parent_commit": "9e61641247c21db993bf32ffb40a32a94939e321",
+      "scope": "Direct save_settings and standalone-profile CAS share one reentrant cooperative document gate; genuine independent Windows process tests prove exact predecessor backup lineage for profile and preview document publication.",
+      "source_paths": [
+        "src/settings.cpp",
+        "src/prefs_file_io.hpp",
+        "include/slinkywinky/settings.hpp",
+        "tests/test_r324_preview_document.cpp"
+      ],
+      "test": "r324_offline_preview_document",
+      "limitations": [
+        "Windows cooperative cross-process named mutex; non-Windows process-local recursive mutex only",
+        "Outside-process filesystem writers and hostile parent path races are not excluded",
+        "No two-file crash-durability guarantee",
+        "Independent preview and local settings only; no authenticated original client parity or module promotion"
+      ]
     }
   },
   "independent_persistence": {

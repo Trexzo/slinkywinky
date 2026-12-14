@@ -35,3 +35,36 @@ and power-loss durability across both separately published files are NOT
 solved. No game input, original source parity, or authorized module count
 is changed. At source preparation time, exact-head CI for this candidate
 remains unverified.
+
+## R1282 · canonical profile publisher + separate Windows processes (candidate)
+
+The R1281 shared gate closed the explicit `.swp` document replacement race,
+but `save_settings()` retained a separate `profile_save_mutex`. Direct
+profile writers could therefore bypass the established named mutex held by
+the standalone application's versioned CAS owner, and interleave an existing
+profile read, `.bak` publication and primary replacement across processes.
+
+R1282 removes that duplicate process-local profile mutex and uses the
+**same** `prefs_file_io::DocumentWriteGate` across the entire direct
+`save_settings()` transaction. On Windows the original named mutex supports
+reentrant acquisition by the same thread, so an already-admitted GUI owner
+can call the canonical profile save without deadlocking. On POSIX the gate
+now uses a reentrant process-local mutex for the same nested call chain;
+this **does not** provide cross-process POSIX exclusion.
+
+The maintained `r324_offline_preview_document` executable now includes a
+real Windows-process rendezvous via a named event/semaphore, spawning two
+independent child processes with pre-loaded distinct documents and releasing
+them simultaneously. It verifies both exact predecessor backups for explicit
+`.swp` replacement, and the final adjacent `.bak` lineage for direct
+`save_settings()` profile writes, across both possible winner orders and
+two independent repeats. If the Windows named mutex is ineffective, both
+backups may preserve the wrong predecessor, and the test fails. The existing
+single-process Linux/Windows contract tests remain intact.
+
+This is strictly local first-party preview configuration, **not** an
+original-client module, native input hook or recovered original persistence
+format. Uncooperative filesystem writers, hostile parent path races, and
+crash-durability of the two publications remain out of scope. These source
+changes require exact-head Windows CI acceptance; no gameplay or 66-module
+parity claim is advanced.

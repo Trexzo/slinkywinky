@@ -1,7 +1,14 @@
 #include "slinkywinky/menu_preview_document.hpp"
+#include "slinkywinky/settings.hpp"
 #include "../src/prefs_file_io.hpp"
 #ifndef _WIN32
 #include <sys/stat.h>
+#else
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 #endif
 #include "slinkywinky/menu_profile.hpp"
 #include "slinkywinky/recovered_settings.hpp"
@@ -32,6 +39,116 @@ struct Scratch {
     }
     ~Scratch(){std::error_code ignored;fs::remove_all(path,ignored);}
 };
+#ifdef _WIN32
+// Genuine separate Windows processes, not a simulator or extra persistent
+// runtime owner. All handles are exclusively owned by this test process.
+struct R1282Handle {
+    HANDLE value=nullptr;
+    explicit R1282Handle(HANDLE h=nullptr):value(h){}
+    R1282Handle(const R1282Handle&)=delete;
+    R1282Handle& operator=(const R1282Handle&)=delete;
+    ~R1282Handle(){if(value)CloseHandle(value);}
+};
+struct R1282Child {
+    PROCESS_INFORMATION process{};
+    R1282Child(const R1282Child&)=delete;
+    R1282Child& operator=(const R1282Child&)=delete;
+    R1282Child()=default;
+    bool start(const std::wstring& command,const wchar_t* exe){
+        std::wstring writable=command;
+        STARTUPINFOW info{};info.cb=sizeof(info);
+        if(!CreateProcessW(exe,writable.data(),nullptr,nullptr,FALSE,
+                           CREATE_NO_WINDOW,nullptr,nullptr,&info,&process))
+            return false;
+        CloseHandle(process.hThread);
+        process.hThread=nullptr;
+        return true;
+    }
+    bool success(){
+        if(!process.hProcess ||
+           WaitForSingleObject(process.hProcess,20000u)!=WAIT_OBJECT_0)
+            return false;
+        DWORD code=999u;
+        return GetExitCodeProcess(process.hProcess,&code) && code==0u;
+    }
+    ~R1282Child(){
+        if(process.hProcess){
+            DWORD code=0u;
+            if(GetExitCodeProcess(process.hProcess,&code) &&
+               code==STILL_ACTIVE)
+                TerminateProcess(process.hProcess,99u);
+            CloseHandle(process.hProcess);
+        }
+    }
+};
+std::wstring r1282_quoted(const std::wstring& value){
+    return L"\"" + value + L"\"";
+}
+bool r1282_process_pair(const std::string& action,
+                        const fs::path& sourceA,const fs::path& sourceB,
+                        const fs::path& destination,
+                        const fs::path& backupA,const fs::path& backupB){
+    wchar_t exe[32768]{};
+    const DWORD n=GetModuleFileNameW(nullptr,exe,32768u);
+    if(!n || n>=32768u)return false;
+    static std::atomic<unsigned> counter{0u};
+    const std::wstring base=L"Local\\SlinkyWinky-R1282-"+ 
+        std::to_wstring(GetCurrentProcessId())+L"-"+
+        std::to_wstring(GetTickCount64())+L"-"+
+        std::to_wstring(counter.fetch_add(1u));
+    const std::wstring readyName=base+L"-ready";
+    const std::wstring startName=base+L"-start";
+    R1282Handle ready(CreateSemaphoreW(nullptr,0,2,readyName.c_str()));
+    R1282Handle start(CreateEventW(nullptr,TRUE,FALSE,startName.c_str()));
+    if(!ready.value || !start.value)return false;
+    const std::wstring wideAction(action.begin(),action.end());
+    auto cmd=[&](const fs::path& source,const fs::path& backup){
+        return r1282_quoted(exe)+L" "+wideAction+L" "+
+            r1282_quoted(source.wstring())+L" "+
+            r1282_quoted(destination.wstring())+L" "+
+            r1282_quoted(backup.wstring())+L" "+
+            r1282_quoted(readyName)+L" "+
+            r1282_quoted(startName);
+    };
+    R1282Child a,b;
+    if(!a.start(cmd(sourceA,backupA),exe) ||
+       !b.start(cmd(sourceB,backupB),exe))return false;
+    if(WaitForSingleObject(ready.value,20000u)!=WAIT_OBJECT_0 ||
+       WaitForSingleObject(ready.value,20000u)!=WAIT_OBJECT_0 ||
+       !SetEvent(start.value))return false;
+    // Each child loaded an independent source and reached the barrier
+    // before either was allowed to enter the publication transaction.
+    return a.success() && b.success();
+}
+int r1282_child(int argc,char** argv){
+    if(argc!=7)return 2;
+    const std::string mode(argv[1]);
+    if(mode!="--r1282-child-preview" && mode!="--r1282-child-profile")
+        return 2;
+    const fs::path source(argv[2]),destination(argv[3]),backup(argv[4]);
+    const std::string readyArg(argv[5]),startArg(argv[6]);
+    const std::wstring readyName(readyArg.begin(),readyArg.end());
+    const std::wstring startName(startArg.begin(),startArg.end());
+    // Resolve the source before signaling readiness so the two processes
+    // truly compete for a single destination publication, not for load.
+    const auto doc=mode=="--r1282-child-preview"
+        ? load_menu_preview_document(source)
+        : std::optional<MenuPreviewDocument>{};
+    const auto profile=mode=="--r1282-child-profile"
+        ? load_settings(source) : SettingsResult{};
+    if(mode=="--r1282-child-preview" ? !doc : !profile.valid)return 3;
+    R1282Handle ready(OpenSemaphoreW(SEMAPHORE_MODIFY_STATE,FALSE,
+                                     readyName.c_str()));
+    R1282Handle start(OpenEventW(SYNCHRONIZE,FALSE,startName.c_str()));
+    if(!ready.value || !start.value ||
+       !ReleaseSemaphore(ready.value,1,nullptr))return 4;
+    if(WaitForSingleObject(start.value,20000u)!=WAIT_OBJECT_0)return 5;
+    if(doc)
+        return replace_menu_preview_document_with_backup(
+            destination,backup,*doc)==PreviewReplacementResult::replaced?0:6;
+    return save_settings(destination,profile.settings)?0:7;
+}
+#endif
 MenuPreviewDocument full_fixture() {
     MenuPreviewDocument d;
     d.compact=d.wide=true;d.accent_rgb=0x123456;d.scale=1.25f;
@@ -67,8 +184,14 @@ void recalculate(std::string& data) {
     for(unsigned i=0;i<8;++i)data[data.size()-8+i]=static_cast<char>(value>>(8*i));
 }
 }
-int main(){
+int main(int argc,char** argv){
  try {
+#ifdef _WIN32
+    if(argc>=2 && std::string(argv[1]).find("--r1282-child-")==0u)
+        return r1282_child(argc,argv);
+#else
+    (void)argc;(void)argv;
+#endif
     MenuState menu;
     const auto initial=encode_menu_preview_document(capture_local_preview(menu));
     CHECK(initial && decode_menu_preview_document(*initial));
@@ -470,6 +593,75 @@ int main(){
     CHECK(encode_menu_preview_document(*load_menu_preview_document(linear))
           ==finalData);
     std::cout<<"R1281_PREVIEW_BACKUP_REPLACEMENT_SERIAL_ORDER_PASS\\n";
+#ifdef _WIN32
+    // R1282: repeat the same predecessor-identity proof across REAL
+    // independent Windows process boundaries. A process-local mutex
+    // cannot satisfy this witness. Both children signal readiness after
+    // loading their distinct inputs and wait on one parent-owned event.
+    const auto srcPreviewA=scratch.path/"r1282-source-A.swp";
+    const auto srcPreviewB=scratch.path/"r1282-source-B.swp";
+    CHECK(create_menu_preview_document(srcPreviewA,aDoc) &&
+          create_menu_preview_document(srcPreviewB,bDoc));
+    for(unsigned round=0;round<2u;++round) {
+        const auto suffix=std::to_string(round);
+        const auto dst=scratch.path/("r1282-preview-"+suffix+".swp");
+        const auto bA=scratch.path/("r1282-preview-"+suffix+"-A.bak");
+        const auto bB=scratch.path/("r1282-preview-"+suffix+"-B.bak");
+        CHECK(create_menu_preview_document(dst,MenuPreviewDocument{}));
+        CHECK(r1282_process_pair("--r1282-child-preview",
+                                 srcPreviewA,srcPreviewB,dst,bA,bB));
+        const auto output=load_menu_preview_document(dst);
+        const auto prevA=load_menu_preview_document(bA);
+        const auto prevB=load_menu_preview_document(bB);
+        CHECK(output && prevA && prevB);
+        const auto result=encode_menu_preview_document(*output);
+        const auto predecessorA=encode_menu_preview_document(*prevA);
+        const auto predecessorB=encode_menu_preview_document(*prevB);
+        CHECK(result && predecessorA && predecessorB);
+        if(*result==*serializedB) {
+            CHECK(*predecessorA==*initial &&
+                  *predecessorB==*serializedA);
+        } else {
+            CHECK(*result==*serializedA &&
+                  *predecessorB==*initial &&
+                  *predecessorA==*serializedB);
+        }
+    }
+    // A second independent persistence entrypoint previously held only
+    // a process-local mutex: direct save_settings() calls can race the
+    // GUI profile writer's .bak publication. Test the identical shared
+    // gate using two real processes and the actual last-prior .bak slot.
+    ClientSettings baseCfg{},aCfg{},bCfg{};
+    aCfg.combat.auto_clicker_enabled=true;
+    bCfg.no_slow_enabled=true;
+    bCfg.no_slow.bow_multiplier=0.85f;
+    const auto cfgA=serialize_settings(aCfg);
+    const auto cfgB=serialize_settings(bCfg);
+    const auto cfgInitial=serialize_settings(baseCfg);
+    CHECK(cfgA!=cfgB && cfgInitial!=cfgA && cfgInitial!=cfgB);
+    const auto srcProfileA=scratch.path/"r1282-source-A.conf";
+    const auto srcProfileB=scratch.path/"r1282-source-B.conf";
+    CHECK(save_settings(srcProfileA,aCfg) &&
+          save_settings(srcProfileB,bCfg));
+    for(unsigned round=0;round<2u;++round){
+        const auto dst=scratch.path/(
+            "r1282-profile-"+std::to_string(round)+".conf");
+        CHECK(save_settings(dst,baseCfg));
+        CHECK(r1282_process_pair("--r1282-child-profile",
+                                 srcProfileA,srcProfileB,dst,
+                                 scratch.path/"ignored-A",
+                                 scratch.path/"ignored-B"));
+        const auto final=load_settings(dst);
+        auto backup=dst;backup+=".bak";
+        const auto before=load_settings(backup);
+        CHECK(final.valid && before.valid);
+        const auto finalBytes=serialize_settings(final.settings);
+        const auto beforeBytes=serialize_settings(before.settings);
+        CHECK((finalBytes==cfgA && beforeBytes==cfgB) ||
+              (finalBytes==cfgB && beforeBytes==cfgA));
+    }
+    std::cout<<"R1282_WINDOWS_SEPARATE_PROCESS_PREVIEW_AND_PROFILE_GATE_PASS\\n";
+#endif
     auto bad=*parsed;bad.scale=0;
     CHECK(!save_menu_preview_document(file,bad));
     const auto still=load_menu_preview_document(file);
