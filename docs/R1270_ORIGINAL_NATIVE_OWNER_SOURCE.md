@@ -89,3 +89,15 @@ nonreuse plus slot recovery after owner-thread close. The registry still
 never grants GUI/module action authority or verifies historical original
 Minecraft parity. An exact-head Windows JNI CI pass is required before
 this batch is accepted.
+
+## Release-build acceptance of first-party R211 source checks
+
+The existing R1270 native C++ executable used ordinary `assert()` checks.
+In the Windows Release configuration, `NDEBUG` disables those checks and
+eliminates test-side calls such as `tick()` when embedded inside assertions.
+This could produce a false green CI result without actually testing the
+owner's state transitions. The test now uses exception-throwing `REQUIRE`
+checks, active in both Debug and Release, for existing owner/thread/selection
+coverage and independently added missing-tick, cooldown, movement bounds and
+nonfinite-source terminal-denial cases. These are first-party source-owner
+contracts and do not establish original commercial runtime parity.
