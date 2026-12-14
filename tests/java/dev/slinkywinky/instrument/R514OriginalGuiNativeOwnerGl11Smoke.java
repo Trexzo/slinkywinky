@@ -145,8 +145,15 @@ public final class R514OriginalGuiNativeOwnerGl11Smoke {
                 // source hook and native owner available for later close.
                 f.gameClass.getField("r489BlockClose").setBoolean(f.game,true);
             }
+            // The original axu base is abstract: use the existing
+            // concrete r486 extends axu sibling as a vanilla successor.
             final Object successor=mode.equals("successor") ?
-                axu.newInstance():null;
+                f.loader.loadClass("r486").newInstance():null;
+            check(successor==null ||
+                  (axu.isInstance(successor) &&
+                   successor.getClass()!=gui &&
+                   successor.getClass()!=screen.getClass()),
+                  "successor fixture is not a separate concrete screen");
             if(successor!=null)f.gui.set(f.game,successor);
             OriginalVanillaGuiMountedTrial.requestOwnerStop();
             OriginalVanillaGuiMountedTrial.onOriginalTick();
