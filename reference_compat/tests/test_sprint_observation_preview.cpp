@@ -128,6 +128,36 @@ int main() {
     CHECK(fresh_first.accepted_ticks == 1 && fresh.generation() == 11);
     CHECK(fresh.shutdown());
 
+    // R1283: verify the actual four-module native source owner can leave
+    // and re-enter a world after its input clock restarts at zero.
+    // Previously ObservationLedger rejected the second/third generations
+    // before native modules could retire and rebind. Keep the module
+    // selection across both transitions, without retaining action state.
+    SprintObservationPreview resetClock;
+    const auto worldOne=resetClock.observe(tick(21,6000));
+    CHECK(worldOne.admitted && worldOne.session_transition &&
+          worldOne.world_ready && worldOne.accepted_ticks==1 &&
+          worldOne.update.proposed_key_pressed);
+    const auto absentReset=resetClock.observe(tick(22,0,0));
+    CHECK(absentReset.admitted && absentReset.session_transition &&
+          !absentReset.world_ready && absentReset.accepted_ticks==2 &&
+          !absentReset.update.proposed_key_pressed &&
+          !absentReset.movement.proposed_speed);
+    const auto worldTwo=resetClock.observe(tick(23,0));
+    CHECK(worldTwo.admitted && worldTwo.session_transition &&
+          worldTwo.world_ready && worldTwo.accepted_ticks==3 &&
+          worldTwo.update.proposed_key_pressed &&
+          worldTwo.movement.proposed_speed.has_value());
+    // High-timestamp old-world packets can never be reintroduced.
+    CHECK(!resetClock.observe(tick(22,999999)).admitted);
+    // The restarted source clock still rejects rewinds WITHIN world two.
+    CHECK(resetClock.observe(tick(23,5)).admitted);
+    CHECK(!resetClock.observe(tick(23,4)).admitted);
+    CHECK(resetClock.generation()==23u && resetClock.shutdown());
+    std::cout<<"R1283_NATIVE_SOURCE_WORLD_CLOCK_RESET_PASS "
+             <<"distinctEpochs=3 sameEpochRewindDenied=1 "
+             <<"staleEpochDenied=1 nativeWorldRebound=1\\n";
+
     std::cout << "R204_SPRINT_OBSERVATION_PREVIEW_PASS "
               << "owner_thread=1 observation_ledger=1 session_reset=1 "
               << "cross_thread_denial=1 rollback_denial=1 zero_game_writes=1\n";

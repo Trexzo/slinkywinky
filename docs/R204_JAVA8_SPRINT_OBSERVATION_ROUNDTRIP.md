@@ -191,3 +191,38 @@ completed gameplay module.
 
 Keep PR #2 draft/unmerged; PR #1 remains untouched.
 The final-head GitHub Actions status must be checked separately.
+
+## R1283 · reset the read-only native source clock on a new world epoch
+
+The existing `HostSession` already resets its elapsed-time baseline after
+retiring a world, but the canonical `ObservationLedger::can_accept()`
+compared `time_ms` across **all** generations. A source using per-world
+relative timestamps could therefore retire its old world successfully,
+then fail to admit every sample of the newly created world until its clock
+caught up with the old world's last timestamp. This prevented the existing
+R211 first-party native Sprint/No Jump Delay/No Slow/Anti Debuff session
+from re-establishing its owner, even though its generation identity had
+advanced correctly.
+
+R1283 admits source-time resets **only when the source generation strictly
+increases**. It still rejects any older generation regardless of timestamp,
+rewound time within the same generation, invalid world/player flag changes
+within the same generation, non-finite observations and foreign owners.
+The `ObservationLedger` remains the single canonical source of monotonic
+admission; no second frame clock, new scheduler or gameplay input path is
+introduced.
+
+End-to-end tests now exercise a real C++ `SprintObservationPreview`
+across three generations with 6000ms → 0ms → 0ms clock restarts, actual
+same-owner native state retirement/rebind, and negative stale/rewound
+observations. The pre-existing Java 8 JNI DLL smoke also tests the same
+transition through the actual `SprintObservationProbe.observeModules()`
+entrypoint with three selected native module policies. The R204 CMake
+harness requires the distinct
+`R1283_JAVA8_NATIVE_WORLD_CLOCK_RESET_PASS` acceptance marker.
+
+These are independently maintained Java8/C++ read-only source contracts.
+They do **not** establish original Slinky source equality, original event
+subscription, physical input or gameplay writes. R1283 is a source candidate
+pending its own exact-head build/test acceptance and does not change the
+66-module original-parity result.

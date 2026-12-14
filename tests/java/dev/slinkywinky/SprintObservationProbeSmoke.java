@@ -113,6 +113,59 @@ public final class SprintObservationProbeSmoke {
             check(send(probe, 1005, 3, 3, false, true).admitted,
                   "owner thread did not recover");
         }
+        // R1283: the same actual first-party Java 8 JNI session must
+        // retire and rebind all selected source-module owners when a new
+        // world resets its clock. This is not a new game hook or writer.
+        try (SprintObservationProbe reset = new SprintObservationProbe()) {
+            reset.setModuleEnabled(SprintObservationProbe.NO_JUMP_DELAY, true);
+            reset.setModuleEnabled(SprintObservationProbe.NO_SLOW, true);
+            final int[] inWorld = new int[]{1,4,0,0,-1};
+            final int[] noWorld = new int[]{0,0,0,0,-1};
+            final float[] noSlow = new float[]{1.0f,1.0f,1.0f};
+            final float[] movement = new float[]{-1.0f,0.0f,0.1f};
+            SprintObservationProbe.ModuleDecision initial =
+                reset.observeModules(clocks(9000,41),flags(3,false,true),
+                    new double[6],new float[2],movement,inWorld,noSlow);
+            check(initial.sprint.admitted && initial.sprint.worldReady &&
+                  initial.sprint.sessionTransition && initial.hasJumpTicks &&
+                  reset.moduleState(SprintObservationProbe.NO_JUMP_DELAY)
+                       .activeInWorld,
+                  "first native three-module epoch was not admitted");
+            SprintObservationProbe.ModuleDecision gone =
+                reset.observeModules(clocks(0,42),flags(0,false,false),
+                    new double[6],new float[2],movement,noWorld,noSlow);
+            check(gone.sprint.admitted && gone.sprint.sessionTransition &&
+                  !gone.sprint.worldReady &&
+                  !reset.moduleState(SprintObservationProbe.NO_JUMP_DELAY)
+                        .activeInWorld,
+                  "new zero-clock absent world did not retire native owners");
+            SprintObservationProbe.ModuleDecision returned =
+                reset.observeModules(clocks(0,43),flags(3,false,true),
+                    new double[6],new float[2],movement,inWorld,noSlow);
+            check(returned.sprint.admitted &&
+                  returned.sprint.sessionTransition &&
+                  returned.sprint.worldReady && returned.hasJumpTicks &&
+                  reset.moduleState(SprintObservationProbe.NO_JUMP_DELAY)
+                       .activeInWorld,
+                  "new zero-clock world did not rebind native modules");
+            SprintObservationProbe.ModuleDecision older =
+                reset.observeModules(clocks(999999,42),flags(0,false,false),
+                    new double[6],new float[2],movement,noWorld,noSlow);
+            check(!older.sprint.admitted,
+                  "stale original generation accepted high timestamp");
+            check(reset.observeModules(clocks(10,43),flags(3,false,true),
+                  new double[6],new float[2],movement,inWorld,noSlow)
+                  .sprint.admitted,
+                  "new world monotonic forward sample rejected");
+            check(!reset.observeModules(clocks(9,43),flags(3,false,true),
+                  new double[6],new float[2],movement,inWorld,noSlow)
+                  .sprint.admitted,
+                  "rewind within the new world was admitted");
+        }
+        System.out.println("R1283_JAVA8_NATIVE_WORLD_CLOCK_RESET_PASS " +
+            "worlds=3 sourceClockRestart=1 nativeThreeModulesRebound=1 " +
+            "staleWorldDenied=1 sameWorldRewindDenied=1 gameWrites=0");
+
         // R210: GUI-facing request -> JNI -> native owner state ->
         // world-admitted callback -> module-state snapshot. This is the
         // integration chain; no simulated GUI demo flag is involved.

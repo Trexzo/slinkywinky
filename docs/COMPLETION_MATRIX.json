@@ -5295,7 +5295,29 @@
       "standalone_build_run": 48642385835,
       "scope": "Offline C++ profile/session integration; not a joined original GUI/Java/JNI gameplay path"
     }
-  },
+  ,
+    "r1283_observation_clock_candidate": {
+      "status_at_source_commit": "SOURCE_CANDIDATE_CI_PENDING",
+      "basis_parent_commit": "721b21d9c1c26efd64ab9be49a046d2377361ef3",
+      "scope": "Native observation source timestamps remain monotonic within each admitted world generation, but may reset after a strictly newer world generation. Older generations always denied. Existing R211 native owner can retire and rebind without a stale world clock floor.",
+      "source_paths": [
+        "src/observation.cpp",
+        "tests/test_observation.cpp",
+        "reference_compat/tests/test_sprint_observation_preview.cpp",
+        "tests/java/dev/slinkywinky/SprintObservationProbeSmoke.java",
+        "tests/run_r204_sprint_observation_jni.cmake"
+      ],
+      "tests": [
+        "observation_models",
+        "r204_sprint_native_observation_preview",
+        "r204_java8_native_sprint_observation_roundtrip"
+      ],
+      "limitations": [
+        "Only first-party read-only source-model and real Java8 JNI receipts; no Minecraft gameplay writes",
+        "The original commercial dispatcher, UI profile timing and per-module behavior remain unauthenticated",
+        "No original parity acceptance or module promotion"
+      ]
+    }},
   "independent_preview_application": {
     "status": "TESTED_DOCUMENT_AND_CLI; DESKTOP_INTERACTION_PARTIAL",
     "scope": "Standalone non-game GUI appearance document and portable CLI; configuration only, no game input, process access, or runtime profile activation",

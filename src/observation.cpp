@@ -17,9 +17,16 @@ bool ObservationLedger::can_accept(const ObservationFrame& f) const noexcept {
     for (const float x : f.angles)
         if (!std::isfinite(x)) return false;
     if (status_.valid_ticks != 0) {
-        if (f.time_ms < status_.time_ms || f.generation < status_.generation ||
+        // The source clock is monotonic WITHIN a world generation; a new
+        // independently admitted world may reset its relative frame clock.
+        // Never allow an older generation back in, even if its timestamp is
+        // later than the new world's clock. This matches the established
+        // HostSession reset-on-world-change contract and the R211 owner,
+        // which already retires old world state before the next generation.
+        if (f.generation < status_.generation ||
             (f.generation == status_.generation &&
-             ((f.flags ^ status_.flags) & 3u) != 0))
+             (f.time_ms < status_.time_ms ||
+              ((f.flags ^ status_.flags) & 3u) != 0)))
             return false;
         if (status_.valid_ticks == std::numeric_limits<std::uint64_t>::max() ||
             (f.generation != status_.generation &&
