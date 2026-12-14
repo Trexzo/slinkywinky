@@ -2534,7 +2534,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       set_tests_properties(r514_java8_original_gui_source_selection PROPERTIES TIMEOUT 30)
       # Shutdown requests and foreign callbacks cannot act as native
       # source-owner closure receipts. Reuse existing R514 Java8 fixture.
-      foreach(_sw_close_mode IN ITEMS supervisor foreignTick)
+      foreach(_sw_close_mode IN ITEMS supervisor foreignTick closeRetry successor)
         add_test(NAME "r514_java8_gui_deferred_close_${_sw_close_mode}"
           COMMAND "${Java_JAVA_EXECUTABLE}" -cp "${_sw_readonly_java8_case_cp}"
             dev.slinkywinky.instrument.R514OriginalGuiNativeOwnerGl11Smoke

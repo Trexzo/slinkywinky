@@ -84,3 +84,21 @@ it never exposes another paint snapshot, retries the ambiguous operation,
 or reports success. R513/R514 Java8 fixtures cover the close failure and
 supervisor/foreign callback paths. This does not establish original-client
 runtime acceptance or historical parity.
+
+## Failed original screen close: preserve the owner's retry lease
+
+The R489 original `displayGuiScreen(null)` screen-owner contract explicitly
+permits a no-op close: if the exact first-party screen remains current, it
+retains its cleanup identity so the original game thread can retry. The
+mounted R504 trial previously called `finish(false)` and disabled itself on
+this outcome; the retained bytecode hook could no longer exercise that retry.
+Now `finish()` defers terminal retirement while its screen port is not yet
+retired, requests source-owner stop, and leaves original game ticks limited
+to the close-retry path. No new WGL frame, input candidate, native observation
+or gameplay action is processed after the first failed screen close.
+After a successful retry, source-owned JNI cleanup occurs exactly once.
+The independently verified replacement-screen case treats an already retired
+port as closed even when `closeOwned()` deliberately returns false to avoid
+clobbering the vanilla successor. R514 tests exercise both branches with the
+existing Java8 source-shaped game and native fake; original standalone parity
+remains unverified.

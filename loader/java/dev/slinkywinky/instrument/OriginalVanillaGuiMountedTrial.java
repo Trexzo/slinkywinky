@@ -237,6 +237,17 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     }
 
     private static void finish(boolean successfullyClosed) {
+        // A no-op original displayGuiScreen(null) can leave our exact
+        // GuiScreen current. R489 explicitly retains its owner-side
+        // cleanup lease; retiring the trial here would strand the screen
+        // while leaving the source hook effectively inert. Retry CLOSE
+        // only on later original ticks, without any further GUI input,
+        // native observation, or module operation.
+        if(port!=null && !port.retired()) {
+            refused=true;
+            ownerStopRequested=true;
+            return;
+        }
         if(sourceTripleHandoff!=null) {
             sourceTripleHandoff.retire();
             sourceTripleHandoff=null;
@@ -256,7 +267,11 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 // Never drop the opaque handle or retry on a supervisor.
             } else nativeOwnerProbe=null;
         }
-        closedOnOwner=successfullyClosed;
+        // A newer vanilla screen may have replaced ours. In that case
+        // closeOwned() intentionally returns false while RETIRING the
+        // first-party lease; preserving the successor is a clean close.
+        closedOnOwner=successfullyClosed ||
+            (port!=null && port.retired());
         active=false;
         completed.countDown();
     }

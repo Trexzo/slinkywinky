@@ -112,7 +112,8 @@ public final class R514OriginalGuiNativeOwnerGl11Smoke {
         check(mode.equals("ok") || mode.equals("forged") ||
               mode.equals("stale") || mode.equals("missing") ||
               mode.equals("context") || mode.equals("selected") ||
-              mode.equals("supervisor") || mode.equals("foreignTick"),
+              mode.equals("supervisor") || mode.equals("foreignTick") ||
+              mode.equals("closeRetry") || mode.equals("successor"),
               "unknown fixture scenario");
         final FakeSource source=new FakeSource();
         final FakeBackend nativeBackend=new FakeBackend();
@@ -138,6 +139,47 @@ public final class R514OriginalGuiNativeOwnerGl11Smoke {
         final Method up=gui.getMethod("b",int.class,int.class,int.class);
         final OriginalVanillaScreenOwnerPort port=
             OriginalVanillaGuiMountedTrial.fixtureOwner();
+        if(mode.equals("closeRetry") || mode.equals("successor")) {
+            if(mode.equals("closeRetry")) {
+                // R489 no-op vanilla displayGuiScreen(null): keep both
+                // source hook and native owner available for later close.
+                f.gameClass.getField("r489BlockClose").setBoolean(f.game,true);
+            }
+            final Object successor=mode.equals("successor") ?
+                axu.newInstance():null;
+            if(successor!=null)f.gui.set(f.game,successor);
+            OriginalVanillaGuiMountedTrial.requestOwnerStop();
+            OriginalVanillaGuiMountedTrial.onOriginalTick();
+            if(mode.equals("closeRetry")) {
+                check(!OriginalVanillaGuiMountedTrial.fixtureClosed() &&
+                      OriginalVanillaGuiMountedTrial.fixtureRefused() &&
+                      f.gui.get(f.game)==screen &&
+                      owner.acceptedTicks()==1 &&
+                      nativeBackend.closed==0 &&
+                      !port.retired() && port.ownsScreen() &&
+                      owner.ownerSnapshot()!=null,
+                      "vanilla no-op close prematurely retired owner JNI");
+                f.gameClass.getField("r489BlockClose")
+                    .setBoolean(f.game,false);
+                OriginalVanillaGuiMountedTrial.onOriginalTick();
+            }
+            check(OriginalVanillaGuiMountedTrial.fixtureClosed() &&
+                  OriginalVanillaGuiMountedTrial.fixtureNativeOwnerClosed() &&
+                  (successor==null ? f.gui.get(f.game)!=screen :
+                      f.gui.get(f.game)==successor) &&
+                  port.retired() && !port.actionSourceValid() &&
+                  nativeBackend.opened==1 && nativeBackend.closed==1 &&
+                  owner.acceptedTicks()==1 &&
+                  OriginalVanillaGuiEventBridge.snapshot()==null,
+                  "screen retry/successor did not retire JNI and GUI");
+            OriginalVanillaGuiMountedTrial.onOriginalTick();
+            check(nativeBackend.closed==1 && owner.acceptedTicks()==1,
+                  "screen teardown replayed native close or source tick");
+            System.out.println("R514_ORIGINAL_GL11_GENUINE_NATIVE_SPRINT_OWNER_PASS "+
+                "mode="+mode+" screenRetired=1 nativeClosed=1 "+
+                "noFurtherGameActions=1 noRealMinecraft=1");
+            return;
+        }
         if(mode.equals("supervisor") || mode.equals("foreignTick")) {
             final AtomicBoolean requested=new AtomicBoolean(false);
             Thread wrongOwner=new Thread(new Runnable() {
