@@ -43,6 +43,48 @@ public final class R1272OriginalNativeControllerJniSmoke {
                 dll.getName()),"actual adjacent JNI binary required");
         System.load(dll.getAbsolutePath());
 
+        // Test the production JNI registry itself, not a fake C++ gate:
+        // two independent same-owner handles are allowed; a third is
+        // refused, a foreign thread cannot close one, and neither a
+        // destroyed handle nor its source tick can be reused.
+        final long first=InstrumentationProbe.r1270OriginalOwnerOpen();
+        final long second=InstrumentationProbe.r1270OriginalOwnerOpen();
+        final long exhausted=InstrumentationProbe.r1270OriginalOwnerOpen();
+        must(first>0L && second>first && exhausted==0L,
+             "R211 native JNI admission/capacity was not enforced");
+        long[] firstAck=InstrumentationProbe.r1270OriginalOwnerTick(
+            first,1L,0,8,0.0F,false,false);
+        long[] secondAck=InstrumentationProbe.r1270OriginalOwnerTick(
+            second,1L,0,8,0.0F,false,false);
+        must(firstAck!=null && secondAck!=null &&
+             firstAck.length==5 && secondAck.length==5 &&
+             firstAck[0]==1L && secondAck[0]==1L,
+             "two JNI owners shared or lost their source tick");
+        final AtomicBoolean foreignCloseDenied=new AtomicBoolean(false);
+        Thread foreignCloser=new Thread(new Runnable() {
+            @Override public void run(){
+                foreignCloseDenied.set(
+                    !InstrumentationProbe.r1270OriginalOwnerClose(first));
+            }
+        },"R1272-foreign-registry-close");
+        foreignCloser.start();
+        foreignCloser.join(3000L);
+        must(!foreignCloser.isAlive() && foreignCloseDenied.get() &&
+             InstrumentationProbe.r1270OriginalOwnerTick(
+                 first,2L,0,8,0.0F,false,false)!=null,
+             "foreign close erased an owner-thread JNI session");
+        must(InstrumentationProbe.r1270OriginalOwnerClose(first) &&
+             !InstrumentationProbe.r1270OriginalOwnerClose(first) &&
+             InstrumentationProbe.r1270OriginalOwnerTick(
+                 first,3L,0,8,0.0F,false,false)==null,
+             "closed JNI handle remained active or was recycled");
+        final long replacement=InstrumentationProbe.r1270OriginalOwnerOpen();
+        must(replacement>second &&
+             InstrumentationProbe.r1270OriginalOwnerClose(replacement) &&
+             InstrumentationProbe.r1270OriginalOwnerClose(second) &&
+             !InstrumentationProbe.r1270OriginalOwnerClose(second),
+             "JNI handle slot was not recoverable or close was replayed");
+
         R1241OriginalNoJumpDelaySourceSmoke.Fixture f=
             new R1241OriginalNoJumpDelaySourceSmoke.Fixture(false);
         AtomicBoolean stop=new AtomicBoolean(true);
@@ -217,7 +259,9 @@ public final class R1272OriginalNativeControllerJniSmoke {
         System.out.println("R1272_JAVA8_ORIGINAL_SHAPED_NATIVE_R211_JNI_PASS "+
             "nativeLibraryLoaded=1 wovenGameTick=1 realJNIACK=11 "+
             "independentF7F9=1 F8NativeClose=1 "+
-            "foreignNativeSourceDenied=1 worldDriftClosed=1 "+
+            "foreignNativeSourceDenied=1 jniCapacity=2 "+ 
+            "staleHandleDenied=1 foreignCloseDenied=1 "
+            "worldDriftClosed=1 "+
             "invalidSprintClosed=1 fieldReadback=1 "+
             "supervisorStopDeferred=1 foreignStopOwnerClosed=1 "+
             "attachCalls=0 originalMinecraft=NOT_LAUNCHED "+

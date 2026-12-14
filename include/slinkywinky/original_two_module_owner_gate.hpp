@@ -33,12 +33,21 @@ public:
     bool on_owner_thread()const noexcept{
         return std::this_thread::get_id()==owner_;
     }
-    bool ready()const noexcept{return ready_&&!retired_;}
-    bool retired()const noexcept{return retired_;}
+    // The source manager is owner-thread confined, including its state
+    // queries. Reading ready_/retired_ on a foreign thread races with an
+    // owner tick/shutdown and is not an observational capability.
+    bool ready()const noexcept{
+        return on_owner_thread() && ready_ && !retired_;
+    }
+    bool retired()const noexcept{
+        return on_owner_thread() && retired_;
+    }
     std::optional<OriginalTwoModuleReceipt> tick(
         std::uint64_t source_tick,unsigned requested_mask,
         int jump_ticks,float forward,bool using_item,bool sprinting) noexcept {
-        if(!ready() || std::this_thread::get_id()!=owner_ ||
+        // Reject foreign JNI callers BEFORE reading any mutable owner
+        // state, even in a failure path that later attempts retirement.
+        if(!on_owner_thread() || !ready() ||
            source_tick==0 || source_tick>36000 ||
            source_tick!=last_tick_+1 || requested_mask>3u ||
            jump_ticks<0 || jump_ticks>10 ||

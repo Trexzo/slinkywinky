@@ -401,17 +401,24 @@ std::atomic<std::uint64_t> originalControlNextId{1};
 extern "C" JNIEXPORT jlong JNICALL
 Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeR1270OriginalOwnerOpen(
     JNIEnv*,jclass) {
-    auto owner=std::make_unique<slinkywinky::OriginalTwoModuleOwnerGate>();
-    if(!owner->ready())return 0;
-    std::lock_guard<std::mutex> guard(originalControlMutex);
-    if(originalControlOwners.size()>=2u)return 0;
-    const auto id=originalControlNextId.fetch_add(1);
-    if(id==0 || id>static_cast<std::uint64_t>(
-            std::numeric_limits<jlong>::max()))return 0;
-    const jlong token=static_cast<jlong>(id);
-    if(!originalControlOwners.emplace(token,std::move(owner)).second)
+    // No C++ allocation/registration exception may escape a JNI entry
+    // and terminate the hosting Java8 Minecraft JVM. Return a refused
+    // handle just like capacity exhaustion or native manager rejection.
+    try {
+        auto owner=std::make_unique<slinkywinky::OriginalTwoModuleOwnerGate>();
+        if(!owner->ready())return 0;
+        std::lock_guard<std::mutex> guard(originalControlMutex);
+        if(originalControlOwners.size()>=2u)return 0;
+        const auto id=originalControlNextId.fetch_add(1);
+        if(id==0 || id>static_cast<std::uint64_t>(
+                std::numeric_limits<jlong>::max()))return 0;
+        const jlong token=static_cast<jlong>(id);
+        if(!originalControlOwners.emplace(token,std::move(owner)).second)
+            return 0;
+        return token;
+    } catch(...) {
         return 0;
-    return token;
+    }
 }
 extern "C" JNIEXPORT jlongArray JNICALL
 Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeR1270OriginalOwnerTick(

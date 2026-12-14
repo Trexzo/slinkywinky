@@ -71,3 +71,21 @@ successful close or restore. The existing actual-JNI Java8 fixture covers both
 cooperative supervisor requests and a legacy foreign `stop()` invocation, plus
 no post-request native tick or gameplay write. This is native-lifecycle safety
 in the original-shaped test environment, not standalone original-game parity.
+
+## Owner-thread JNI registry and failure-path integrity
+
+The existing original two-module R211 controller is thread-confined. Its
+`ready()` and `retired()` getters now refuse foreign threads before
+reading mutable manager state; the tick path also checks the bound owner
+before any state access. The C++ regression exercises simultaneous foreign
+status probes and denied ticks while the genuine owner repeatedly changes
+selection and advances source epochs, then confirms terminal retirement.
+
+The original Java8 JNI opener catches native C++ exceptions at its own
+boundary, returning an invalid handle rather than unwinding into the JVM.
+The existing R1272 **real DLL** test opens two independent sessions, confirms
+the third is refused, denies a foreign-thread close, and proves exact handle
+nonreuse plus slot recovery after owner-thread close. The registry still
+never grants GUI/module action authority or verifies historical original
+Minecraft parity. An exact-head Windows JNI CI pass is required before
+this batch is accepted.
