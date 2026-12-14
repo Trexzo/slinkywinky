@@ -208,12 +208,15 @@ GuiModuleControlHandoff::take_on_module_owner_if_current(
     if(module_owner_!=std::thread::id{} && !module_owner_locked())
         return std::nullopt;
     const auto& request=*view_.request;
-    bool valid=current.has_value();
-    if(valid) {
-        valid=make_module_arraylist_display(*current).has_value() &&
-              current->source_sequence==request.observed_source_sequence &&
-              current->world_generation==request.world_generation;
-    }
+    // A valid but newer owner publication invalidates this gesture
+    // WITHOUT quarantining the transport. Ordinary source advances can
+    // race a GUI click; only a genuinely unhealthy/malformed owner feed
+    // requires terminal retirement.
+    const bool healthy=current.has_value() &&
+        make_module_arraylist_display(*current).has_value();
+    bool valid=healthy &&
+        current->source_sequence==request.observed_source_sequence &&
+        current->world_generation==request.world_generation;
     if(valid) {
         const auto it=std::find_if(
             current->modules.begin(),current->modules.end(),
@@ -225,9 +228,18 @@ GuiModuleControlHandoff::take_on_module_owner_if_current(
               it->requested_enabled!=request.enable;
     }
     if(!valid) {
-        // An older request may be stale while the source feed is HEALTHY.
-        // Never retire an independently published newer world snapshot.
-        retire_locked();
+        if(healthy &&
+           current->source_sequence>request.observed_source_sequence) {
+            // No native action was dispatched. Preserve the authoritative
+            // feed and allow a fresh, newly authenticated GUI gesture
+            // against its current source version. Old request IDs remain
+            // unacknowledgeable because this is not Dispatched.
+            view_.phase=GuiModuleControlPhase::Denied;
+        } else {
+            // Missing/malformed owner source or an inconsistent same-version
+            // state is not an ordinary superseded request.
+            retire_locked();
+        }
         return std::nullopt;
     }
     if(module_owner_==std::thread::id{})

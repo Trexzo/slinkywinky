@@ -63,8 +63,10 @@ public:
     // The caller must be the externally admitted game/module owner.
     // Its thread identity is pinned on first successful dequeue.
     // R430: prefer this admission immediately before applying an owner
-    // action. A changed source sequence, world epoch or requested bit
-    // retires only this pending handoff; the new live feed is preserved.
+    // action. A healthy newer source publication denies the stale request
+    // without permanently retiring the handoff or the live feed; a fresh
+    // GUI gesture may use the new source version. Missing/malformed source
+    // or an inconsistent same-version state still retires the handoff.
     // The true game owner and thread must still be independently admitted.
     std::optional<GuiModuleControlRequest> take_on_module_owner_if_current(
         const ModuleArrayListFeed& source);

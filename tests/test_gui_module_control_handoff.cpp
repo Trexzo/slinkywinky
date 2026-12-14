@@ -217,36 +217,38 @@ static void r430_predequeue_world_fence_fixture() {
         accepted=handoff.take_on_module_owner_if_current(feed).has_value();
     });
     owner.join();
-    CHECK(!accepted && handoff.view().phase==GuiModuleControlPhase::Retired);
+    CHECK(!accepted && handoff.view().phase==GuiModuleControlPhase::Denied);
     CHECK(!feed.retired() && feed.latest() &&
           feed.latest()->world_generation==8u);
+    // The SAME handoff remains usable after a superseded world request;
+    // a fresh GUI edge consumes a new request ID from the newer source.
+    CHECK(handoff.request_focused_toggle(menu,nav,feed,101u));
+    CHECK(handoff.view().request && handoff.view().request->id==2u);
 
     // Even when the world stays the same, any intervening authoritative
-    // publication makes an unconsumed request stale.
-    GuiModuleControlHandoff changedSequence;
-    CHECK(changedSequence.request_focused_toggle(menu,nav,feed,101u));
+    // publication makes an unconsumed request stale, not terminal.
     worldChange.source_sequence=102u;
     CHECK(feed.publish(worldChange));
     accepted=true;
     std::thread owner2([&] {
-        accepted=changedSequence.take_on_module_owner_if_current(feed)
-                     .has_value();
+        accepted=handoff.take_on_module_owner_if_current(feed).has_value();
     });
     owner2.join();
     CHECK(!accepted &&
-          changedSequence.view().phase==GuiModuleControlPhase::Retired);
+          handoff.view().phase==GuiModuleControlPhase::Denied);
     CHECK(!feed.retired() && feed.latest()->source_sequence==102u);
 
-    // A matched source snapshot remains admissible and can still
-    // acknowledge a later, same-generation owner publication.
-    GuiModuleControlHandoff valid;
-    CHECK(valid.request_focused_toggle(menu,nav,feed,102u));
+    // A third, new source-bound gesture can still execute and acknowledge
+    // exactly one target through this SAME handoff, with no stale replay.
+    CHECK(handoff.request_focused_toggle(menu,nav,feed,102u));
+    CHECK(handoff.view().request && handoff.view().request->id==3u);
     auto ack=worldChange;
     ack.source_sequence=103u;
     ack.modules[0].requested_enabled=true;
     ack.modules[0].active_in_world=true;
-    CHECK(admit_on_worker(valid,feed,ack,true));
-    CHECK(valid.view().phase==GuiModuleControlPhase::Acknowledged);
+    CHECK(admit_on_worker(handoff,feed,ack,true));
+    CHECK(handoff.view().phase==GuiModuleControlPhase::Acknowledged);
+    CHECK(handoff.view().last_confirmed_source_sequence==103u);
     CHECK(feed.latest() && feed.latest()->source_sequence==103u);
     std::cout<<"R430_PREDEQUEUE_SOURCE_WORLD_FENCE_PASS\n";
 }

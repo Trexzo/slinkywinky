@@ -267,8 +267,8 @@ static void test_newer_owner_publication_keeps_feed() {
     std::mutex mu;
     std::condition_variable cv;
     int stage=0;
-    bool initial=false, newer=false, accepted=true;
-    bool adapterRetired=true, nativeChanged=true;
+    bool initial=false, newer=false, accepted=true, recovered=false;
+    bool adapterRetired=true, nativeChanged=true, selectedOnly=false;
     std::thread owner([&]{
         R246NativeFixture native;
         NativeModuleSnapshotAdapter adapter;
@@ -295,6 +295,25 @@ static void test_newer_owner_publication_keeps_feed() {
             stage=3;
         }
         cv.notify_all();
+        {
+            std::unique_lock<std::mutex> guard(mu);
+            cv.wait(guard,[&]{return stage>=4;});
+        }
+        // The same native owner and same GUI handoff must be able to
+        // accept a fresh request after a harmless source-version race.
+        recovered=adapter.apply_request_on_owner(native,handoff,feed,102u,true);
+        const auto next=native.control_states();
+        selectedOnly=next && next->size()==3u &&
+            !(*next)[0].requested_enabled &&
+            (*next)[1].requested_enabled &&
+            (*next)[1].active_in_world &&
+            !(*next)[2].requested_enabled;
+        adapterRetired=adapter.retired();
+        {
+            std::lock_guard<std::mutex> guard(mu);
+            stage=5;
+        }
+        cv.notify_all();
     });
     {
         std::unique_lock<std::mutex> guard(mu);
@@ -311,17 +330,40 @@ static void test_newer_owner_publication_keeps_feed() {
         std::unique_lock<std::mutex> guard(mu);
         cv.wait(guard,[&]{return stage>=3;});
     }
-    owner.join();
     const auto snapshot=feed.latest();
     CHECK(newer && !accepted && !adapterRetired && !nativeChanged);
-    CHECK(handoff.view().phase==GuiModuleControlPhase::Retired);
+    CHECK(handoff.view().phase==GuiModuleControlPhase::Denied);
     CHECK(!feed.retired() && snapshot &&
           snapshot->source_sequence==101u &&
           snapshot->world_generation==7u &&
           snapshot->modules.size()==3u &&
           !snapshot->modules[1].requested_enabled &&
           !snapshot->modules[1].active_in_world);
+    CHECK(handoff.request_focused_toggle(menu,nav,feed,101u));
+    CHECK(handoff.view().request && handoff.view().request->id==2u);
+    {
+        std::lock_guard<std::mutex> guard(mu);
+        stage=4;
+    }
+    cv.notify_all();
+    {
+        std::unique_lock<std::mutex> guard(mu);
+        cv.wait(guard,[&]{return stage>=5;});
+    }
+    owner.join();
+    const auto applied=feed.latest();
+    CHECK(recovered && !adapterRetired && selectedOnly);
+    CHECK(handoff.view().phase==GuiModuleControlPhase::Acknowledged);
+    CHECK(!feed.retired() && applied &&
+          applied->source_sequence==102u &&
+          applied->world_generation==7u &&
+          applied->modules.size()==3u &&
+          applied->modules[1].requested_enabled &&
+          applied->modules[1].active_in_world &&
+          !applied->modules[0].requested_enabled &&
+          !applied->modules[2].requested_enabled);
     std::cout<<"R487_GUI_STALE_REQUEST_PRESERVES_NEWER_NATIVE_OWNER_FEED_PASS\n";
+    std::cout<<"R1284_GUI_STALE_REQUEST_SAME_OWNER_RECOVERY_PASS\n";
 }
 
 int main(){
