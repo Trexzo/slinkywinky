@@ -42,6 +42,7 @@ public final class OriginalVanillaNoJumpDelay189Trial {
         OriginalVanillaJumpTicks189Port port;
         int ticks,writes;
         boolean armed,released,previousDown,stopped,failed,hotkeyStop;
+        boolean stopRequested;
         String failureType="NONE";
         Session(Class<?> game,ClassLoader loader,StopKey key) {
             this(game,loader,key,false);
@@ -85,6 +86,14 @@ public final class OriginalVanillaNoJumpDelay189Trial {
             if(owner==null)owner=Thread.currentThread();
             if(Thread.currentThread()!=owner){
                 fail(new IllegalStateException("sourceOwnerThreadChanged"));return;
+            }
+            // A supervisor or foreign caller may request teardown, but
+            // only the genuine source game owner can close an opened JNI
+            // module session. Do not poll keys or write gameplay fields
+            // after the owner has observed this request.
+            if(stopRequested) {
+                stop();
+                return;
             }
             try {
                 final boolean down=key.down();
@@ -194,8 +203,23 @@ public final class OriginalVanillaNoJumpDelay189Trial {
             fail();
         }
         synchronized void fail(){failed=true;stop();}
+        synchronized void requestStop(){
+            // Off-thread request is intent, NOT completion or a native
+            // close acknowledgement. A later source tick must finalize.
+            if(!stopped)stopRequested=true;
+        }
         synchronized void stop(){
             if(stopped)return;
+            if(nativeOwnerMode && nativeHandle!=0L && !nativeClosed &&
+               Thread.currentThread()!=owner) {
+                // Prior behavior terminally marked the session stopped
+                // here, making a future owner-thread JNI close impossible.
+                // Keep the original callback and restore gate admitted so
+                // the next source tick can perform the only valid close.
+                stopRequested=true;
+                failed=true;
+                return;
+            }
             // Native C++ context MUST be closed by the original owner
             // thread. Worker-thread cleanup is never an acknowledgement.
             if(nativeOwnerMode && nativeHandle!=0L && !nativeClosed){
@@ -443,8 +467,20 @@ public final class OriginalVanillaNoJumpDelay189Trial {
         }
         final Thread supervisor=new Thread(new Runnable(){
             @Override public void run(){
-                try{session.done.await(3600L,TimeUnit.SECONDS);}
-                catch(InterruptedException stopped){Thread.currentThread().interrupt();}
+                try{
+                    if(!session.done.await(3600L,TimeUnit.SECONDS)) {
+                        // The supervisor cannot close an active R211
+                        // handle. Request owner-thread teardown and give
+                        // the original source callback a bounded chance
+                        // to acknowledge it before attempting restore.
+                        session.requestStop();
+                        session.done.await(5L,TimeUnit.SECONDS);
+                    }
+                }
+                catch(InterruptedException stopped){
+                    session.requestStop();
+                    Thread.currentThread().interrupt();
+                }
                 finally {
                     session.stop();
                     // No more gameplay callbacks after this flag, even

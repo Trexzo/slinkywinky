@@ -161,11 +161,65 @@ public final class R1272OriginalNativeControllerJniSmoke {
              !s.jumpEnabled && !s.sprintEnabled,
              "bad Sprint source partially enabled native/Java module");
         finish(s);
+        // A supervisor stop request is not a native-owner close receipt.
+        // The next original game tick must close BEFORE polling F7/F9
+        // or writing either gameplay field.
+        f=new R1241OriginalNoJumpDelaySourceSmoke.Fixture(false);
+        stop=new AtomicBoolean(false);
+        jump=new AtomicBoolean(false);
+        sprint=new AtomicBoolean(false);
+        f.set(8);f.move(1.0F);
+        s=arm(f,stop,jump,sprint);f.tick();
+        must(s.nativeHandle>0L && s.nativeAcceptedTicks==1 && !s.stopped,
+             "cooperative-stop fixture did not open a real JNI owner");
+        final OriginalVanillaNoJumpDelay189Trial.Session requested=s;
+        Thread stopRequester=new Thread(new Runnable() {
+            @Override public void run(){requested.requestStop();}
+        },"R1272-supervisor-stop-request");
+        stopRequester.start();stopRequester.join(3000L);
+        must(!stopRequester.isAlive() && !s.stopped &&
+             s.done.getCount()==1L && !s.nativeClosed &&
+             s.nativeHandle>0L,
+             "foreign stop request masqueraded as native close");
+        f.set(7);jump.set(true);sprint.set(true);f.tick();
+        must(s.stopped && !s.failed && s.nativeClosed &&
+             s.nativeHandle==0L && s.nativeAcceptedTicks==1 &&
+             s.ticks==1 && s.writes==0 && s.sprintWrites==0 &&
+             s.done.getCount()==0L && f.get()==7 && !f.sprinting(),
+             "source-owner stop did not precede module actions");
+        finish(s);
+
+        // A legacy foreign stop() after native admission must likewise
+        // defer final JNI release to the game thread, rather than poison
+        // the one-shot source callback with an uncloseable native handle.
+        f=new R1241OriginalNoJumpDelaySourceSmoke.Fixture(false);
+        stop=new AtomicBoolean(false);
+        jump=new AtomicBoolean(false);
+        sprint=new AtomicBoolean(false);
+        f.set(6);f.move(1.0F);
+        s=arm(f,stop,jump,sprint);f.tick();
+        final OriginalVanillaNoJumpDelay189Trial.Session foreignStop=s;
+        Thread foreignStopper=new Thread(new Runnable() {
+            @Override public void run(){foreignStop.stop();}
+        },"R1272-foreign-stop");
+        foreignStopper.start();foreignStopper.join(3000L);
+        must(!foreignStopper.isAlive() && s.failed &&
+             !s.stopped && !s.nativeClosed && s.nativeHandle>0L &&
+             s.done.getCount()==1L,
+             "foreign stop falsely completed native teardown");
+        f.tick();
+        must(s.stopped && s.failed && s.nativeClosed &&
+             s.nativeHandle==0L && s.nativeAcceptedTicks==1 &&
+             s.ticks==1 && f.get()==6 && s.done.getCount()==0L,
+             "foreign stop did not recover owner-thread close");
+        finish(s);
+
         System.out.println("R1272_JAVA8_ORIGINAL_SHAPED_NATIVE_R211_JNI_PASS "+
             "nativeLibraryLoaded=1 wovenGameTick=1 realJNIACK=11 "+
             "independentF7F9=1 F8NativeClose=1 "+
             "foreignNativeSourceDenied=1 worldDriftClosed=1 "+
             "invalidSprintClosed=1 fieldReadback=1 "+
+            "supervisorStopDeferred=1 foreignStopOwnerClosed=1 "+
             "attachCalls=0 originalMinecraft=NOT_LAUNCHED "+
             "historicalParity=UNVERIFIED");
     }

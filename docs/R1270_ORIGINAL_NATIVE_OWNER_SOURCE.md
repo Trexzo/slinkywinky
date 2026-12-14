@@ -56,3 +56,18 @@ files only, never loads those files, discovers a PID or attaches to
 Minecraft. Its results cannot establish native action, source restoration
 or original historical parity. Live source-mode acceptance requires the
 actual target-JVM consent, native ACK and separate real-game evidence.
+
+## Cooperative native-owner termination (follow-up)
+
+The original-game No Jump Delay/Sprint Java8 controller now treats an off-thread
+stop request as **pending**, not as evidence that the first-party R211 JNI
+handle has closed. An existing `ave.s()V` owner callback consumes the request
+before any new keyboard read, native tick or game-field action and invokes the
+existing native close operation on its bound source thread. A supervisor timeout
+first requests that owner-thread close and permits a bounded five-second
+completion opportunity. If the callback does not arrive, the native restoration
+and agent admission remain fail-closed; the supervisor does **not** invent a
+successful close or restore. The existing actual-JNI Java8 fixture covers both
+cooperative supervisor requests and a legacy foreign `stop()` invocation, plus
+no post-request native tick or gameplay write. This is native-lifecycle safety
+in the original-shaped test environment, not standalone original-game parity.
