@@ -90,6 +90,13 @@ public final class R521OriginalSprintNativeTripleSmoke {
         OriginalVanillaItemUseReader.Snapshot i=
             item(2,7,false);
         boolean expected="ok".equals(mode);
+        // Only these modes cross the write/read transport boundary.
+        // Rejection after a native attempt must permanently quarantine
+        // this owner, not permit an unverified replay of the same tick.
+        final boolean attemptedNativeFailure=
+            ("storefail,wrongbit,wrongkey,wrongitem,"+
+             "permission,physical,unknown,wrongtick,"+
+             "wronggeneration,missing,exception").contains(mode);
         if("replay".equals(mode))next[0]=1;
         if("stale".equals(mode))k=key(1,7,false);
         if("epoch".equals(mode))i=item(2,6,false);
@@ -142,6 +149,37 @@ public final class R521OriginalSprintNativeTripleSmoke {
                 check(second.tick==2 && !second.sprintPressed &&
                       !second.usingItem && second.strafe==0.25f,
                       "actual second source values incorrectly copied");
+            if(attemptedNativeFailure) {
+                final int storesBefore=backend.stores;
+                final int readsBefore=backend.reads;
+                backend.mode="ok";
+                // Even a "store returned 0" may have applied the write.
+                // With no matching independent readback, replay is unsafe.
+                check(handoff.submit(backend,9,owner(2,7),
+                        movement(2,7,0.0f,0.25f),key(2,7,false),
+                        item(2,7,false))==null &&
+                      handoff.submit(backend,9,owner(3,7),
+                        movement(3,7,0.0f,0.25f),key(3,7,false),
+                        item(3,7,false))==null &&
+                      backend.stores==storesBefore &&
+                      backend.reads==readsBefore,
+                      "ambiguous native store/readback was replayed");
+                // Fresh independent source owner starts a new native
+                // source epoch. Never recycle the poisoned handoff.
+                final FakeNative recoveredBackend=new FakeNative();
+                final OriginalVanillaSprintSourceHandoff recovered=
+                    new OriginalVanillaSprintSourceHandoff();
+                final OriginalVanillaSprintSourceHandoff.Receipt fresh=
+                    recovered.submit(recoveredBackend,10,owner(1,8),
+                        movement(1,8,1.0f,0.25f),key(1,8,false),
+                        item(1,8,false));
+                check(fresh!=null && fresh.tick==1 &&
+                      fresh.generation==8 &&
+                      recoveredBackend.stores==1 &&
+                      recoveredBackend.reads==1,
+                      "new source owner could not recover independently");
+                recovered.retire();
+            }
         }
         handoff.retire();
         check(handoff.submit(backend,9,owner(3,7),

@@ -61,9 +61,13 @@ final class OriginalVanillaSprintSourceHandoff {
                generation<lastGeneration)) ||
            (lastTick==0 && tick!=1))
             return null;
-        // Never set lastTick on an unverified store/readback. One source
-        // tick is usable only AFTER a second independently read native
-        // receipt exactly agrees with all four original Java fields.
+        // A store may have reached native state even if the return or
+        // independent readback is missing. Quarantine this WHOLE handoff
+        // before any transport call (including reentrant callbacks).
+        // Only a complete, matching second native readback can reopen it
+        // for the next exact source tick. Unknown outcomes are terminal:
+        // never replay an ambiguous native transaction in this session.
+        retired=true;
         try {
             if(backend.store(handle,tick,generation,
                     movement.forward,movement.strafe,key.pressed,
@@ -80,9 +84,12 @@ final class OriginalVanillaSprintSourceHandoff {
                receipt[7]!=1 || receipt[8]!=1 || receipt[9]!=1 ||
                receipt[10]!=0 || receipt[11]!=0)
                 return null;
+            final Receipt admitted=new Receipt(
+                tick,generation,movement.forward,movement.strafe,
+                key.pressed,item.usingItem);
             lastTick=tick;lastGeneration=generation;
-            return new Receipt(tick,generation,movement.forward,
-                               movement.strafe,key.pressed,item.usingItem);
+            retired=false;
+            return admitted;
         }catch(Throwable failedNative){
             return null;
         }

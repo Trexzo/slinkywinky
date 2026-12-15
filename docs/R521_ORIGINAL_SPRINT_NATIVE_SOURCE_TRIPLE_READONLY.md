@@ -73,3 +73,22 @@ module control transaction, post-apply independent acknowledgement
 and real original-game effect parity before claiming Sprint works.
 The remaining registered modules are still not fully original-runtime integrated.
 Draft PR #5 remains unmerged.
+
+## Ambiguous JNI transport — terminal R521 source quarantine
+
+A Java `Transport.store()` call may have reached native memory even if it
+returns failure or the separate native `read()` returns no matching receipt.
+Previously the R521 handoff left `lastTick` unchanged on such an attempt,
+meaning a later call could re-submit that same tick and falsely treat the
+second write as proof of the first one. This now fails closed: the handoff
+enters a terminal quarantine *before* invoking the transport, also denying
+any reentrant call; only an independently matching native readback commits
+its source tick and restores eligibility for the next tick. All uncertain
+outcomes are permanently denied for that particular handoff. No JNI close,
+world transition or hardware operation is attempted by this component.
+
+The existing Java8 R521 scenario tests now try to replay every failed native
+transport/store/readback variation, require zero further backend calls, and
+verify a distinct new owner/epoch can still establish a fresh read-only
+receipt. These are fixture-backed transport tests, not original Minecraft
+client parity or an original in-game module acknowledgement.
