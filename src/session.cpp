@@ -69,8 +69,8 @@ void HostSession::reset_source_policies() noexcept {
 bool HostSession::admitted_running_world() const {
     // The mailbox itself is a low-level public compatibility interface.
     // Its raw phase/epoch cannot authorize a HostSession world implicitly.
-    return admitted_world_generation_!=0u &&
-           mailbox_.on_owner_thread() &&
+    return mailbox_.on_owner_thread() &&
+           admitted_world_generation_!=0u &&
            mailbox_.phase()==RuntimePhase::running &&
            mailbox_.generation()==admitted_world_generation_;
 }
@@ -78,6 +78,12 @@ bool HostSession::attach() {
     // A caller that stopped the raw mailbox without HostSession::shutdown
     // has NOT supplied a release receipt for the active host world. Never
     // let that unverified lifecycle loss silently rearm the same session.
+    // Detached is the sole initial owner-acquisition phase. Once a
+    // mailbox has an owner, an off-thread reattach may not read the
+    // HostSession's non-atomic release/profile state, even in Stopped.
+    // Initial detached attachment is externally serialized by the host.
+    if(mailbox_.phase()!=RuntimePhase::detached &&
+       !mailbox_.on_owner_thread())return false;
     if(admitted_world_generation_!=0u || pending_release_ ||
        terminal_release_ || !mailbox_.attach_owner())return false;
     // A fresh attach can never resurrect a prior profile or packet epoch.
@@ -136,7 +142,8 @@ bool HostSession::retire_generation(const Command& release) {
     // Centralize world rotation + exclusive receipt identity for both
     // profile changes and fail-closed world retirement. Never recycle
     // another session's same-generation release acknowledgement.
-    if(pending_release_ || !admitted_running_world() ||
+    if(!mailbox_.on_owner_thread() || pending_release_ ||
+       !admitted_running_world() ||
        release.kind!=CommandKind::release_all ||
        release.generation!=admitted_world_generation_ ||
        !mailbox_.world_changed())
@@ -198,7 +205,8 @@ HostBatch HostSession::tick(TickSnapshot observation,
 }
 bool HostSession::observe_event21_sprint(
         std::uint64_t gen,std::uint64_t sequence,bool sprinting) {
-    if(!configured_ || !admitted_running_world() ||
+    if(!mailbox_.on_owner_thread() || !configured_ ||
+       !admitted_running_world() ||
        gen!=admitted_world_generation_ || sequence==0 ||
        sequence<=observed_sprint_sequence_ ||
        sequence<=last_event22_sequence_)return false;
@@ -208,7 +216,8 @@ bool HostSession::observe_event21_sprint(
 }
 std::optional<HostMotionDecision> HostSession::evaluate_event22(
         const HostMovementEvent22& event) {
-    if(!configured_ || !admitted_running_world() ||
+    if(!mailbox_.on_owner_thread() || !configured_ ||
+       !admitted_running_world() ||
        !event.world_valid || !event.player_valid ||
        event.generation!=admitted_world_generation_ ||
        event.sequence==0 || event.sequence<=last_event22_sequence_ ||
@@ -253,7 +262,8 @@ std::optional<HostMotionDecision> HostSession::evaluate_event22(
 std::optional<SafeWalkDecision> HostSession::evaluate_safe_walk_event0(
         std::uint64_t gen,std::uint64_t sequence,
         const SafeWalkInput& input) {
-    if(!configured_ || !admitted_running_world() ||
+    if(!mailbox_.on_owner_thread() || !configured_ ||
+       !admitted_running_world() ||
        gen!=admitted_world_generation_ || sequence==0 ||
        sequence<=last_safe_walk_sequence_ || !input.in_game ||
        !std::isfinite(input.pitch_degrees) ||
@@ -270,7 +280,8 @@ std::optional<SafeWalkDecision> HostSession::evaluate_safe_walk_event0(
 }
 std::optional<HostInputProposal> HostSession::evaluate_input_event0(
         const HostInputEvent0& source) {
-    if(!configured_ || !admitted_running_world() ||
+    if(!mailbox_.on_owner_thread() || !configured_ ||
+       !admitted_running_world() ||
        !source.world_valid || !source.player_valid ||
        source.generation!=admitted_world_generation_ ||
        source.sequence==0 ||
@@ -323,7 +334,8 @@ std::optional<HostInputProposal> HostSession::evaluate_input_event0(
 // input policy rejects. Neither branch performs an external game action.
 std::optional<HostSourceDecision0> HostSession::evaluate_source_event0(
         const HostSourceEvent0& source) {
-    if(!source.world_valid || !source.player_valid ||
+    if(!mailbox_.on_owner_thread() ||
+       !source.world_valid || !source.player_valid ||
        source.generation==0 || source.sequence==0 ||
        source.generation!=source.input.generation ||
        source.sequence!=source.input.sequence ||
@@ -345,7 +357,8 @@ std::optional<HostSourceDecision0> HostSession::evaluate_source_event0(
 std::optional<KeepSprintAttackDecision> HostSession::keep_sprint_event14(
         std::uint64_t gen,std::uint64_t seq,
         const KeepSprintAttackInput& source) {
-    if(!configured_ || !admitted_running_world() ||
+    if(!mailbox_.on_owner_thread() || !configured_ ||
+       !admitted_running_world() ||
        gen!=admitted_world_generation_ || !source.in_game ||
        !source.player_present || seq==0 ||
        seq<=last_keep_attack_sequence_ ||
@@ -360,7 +373,8 @@ std::optional<KeepSprintAttackDecision> HostSession::keep_sprint_event14(
 std::optional<KeepSprintPostDecision> HostSession::keep_sprint_event15(
         std::uint64_t gen,std::uint64_t seq,
         const KeepSprintPostInput& source) {
-    if(!configured_ || !admitted_running_world() ||
+    if(!mailbox_.on_owner_thread() || !configured_ ||
+       !admitted_running_world() ||
        gen!=admitted_world_generation_ || !source.player_present ||
        !valid_sprint_post_source(source) ||
        seq==0 || last_keep_attack_sequence_==0 ||
@@ -384,7 +398,8 @@ std::optional<KeepSprintPostDecision> HostSession::keep_sprint_event15(
 std::optional<KeepSprintUpdateDecision> HostSession::keep_sprint_event17(
         std::uint64_t gen,std::uint64_t seq,
         const KeepSprintUpdateInput& source) {
-    if(!configured_ || !admitted_running_world() ||
+    if(!mailbox_.on_owner_thread() || !configured_ ||
+       !admitted_running_world() ||
        gen!=admitted_world_generation_ || seq==0 ||
        last_keep_post_sequence_==0 ||
        seq<last_keep_post_sequence_ ||
@@ -398,7 +413,8 @@ std::optional<KeepSprintUpdateDecision> HostSession::keep_sprint_event17(
 // Canonical source-event interaction policies: value-only decisions.
 std::optional<NoSlowDecision> HostSession::evaluate_no_slow_event21(
         std::uint64_t gen,std::uint64_t seq,const NoSlowInput& source) {
-    if(!configured_ || !admitted_running_world() ||
+    if(!mailbox_.on_owner_thread() || !configured_ ||
+       !admitted_running_world() ||
        gen!=admitted_world_generation_ || !seq ||
        seq<=last_no_slow_sequence_ ||
        !std::isfinite(source.strafe) || !std::isfinite(source.forward))
@@ -415,7 +431,8 @@ std::optional<NoSlowDecision> HostSession::evaluate_no_slow_event21(
 std::optional<NoUseDelayDecision> HostSession::evaluate_no_use_delay_event18(
         std::uint64_t gen,std::uint64_t seq,const NoUseDelayInput& source) {
     // Invalid source values never enter the stateful controller.
-    if(!configured_ || !admitted_running_world() ||
+    if(!mailbox_.on_owner_thread() || !configured_ ||
+       !admitted_running_world() ||
        gen!=admitted_world_generation_ || !seq ||
        seq<=last_no_use_delay_sequence_ ||
        !source.in_game || source.selected_slot<0 ||
@@ -433,7 +450,8 @@ std::optional<NoUseDelayDecision> HostSession::evaluate_no_use_delay_event18(
 }
 std::optional<HostInteractionDecision14> HostSession::evaluate_interaction_event14(
         const HostInteractionEvent14& source) {
-    if(!configured_ || !admitted_running_world() ||
+    if(!mailbox_.on_owner_thread() || !configured_ ||
+       !admitted_running_world() ||
        !source.world_valid || !source.player_valid ||
        source.generation!=admitted_world_generation_ ||
        !source.sequence ||
@@ -461,7 +479,8 @@ std::optional<HostInteractionDecision14> HostSession::evaluate_interaction_event
 }
 std::optional<ItemUseFixDecision> HostSession::evaluate_item_use_event15(
         std::uint64_t gen,std::uint64_t seq,const ItemUseFixInput& source) {
-    if(!configured_ || !admitted_running_world() ||
+    if(!mailbox_.on_owner_thread() || !configured_ ||
+       !admitted_running_world() ||
        gen!=admitted_world_generation_ || !seq ||
        !last_interaction_attack_sequence_ ||
        seq<last_interaction_attack_sequence_ ||
@@ -481,7 +500,8 @@ std::optional<ItemUseFixDecision> HostSession::evaluate_item_use_event15(
 // the established individual API retains separate offline consumers.
 std::optional<NoSlowDecision> HostSession::evaluate_source_event21(
         const HostSourceEvent21& source) {
-    if(!configured_ || !admitted_running_world() ||
+    if(!mailbox_.on_owner_thread() || !configured_ ||
+       !admitted_running_world() ||
        !source.world_valid || !source.player_valid ||
        source.generation!=admitted_world_generation_ ||
        !source.sequence ||
@@ -504,7 +524,8 @@ std::optional<NoSlowDecision> HostSession::evaluate_source_event21(
 std::optional<HostSourceDecision14> HostSession::evaluate_source_event14(
         const HostSourceEvent14& source) {
     const auto& sprint=source.keep_sprint;
-    if(!configured_ || !admitted_running_world() ||
+    if(!mailbox_.on_owner_thread() || !configured_ ||
+       !admitted_running_world() ||
        !source.world_valid || !source.player_valid ||
        source.generation!=admitted_world_generation_ ||
        !source.sequence || !sprint.in_game || !sprint.player_present ||
@@ -533,7 +554,8 @@ std::optional<HostSourceDecision14> HostSession::evaluate_source_event14(
 // share the one source event-15 receipt and fail as a group.
 std::optional<HostSourceDecision15> HostSession::evaluate_source_event15(
         const HostSourceEvent15& source) {
-    if(!configured_ || !admitted_running_world() ||
+    if(!mailbox_.on_owner_thread() || !configured_ ||
+       !admitted_running_world() ||
        !source.world_valid || !source.player_valid ||
        source.generation!=admitted_world_generation_ ||
        !source.sequence || !source.originating_attack_sequence ||
@@ -557,7 +579,8 @@ std::optional<HostSourceDecision15> HostSession::evaluate_source_event15(
 }
 std::optional<PacketPolicyDecision> HostSession::evaluate_packet_event(
         const SourcePacketEvent& source) {
-    if(!configured_ || !admitted_running_world() ||
+    if(!mailbox_.on_owner_thread() || !configured_ ||
+       !admitted_running_world() ||
        source.generation!=admitted_world_generation_ ||
        !valid_source_packet(source))return std::nullopt;
     const bool incoming=source.direction==SourcePacketDirection::Incoming;
@@ -581,13 +604,16 @@ std::optional<PacketPolicyDecision> HostSession::evaluate_packet_event(
     return result;
 }
 bool HostSession::queue_packet_notice(std::uint32_t id,std::uint64_t received_ms) {
+    // The raw mailbox has a thread-safe epoch getter; this host still
+    // must not fetch/stamp another owner’s current world for a producer.
+    if(!mailbox_.on_owner_thread())return false;
     return queue_packet_notice_for_generation(
         mailbox_.generation(),id,received_ms);
 }
 bool HostSession::queue_packet_notice_for_generation(
         std::uint64_t source_generation,std::uint32_t id,
         std::uint64_t received_ms) {
-    if(source_generation==0u || !mailbox_.on_owner_thread() ||
+    if(!mailbox_.on_owner_thread() || source_generation==0u ||
        pending_release_ || !admitted_running_world() ||
        source_generation!=admitted_world_generation_)return false;
     return held_.enqueue(id,received_ms,source_generation);

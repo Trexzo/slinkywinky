@@ -108,6 +108,10 @@ struct HostBatch {
 
 // Glue layer for an *explicitly authorized* host, not an injector. The host
 // must apply decisions on the exact Minecraft client thread. No game API calls.
+// After the initial externally serialized detached -> attached owner claim,
+// EVERY HostSession source/profile/packet/lifecycle query is owner-thread
+// confined. RuntimeMailbox's separate thread-safe producer queue never
+// grants consumers permission to read HostSession's mutable policy fields.
 class HostSession {
 public:
     explicit HostSession(std::array<std::uint32_t,4> seed);

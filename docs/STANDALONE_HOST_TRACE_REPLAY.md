@@ -204,3 +204,38 @@ profile/tick/packet/leave operations, exact terminal release generation,
 normal reattachment after the owned terminal shutdown, and refusal to
 reattach after an unowned raw shutdown. It reuses the established
 `HostSession` and `RuntimeMailbox`, not another controller framework.
+
+## Source-owner thread admission across the standalone host (R1286)
+
+`HostSession` already owns a configured value-copy of the GUI's profile,
+world generation, stateful independent motion/interaction policies, held
+packet notices and exclusive release receipt. Its `RuntimeMailbox` is a
+separate synchronized producer queue. Previously 15 source/event evaluators
+read `configured_` before asking `RuntimeMailbox::on_owner_thread()` if
+the caller was the actual host thread; `admitted_running_world()` similarly
+read `admitted_world_generation_` first. The grouped event-0 path inspected
+its local last-source sequence before delegating to an owner-checked helper.
+These are non-atomic C++ fields and concurrent legitimate profile updates,
+world change or shutdown could race the foreign reads even if the eventual
+API result was a denied `std::nullopt`.
+
+All affected native source-event, packet, grouped-movement and lifecycle
+paths now reject foreign calls **before** touching host-owned state.
+`queue_packet_notice()` checks ownership before stamping the current
+mailbox epoch, and `attach()` denies off-owner reattachment whenever an
+owner has already been claimed. The initial detached owner claim remains
+an externally serialized host lifecycle operation; this patch does not add
+another mutex or admission authority. Existing release acknowledgement,
+world generation, profile persistence, packet policy and runtime mailbox
+contracts remain unchanged.
+
+The existing `session_models` test now races 1,024 foreign-thread rounds
+covering 26 public source/profile/lifecycle entry points against the real
+host owner's 128 accepted source ticks, eight profile changes with exclusive
+release acknowledgements, epoch rearm and shutdown. Invalid foreign entry
+must produce no host action or source-sequence advancement, and the owner
+must keep operating in every new epoch. CI acceptance requires the actual
+Linux/Windows Debug/Release and sanitizer runs for this exact commit.
+This is independent first-party standalone C++ integrity, not a physical
+Minecraft input effect, original-client source equivalence or any acceptance
+of the historical 66-target roster.

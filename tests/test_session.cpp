@@ -3,6 +3,7 @@
 #include <limits>
 #include "slinkywinky/menu_profile.hpp"
 #include <array>
+#include <atomic>
 #include <filesystem>
 #include <set>
 #include <iostream>
@@ -1497,6 +1498,114 @@ int main(){
         CHECK(joined.evaluate_source_event0(source));
         CHECK(joined.shutdown(false,false).valid);
         std::cout<<"HOST_COMPOUND_EVENT0_ATOMIC_OWNER_PASS\\n";
+    }
+
+
+    // R1286: HostSession is the existing independent C++ production owner
+    // of configured module policy, packet state, and profile release.
+    // A foreign source callback cannot READ its mutable configured flag
+    // before acquiring the owner fence. Exercise ALL event entrypoints
+    // while the actual owner changes profiles and rotates world epochs.
+    {
+        HostSession guarded({6401,6402,6403,6404});
+        ClientSettings profile{};
+        profile.no_slow_enabled=true;
+        CHECK(guarded.attach());
+        CHECK(guarded.configure(profile,false,false));
+        CHECK(guarded.start_world());
+        const auto firstEpoch=guarded.mailbox().generation();
+        std::atomic<bool> launch{false}, denied{true};
+        std::atomic<unsigned> probes{0u};
+        std::thread foreign([&] {
+            while(!launch.load(std::memory_order_acquire))
+                std::this_thread::yield();
+            for(unsigned n=0;n<1024;++n) {
+                bool blocked=true;
+                blocked &= !guarded.attach();
+                blocked &= !guarded.start_world();
+                blocked &= !guarded.acknowledge_release_applied(Command{});
+                blocked &= !guarded.configure(ClientSettings{},false,false);
+                blocked &= !guarded.tick(TickSnapshot{}).valid;
+                blocked &= !guarded.tick(TickSnapshot{},ClientSettings{}).valid;
+                blocked &= !guarded.observe_event21_sprint(firstEpoch,99999u,true);
+                blocked &= !guarded.evaluate_event22(HostMovementEvent22{});
+                blocked &= !guarded.evaluate_safe_walk_event0(
+                    firstEpoch,99999u,SafeWalkInput{});
+                blocked &= !guarded.evaluate_input_event0(HostInputEvent0{});
+                blocked &= !guarded.evaluate_source_event0(HostSourceEvent0{});
+                blocked &= !guarded.keep_sprint_event14(
+                    firstEpoch,99999u,KeepSprintAttackInput{});
+                blocked &= !guarded.keep_sprint_event15(
+                    firstEpoch,99999u,KeepSprintPostInput{});
+                blocked &= !guarded.keep_sprint_event17(
+                    firstEpoch,99999u,KeepSprintUpdateInput{});
+                blocked &= !guarded.evaluate_no_slow_event21(
+                    firstEpoch,99999u,NoSlowInput{});
+                blocked &= !guarded.evaluate_no_use_delay_event18(
+                    firstEpoch,99999u,NoUseDelayInput{});
+                blocked &= !guarded.evaluate_interaction_event14(
+                    HostInteractionEvent14{});
+                blocked &= !guarded.evaluate_item_use_event15(
+                    firstEpoch,99999u,ItemUseFixInput{});
+                blocked &= !guarded.evaluate_source_event21(HostSourceEvent21{});
+                blocked &= !guarded.evaluate_source_event14(HostSourceEvent14{});
+                blocked &= !guarded.evaluate_source_event15(HostSourceEvent15{});
+                blocked &= !guarded.evaluate_packet_event(SourcePacketEvent{});
+                blocked &= !guarded.queue_packet_notice(301u,100u);
+                blocked &= !guarded.queue_packet_notice_for_generation(
+                    firstEpoch,302u,100u);
+                blocked &= !guarded.leave_world(false,false).valid;
+                blocked &= !guarded.shutdown(false,false).valid;
+                if(!blocked)denied.store(false,std::memory_order_release);
+                probes.fetch_add(1,std::memory_order_relaxed);
+            }
+        });
+        launch.store(true,std::memory_order_release);
+        bool hostIntact=true;
+        for(std::uint64_t i=1;i<=128;++i) {
+            if(i%16u==0u) {
+                profile.no_slow_enabled=!profile.no_slow_enabled;
+                const auto release=guarded.configure(profile,false,false);
+                if(!release || !release->valid ||
+                   !release->emergency_release ||
+                   release->commands.size()!=1u ||
+                   !guarded.acknowledge_release_applied(
+                       release->commands.front()) ||
+                   !guarded.start_world()){
+                    hostIntact=false;break;
+                }
+            }
+            const auto epoch=guarded.mailbox().generation();
+            NoSlowInput source{};
+            source.forward=0.25f;
+            source.strafe=0.125f;
+            if(!guarded.evaluate_no_slow_event21(epoch,i,source) ||
+               !guarded.observe_event21_sprint(epoch,i,true)){
+                hostIntact=false;break;
+            }
+            TickSnapshot observed{};
+            observed.world_valid=true;
+            observed.generation=epoch;
+            observed.elapsed_ms=5000+i;
+            if(!guarded.tick(observed).valid ||
+               !guarded.queue_packet_notice(
+                   static_cast<std::uint32_t>(i),5000+i)){
+                hostIntact=false;break;
+            }
+            if(i%8u==0u)std::this_thread::yield();
+        }
+        foreign.join();
+        CHECK(probes.load(std::memory_order_acquire)==1024u &&
+              denied.load(std::memory_order_acquire) && hostIntact &&
+              guarded.mailbox().phase()==RuntimePhase::running);
+        const auto closed=guarded.shutdown(false,false);
+        CHECK(closed.valid && closed.emergency_release &&
+              closed.commands.size()==1u &&
+              closed.commands[0].kind==CommandKind::release_all);
+        std::cout<<"R1286_HOST_SOURCE_OWNER_EVENT_AND_PROFILE_FENCE_PASS "
+                 <<"foreignProbes=1024 methods=26 profileRotations=8 "
+                 <<"sourceFrames=128 releaseAcknowledged=8 "
+                 <<"ownerShutdown=1 noOriginalGame=1\n";
     }
 
     std::cout<<"PASS host session, GUI persisted profile to owner-only "
