@@ -60,6 +60,11 @@ public final class R1272OriginalNativeControllerJniSmoke {
              firstAck.length==5 && secondAck.length==5 &&
              firstAck[0]==1L && secondAck[0]==1L,
              "two JNI owners shared or lost their source tick");
+        must(InstrumentationProbe.r1270OriginalOwnerPostEffect(
+                 first,1L,0,8,false,false,false) &&
+             InstrumentationProbe.r1270OriginalOwnerPostEffect(
+                 second,1L,0,8,false,false,false),
+             "two JNI owners lacked independent post-effect witnesses");
         final AtomicBoolean foreignCloseDenied=new AtomicBoolean(false);
         Thread foreignCloser=new Thread(new Runnable() {
             @Override public void run(){
@@ -87,6 +92,9 @@ public final class R1272OriginalNativeControllerJniSmoke {
              InstrumentationProbe.r1270OriginalOwnerTick(
                  first,2L,0,8,0.0F,false,false)!=null,
              "foreign malformed JNI caller poisoned owner session");
+        must(InstrumentationProbe.r1270OriginalOwnerPostEffect(
+                 first,2L,0,8,false,false,false),
+             "second valid source tick lacked post-effect witness");
         must(InstrumentationProbe.r1270OriginalOwnerClose(first) &&
              !InstrumentationProbe.r1270OriginalOwnerClose(first) &&
              InstrumentationProbe.r1270OriginalOwnerTick(
@@ -98,6 +106,20 @@ public final class R1272OriginalNativeControllerJniSmoke {
              InstrumentationProbe.r1270OriginalOwnerClose(second) &&
              !InstrumentationProbe.r1270OriginalOwnerClose(second),
              "JNI handle slot was not recoverable or close was replayed");
+
+        // Wrong owner-thread effect observations cannot be used to
+        // authenticate a future native proposal; JNI enforces replay
+        // and post-action value checks against the real C++ owner.
+        final long falseEffect=InstrumentationProbe.r1270OriginalOwnerOpen();
+        must(falseEffect>0L &&
+             InstrumentationProbe.r1270OriginalOwnerTick(
+                 falseEffect,1L,1,7,0.0F,false,false)!=null &&
+             !InstrumentationProbe.r1270OriginalOwnerPostEffect(
+                 falseEffect,1L,1,7,true,false,false) &&
+             InstrumentationProbe.r1270OriginalOwnerTick(
+                 falseEffect,2L,0,8,0.0F,false,false)==null &&
+             InstrumentationProbe.r1270OriginalOwnerClose(falseEffect),
+             "false post-action field readback was promoted to owner ACK");
 
         // A malformed OWNER-thread JNI source is terminal even when the
         // argument would previously have been rejected before manager
@@ -153,6 +175,7 @@ public final class R1272OriginalNativeControllerJniSmoke {
              "native controller did not start with both actions OFF");
         f.tick(); // pre-held F8/F7/F9 never enable or stop modules
         must(s.ticks==1 && s.nativeAcceptedTicks==1 &&
+             s.nativeEffectsAccepted==1 &&
              s.nativeHandle>0 && !s.nativeClosed && !s.failed &&
              s.writes==0 && s.sprintWrites==0 && f.get()==8 &&
              !f.sprinting(),"first original-shaped tick lacked real R211 ACK");
@@ -176,6 +199,7 @@ public final class R1272OriginalNativeControllerJniSmoke {
              "foreign JNI caller stole game source ownership");
         f.tick();
         must(s.ticks==2 && s.nativeAcceptedTicks==2 &&
+             s.nativeEffectsAccepted==2 &&
              !s.stopped && s.nativeHandle==handle,
              "wrong-thread JNI probe poisoned source owner");
 
@@ -220,6 +244,7 @@ public final class R1272OriginalNativeControllerJniSmoke {
 
         stop.set(true);f.tick(); // F8 stops; no further native tick
         must(s.stopped && s.hotkeyStop && !s.failed &&
+             s.nativeEffectsAccepted==s.nativeAcceptedTicks &&
              s.nativeClosed && s.nativeHandle==0L &&
              s.nativeAcceptedTicks==s.ticks &&
              f.get()==8 && !f.sprinting(),

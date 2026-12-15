@@ -122,3 +122,27 @@ that a malformed foreign JNI probe cannot poison the original owner or
 consume its next valid tick, and a fresh independent manager still opens
 after the previous source owners are correctly closed. These tests are
 source-shaped and do not authenticate the commercial original client.
+
+## R1291 — source post-effect acknowledgement (not independent parity)
+
+The original R1271 Java game-thread action now follows the C++ R211
+policy proposal with a second JNI call on that SAME original source tick.
+The real Java action ports read back the No Jump Delay counter and Sprint
+state, and supply their confirmed-write deltas. The C++ owner retains the
+pre-action jump counter, movement, item-use and sprint flags, and refuses
+missing, duplicate, stale, wrong-mask, implausible-write or wrong-value
+post-effect observations. A failed owner-thread post-effect witness
+terminally retires the native manager. A foreign caller cannot consume or
+poison the source session. The next native tick is forbidden until the
+previous post-effect has been witnessed. No existing game field write is
+moved ahead of the first native policy proposal.
+
+This is **a Java source readback reported to C++**, not independent C++
+observation of the original game and not an atomic rollback guarantee.
+An action failure after a first game field write can still partially
+mutate that single tick; the session quarantines rather than inventing
+rollback. Original GuiScreen Sprint requests remain denied under R524.
+R1291 does not change module availability, bypass the agent consent gates,
+or establish original client acceptance or 66-module parity. Both the
+C++ Release/Debug and real Java8 JNI original-shaped regression must pass
+at an exact commit before promotion of this limited source transaction.

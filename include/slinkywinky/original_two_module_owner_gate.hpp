@@ -49,7 +49,8 @@ public:
         // state, even in a failure path that later attempts retirement.
         if(!on_owner_thread() || !ready() ||
            source_tick==0 || source_tick>36000 ||
-           source_tick!=last_tick_+1 || requested_mask>3u ||
+           source_tick!=last_tick_+1 || pending_effect_ ||
+           requested_mask>3u ||
            jump_ticks<0 || jump_ticks>10 ||
            !std::isfinite(forward) || forward<-1.0f || forward>1.0f) {
             retire_on_owner();
@@ -96,6 +97,16 @@ public:
                 retire_on_owner();return std::nullopt;
             }
             last_tick_=source_tick;
+            // R1291: a native policy proposal is not evidence that the
+            // Java game action was applied. Require the exact same source
+            // thread to return independently sampled post-action values
+            // before another native source tick can be admitted.
+            pending_effect_=true;
+            pending_mask_=requested_mask;
+            pending_jump_=jump_ticks;
+            pending_forward_=forward;
+            pending_using_item_=using_item;
+            pending_sprinting_=sprinting;
             const unsigned proposals=
                 (jump?1u:0u)|(sprint?2u:0u);
             return OriginalTwoModuleReceipt{
@@ -107,15 +118,51 @@ public:
             retire_on_owner();return std::nullopt;
         }
     }
+    // R1291: confirms only the source-side post-effect readback, NOT an
+    // independently measured native game effect or historical parity.
+    // Any missing/malformed owner-thread witness permanently quarantines
+    // this R211 source lease. A foreign thread cannot mutate its state.
+    bool confirm_effect(std::uint64_t source_tick,unsigned requested_mask,
+                        int jump_after,bool jump_wrote,bool sprint_wrote,
+                        bool sprint_after) noexcept {
+        if(!on_owner_thread())return false;
+        if(!ready() || !pending_effect_ ||
+           source_tick!=last_tick_ || requested_mask!=pending_mask_ ||
+           jump_after<0 || jump_after>10) {
+            retire_on_owner();return false;
+        }
+        const bool jump=(requested_mask&1u)!=0u;
+        const bool sprint=(requested_mask&2u)!=0u;
+        const bool expected_jump_write=jump && pending_jump_>0;
+        const bool expected_sprint_write=sprint &&
+            pending_forward_>=0.8f && !pending_using_item_ &&
+            !pending_sprinting_;
+        const bool expected_sprint_after=
+            expected_sprint_write || pending_sprinting_;
+        if(jump_wrote!=expected_jump_write ||
+           jump_after!=(jump?0:pending_jump_) ||
+           sprint_wrote!=expected_sprint_write ||
+           sprint_after!=expected_sprint_after) {
+            retire_on_owner();return false;
+        }
+        pending_effect_=false;
+        return true;
+    }
     bool retire_on_owner() noexcept {
         if(std::this_thread::get_id()!=owner_ || retired_)return false;
         retired_=true;
+        pending_effect_=false;
         return native_.shutdown();
     }
 private:
     const std::thread::id owner_;
     reference_compat::SprintObservationPreview native_{};
     std::uint64_t last_tick_=0;
+    unsigned pending_mask_=0;
+    int pending_jump_=0;
+    float pending_forward_=0.0f;
+    bool pending_using_item_=false,pending_sprinting_=false;
+    bool pending_effect_=false;
     bool ready_=false,retired_=false;
 };
 } // namespace slinkywinky

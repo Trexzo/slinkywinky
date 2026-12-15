@@ -30,7 +30,7 @@ public final class OriginalVanillaNoJumpDelay189Trial {
         final boolean nativeOwnerMode;
         final StopKey jumpToggleKey,sprintToggleKey;
         long nativeHandle;
-        int nativeAcceptedTicks;
+        int nativeAcceptedTicks,nativeEffectsAccepted;
         boolean nativeClosed=true;
         boolean jumpEnabled,sprintEnabled;
         boolean jumpKeyReleased,sprintKeyReleased,previousJumpKey,previousSprintKey;
@@ -173,11 +173,29 @@ public final class OriginalVanillaNoJumpDelay189Trial {
                     previousJumpKey=jumpDown;
                     previousSprintKey=sprintDown;
                 }
+                final int jumpWritesBefore=writes;
+                final int sprintWritesBefore=sprintWrites;
                 if(jumpEnabled)writes+=port.clearIfPositive();
                 if(sprintEnabled) {
                     // R1263: never acquire Sprint for the first time
                     // AFTER a Jump cooldown write on this tick.
                     sprintWrites+=sprintPort.sprintIfForwardAndFree();
+                }
+                if(nativeOwnerMode){
+                    // Source-action readback is a SEPARATE same-thread
+                    // witness, never an R211 game-write claim. The first
+                    // ACK above only authorizes proposals before mutation.
+                    final int jumpAfter=port.nativeCooldown();
+                    final boolean sprintAfter=sprintEnabled &&
+                        sprintPort.nativeSource()[2]==1.0F;
+                    if(!InstrumentationProbe.r1270OriginalOwnerPostEffect(
+                            nativeHandle,(long)ticks+1L,
+                            (jumpEnabled?1:0)|(sprintEnabled?2:0),jumpAfter,
+                            writes!=jumpWritesBefore,
+                            sprintWrites!=sprintWritesBefore,sprintAfter))
+                        throw new IllegalStateException(
+                            "R1291 native source post-effect witness denied");
+                    ++nativeEffectsAccepted;
                 }
                 if(changed)
                     System.out.println(
