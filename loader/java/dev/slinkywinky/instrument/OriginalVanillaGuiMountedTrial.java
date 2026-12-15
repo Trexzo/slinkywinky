@@ -46,6 +46,12 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     private static boolean nativeZeroMaskAcked,nativeZeroMaskClosed=true;
     private static int nativeZeroMaskAttempts,nativeZeroMaskAccepted,
                        nativeZeroMaskRefusals;
+    // R1295: same original hook, five total consecutive zero-mask R211
+    // policy ticks, including the first R1294 post-close tick.
+    private static final int ZERO_MASK_POST_CLOSE_TICKS=5;
+    private static boolean nativeZeroMaskSustained,postCloseNativeActive;
+    private static int nativeZeroMaskConfirmedTicks;
+    private static OriginalVanillaJumpTicks189Port nativeZeroMaskSource;
     // R506: read-only one-shot GUI input observed by actual owner tick.
     // No menu hit-testing, JNI, dispatch queue or native module ownership.
     private static int ownerTickCandidates,lastTickButton=-1;
@@ -281,8 +287,55 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 InstrumentationProbe.r1270OriginalOwnerPostEffect(
                     nativeZeroMaskHandle,1L,0,after,
                     false,false,false,false);
+            if(nativeZeroMaskAcked) {
+                nativeZeroMaskConfirmedTicks=1;
+                if(nativeZeroMaskSustained)nativeZeroMaskSource=source;
+            }
             return nativeZeroMaskAcked;
         }catch(Throwable failure){return false;}
+    }
+
+    /**
+     * R1295: after the original GuiScreen has been retired, the SAME
+     * source ave.s()V owner retains one bounded, read-only R211 session.
+     * Each proposal rechecks the exact original player/world and empty
+     * screen before and after the JNI policy receipt. No key/mouse input
+     * or gameplay mutation is admitted by this phase.
+     */
+    private static void advanceNativePostCloseOnOwner() {
+        try {
+            if(!nativeZeroMaskSustained || !postCloseNativeActive ||
+               port==null || !port.retired() ||
+               nativeZeroMaskSource==null ||
+               nativeZeroMaskHandle<=0L || nativeZeroMaskClosed ||
+               nativeZeroMaskConfirmedTicks<1 ||
+               nativeZeroMaskConfirmedTicks>=ZERO_MASK_POST_CLOSE_TICKS)
+                throw new IllegalStateException("R1295 invalid native owner lease");
+            final int before=nativeZeroMaskSource.nativeCooldown();
+            final long sequence=(long)nativeZeroMaskConfirmedTicks+1L;
+            final long[] receipt=InstrumentationProbe.r1270OriginalOwnerTick(
+                nativeZeroMaskHandle,sequence,0,before,0.0F,false,false);
+            if(receipt==null || receipt.length!=5 ||
+               receipt[0]!=sequence || receipt[1]!=0L ||
+               receipt[2]!=0L || receipt[3]!=0L || receipt[4]!=1L)
+                throw new IllegalStateException("R1295 native zero-mask receipt denied");
+            final int after=nativeZeroMaskSource.nativeCooldown();
+            if(after!=before ||
+               !InstrumentationProbe.r1270OriginalOwnerPostEffect(
+                   nativeZeroMaskHandle,sequence,0,after,
+                   false,false,false,false))
+                throw new IllegalStateException("R1295 post-effect refused");
+            ++nativeZeroMaskConfirmedTicks;
+            if(nativeZeroMaskConfirmedTicks==ZERO_MASK_POST_CLOSE_TICKS) {
+                postCloseNativeActive=false;
+                finish(true);
+            }
+        }catch(Throwable failure) {
+            postCloseNativeActive=false;
+            ++nativeZeroMaskRefusals;
+            refused=true;
+            finish(false);
+        }
     }
 
     private static void reviewCloseOnOwner(boolean sameEpoch) {
@@ -321,8 +374,13 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 return;
             }
             nativeZeroMaskHandle=0L;
-            if(nativeZeroMaskAcked)++nativeZeroMaskAccepted;
+            if(nativeZeroMaskAcked && !refused &&
+               (!nativeZeroMaskSustained ||
+                nativeZeroMaskConfirmedTicks==ZERO_MASK_POST_CLOSE_TICKS))
+                ++nativeZeroMaskAccepted;
         }
+        nativeZeroMaskSource=null;
+        postCloseNativeActive=false;
         if(sourceTripleHandoff!=null) {
             sourceTripleHandoff.retire();
             sourceTripleHandoff=null;
@@ -386,6 +444,12 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 if(port!=null && port.ownsScreen()) {
                     finish(port.closeOwned() && port.retired());
                 } else finish(true);
+                return;
+            }
+            // R1295 no new GUI, no second hook. A stop request above
+            // always precedes any further policy observation.
+            if(postCloseNativeActive) {
+                advanceNativePostCloseOnOwner();
                 return;
             }
             if(!started) {
@@ -475,6 +539,11 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 // together inside THIS original ave.s()V owner callback.
                 // Neither a click receipt nor a native gameplay ACK follows.
                 reviewCloseOnOwner(port.closeWithSameEpochReview());
+                if(nativeZeroMaskSustained && nativeZeroMaskAcked &&
+                   port.retired() && !refused) {
+                    postCloseNativeActive=true;
+                    return;
+                }
                 finish(port.retired());
                 return;
             }
@@ -485,6 +554,11 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 // A stale world is still cleaned up by this method, but
                 // never produces a positive source-handoff review.
                 reviewCloseOnOwner(port.closeWithSameEpochReview());
+                if(nativeZeroMaskSustained && nativeZeroMaskAcked &&
+                   port.retired() && !refused) {
+                    postCloseNativeActive=true;
+                    return;
+                }
                 finish(port.retired());
                 return;
             }
@@ -865,6 +939,15 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         // the earlier bounded paint with no row data.
         // R1294 consent MUST be checked before admitting classes or
         // defining a first-party GuiScreen in the target classloader.
+        final String sustainedSetting=System.getenv(
+            "SLINKYWINKY_R1295_NATIVE_POST_CLOSE_TICKS");
+        if(sustainedSetting!=null &&
+           (!"5".equals(sustainedSetting) ||
+            !"1".equals(System.getenv(
+                "SLINKYWINKY_R1294_NATIVE_POST_CLOSE_POLICY_READONLY")) ||
+            !readNativeSourceTriple))
+            throw new IllegalArgumentException(
+                "R1295 requires bounded five-tick R1294 native source review");
         if("1".equals(System.getenv(
                 "SLINKYWINKY_R1294_NATIVE_POST_CLOSE_POLICY_READONLY")) &&
            (!readNativeSourceTriple ||
@@ -969,6 +1052,10 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         nativeZeroMaskClosed=true;
         nativeZeroMaskAcked=false;
         nativeZeroMaskAttempts=nativeZeroMaskAccepted=nativeZeroMaskRefusals=0;
+        nativeZeroMaskSustained="5".equals(sustainedSetting);
+        nativeZeroMaskConfirmedTicks=0;
+        postCloseNativeActive=false;
+        nativeZeroMaskSource=null;
         final AtomicInteger transformed=new AtomicInteger();
         ClassFileTransformer weaver=new ClassFileTransformer() {
             @Override public byte[] transform(ClassLoader loader,String name,
@@ -1093,6 +1180,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                         " sameEpochCloseReviews="+sameEpochCloseReviews+
                         " zeroMaskNativeOptIn="+nativeZeroMaskCloseReview+
                         " zeroMaskNativeAttempts="+nativeZeroMaskAttempts+
+                        " zeroMaskNativeTicks="+nativeZeroMaskConfirmedTicks+
+                        " zeroMaskSustained="+nativeZeroMaskSustained+
                         " zeroMaskNativeAccepted="+nativeZeroMaskAccepted+
                         " zeroMaskNativeRefused="+nativeZeroMaskRefusals+
                         " zeroMaskNativeClosed="+nativeZeroMaskClosed+
@@ -1176,6 +1265,10 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         nativeZeroMaskClosed=true;
         nativeZeroMaskAcked=false;
         nativeZeroMaskAttempts=nativeZeroMaskAccepted=nativeZeroMaskRefusals=0;
+        nativeZeroMaskSustained=false;
+        nativeZeroMaskConfirmedTicks=0;
+        postCloseNativeActive=false;
+        nativeZeroMaskSource=null;
         active=true;
     }
     // Fixture-only: real source-shaped owner model with injected JNI fake.
@@ -1206,6 +1299,16 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         if(!active || started || nativeZeroMaskAttempts!=0)
             throw new IllegalStateException("R1294 fixture already started");
         nativeZeroMaskCloseReview=true;
+    }
+    static void fixtureEnableSustainedNativeZeroMaskReview() {
+        fixtureEnableNativeZeroMaskCloseReview();
+        nativeZeroMaskSustained=true;
+    }
+    static int fixtureNativeZeroMaskConfirmedTicks(){
+        return nativeZeroMaskConfirmedTicks;
+    }
+    static boolean fixtureNativeZeroMaskPostCloseActive(){
+        return postCloseNativeActive;
     }
     static int fixtureNativeZeroMaskAccepted(){return nativeZeroMaskAccepted;}
     static int fixtureNativeZeroMaskRefusals(){return nativeZeroMaskRefusals;}

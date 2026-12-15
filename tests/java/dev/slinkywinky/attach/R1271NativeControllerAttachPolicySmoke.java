@@ -28,6 +28,15 @@ public final class R1271NativeControllerAttachPolicySmoke {
             return false;
         }catch(IllegalArgumentException right){return true;}
     }
+    private static boolean deniedSustained(String option,
+            String ticks,String zeroMask,String nativeSource,
+            String jumpSource,boolean synthetic) {
+        try {
+            AttachMain.requireOriginalGuiNativeSustainedConsent(
+                option,ticks,zeroMask,nativeSource,jumpSource,synthetic);
+            return false;
+        }catch(IllegalArgumentException right){return true;}
+    }
     private static boolean invalidAgent(File file) throws IOException {
         try {
             AttachMain.originalNativeControllerAgentOption(file);
@@ -78,6 +87,25 @@ public final class R1271NativeControllerAttachPolicySmoke {
         require(deniedGuiZeroMask(gui,"1","1","true",false),
                 "non-exact original jump consent admitted");
 
+        AttachMain.requireOriginalGuiNativeSustainedConsent(
+            gui,"5","1","1","1",false);
+        AttachMain.requireOriginalGuiNativeSustainedConsent(
+            "--original-gui-gl11=6",null,null,null,null,true);
+        require(deniedSustained(gui,"6","1","1","1",false),
+                "six unreviewed original ticks admitted");
+        require(deniedSustained(gui,"05","1","1","1",false),
+                "non-canonical five-tick input admitted");
+        require(deniedSustained(gui,"5",null,"1","1",false),
+                "sustained R211 admitted without original R1294 consent");
+        require(deniedSustained(gui,"5","1",null,"1",false),
+                "sustained R211 admitted without native owner consent");
+        require(deniedSustained(gui,"5","1","1",null,false),
+                "sustained R211 admitted without original jump source");
+        require(deniedSustained(gui,"5","1","1","1",true),
+                "synthetic JNI target admitted by launcher");
+        require(deniedSustained("--original-module-hotkeys-native=36000",
+                    "5","1","1","1",false),
+                "second original game-tick hook admitted");
         Path tmp=Files.createTempDirectory("slinky-r1271-policy-");
         try {
             File agent=tmp.resolve("slinkywinky_agent.dll").toFile();
@@ -99,6 +127,9 @@ public final class R1271NativeControllerAttachPolicySmoke {
             Files.deleteIfExists(tmp.resolve("slinkywinky_agent.dll"));
             Files.deleteIfExists(tmp);
         }
+        System.out.println("R1295_ORIGINAL_GUI_SUSTAINED_ATTACH_POLICY_PASS "+
+            "positiveConsents=1 deniedConsents=7 exactFiveTicks=1 "+
+            "defaultOff=1 noSecondHook=1 attachCalls=0");
         System.out.println("R1294_ORIGINAL_GUI_ZERO_MASK_ATTACH_POLICY_PASS "+
             "positiveConsents=1 deniedConsents=6 defaultOff=1 "+
             "preAttachChecks=1 targetTouched=0");

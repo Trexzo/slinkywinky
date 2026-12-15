@@ -77,6 +77,22 @@ public final class AttachMain {
                 "R1294 requires exact original GUI triple, native source "+
                 "and jump-source consents, non-synthetic target");
     }
+    // R1295 keeps the *same* original GUI source hook admitted for at
+    // most five post-close ZERO-mask R211 policy ticks. Never accepts
+    // a synthetic target, alternate module mode or partial consent.
+    static void requireOriginalGuiNativeSustainedConsent(
+            String option,String boundedTicks,String zeroMaskConsent,
+            String nativeConsent,String jumpSourceConsent,
+            boolean syntheticTest) {
+        if(boundedTicks==null)return;
+        if(!"5".equals(boundedTicks) ||
+           !"1".equals(zeroMaskConsent) ||
+           !"--original-gui-native-source-triple=6".equals(option) ||
+           !"1".equals(nativeConsent) ||
+           !"1".equals(jumpSourceConsent) || syntheticTest)
+            throw new IllegalArgumentException(
+                "R1295 requires five same-source zero-mask post-close ticks");
+    }
     static String originalNativeControllerAgentOption(File agent)
             throws java.io.IOException {
         if(agent==null || !agent.isAbsolute() || !agent.isFile() ||
@@ -182,6 +198,13 @@ public final class AttachMain {
                 ORIGINAL_NATIVE_OPTION.equals(requestedOption);
             requireOriginalGuiNativeZeroMaskConsent(
                 requestedOption,
+                System.getenv("SLINKYWINKY_R1294_NATIVE_POST_CLOSE_POLICY_READONLY"),
+                System.getenv("SLINKYWINKY_ORIGINAL_CONTROLLER_NATIVE"),
+                System.getenv("SLINKYWINKY_ORIGINAL_NO_JUMP_SOURCE"),
+                "1".equals(System.getenv("SLINKYWINKY_ATTACH_TEST")));
+            requireOriginalGuiNativeSustainedConsent(
+                requestedOption,
+                System.getenv("SLINKYWINKY_R1295_NATIVE_POST_CLOSE_TICKS"),
                 System.getenv("SLINKYWINKY_R1294_NATIVE_POST_CLOSE_POLICY_READONLY"),
                 System.getenv("SLINKYWINKY_ORIGINAL_CONTROLLER_NATIVE"),
                 System.getenv("SLINKYWINKY_ORIGINAL_NO_JUMP_SOURCE"),

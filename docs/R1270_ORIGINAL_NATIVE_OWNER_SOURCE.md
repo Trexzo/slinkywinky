@@ -219,3 +219,56 @@ entrypoints that bypass the ordinary launcher. The existing R1271
 Java 8 Attach policy smoke tests the allowed read-only combination,
 disabled default and six refused combinations without inspecting a PID,
 loading a DLL, attaching, or modifying source classes.
+
+## R1295 — bounded five-tick same-hook post-GUI JNI session
+
+The R1294 source-to-native receipt completed on the **same tick the
+GUI closed**, and always closed its native owner immediately. This
+could not test sequential source ticks or revocation of a retained
+game-thread-native owner after another vanilla screen, world or player
+replaced the admitted source.
+
+R1295 introduces an **additional, disabled-by-default** mode:
+`SLINKYWINKY_R1295_NATIVE_POST_CLOSE_TICKS=5`. It only exists
+alongside exact R1294 original GUI source and R211 native zero-mask
+consent. The Java8 launcher refuses missing or malformed consent,
+other hook-selection modes, a synthetic target, and any tick count
+except five **before attaching to a target JVM**. The GUI agent
+independently checks the same setting before loaded-original class
+admission and first-party GUI definition.
+
+On the exact original R504 `ave.s()V` client-thread callback:
+
+1. The first-party GUI closes, original same-world/player identity
+   remains true and `ave.m` is null; R1294's first actual JNI R211
+   zero-mask tick and post-effect readback are accepted.
+2. Instead of prematurely retiring the game's only source hook, R1295
+   retains only the original jump-cooldown epoch reader and one opaque
+   native JNI handle. **No GUI input lease is retained or promoted.**
+3. Each next original game tick supplies the next exact sequence number
+   (2 to 5) to R211 with requested mask `0`; both source cooldown
+   readbacks must match, `ave.m` must stay null, and exact world/player
+   identity and owner thread are independently rechecked. A native
+   policy ACK by itself cannot count as a game-effect confirmation.
+4. Any world/player replacement, competing vanilla GUI, owner stop or
+   foreign-thread attempt prevents further admitted JNI ticks. The
+   original game thread alone closes the handle. An uncertain close
+   retains the source callback and restore gate for further owner
+   cleanup; a failed/partial session is not counted as accepted.
+5. The fifth confirmed post-effect receipt closes the same JNI owner,
+   releases the source reader and returns to the existing verified
+   original bytecode restoration path.
+
+No second original `ave.s()V` weaver is installed. There is no
+mouse/key activation, gameplay field write, control-state enablement,
+GUI-to-module request or claim that a native zero-mask policy
+constitutes original historical module parity.
+
+The *existing* Windows Java8 injectable-agent CI compiles and executes
+five new CTests using the real JNI library and disposable original-name
+classes: `normal`, `world`, `gui`, `stop`, `foreign`. Each
+scenario uses a fresh Java process, so no first-party screen, static
+source session or JNI owner is inherited between scenarios. This
+is a source/JNI integration test, **not** a real Minecraft 1.8.9
+integration witness; original historical parity remains 0/66 until
+separately accepted.

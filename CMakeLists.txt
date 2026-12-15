@@ -1746,6 +1746,7 @@ if(SLINKYWINKY_BUILD_ATTACH)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R1250OriginalCombinedMovementActionSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R1260OriginalHotkeyControllerSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R1272OriginalNativeControllerJniSmoke.java"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/instrument/R1295OriginalGuiSustainedNativeJniSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/Vanilla189ClickExitWeaverSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/Vanilla189OutboundEntryWeaverSmoke.java"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/java/dev/slinkywinky/attach/R258Event8ObservationSmoke.java"
@@ -3093,6 +3094,22 @@ if(SLINKYWINKY_BUILD_ATTACH)
         set_tests_properties(r1272_java8_original_source_to_native_cpp_owner
           PROPERTIES TIMEOUT 30
             PASS_REGULAR_EXPRESSION "R1272_JAVA8_ORIGINAL_SHAPED_NATIVE_R211_JNI_PASS")
+        # R1295: an exact first-party GUI close leaves the same R504
+        # game-thread hook responsible for five real R211 zero-mask ticks.
+        # Each scenario runs in a fresh disposable original-shaped Java8
+        # JVM with the actual Windows JNI DLL, never Minecraft.
+        foreach(_sw_r1295_case IN ITEMS normal world gui stop foreign)
+          add_test(NAME r1295_java8_gui_sustained_native_${_sw_r1295_case}
+            COMMAND "${Java_JAVA_EXECUTABLE}"
+              -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
+              dev.slinkywinky.instrument.R1295OriginalGuiSustainedNativeJniSmoke
+              "$<TARGET_FILE_DIR:slinkywinky_jni>/$<TARGET_FILE_NAME:slinkywinky_jni>"
+              "${_sw_r1295_case}")
+          set_tests_properties(r1295_java8_gui_sustained_native_${_sw_r1295_case}
+            PROPERTIES TIMEOUT 30
+              PASS_REGULAR_EXPRESSION "R1295_GUI_SUSTAINED_ZERO_MASK_REAL_JNI_PASS")
+        endforeach()
+        unset(_sw_r1295_case)
       endif()
       # R534: real vanilla GuiScreen callback -> same JNI owner ACK
       # fencing; refuses synthetic/out-of-order/foreign GUI input.
