@@ -173,6 +173,24 @@ public final class OriginalVanillaScreenOwnerPort {
     }
 
     /**
+     * R1299: capture same-callback identities for post-close zero-mask
+     * source review. No JNI transfer, static retention or future-tick
+     * replay. Caller holds the identities only on the current owner stack.
+     */
+    Object[] sourceEpochForNativeReview(Object exactScreen) {
+        if(!actionSourceFor(exactScreen))return null;
+        try {
+            final Object currentGame=singleton.invoke(null);
+            final Object currentWorld=world.get(game);
+            final Object currentPlayer=player.get(game);
+            if(currentGame!=game || currentWorld==null ||
+               currentPlayer==null || currentWorld!=openedWorld ||
+               currentPlayer!=openedPlayer)return null;
+            return new Object[]{game,currentWorld,currentPlayer};
+        }catch(Throwable failure){return null;}
+    }
+
+    /**
      * R1293: bounded same-callback original-GUI -> GUI-free source check.
      *
      * A normal closeOwned() only proves OUR screen is no longer current;
