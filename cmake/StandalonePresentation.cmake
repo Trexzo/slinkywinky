@@ -135,6 +135,11 @@ endfunction()
 function(slinkywinky_presentation_persistence_regressions)
   slinkywinky_add_presentation_test(slinkywinky_preview_application_tests
     tests/test_standalone_preview_application.cpp standalone_preview_application_ownership)
+  # Reuse the same executable for the independently scoped R1288 GUI ->
+  # persisted profile -> HostSession packet owner integration regression.
+  # Keep the existing large Windows Debug ownership suite unchanged.
+  add_test(NAME r1288_standalone_velocity_gui_packet_owner
+    COMMAND $<TARGET_FILE:slinkywinky_preview_application_tests> --velocity-ownership)
   slinkywinky_add_presentation_test(slinkywinky_r324_preview_document_tests
     tests/test_r324_preview_document.cpp r324_offline_preview_document)
   add_test(NAME r324_preview_document_cli

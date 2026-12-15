@@ -157,7 +157,7 @@ void verify_velocity_gui_packet_owner() {
 
 }
 }
-int main(int argc,char** argv){
+int run_existing_ownership_suite(int argc,char** argv){
 #ifdef _WIN32
     if(argc==3 && std::string(argv[1]).find("--child-")==0u) {
         const std::string action=argv[1];
@@ -760,9 +760,8 @@ int main(int argc,char** argv){
         std::cout<<"R_STANDALONE_PACKET_GUI_PROFILE_OWNER_PASS\n";
     }
 
-    // Keep the large GUI/HostSession fixtures off main()'s single
-    // Windows Debug stack frame; the same full integration case runs.
-    verify_velocity_gui_packet_owner();
+    // R1288 integration is executed as a second CTest invocation of this
+    // same test executable, with a separate stack and lifetime boundary.
 
 #ifdef _WIN32
     // Real separate Win32 process updates the common profile. The original
@@ -829,4 +828,18 @@ int main(int argc,char** argv){
     CHECK(oldGl.reload_piercing() && !oldGl.piercing_conflict());
     CHECK(oldGdi.shutdown() && oldGl.shutdown());
 #endif
+}
+
+
+// Keep the long-standing cross-process/document suite and the additional
+// GUI-to-native-packet scenario in separate invocations of the SAME test
+// executable. MSVC Debug reserves large frames for simultaneous local
+// StandalonePreviewApplication fixtures even across disjoint lexical scopes.
+// No production allocation or runtime policy is changed by this test split.
+int main(int argc,char** argv){
+    if(argc==2 && std::string(argv[1])=="--velocity-ownership"){
+        verify_velocity_gui_packet_owner();
+        return 0;
+    }
+    return run_existing_ownership_suite(argc,argv);
 }
