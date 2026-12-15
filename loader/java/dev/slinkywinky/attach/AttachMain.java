@@ -63,6 +63,20 @@ public final class AttachMain {
             throw new IllegalArgumentException(
                 "R1271 requires exact native mode, separate consent and real Java8 target");
     }
+    // R1294: reject an invalid GUI-to-native zero-mask opt-in BEFORE
+    // target VM attach, class definition, retransformation or JNI load.
+    // The disabled default leaves earlier GUI modes unchanged.
+    static void requireOriginalGuiNativeZeroMaskConsent(
+            String option,String reviewConsent,String nativeConsent,
+            String jumpSourceConsent,boolean syntheticTest) {
+        if(!"1".equals(reviewConsent))return;
+        if(!"--original-gui-native-source-triple=6".equals(option) ||
+           !"1".equals(nativeConsent) ||
+           !"1".equals(jumpSourceConsent) || syntheticTest)
+            throw new IllegalArgumentException(
+                "R1294 requires exact original GUI triple, native source "+
+                "and jump-source consents, non-synthetic target");
+    }
     static String originalNativeControllerAgentOption(File agent)
             throws java.io.IOException {
         if(agent==null || !agent.isAbsolute() || !agent.isFile() ||
@@ -166,6 +180,12 @@ public final class AttachMain {
                 "--original-module-hotkeys=36000".equals(requestedOption);
             final boolean originalNativeR1271=
                 ORIGINAL_NATIVE_OPTION.equals(requestedOption);
+            requireOriginalGuiNativeZeroMaskConsent(
+                requestedOption,
+                System.getenv("SLINKYWINKY_R1294_NATIVE_POST_CLOSE_POLICY_READONLY"),
+                System.getenv("SLINKYWINKY_ORIGINAL_CONTROLLER_NATIVE"),
+                System.getenv("SLINKYWINKY_ORIGINAL_NO_JUMP_SOURCE"),
+                "1".equals(System.getenv("SLINKYWINKY_ATTACH_TEST")));
             if(originalNativeR1271)
                 requireOriginalNativeControllerConsent(
                     requestedOption,

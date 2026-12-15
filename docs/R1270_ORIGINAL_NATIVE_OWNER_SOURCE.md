@@ -208,3 +208,14 @@ original commercial game assets. A valid policy receipt is **not**
 physical-input attribution, historical event-17 acceptance, action
 application or a source-parity promotion; 0/66 original parity still
 applies.
+
+### R1294.1 launcher and pre-definition admission
+
+The exact GUI triple option and all required source/native opt-ins are
+now also checked by `AttachMain` **before** invoking the JVM Attach API.
+The original GUI trial repeats the consent check **before** loaded-class
+admission or first-party `r503` class definition, including direct
+entrypoints that bypass the ordinary launcher. The existing R1271
+Java 8 Attach policy smoke tests the allowed read-only combination,
+disabled default and six refused combinations without inspecting a PID,
+loading a DLL, attaching, or modifying source classes.

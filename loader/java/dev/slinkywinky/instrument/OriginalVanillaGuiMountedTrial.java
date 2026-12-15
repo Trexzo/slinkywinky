@@ -863,6 +863,15 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         // R511 gets bounded rows only through the existing native GL11
         // paint. R504 remains JNI-free; R509 remains passive; R510 is
         // the earlier bounded paint with no row data.
+        // R1294 consent MUST be checked before admitting classes or
+        // defining a first-party GuiScreen in the target classloader.
+        if("1".equals(System.getenv(
+                "SLINKYWINKY_R1294_NATIVE_POST_CLOSE_POLICY_READONLY")) &&
+           (!readNativeSourceTriple ||
+            !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_CONTROLLER_NATIVE")) ||
+            !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_NO_JUMP_SOURCE"))))
+            throw new IllegalArgumentException(
+                "R1294 requires separate original source and native policy consents");
         Class<?> originalGui=
             OriginalGuiLoadedClassPreflight.admitGui(inst,true);
         ClassLoader gameLoader=originalGui.getClassLoader();
@@ -873,13 +882,6 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 originalGui,game);
         if(!inst.isModifiableClass(game))
             throw new IllegalStateException("R504 original tick not modifiable");
-        if("1".equals(System.getenv(
-                "SLINKYWINKY_R1294_NATIVE_POST_CLOSE_POLICY_READONLY")) &&
-           (!readNativeSourceTriple ||
-            !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_CONTROLLER_NATIVE")) ||
-            !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_NO_JUMP_SOURCE"))))
-            throw new IllegalArgumentException(
-                "R1294 requires separate original source and native policy consents");
         if("1".equals(System.getenv("SLINKYWINKY_R523_SOURCE_MATCHED_DENIAL")) &&
            !readNativeSourceTriple)
             throw new IllegalArgumentException(
