@@ -96,6 +96,13 @@ public final class R1208OriginalTwoClassSourceSmoke implements Opcodes {
         must(admission.snapshot()[0]==1&&admission.snapshot()[1]==1&&
              admission.snapshot()[5]==1&&admission.snapshot()[6]==0,
              "first fully admitted tick/GUI read failed");
+        final OriginalTwoClassMouseTrial.PrimaryPressReceipt admitted=
+            admission.takePrimaryPress();
+        must(admitted!=null && admitted.sourceTick==1 &&
+             admitted.sourceEventSequence==1 && admitted.button==0 &&
+             admitted.down && admission.takePrimaryPress()==null &&
+             admission.snapshot()[7]==1 && admission.snapshot()[8]==1,
+             "fully admitted event failed one-shot source receipt");
         admission.stop();
 
         boolean duplicateArmRejected=false;
@@ -110,13 +117,102 @@ public final class R1208OriginalTwoClassSourceSmoke implements Opcodes {
                 s.tickStart();
                 if(t==1){s.next(true);s.button(0);s.state(true);}
                 s.tickEnd();
+                if(t==1) {
+                    final OriginalTwoClassMouseTrial.PrimaryPressReceipt p=
+                        s.takePrimaryPress();
+                    must(p!=null && p.sourceTick==2 &&
+                         p.sourceEventSequence==1 && s.takePrimaryPress()==null,
+                         "source cursor not immutable, or one-shot replayed");
+                }else {
+                    must(s.takePrimaryPress()==null,
+                         "unconsumed original source event survived next tick");
+                }
             }
             int[] n=s.snapshot();
             must(n[0]==20&&n[1]==20&&n[2]==1&&n[3]==1&&
-                 n[4]==1&&n[5]==1&&n[6]==0,
+                 n[4]==1&&n[5]==1&&n[6]==0&&n[7]==1&&n[8]==1,
                  "two-class source session mismatch");
             s.stop();
         }
+        // Cross-class source provenance must be bounded by a COMPLETE
+        // original game tick, not by whatever last Mouse.next state
+        // happens to be visible. A release, an ambiguous multi-press,
+        // or an event missing its GUI getter pair cannot become a
+        // diagnostic primary-press source receipt.
+        OriginalTwoClassMouseTrial.Session source=
+            OriginalTwoClassMouseTrial.testSession();
+        source.arm();
+        source.tickStart();
+        source.next(true);source.button(0);source.state(true);
+        source.next(true);source.button(0);source.state(false);
+        source.next(false);source.tickEnd();
+        must(source.takePrimaryPress()==null &&
+             source.snapshot()[9]==1,
+             "queued primary release did not cancel its press");
+
+        source.tickStart();
+        source.next(true);source.button(0);source.state(true);
+        source.next(true);source.button(0);source.state(true);
+        source.tickEnd();
+        must(source.takePrimaryPress()==null &&
+             source.snapshot()[9]>=2,
+             "two primary downs authorized an ambiguous source event");
+
+        source.tickStart();
+        source.next(true);source.button(0);
+        source.tickEnd();
+        must(source.takePrimaryPress()==null &&
+             source.snapshot()[6]==0,
+             "incomplete original GUI getter pair authorized input");
+
+        source.tickStart();
+        source.next(true);source.button(0);source.state(true);
+        source.next(true);source.button(1);source.state(true);
+        source.next(false);source.tickEnd();
+        final OriginalTwoClassMouseTrial.PrimaryPressReceipt valid=
+            source.takePrimaryPress();
+        must(valid!=null && valid.sourceTick==4 &&
+             valid.sourceEventSequence==6 &&
+             valid.button==0 && valid.down &&
+             source.takePrimaryPress()==null,
+             "independent right-button event clobbered an admitted left press");
+
+        source.tickStart();
+        source.next(true);source.button(0);source.state(true);
+        source.next(true); // tail is not paired; it might be a release
+        source.tickEnd();
+        must(source.takePrimaryPress()==null,
+             "unpaired original event tail authorized a stale press");
+
+        source.tickStart();
+        source.next(true);source.button(0);source.state(true);
+        source.next(false);source.tickEnd();
+        final OriginalTwoClassMouseTrial.PrimaryPressReceipt fresh=
+            source.takePrimaryPress();
+        must(fresh!=null && fresh.sourceTick==6 &&
+             fresh.sourceEventSequence==10 && source.takePrimaryPress()==null,
+             "fresh exact owner source did not recover after denied ticks");
+
+        final java.util.concurrent.atomic.AtomicBoolean foreignDenied=
+            new java.util.concurrent.atomic.AtomicBoolean(false);
+        Thread foreignReader=new Thread(new Runnable() {
+            @Override public void run() {
+                foreignDenied.set(source.takePrimaryPress()==null);
+            }
+        },"R1208-foreign-receipt-reader");
+        source.tickStart();
+        source.next(true);source.button(0);source.state(true);
+        source.next(false);source.tickEnd();
+        foreignReader.start();
+        foreignReader.join(3000L);
+        must(!foreignReader.isAlive() && foreignDenied.get() &&
+             source.takePrimaryPress()!=null &&
+             source.takePrimaryPress()==null,
+             "foreign thread consumed owner-only source receipt");
+        source.stop();
+        must(source.takePrimaryPress()==null,
+             "stopped source retained queued owner input");
+
         OriginalTwoClassMouseTrial.Session wrong=
             OriginalTwoClassMouseTrial.testSession();
         wrong.arm();
@@ -129,7 +225,10 @@ public final class R1208OriginalTwoClassSourceSmoke implements Opcodes {
              "foreign original GUI callback accepted");
         System.out.println("R1208_ORIGINAL_TWO_CLASS_SOURCE_JAVA8_PASS "+
             "sessions=256 sources=2 preArmIgnored=1 midTickIgnored=1 "+
-            "duplicateArmDenied=1 restored=NOT_TESTED_IN_FIXTURE "+
+            "uniquePrimaryReceipt=1 oneShot=1 releaseCancel=1 "+
+            "ambiguousPressDenied=1 unpairedTailDenied=1 "+
+            "foreignReceiptDenied=1 duplicateArmDenied=1 "+
+            "restored=NOT_TESTED_IN_FIXTURE "+
             "originalMinecraft=UNVERIFIED physicalInput=UNVERIFIED "+
             "moduleEnabled=0 gameWrites=0");
     }

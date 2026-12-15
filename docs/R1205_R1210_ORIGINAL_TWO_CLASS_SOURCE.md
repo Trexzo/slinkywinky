@@ -66,3 +66,36 @@ transformer leak, and a restoration confirmation. It does NOT run the
 original Minecraft client: loaded `ave`/`axu` objects are placeholders
 and the original-class hash/ABI preflight is deliberately stubbed. The
 separate real game preflight continues to enforce pinned sources.
+
+## Source-paired primary press transaction (R1205 owner)
+
+The existing two-class session now carries a bounded, immutable, one-shot
+`PrimaryPressReceipt` representing a uniquely matched *original-source*
+`Mouse.next()` and `axu.k()` button/state pair inside a **completed**
+`ave.s()` game tick. It holds a monotonic source-event sequence, tick,
+primary-button identifier and the observed pressed state only. It never
+retains Minecraft objects, native handles, real hardware devices or player
+field-write authority. The receipt is invalidated on the next tick,
+session failure or stop, and the original tick owner may read it at most
+once. No cross-thread consumer can read or consume that session state.
+
+A primary release in the same queued tick cancels an unconsumed primary
+press. Two unreleased primary downs in a tick, or a queued event missing
+one of the original GUI value getters, leave that tick ambiguous and
+**must not** produce a receipt. Independently complete non-primary events
+do not cancel a valid unique primary press. Existing total paired-event
+counters remain diagnostic and are not conflated with unique press receipts.
+The existing R1208 Java8 source-shaped test exercises the complete source
+cursor and one-shot lifecycle, 256 finite sessions, primary release,
+ambiguous two-press and missing-getter refusal, foreign owner denial and
+recovery through a fresh completed tick. Production reports only aggregate
+read-only receipts; it does not consume them as a module operation.
+
+This mechanism is NOT authenticated physical input, a live original-game
+execution witness, original GUI paint provenance, native module apply, or
+any evidence that a commercial historical module matches the maintained
+first-party implementation. The independent R504 GUI and R1271 native
+controller modes still own separate hooks; no unsafe parallel weaving or
+implicit cross-mode authority is introduced here. The exact original-game
+standalone integration milestone and 66-target completion ledger remain
+unchanged until witnessed end-to-end original-source behavior exists.

@@ -17,12 +17,31 @@ public final class OriginalTwoClassMouseTrial {
     private static volatile Session current;
     private OriginalTwoClassMouseTrial() {}
 
+    // A copy-only record minted from exactly one source event. It is
+    // NOT a physical mouse proof, GUI hit, native module ACK or gameplay
+    // permission. The original owner can take it exactly once.
+    static final class PrimaryPressReceipt {
+        final int sourceTick,button;
+        final long sourceEventSequence;
+        final boolean down;
+        PrimaryPressReceipt(int tick,long sequence) {
+            sourceTick=tick;sourceEventSequence=sequence;
+            button=0;down=true;
+        }
+    }
+
     static final class Session {
         final CountDownLatch done=new CountDownLatch(1);
         Thread owner;
         int entered,exited,polls,buttons,states,paired;
         boolean ready,inTick,activeEvent,buttonKnown,stateKnown,pairedEvent,down;
         int button=-2;
+        // The source cursor is monotonic across the finite 20-tick
+        // lease. Never copy a pending callback into a later game tick.
+        long nextEventSequence;
+        PrimaryPressReceipt pendingPrimary,completedPrimary;
+        boolean ambiguousPrimary;
+        int primaryReceipts,primaryTakes,primaryCancels;
         volatile boolean faulted,stopped;
         /** Ignore callbacks during a partially applied two-class weave.
          * Arm only after both original bytecode transformations are
@@ -39,6 +58,10 @@ public final class OriginalTwoClassMouseTrial {
             if(Thread.currentThread()!=owner || inTick || entered>=20){fail();return;}
             ++entered;inTick=true;activeEvent=false;buttonKnown=false;
             stateKnown=false;pairedEvent=false;button=-2;
+            // A previous completed but unconsumed receipt expires as
+            // soon as another original client tick begins.
+            pendingPrimary=null;completedPrimary=null;
+            ambiguousPrimary=false;
         }
         synchronized void tickEnd() {
             // A game tick may have entered before the atomic two-class
@@ -46,15 +69,32 @@ public final class OriginalTwoClassMouseTrial {
             // the next fully observed tick can seed a source owner.
             if(!ready || owner==null)return;
             if(!owned())return;
+            // If Mouse.next returned a queued event but the original
+            // GuiScreen never supplied BOTH matching getters, its
+            // unknown state may be a release: deny this entire tick.
+            if(activeEvent&&!pairedEvent)ambiguousPrimary=true;
+            if(pendingPrimary!=null){
+                if(!ambiguousPrimary){
+                    completedPrimary=pendingPrimary;
+                    ++primaryReceipts;
+                }else ++primaryCancels;
+            }
+            pendingPrimary=null;
             inTick=false;++exited;
             if(exited==20)done.countDown();
         }
         synchronized void next(boolean available) {
             if(!ready || owner==null)return;
             if(!owned())return;
+            // Any preceding queued event lacking a complete button/
+            // state pair might have canceled the pending primary press.
+            if(activeEvent&&!pairedEvent)ambiguousPrimary=true;
             activeEvent=available;buttonKnown=false;stateKnown=false;
             pairedEvent=false;button=-2;
-            if(available && ++polls>5120)fail();
+            if(available){
+                if(++polls>5120){fail();return;}
+                ++nextEventSequence;
+            }
         }
         synchronized void button(int value) {
             if(!ready || owner==null)return;
@@ -69,17 +109,55 @@ public final class OriginalTwoClassMouseTrial {
             down=value;stateKnown=true;++states;pair();
         }
         private void pair() {
-            if(buttonKnown&&stateKnown&&!pairedEvent){pairedEvent=true;++paired;}
+            if(!buttonKnown || !stateKnown || pairedEvent)return;
+            pairedEvent=true;
+            ++paired;
+            // A source-paired primary press is only a future diagnostic
+            // candidate. Primary release cancels it; multiple unpaired
+            // primaries are ambiguous rather than authorizing a click.
+            if(button==0){
+                if(down){
+                    if(pendingPrimary!=null) {
+                        pendingPrimary=null;ambiguousPrimary=true;
+                        ++primaryCancels;
+                    } else if(!ambiguousPrimary) {
+                        pendingPrimary=new PrimaryPressReceipt(
+                            entered,nextEventSequence);
+                    }
+                }else if(pendingPrimary!=null){
+                    pendingPrimary=null;
+                    ++primaryCancels;
+                }
+            }
+        }
+        synchronized PrimaryPressReceipt takePrimaryPress() {
+            // A foreign reader must not read or consume source-only
+            // owner state, even while the genuine tick is running.
+            if(Thread.currentThread()!=owner)return null;
+            if(!ready || stopped || inTick)return null;
+            final PrimaryPressReceipt receipt=completedPrimary;
+            completedPrimary=null;
+            if(receipt!=null)++primaryTakes;
+            return receipt;
         }
         private boolean owned() {
             if(stopped)return false;
             if(!inTick || owner!=Thread.currentThread()){fail();return false;}
             return true;
         }
-        synchronized void fail(){faulted=true;stopped=true;done.countDown();}
-        synchronized void stop(){stopped=true;done.countDown();}
+        synchronized void fail(){
+            faulted=true;stopped=true;
+            pendingPrimary=completedPrimary=null;
+            done.countDown();
+        }
+        synchronized void stop(){
+            stopped=true;
+            pendingPrimary=completedPrimary=null;
+            done.countDown();
+        }
         synchronized int[] snapshot(){
-            return new int[]{entered,exited,polls,buttons,states,paired,faulted?1:0};
+            return new int[]{entered,exited,polls,buttons,states,paired,
+                faulted?1:0,primaryReceipts,primaryTakes,primaryCancels};
         }
     }
 
@@ -292,6 +370,9 @@ public final class OriginalTwoClassMouseTrial {
                         "ticks="+n[0]+" complete="+n[1]+" polls="+n[2]+
                         " buttonReads="+n[3]+" stateReads="+n[4]+
                         " pairedGuiEvents="+n[5]+" faults="+n[6]+
+                        " uniquePrimaryReceipts="+n[7]+
+                        " consumedPrimaryReceipts="+n[8]+
+                        " primaryCanceled="+n[9]+
                         " bothRestored="+(restored?1:0)+
                         " sourceEventPresent="+(n[5]>0?1:0)+
                         " originalRuntime=REQUIRES_EXTERNAL_RECEIPT "+
