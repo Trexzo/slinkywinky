@@ -92,9 +92,14 @@ public final class OriginalVanillaGuiEventBridge {
             // previously drained source candidate could survive a later
             // unrecorded real callback and reach the post-close JNI gate.
             if(session.accepted>=CAP) {
-                OriginalVanillaGuiWglFrameEvidence.revokeIfOwner(
-                    session.source);
-                SESSIONS.remove();
+                // Invalidate the Java owner even if the ancillary WGL
+                // read-only lease cannot be revoked cleanly.
+                try {
+                    OriginalVanillaGuiWglFrameEvidence.revokeIfOwner(
+                        session.source);
+                } finally {
+                    SESSIONS.remove();
+                }
                 return;
             }
             // R495: a later vanilla screen, changed world/player, or
