@@ -327,3 +327,29 @@ Production evidence still requires a genuine original JVM run and
 authenticated physical input. The R527 polling static audit and
 synthetic callback fixtures do **not** bridge that final input gap;
 original historical parity stays 0/66 accepted.
+
+## R1298 — bounded original-GUI callback overflow revokes the source lease
+
+The R525/R1296 callback recorder has a strict 32-admitted-event
+budget. Previously, event 33 was ignored without revoking an
+already-drained frame-bound mouse witness. A later owner-side GUI
+close could therefore reuse that earlier candidate even though a
+subsequent first-party callback was no longer represented in the
+bounded observer. This is a source-lifecycle bug, **not** evidence
+of hardware input or a demonstrated production exploit.
+
+The existing `OriginalVanillaGuiEventBridge.observed()` now retires
+the complete thread-local source session and revokes its associated
+read-only WGL evidence on the first otherwise-valid callback after
+the budget is exhausted. It leaves the original vanilla callback
+unsuppressed. The first 32 callbacks remain observable; callback
+33 cannot silently preserve a pending, held or drained candidate.
+
+The existing **real Windows JNI / disposable Java 8** R1295 suite now
+covers `capExact` (32 callbacks, still-current candidate, five native
+zero-mask ticks) and `capOverflow` (33 callbacks, source lease
+retired before GUI closure, zero native opens). Both use the same
+source-shaped GUI owner; no additional hook, gameplay action,
+input spoofing, native module enablement or original-client run
+was added. Exact-head CI is required before accepting this patch.
+Historical original parity remains **0/66 accepted**.
