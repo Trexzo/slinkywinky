@@ -1,12 +1,16 @@
 #pragma once
 // Independently authored, read-only packet-event policies. This header has
 // NO sockets, packet buffers, Minecraft/JNI calls or cancellation authority.
+#include "slinkywinky/combat.hpp"
+#include <cmath>
 #include <cstdint>
+#include <optional>
 
 namespace slinkywinky {
 enum class SourcePacketDirection : unsigned char { Incoming, Outgoing };
 enum class SourcePacketKind : unsigned char {
-    Other, ClientUseItem, ClientDigging, ClientKeepAlive, ServerKeepAlive
+    Other, ClientUseItem, ClientDigging, ClientKeepAlive, ServerKeepAlive,
+    ServerVelocity
 };
 struct SourcePacketEvent {
     std::uint64_t generation=0,sequence=0;
@@ -18,6 +22,15 @@ struct SourcePacketEvent {
     int item_id=-1;
     // Meaningful only for ClientDigging; status 5 is release-use-item.
     int digging_status=0;
+    // ServerVelocity is a locally classified incoming *value snapshot*.
+    // The source owner must independently establish that the real packet
+    // targets its own player. This boolean is NOT such proof by itself.
+    std::optional<Knockback> local_velocity{};
+    bool velocity_targets_local_player=false;
+    // An admitted source owner supplies one bounded sample to the
+    // existing independent Velocity policy. Never derive new randomness
+    // from a packet pointer or an unauthenticated original dispatcher.
+    float velocity_unit_random=0.f;
 };
 struct PacketPolicyDecision {
     bool no_item_release_consulted=false;
@@ -25,6 +38,9 @@ struct PacketPolicyDecision {
     bool suppress_release_proposed=false;
     bool suppress_keepalive_proposed=false;
     bool release_armed=false;
+    bool velocity_consulted=false;
+    // Optional independent POLICY proposal, never a packet edit/write.
+    std::optional<Knockback> proposed_velocity{};
 };
 // Pure input contract: reject direction/type contradictions and borrowed
 // item/digging metadata on unrelated packet kinds BEFORE updating state.
@@ -33,6 +49,11 @@ inline bool valid_source_packet(const SourcePacketEvent& e) noexcept {
         return false;
     const bool incoming=e.direction==SourcePacketDirection::Incoming;
     if(!incoming && e.direction!=SourcePacketDirection::Outgoing)return false;
+    // Preserve one coherent packet identity. Foreign velocity data cannot
+    // hitchhike on a keepalive, use-item or digging event.
+    if(e.kind!=SourcePacketKind::ServerVelocity &&
+       (e.local_velocity.has_value() || e.velocity_targets_local_player ||
+        e.velocity_unit_random!=0.f))return false;
     switch(e.kind) {
         case SourcePacketKind::ClientUseItem:
             // A present stack may contain no usable item. It is still a
@@ -51,6 +72,17 @@ inline bool valid_source_packet(const SourcePacketEvent& e) noexcept {
         case SourcePacketKind::ServerKeepAlive:
             return incoming && !e.stack_present && !e.item_present &&
                 e.item_id==-1 && e.digging_status==0;
+        case SourcePacketKind::ServerVelocity:
+            return incoming && !e.stack_present && !e.item_present &&
+                e.item_id==-1 && e.digging_status==0 &&
+                e.velocity_targets_local_player &&
+                e.local_velocity.has_value() &&
+                std::isfinite(e.local_velocity->x) &&
+                std::isfinite(e.local_velocity->y) &&
+                std::isfinite(e.local_velocity->z) &&
+                std::isfinite(e.velocity_unit_random) &&
+                e.velocity_unit_random>=0.f &&
+                e.velocity_unit_random<1.f;
         case SourcePacketKind::Other:
             return !e.stack_present && !e.item_present &&
                 e.item_id==-1 && e.digging_status==0;

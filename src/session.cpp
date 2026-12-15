@@ -603,6 +603,19 @@ std::optional<PacketPolicyDecision> HostSession::evaluate_packet_event(
     if(result.ping_fix_consulted)
         result.suppress_keepalive_proposed=
             PingFixPolicy::propose_suppress(source);
+    // The existing persisted GUI Velocity settings and original first-
+    // party decide_velocity policy now share this SAME incoming packet
+    // source identity and monotonic sequence as Ping Fix. A malformed
+    // velocity or wrong-player packet was already rejected above without
+    // advancing the source cursor. A chance miss still consumes the
+    // valid event exactly once; a second packet listener cannot replay it.
+    result.velocity_consulted=
+        source.kind==SourcePacketKind::ServerVelocity &&
+        configured_settings_.velocity.enabled;
+    if(result.velocity_consulted)
+        result.proposed_velocity=decide_velocity(
+            *source.local_velocity,configured_settings_.velocity,
+            source.velocity_unit_random);
     // Disabled policies are inert: a source receipt is still consumed,
     // but no cancelled packet, JVM value or network state is emitted.
     result.release_armed=no_item_release_model_.armed();

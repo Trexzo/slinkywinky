@@ -1407,6 +1407,142 @@ int main(){
         std::cout<<"HOST_PACKET_POLICIES_SOURCE_OWNER_PASS\n";
     }
 
+    // R1288: complete an independently implemented GUI-configured Velocity
+    // policy through the canonical incoming packet owner. The SAME source
+    // generation/sequence fence handles Velocity and Ping Fix: no invented
+    // second listener, no real packet rewrite or gameplay action.
+    {
+        SourcePacketEvent velocity{};
+        velocity.world_valid=velocity.player_valid=true;
+        velocity.direction=SourcePacketDirection::Incoming;
+        velocity.kind=SourcePacketKind::ServerVelocity;
+        velocity.generation=1u;
+        velocity.sequence=1u;
+        velocity.velocity_targets_local_player=true;
+        velocity.local_velocity=Knockback{10.f,5.f,-20.f};
+        velocity.velocity_unit_random=0.25f;
+        CHECK(valid_source_packet(velocity));
+        auto malformed=velocity;
+        malformed.velocity_targets_local_player=false;
+        CHECK(!valid_source_packet(malformed));
+        malformed=velocity;
+        malformed.kind=SourcePacketKind::ServerKeepAlive;
+        CHECK(!valid_source_packet(malformed)); // cannot smuggle metadata
+        malformed=velocity;
+        malformed.direction=SourcePacketDirection::Outgoing;
+        CHECK(!valid_source_packet(malformed));
+        malformed=velocity;
+        malformed.local_velocity->x=
+            std::numeric_limits<float>::quiet_NaN();
+        CHECK(!valid_source_packet(malformed));
+        malformed=velocity;
+        malformed.velocity_unit_random=1.f;
+        CHECK(!valid_source_packet(malformed));
+        malformed.velocity_unit_random=
+            std::numeric_limits<float>::infinity();
+        CHECK(!valid_source_packet(malformed));
+        malformed=velocity;
+        malformed.stack_present=true;
+        CHECK(!valid_source_packet(malformed));
+
+        ClientSettings cfg{};
+        cfg.velocity.enabled=true;
+        cfg.velocity.horizontal=0.4f;
+        cfg.velocity.vertical=0.8f;
+        cfg.velocity.chance_percent=50.f;
+        cfg.ping_fix_enabled=true;
+        HostSession host({9521,9522,9523,9524});
+        CHECK(host.attach() && host.configure(cfg,false,false));
+        CHECK(host.start_world());
+        velocity.generation=host.mailbox().generation();
+        malformed=velocity;
+        malformed.velocity_targets_local_player=false;
+        CHECK(!host.evaluate_packet_event(malformed));
+        const auto first=host.evaluate_packet_event(velocity);
+        CHECK(first && first->velocity_consulted &&
+              first->ping_fix_consulted && !first->release_armed &&
+              !first->suppress_release_proposed &&
+              !first->suppress_keepalive_proposed &&
+              first->proposed_velocity &&
+              std::abs(first->proposed_velocity->x-4.f)<0.00001f &&
+              std::abs(first->proposed_velocity->y-4.f)<0.00001f &&
+              std::abs(first->proposed_velocity->z+8.f)<0.00001f);
+        CHECK(!host.evaluate_packet_event(velocity)); // one-shot
+        velocity.sequence=2u;
+        velocity.velocity_unit_random=0.9f;
+        const auto missed=host.evaluate_packet_event(velocity);
+        CHECK(missed && missed->velocity_consulted &&
+              !missed->proposed_velocity &&
+              !host.evaluate_packet_event(velocity)); // miss still consumes
+        velocity.sequence=3u;
+        velocity.velocity_unit_random=0.1f;
+        malformed=velocity;
+        malformed.local_velocity->y=
+            std::numeric_limits<float>::infinity();
+        CHECK(!host.evaluate_packet_event(malformed));
+        bool foreignDenied=false;
+        std::thread wrongOwner([&]{
+            foreignDenied=!host.evaluate_packet_event(velocity);
+        });
+        wrongOwner.join();
+        CHECK(foreignDenied);
+        CHECK(host.evaluate_packet_event(velocity)->proposed_velocity);
+        CHECK(!host.evaluate_packet_event(velocity));
+        auto keepalive=velocity;
+        keepalive.sequence=4u;
+        keepalive.kind=SourcePacketKind::ServerKeepAlive;
+        keepalive.local_velocity.reset();
+        keepalive.velocity_targets_local_player=false;
+        keepalive.velocity_unit_random=0.f;
+        const auto server=host.evaluate_packet_event(keepalive);
+        CHECK(server && server->ping_fix_consulted &&
+              server->suppress_keepalive_proposed &&
+              !server->velocity_consulted && !server->proposed_velocity);
+        // Packet directions preserve their independent source sequences.
+        auto client=keepalive;
+        client.direction=SourcePacketDirection::Outgoing;
+        client.kind=SourcePacketKind::ClientKeepAlive;
+        client.sequence=1u;
+        CHECK(host.evaluate_packet_event(client)->suppress_keepalive_proposed);
+        cfg.velocity.horizontal=0.7f;
+        cfg.velocity.chance_percent=100.f;
+        const auto retired=host.configure(cfg,false,false);
+        CHECK(retired && retired->valid && retired->emergency_release &&
+              retired->commands.size()==1u);
+        CHECK(!host.evaluate_packet_event(velocity));
+        CHECK(!host.start_world());
+        CHECK(host.acknowledge_release_applied(retired->commands.front()));
+        CHECK(host.start_world());
+        velocity.generation=host.mailbox().generation();
+        velocity.sequence=1u;
+        velocity.velocity_unit_random=0.99f;
+        const auto rebound=host.evaluate_packet_event(velocity);
+        CHECK(rebound && rebound->proposed_velocity &&
+              std::abs(rebound->proposed_velocity->x-7.f)<0.00001f &&
+              !host.evaluate_packet_event(velocity));
+        cfg.velocity.enabled=false;
+        const auto disabledRelease=host.configure(cfg,false,false);
+        CHECK(disabledRelease && disabledRelease->commands.size()==1u &&
+              host.acknowledge_release_applied(
+                  disabledRelease->commands.front()) &&
+              host.start_world());
+        velocity.generation=host.mailbox().generation();
+        velocity.sequence=1u;
+        const auto inert=host.evaluate_packet_event(velocity);
+        CHECK(inert && !inert->velocity_consulted &&
+              !inert->proposed_velocity &&
+              !host.evaluate_packet_event(velocity));
+        const auto stopped=host.shutdown(false,false);
+        CHECK(stopped.valid && stopped.commands.size()==1u &&
+              !host.evaluate_packet_event(velocity) &&
+              host.acknowledge_release_applied(stopped.commands.front()));
+        std::cout<<"R1288_HOST_VELOCITY_SHARED_PACKET_OWNER_PASS "
+                 <<"localPlayerOnly=1 malformedNonConsuming=1 "
+                 <<"inOutSequenceIndependent=1 chanceMissOneShot=1 "
+                 <<"profileReleaseRearm=2 foreignThreadDenied=1 "
+                 <<"disabledInert=1 originalPacketWrite=0\n";
+    }
+
     // Compound event-0 source owner: Safe Walk and movement key policies
     // must share an admitted epoch, with no partial receipt on a rejected
     // Null Move / Instant Stop source conflict.

@@ -268,3 +268,54 @@ while every loser attempts its own forbidden reattachment/shutdown. This
 is offline standalone C++ lifetime acceptance only, not a Minecraft
 process attachment, physical keyboard/mouse admission, or authenticated
 historical source parity.
+
+## Persisted GUI Velocity -> canonical incoming packet owner (R1288)
+
+Before this integration, the existing independent C++ `decide_velocity()`
+policy and validated `ClientSettings.velocity` were supported by unit
+models, native GUI toggle/slider binding and saved standalone profiles, but
+`HostSession::evaluate_packet_event()` never consulted that policy. A
+persisted, explicitly configured Velocity module was consequently inert at
+the canonical host packet interface.
+
+This batch reuses the **same** source packet owner, thread fence,
+world-generation admission, monotonic incoming sequence, persisted
+`ClientSettings`, existing `decide_velocity()` model, and explicit
+release-before-rearm lifecycle as No Item Release and Ping Fix. A new
+`ServerVelocity` kind carries one value-only local-player velocity
+snapshot and a caller-supplied finite random unit sample. Admission
+requires an incoming packet classification, exact world/player source,
+independently asserted local-player target, coherent empty unrelated
+packet metadata and finite vector/random values in their source ranges.
+Non-velocity events may not carry any borrowed velocity metadata.
+
+A valid source event returns a first-party policy decision. With Velocity
+enabled and a passing chance, the model proposes scaled `Knockback`
+components; a chance miss or disabled profile produces no proposal but
+**still consumes** the incoming source sequence exactly once. A malformed
+packet does not consume any source identity. Server keepalive observations
+share the incoming sequence floor; outgoing events keep their independent
+one. The already-established profile transaction resets both source
+floors and requires an exact external release acknowledgment before a new
+world can evaluate the changed configuration. No new packet interceptor,
+random generator, module registry or competing controller is introduced.
+
+`session_models` checks wrong-target, wrong-direction, foreign metadata,
+non-finite sample, replay, chance miss, thread ownership, shared incoming
+ordering, profile change, generation reset and disabled behavior.
+`standalone_preview_application_models` exercises the **visible GUI
+Velocity row**, its horizontal primary and source-matched Chance slider,
+explicit disk Save, verified committed value snapshot, actual
+`HostSession` admission, policy output, disable/release, and profile
+reload through the alternate GDI frontend. Both are existing standalone
+C++ executables; no original Minecraft process is launched.
+
+**Limits:** The source owner must independently verify a genuine local
+player and actual incoming velocity-packet identity before creating the
+value snapshot. Neither the asserted local-player flag, the supplied
+chance sample, the returned proposal nor a successful local test proves
+physical packet interception, player velocity writes, game runtime parity
+or the historical commercial 66-target implementation. Original Velocity
+parity stays **BLOCKED** and module status stays **PARTIAL**. Exact-head
+CI acceptance is required before recording the independent integration
+as tested.

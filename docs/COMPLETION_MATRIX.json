@@ -2216,8 +2216,8 @@
         ]
       },
       "implementation": {
-        "kind": "OFFLINE_EXPERIMENTAL_POLICY",
-        "description": "Experimental decision model (offline)",
+        "kind": "OFFLINE_POLICY_OR_PARTIAL_INTEGRATION",
+        "description": "Independent C++ decide_velocity policy joined by R1288 candidate to existing HostSession incoming value-only packet owner, using saved GUI Velocity settings; original-game writes and parity unverified.",
         "complete_for_original": false
       },
       "dependencies": [
@@ -2228,13 +2228,20 @@
         "shutdown"
       ],
       "unit_tests": {
-        "candidate_paths": [],
-        "execution_evidence": "PATH INVENTORY ONLY — not a unit-test pass or coverage claim"
+        "candidate_paths": [
+          "tests/test_combat.cpp",
+          "tests/test_session.cpp"
+        ],
+        "execution_evidence": "R1288 SOURCE_CANDIDATE_CI_PENDING; pure velocity, source validation, epoch/sequence and standalone host tests; not an original runtime pass."
       },
       "integration_tests": {
-        "known_source_paths": [],
+        "known_source_paths": [
+          "include/slinkywinky/source_packet.hpp",
+          "src/session.cpp",
+          "tests/test_standalone_preview_application.cpp"
+        ],
         "exact_commit_game_evidence": null,
-        "acceptance": "NO ORIGINAL STANDALONE INTEGRATION ACCEPTED"
+        "acceptance": "INDEPENDENT GUI-TO-SOURCE-POLICY CANDIDATE CI PENDING; NO ORIGINAL STANDALONE INTEGRATION ACCEPTED"
       },
       "authorized_isolated_runtime_evidence": {
         "status": "NO CURRENT ASSESSMENT-HEAD GAME-RUNTIME PASS ESTABLISHED",
@@ -2242,7 +2249,8 @@
       },
       "known_discrepancies": [
         "Compare branch-by-branch and host timing",
-        "No authenticated reference behavior parity established"
+        "No authenticated reference behavior parity established",
+        "Local-player/packet provenance and random sample are caller-supplied value snapshots; no authenticated original source or physical packet-field action."
       ],
       "outstanding_blockers": [
         "Missing original standalone dispatcher / ownership / setting contract",

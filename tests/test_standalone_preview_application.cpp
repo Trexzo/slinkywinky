@@ -660,6 +660,104 @@ int main(int argc,char** argv){
         std::cout<<"R_STANDALONE_PACKET_GUI_PROFILE_OWNER_PASS\n";
     }
 
+    // R1288: an actual standalone Velocity GUI selection and its
+    // source-matched Chance slider/primary setting must survive a versioned
+    // file publication before reaching the existing HostSession packet
+    // owner. No native packet bytes or Minecraft fields are touched.
+    {
+        TempRoot velocityRoot;
+        StandalonePreviewApplication app;
+        CHECK(app.start(velocityRoot.path,PreviewRenderer::Gl11)==
+              PreviewStartResult::ready);
+        CHECK(app.profile().select(MenuTab::Combat));
+        CHECK(app.profile().scroll_by(9));
+        CHECK(app.profile().toggle(15)); // real visible Velocity source row
+        CHECK(app.menu().toggle_expanded(15));
+        CHECK(app.profile().adjust_primary(15,-1)); // horizontal 0.95
+        const auto& widgets=recovered_widget_catalog();
+        std::size_t chanceWidget=widgets.size();
+        for(std::size_t i=0;i<widgets.size();++i)
+            if(std::string_view(widgets[i].module)=="Velocity" &&
+               std::string_view(widgets[i].group)=="Main" &&
+               std::string_view(widgets[i].label)=="Chance" &&
+               widgets[i].kind==RecoveredWidgetKind::Slider)
+                chanceWidget=i;
+        CHECK(chanceWidget<widgets.size());
+        CHECK(app.profile().set_recovered_slider(15,chanceWidget,50.f));
+        auto settings=app.profile().settings();
+        CHECK(settings.velocity.enabled &&
+              std::abs(settings.velocity.horizontal-0.95f)<0.00001f &&
+              std::abs(settings.velocity.chance_percent-50.f)<0.00001f);
+        settings.velocity.vertical=0.8f;
+        CHECK(app.profile().adopt(settings));
+        CHECK(!app.committed_profile_snapshot()); // still only GUI state
+        CHECK(app.save_profile());
+        const auto committed=app.committed_profile_snapshot();
+        CHECK(committed && committed->velocity.enabled &&
+              std::abs(committed->velocity.vertical-0.8f)<0.00001f);
+        HostSession host({1237,1249,1259,1277});
+        CHECK(host.attach());
+        const auto configured=host.configure(*committed,false,false);
+        CHECK(configured && configured->valid && configured->commands.empty());
+        CHECK(host.start_world());
+        SourcePacketEvent observed{};
+        observed.world_valid=observed.player_valid=true;
+        observed.direction=SourcePacketDirection::Incoming;
+        observed.kind=SourcePacketKind::ServerVelocity;
+        observed.velocity_targets_local_player=true;
+        observed.local_velocity=Knockback{10.f,5.f,-20.f};
+        observed.velocity_unit_random=0.25f;
+        observed.generation=host.mailbox().generation();
+        observed.sequence=1u;
+        auto denied=observed;
+        denied.velocity_targets_local_player=false;
+        CHECK(!host.evaluate_packet_event(denied));
+        const auto decision=host.evaluate_packet_event(observed);
+        CHECK(decision && decision->velocity_consulted &&
+              decision->proposed_velocity &&
+              std::abs(decision->proposed_velocity->x-9.5f)<0.00001f &&
+              std::abs(decision->proposed_velocity->y-4.f)<0.00001f &&
+              std::abs(decision->proposed_velocity->z+19.f)<0.00001f);
+        CHECK(!host.evaluate_packet_event(observed));
+        observed.sequence=2u;
+        observed.velocity_unit_random=0.9f;
+        const auto miss=host.evaluate_packet_event(observed);
+        CHECK(miss && miss->velocity_consulted &&
+              !miss->proposed_velocity);
+        CHECK(app.profile().toggle(15)); // disabled in same owned GUI
+        CHECK(app.save_profile());
+        const auto disabledSettings=app.committed_profile_snapshot();
+        CHECK(disabledSettings && !disabledSettings->velocity.enabled);
+        const auto release=host.configure(*disabledSettings,false,false);
+        CHECK(release && release->valid && release->emergency_release &&
+              release->commands.size()==1u);
+        CHECK(!host.evaluate_packet_event(observed));
+        CHECK(host.acknowledge_release_applied(release->commands.front()));
+        CHECK(host.start_world());
+        observed.generation=host.mailbox().generation();
+        observed.sequence=1u;
+        observed.velocity_unit_random=0.25f;
+        const auto inert=host.evaluate_packet_event(observed);
+        CHECK(inert && !inert->velocity_consulted &&
+              !inert->proposed_velocity);
+        const auto shutdown=host.shutdown(false,false);
+        CHECK(shutdown.valid && shutdown.commands.size()==1u &&
+              host.acknowledge_release_applied(shutdown.commands.front()));
+        StandalonePreviewApplication reopened;
+        CHECK(reopened.start(velocityRoot.path,PreviewRenderer::Gdi)==
+              PreviewStartResult::ready);
+        const auto durable=reopened.committed_profile_snapshot();
+        CHECK(durable && !durable->velocity.enabled &&
+              std::abs(durable->velocity.horizontal-0.95f)<0.00001f &&
+              std::abs(durable->velocity.chance_percent-50.f)<0.00001f);
+        CHECK(app.shutdown() && reopened.shutdown());
+        std::cout<<"R1288_STANDALONE_VELOCITY_GUI_TO_NATIVE_PACKET_PASS "
+                 <<"sourceSlider=1 primary=1 savedProfile=1 "
+                 <<"samePacketOwner=1 rejectedTarget=1 "
+                 <<"chanceMiss=1 exactRelease=1 inactiveAfterRearm=1 "
+                 <<"gamePacketWrites=0\n";
+    }
+
 #ifdef _WIN32
     // Real separate Win32 process updates the common profile. The original
     // long-lived editor then refuses to clobber that newer file.
