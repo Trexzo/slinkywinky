@@ -99,16 +99,39 @@ public final class R521OriginalSprintNativeTripleSmoke {
         if("nan".equals(mode))m=movement(2,7,Float.NaN,0.25f);
         if("retire".equals(mode))handoff.retire();
         if("foreign".equals(mode)) {
-            final AtomicBoolean rejected=new AtomicBoolean(false);
+            // A foreign source races 1000 proposed receipts against a
+            // genuine owner-thread commit. None may read/write the handoff
+            // or reach the native transport.
+            final AtomicBoolean rejected=new AtomicBoolean(true);
+            final java.util.concurrent.CountDownLatch begin=
+                new java.util.concurrent.CountDownLatch(1);
             Thread t=new Thread(new Runnable() {
                 @Override public void run() {
-                    rejected.set(handoff.submit(backend,9,owner(2,7),
-                        movement(2,7,0.0f,0.25f),key(2,7,false),
-                        item(2,7,false))==null);
+                    try {begin.await();}
+                    catch(InterruptedException stopped) {
+                        Thread.currentThread().interrupt();
+                        rejected.set(false);
+                        return;
+                    }
+                    for(int n=0;n<1000;n++) {
+                        if(handoff.submit(backend,9,owner(2,7),
+                            movement(2,7,0.0f,0.25f),key(2,7,false),
+                            item(2,7,false))!=null) {
+                            rejected.set(false);
+                            return;
+                        }
+                    }
                 }
-            });
-            t.start();t.join();
-            check(rejected.get(),"foreign thread admitted");
+            },"R521-foreign-native-triple");
+            t.start();
+            begin.countDown();
+            final OriginalVanillaSprintSourceHandoff.Receipt second=
+                handoff.submit(backend,handle,next,m,k,i);
+            t.join(3000L);
+            check(!t.isAlive() && rejected.get() &&
+                  second!=null && second.tick==2 &&
+                  backend.stores==2 && backend.reads==2,
+                  "foreign handoff altered real source owner/transport");
         }else {
             backend.mode=mode;
             final OriginalVanillaSprintSourceHandoff.Receipt second=

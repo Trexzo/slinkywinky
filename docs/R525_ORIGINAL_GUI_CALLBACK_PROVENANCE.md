@@ -40,3 +40,23 @@ all-66-module live parity unverified. Draft PR #5 remains unmerged.
 A subsequent milestone must separately pin the original LWJGL event
 polling/callsite and its original event lifetime to the same owner tick
 before contemplating any safe apply/ACK path.
+
+## Source redraw and triple-reader game-thread lifetime
+
+A frame-bound callback candidate must not remain a valid provenance witness
+across later original first-party draw callbacks. `observedDraw()` now
+invalidates that consumed witness on *every admitted draw*, including
+malformed geometry; a later valid draw cannot resurrect the candidate using
+its old object identity. A still-pending new pointer release remains governed
+by the original one-shot owner-tick drain. R525 tests a valid repaint,
+invalid geometry, a subsequent valid repaint, and then an independently
+minted mouse callback pair.
+
+The R518/R519/R520 original movement, Sprint binding and item-use readers,
+plus R521's native-transport abstraction, now check the owning Java game
+thread BEFORE accessing any mutable retirement or epoch fields. The R521
+Java8 fixture tests foreign calls concurrently with an admitted owner source
+receipt, ensuring only the owner reaches the native transport and advances
+the handoff generation. Existing independently source-shaped R518–R525
+coverage remains attached to the original Java8 workflow. No physical input
+or historical original gameplay authority is inferred from this evidence.

@@ -62,7 +62,7 @@ final class OriginalVanillaItemUseReader {
         return new OriginalVanillaItemUseReader(player,base,source);
     }
     Snapshot read(Object exactPlayer,long tick,long generation) {
-        if(retired || Thread.currentThread()!=owner ||
+        if(Thread.currentThread()!=owner || retired ||
            exactPlayer==null || exactPlayer.getClass()!=playerClass ||
            !basePlayer.isInstance(exactPlayer) ||
            tick<=0 || generation<=0 ||

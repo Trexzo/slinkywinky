@@ -78,7 +78,7 @@ final class OriginalVanillaSprintKeyReader {
                !Modifier.isStatic(f.getModifiers());
     }
     Snapshot read(Object exactGame,long tick,long generation) {
-        if(retired || Thread.currentThread()!=owner ||
+        if(Thread.currentThread()!=owner || retired ||
            exactGame==null || exactGame.getClass()!=gameType ||
            tick<=0 || generation<=0 ||
            (lastTick!=0 && (tick<=lastTick ||

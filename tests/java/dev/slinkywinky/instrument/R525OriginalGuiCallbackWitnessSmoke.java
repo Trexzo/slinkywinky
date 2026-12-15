@@ -82,6 +82,23 @@ public final class R525OriginalGuiCallbackWitnessSmoke {
         wrong.start();wrong.join(3000L);
         check(!wrong.isAlive() && !foreignPassed.get(),
               "foreign thread inherited original callback ownership");
+        // A later original draw must revoke the callback witness, even
+        // when no other mouse event occurs. Bad geometry and a subsequent
+        // valid redraw can never resurrect a drained candidate.
+        draw.invoke(screen,21,26,Float.valueOf(0.5f));
+        check(!OriginalVanillaGuiEventBridge.sourceCallbackCandidateOwned(
+                    owner,screen,original) &&
+              OriginalVanillaGuiEventBridge
+                  .fixtureLastSourceCallbackCandidate(owner,screen)==null,
+              "repaint retained old source callback witness");
+        draw.invoke(screen,-1,26,Float.valueOf(0.5f));
+        check(!OriginalVanillaGuiEventBridge.sourceCallbackCandidateOwned(
+                    owner,screen,original),
+              "invalid draw resurrected stale callback");
+        draw.invoke(screen,22,27,Float.valueOf(0.5f));
+        check(!OriginalVanillaGuiEventBridge.sourceCallbackCandidateOwned(
+                    owner,screen,original),
+              "valid redraw revived a previously consumed callback");
         // New source callback revokes the already drained candidate,
         // even before another owner tick consumes a replacement.
         mouse(press,screen,152,82,0);

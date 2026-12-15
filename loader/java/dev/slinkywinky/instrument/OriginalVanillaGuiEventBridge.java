@@ -123,6 +123,13 @@ public final class OriginalVanillaGuiEventBridge {
             final Session session=SESSIONS.get();
             if(session==null || session!=before ||
                session.accepted!=count+1)return;
+            // The drained mouse candidate was witnessed by a specific
+            // source frame. A later draw, even with invalid geometry,
+            // must revoke that witness before another native handoff.
+            // New unconsumed mouse releases keep their separate one-shot
+            // pending state until the next original owner tick.
+            session.frameBoundCandidate=null;
+            session.lastAdmittedMouseCallbackSequence=0;
             final int[] dimensions=
                 session.source.sourceGuiBounds(exactScreen);
             if(dimensions==null || mouseX<0 || mouseX>MAX_GUI_COORD ||

@@ -33,7 +33,9 @@ final class OriginalVanillaSprintSourceHandoff {
             OriginalVanillaSprintMovementReader.Snapshot movement,
             OriginalVanillaSprintKeyReader.Snapshot key,
             OriginalVanillaItemUseReader.Snapshot item) {
-        if(retired || Thread.currentThread()!=owner || backend==null ||
+        // Mutable lifetime, source-tick and native receipt state is
+        // game-thread confined. Foreign calls are denied before reads.
+        if(Thread.currentThread()!=owner || retired || backend==null ||
            handle<=0 || nativeOwner==null || nativeOwner.length!=8 ||
            movement==null || key==null || item==null ||
            movement.sourceTick!=nativeOwner[0]) {

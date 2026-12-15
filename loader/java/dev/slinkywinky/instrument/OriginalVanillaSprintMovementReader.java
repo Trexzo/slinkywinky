@@ -69,7 +69,7 @@ final class OriginalVanillaSprintMovementReader {
             player,input,movement,forward,strafe);
     }
     Snapshot read(Object exactPlayer,long sourceTick,long generation) {
-        if(retired || Thread.currentThread()!=owner ||
+        if(Thread.currentThread()!=owner || retired ||
            sourceTick<=0 || generation<=0 ||
            exactPlayer==null || exactPlayer.getClass()!=playerType ||
            (lastTick!=0 && (sourceTick<=lastTick ||
