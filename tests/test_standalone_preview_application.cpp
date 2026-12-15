@@ -828,6 +828,7 @@ int run_existing_ownership_suite(int argc,char** argv){
     CHECK(oldGl.reload_piercing() && !oldGl.piercing_conflict());
     CHECK(oldGdi.shutdown() && oldGl.shutdown());
 #endif
+    return 0;
 }
 
 
