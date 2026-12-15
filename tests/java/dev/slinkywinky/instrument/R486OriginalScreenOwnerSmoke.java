@@ -27,7 +27,8 @@ public final class R486OriginalScreenOwnerSmoke {
         final AtomicBoolean foreignDenied=new AtomicBoolean();
         Thread stranger=new Thread(new Runnable() {
             @Override public void run() {
-                foreignDenied.set(!first.closeOwned() && !first.ownsScreen() &&
+                foreignDenied.set(!first.closeWithSameEpochReview() &&
+                                  !first.closeOwned() && !first.ownsScreen() &&
                                   !first.actionSourceValid());
             }
         },"R486-foreign-gui");
@@ -49,7 +50,8 @@ public final class R486OriginalScreenOwnerSmoke {
                 for(int n=0;n<1000;n++) {
                     if(first.ownsScreen() || first.actionSourceValid() ||
                        first.actionSourceFor(own) || first.retired() ||
-                       first.closeOwned() || first.open(own)) {
+                       first.closeOwned() || first.open(own) ||
+                       first.closeWithSameEpochReview()) {
                         stressedDenied.set(false);
                         return;
                     }
@@ -66,8 +68,9 @@ public final class R486OriginalScreenOwnerSmoke {
         require(!competing.isAlive() && stressedDenied.get(),
                 "foreign lease access raced original game-owner state");
         require(!stranger.isAlive() && foreignDenied.get() &&
-                f.gui.get(f.game)==own && port.closeOwned() &&
+                f.gui.get(f.game)==own && port.closeWithSameEpochReview() &&
                 port.retired() && f.gui.get(f.game)==null &&
+                !port.closeWithSameEpochReview() &&
                 !port.actionSourceValid() && !port.open(own), "Original GUI restore or thread fence failed");
 
         // Existing vanilla GUI retains control, even if an owner was bound.
@@ -119,8 +122,9 @@ public final class R486OriginalScreenOwnerSmoke {
         require(port.open(old),"Replacement setup failed");
         f.gui.set(f.game,newer);
         require(!port.actionSourceValid() &&
-                !port.closeOwned() && port.retired() &&
-                f.gui.get(f.game)==newer && !port.closeOwned(),
+                !port.closeWithSameEpochReview() && port.retired() &&
+                f.gui.get(f.game)==newer &&
+                !port.closeWithSameEpochReview() && !port.closeOwned(),
                 "Original vanilla successor GUI clobbered");
 
         // World change is no excuse to abandon an owned open GUI.
@@ -131,7 +135,7 @@ public final class R486OriginalScreenOwnerSmoke {
         require(port.open(old),"World-loss setup failed");
         f.world.set(f.game,new Object());
         require(port.ownsScreen() && !port.actionSourceValid() &&
-                port.closeOwned() && port.retired() &&
+                !port.closeWithSameEpochReview() && port.retired() &&
                 !port.actionSourceValid() && f.gui.get(f.game)==null,
                 "World-change must deny actions but preserve screen restoration");
 
@@ -145,7 +149,7 @@ public final class R486OriginalScreenOwnerSmoke {
                 "Player replacement setup failed");
         f.player.set(f.game,f.loader.loadClass("bew").newInstance());
         require(port.ownsScreen() && !port.actionSourceValid() &&
-                port.closeOwned() && port.retired() &&
+                !port.closeWithSameEpochReview() && port.retired() &&
                 f.gui.get(f.game)==null,
                 "New player inherited stale GUI action permission");
 
@@ -158,8 +162,8 @@ public final class R486OriginalScreenOwnerSmoke {
         require(port.open(old),"Disconnect setup failed");
         f.world.set(f.game,null);
         f.player.set(f.game,null);
-        require(!port.actionSourceValid() && port.closeOwned() &&
-                port.retired() &&
+        require(!port.actionSourceValid() &&
+                !port.closeWithSameEpochReview() && port.retired() &&
                 f.gui.get(f.game)!=old &&
                 f.gui.get(f.game)!=null &&
                 f.gui.get(f.game).getClass()==f.loader.loadClass("axu"),
@@ -174,15 +178,21 @@ public final class R486OriginalScreenOwnerSmoke {
         old=f.loader.loadClass("r486").newInstance();
         require(port.open(old),"Failure injection setup failed");
         f.gameClass.getField("r489BlockClose").setBoolean(f.game,true);
-        require(!port.closeOwned() && !port.retired() &&
+        require(!port.closeWithSameEpochReview() && !port.retired() &&
                 port.ownsScreen() && port.actionSourceValid() &&
                 f.gui.get(f.game)==old,
                 "No-op vanilla close falsely retired a still-owned screen");
         f.gameClass.getField("r489BlockClose").setBoolean(f.game,false);
-        require(port.closeOwned() && port.retired() &&
+        require(port.closeWithSameEpochReview() && port.retired() &&
                 !port.ownsScreen() && !port.actionSourceValid() &&
+                !port.closeWithSameEpochReview() &&
                 f.gui.get(f.game)==null,
                 "Subsequent original-owner close did not retire the lease");
+        System.out.println("R1293_ORIGINAL_GUI_POST_CLOSE_EPOCH_JAVA8_PASS "+
+            "sameOwner=1 immediateGuiFree=1 staleWorldDenied=1 "+
+            "stalePlayerDenied=1 successorPreserved=1 "+
+            "foreignDenied=1 retryNoOp=1 replayDenied=1 "+
+            "gameActions=0 noJNI=1");
         System.out.println("R489_VANILLA_DISCONNECT_MENU_AND_CLOSE_RETRY_JAVA8_PASS "+
             "mainMenu=preserved noOp=notAcked retry=clean");
         System.out.println("R488_ORIGINAL_GUI_SOURCE_EPOCH_FENCE_JAVA8_PASS "+

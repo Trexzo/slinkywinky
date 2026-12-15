@@ -37,6 +37,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     private static Object ownedScreen;
     private static int ticks,openTicks;
     private static int callbackEvents,earlyEscapeClosures;
+    // R1293 read-only post-close source continuity, not action authority.
+    private static int sameEpochCloseReviews;
     // R506: read-only one-shot GUI input observed by actual owner tick.
     // No menu hit-testing, JNI, dispatch queue or native module ownership.
     private static int ownerTickCandidates,lastTickButton=-1;
@@ -396,14 +398,23 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                     OriginalVanillaGuiEventBridge.snapshot();
                 if(receipt!=null)callbackEvents=receipt.accepted;
                 ++earlyEscapeClosures;
-                finish(port.closeOwned() && port.retired());
+                // The verified GUI-free source check and vanilla close run
+                // together inside THIS original ave.s()V owner callback.
+                // Neither a click receipt nor a native gameplay ACK follows.
+                if(port.closeWithSameEpochReview())
+                    ++sameEpochCloseReviews;
+                finish(port.retired());
                 return;
             }
             if(!port.actionSourceValid() || openTicks>=OPEN_TICKS) {
                 final OriginalVanillaGuiEventBridge.Receipt receipt=
                     OriginalVanillaGuiEventBridge.snapshot();
                 if(receipt!=null)callbackEvents=receipt.accepted;
-                finish(port.closeOwned() && port.retired());
+                // A stale world is still cleaned up by this method, but
+                // never produces a positive source-handoff review.
+                if(port.closeWithSameEpochReview())
+                    ++sameEpochCloseReviews;
+                finish(port.retired());
                 return;
             }
             if(nativeOwnerReadOnly) {
@@ -990,6 +1001,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                         " nativeIntentAccepted="+nativeIntentAccepted+
                         " nativeIntentRejected="+nativeIntentRejected+
                         " lastNativeIntentCandidate="+nativeIntentLastCandidate+
+                        " sameEpochCloseReviews="+sameEpochCloseReviews+
                         " closedOnGameOwner="+closedOnOwner+
                         " bytecodeRestored="+bytecodeRestored+
                         " accepted="+done+
@@ -1064,6 +1076,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         admittedGame=game;
         admittedScreen=screen;
         ownerStopRequested=false;
+        sameEpochCloseReviews=0;
         active=true;
     }
     // Fixture-only: real source-shaped owner model with injected JNI fake.
@@ -1089,6 +1102,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         sprintSourceJoinReadOnly=painter instanceof
             OriginalVanillaGuiWglFrameEvidence.SourceMatchedRequestReviewPainter;
     }
+    static int fixtureSameEpochCloseReviews(){return sameEpochCloseReviews;}
     static int fixtureNativeTripleSamples(){return sourceTripleAccepted;}
     static int fixtureNativeTripleRefusals(){return sourceTripleRefusals;}
     static int fixtureItemUseSamples(){return itemUseSamples;}

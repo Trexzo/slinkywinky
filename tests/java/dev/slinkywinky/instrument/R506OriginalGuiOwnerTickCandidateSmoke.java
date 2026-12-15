@@ -54,6 +54,7 @@ public final class R506OriginalGuiOwnerTickCandidateSmoke {
             OriginalVanillaGuiMountedTrial.onOriginalTick();
             require(OriginalVanillaGuiMountedTrial.fixtureClosed() &&
                     OriginalVanillaGuiMountedTrial.fixtureTickCandidates()==0 &&
+                    OriginalVanillaGuiMountedTrial.fixtureSameEpochCloseReviews()==0 &&
                     f.gui.get(f.game)!=screen &&
                     OriginalVanillaGuiEventBridge.snapshot()==null,
                 "world/player epoch change admitted stale owner-tick click");
@@ -117,13 +118,15 @@ public final class R506OriginalGuiOwnerTickCandidateSmoke {
         OriginalVanillaGuiMountedTrial.onOriginalTick();
         require(OriginalVanillaGuiMountedTrial.fixtureClosed() &&
                 OriginalVanillaGuiMountedTrial.fixtureEscapeClosures()==1 &&
+                OriginalVanillaGuiMountedTrial.fixtureSameEpochCloseReviews()==1 &&
                 OriginalVanillaGuiMountedTrial.fixtureTickCandidates()==2 &&
                 f.gui.get(f.game)!=screen &&
                 OriginalVanillaGuiEventBridge.snapshot()==null,
                 "ESC allowed click or leaked old GuiScreen receipt");
         System.out.println("R506_ORIGINAL_GUI_TICK_CANDIDATE_JAVA8_PASS "+
             "newestOnly=1 oneShot=1 heldDenied=1 foreignDenied=1 "+
-            "escapeRevoked=1 ownerTickClicks=2 nativeRequests=0 "+
+            "escapeRevoked=1 ownerTickClicks=2 "+
+            "sameTickPostCloseEpoch=1 nativeRequests=0 "+
             "hardwareInput=unverified");
     }
 }

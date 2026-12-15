@@ -172,6 +172,39 @@ public final class OriginalVanillaScreenOwnerPort {
         }catch(Throwable failedClose){return false;}
     }
 
+    /**
+     * R1293: bounded same-callback original-GUI -> GUI-free source check.
+     *
+     * A normal closeOwned() only proves OUR screen is no longer current;
+     * vanilla may legitimately open a different screen or replace its
+     * world/player in displayGuiScreen(null). Those outcomes are safe for
+     * cleanup but must NOT be promoted to an in-world source handoff.
+     *
+     * This method always attempts the existing owner-thread cleanup.
+     * Returning true additionally proves that immediately AFTER that
+     * cleanup, the original screen slot is null and the game singleton,
+     * world and player are identical to the ones owned before closing.
+     * No game action, native request, physical click or permission is
+     * issued. There is deliberately no transferable/replayable lease.
+     */
+    boolean closeWithSameEpochReview() {
+        // Check the thread before reading any mutable source lease.
+        if(!onOwner())return false;
+        final boolean sourceBefore=actionSourceValid();
+        final Object originalWorld=sourceBefore?openedWorld:null;
+        final Object originalPlayer=sourceBefore?openedPlayer:null;
+        // Even a stale source is responsible for closing its own GUI.
+        final boolean released=closeOwned();
+        if(!sourceBefore || !released || !retired ||
+           originalWorld==null || originalPlayer==null || !onOwner())
+            return false;
+        try {
+            return current.get(game)==null &&
+                   world.get(game)==originalWorld &&
+                   player.get(game)==originalPlayer;
+        }catch(Throwable failedReadback){return false;}
+    }
+
     boolean ownsScreen() {
         if(!onOwner() || retired || !started)return false;
         try {return current.get(game)==openedScreen;}
