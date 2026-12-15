@@ -93,6 +93,25 @@ public final class AttachMain {
             throw new IllegalArgumentException(
                 "R1295 requires five same-source zero-mask post-close ticks");
     }
+    // R1296: an original GUI callback candidate remains data ONLY.
+    // The independently pinned original Mouse.next()/axu.k() passive
+    // audit executes in the agent before any new first-party GUI class.
+    // No original-source tick from a second agent is ever admitted.
+    static void requireOriginalGuiCallbackJoinConsent(
+            String option,String candidateOptIn,String sustainedTicks,
+            String zeroMaskOptIn,String nativeConsent,
+            String jumpSourceConsent,boolean syntheticTest) {
+        if(candidateOptIn==null)return;
+        if(!"1".equals(candidateOptIn) ||
+           !"--original-gui-native-source-triple=6".equals(option) ||
+           !"5".equals(sustainedTicks) ||
+           !"1".equals(zeroMaskOptIn) ||
+           !"1".equals(nativeConsent) ||
+           !"1".equals(jumpSourceConsent) || syntheticTest)
+            throw new IllegalArgumentException(
+                "R1296 requires exact original GUI callback/read-only mouse audit "+
+                "and five-tick zero-mask native source consents");
+    }
     static String originalNativeControllerAgentOption(File agent)
             throws java.io.IOException {
         if(agent==null || !agent.isAbsolute() || !agent.isFile() ||
@@ -204,6 +223,14 @@ public final class AttachMain {
                 "1".equals(System.getenv("SLINKYWINKY_ATTACH_TEST")));
             requireOriginalGuiNativeSustainedConsent(
                 requestedOption,
+                System.getenv("SLINKYWINKY_R1295_NATIVE_POST_CLOSE_TICKS"),
+                System.getenv("SLINKYWINKY_R1294_NATIVE_POST_CLOSE_POLICY_READONLY"),
+                System.getenv("SLINKYWINKY_ORIGINAL_CONTROLLER_NATIVE"),
+                System.getenv("SLINKYWINKY_ORIGINAL_NO_JUMP_SOURCE"),
+                "1".equals(System.getenv("SLINKYWINKY_ATTACH_TEST")));
+            requireOriginalGuiCallbackJoinConsent(
+                requestedOption,
+                System.getenv("SLINKYWINKY_R1296_SOURCE_GUI_CANDIDATE_JOIN_READONLY"),
                 System.getenv("SLINKYWINKY_R1295_NATIVE_POST_CLOSE_TICKS"),
                 System.getenv("SLINKYWINKY_R1294_NATIVE_POST_CLOSE_POLICY_READONLY"),
                 System.getenv("SLINKYWINKY_ORIGINAL_CONTROLLER_NATIVE"),

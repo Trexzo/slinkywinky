@@ -52,6 +52,12 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     private static boolean nativeZeroMaskSustained,postCloseNativeActive;
     private static int nativeZeroMaskConfirmedTicks;
     private static OriginalVanillaJumpTicks189Port nativeZeroMaskSource;
+    // R1296 optionally joins a STILL-CURRENT original first-party GUI
+    // callback candidate to the existing zero-mask JNI lifecycle. This
+    // proves neither physical mouse origin nor module authority.
+    private static boolean sourceGuiCandidateJoinReadOnly;
+    private static long sourceGuiJoinedCandidateId;
+    private static int sourceGuiCandidateJoinRefusals;
     // R506: read-only one-shot GUI input observed by actual owner tick.
     // No menu hit-testing, JNI, dispatch queue or native module ownership.
     private static int ownerTickCandidates,lastTickButton=-1;
@@ -338,12 +344,36 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         }
     }
 
-    private static void reviewCloseOnOwner(boolean sameEpoch) {
+    /**
+     * R1296: callback candidate id is sampled BEFORE closeOwned()
+     * revokes the first-party GUI lease, and only on the exact owner
+     * thread. No candidate object is retained across GUI teardown.
+     */
+    private static long currentSourceCandidateIdBeforeClose() {
+        return sourceGuiCandidateJoinReadOnly && port!=null &&
+               ownedScreen!=null ?
+            OriginalVanillaGuiEventBridge
+                .currentFrameBoundCallbackCandidateId(
+                    port,ownedScreen):0L;
+    }
+    private static void reviewCloseOnOwner(boolean sameEpoch,long candidateId) {
         if(sameEpoch)++sameEpochCloseReviews;
         if(!nativeZeroMaskCloseReview)return;
+        if(sourceGuiCandidateJoinReadOnly &&
+           (candidateId<=0L || candidateId!=lastTickCandidateId ||
+            ownerTickCandidates<1)) {
+            ++sourceGuiCandidateJoinRefusals;
+            ++nativeZeroMaskRefusals;
+            refused=true;
+            return;
+        }
         if(!sameEpoch || !reviewNativeZeroMaskAfterClose()) {
             ++nativeZeroMaskRefusals;
             refused=true;
+        }else if(sourceGuiCandidateJoinReadOnly) {
+            // Primitive provenance summary only. The native policy
+            // always receives ZERO module bits and NO candidate token.
+            sourceGuiJoinedCandidateId=candidateId;
         }
     }
 
@@ -538,7 +568,10 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 // The verified GUI-free source check and vanilla close run
                 // together inside THIS original ave.s()V owner callback.
                 // Neither a click receipt nor a native gameplay ACK follows.
-                reviewCloseOnOwner(port.closeWithSameEpochReview());
+                final long sourceCandidateId=
+                    currentSourceCandidateIdBeforeClose();
+                reviewCloseOnOwner(
+                    port.closeWithSameEpochReview(),sourceCandidateId);
                 if(nativeZeroMaskSustained && nativeZeroMaskAcked &&
                    port.retired() && !refused) {
                     postCloseNativeActive=true;
@@ -553,7 +586,10 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 if(receipt!=null)callbackEvents=receipt.accepted;
                 // A stale world is still cleaned up by this method, but
                 // never produces a positive source-handoff review.
-                reviewCloseOnOwner(port.closeWithSameEpochReview());
+                final long sourceCandidateId=
+                    currentSourceCandidateIdBeforeClose();
+                reviewCloseOnOwner(
+                    port.closeWithSameEpochReview(),sourceCandidateId);
                 if(nativeZeroMaskSustained && nativeZeroMaskAcked &&
                    port.retired() && !refused) {
                     postCloseNativeActive=true;
@@ -948,6 +984,16 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
             !readNativeSourceTriple))
             throw new IllegalArgumentException(
                 "R1295 requires bounded five-tick R1294 native source review");
+        final String candidateJoinSetting=System.getenv(
+            "SLINKYWINKY_R1296_SOURCE_GUI_CANDIDATE_JOIN_READONLY");
+        if(candidateJoinSetting!=null &&
+           (!"1".equals(candidateJoinSetting) ||
+            !"5".equals(sustainedSetting) ||
+            !"1".equals(System.getenv(
+                "SLINKYWINKY_R1294_NATIVE_POST_CLOSE_POLICY_READONLY")) ||
+            !readNativeSourceTriple))
+            throw new IllegalArgumentException(
+                "R1296 requires exact original GUI source and bounded native zero-mask review");
         if("1".equals(System.getenv(
                 "SLINKYWINKY_R1294_NATIVE_POST_CLOSE_POLICY_READONLY")) &&
            (!readNativeSourceTriple ||
@@ -955,6 +1001,13 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
             !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_NO_JUMP_SOURCE"))))
             throw new IllegalArgumentException(
                 "R1294 requires separate original source and native policy consents");
+        if("1".equals(candidateJoinSetting)) {
+            // R527 has a separately SHA-pinned, passive, two-class
+            // original Mouse.next()/axu.k() loaded-bytecode audit.
+            // Perform it BEFORE this mode defines the first-party GUI
+            // or weaves the admitted ave.s()V owner.
+            OriginalMouseLoadedPollingPreflight.run(inst);
+        }
         Class<?> originalGui=
             OriginalGuiLoadedClassPreflight.admitGui(inst,true);
         ClassLoader gameLoader=originalGui.getClassLoader();
@@ -1056,6 +1109,9 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         nativeZeroMaskConfirmedTicks=0;
         postCloseNativeActive=false;
         nativeZeroMaskSource=null;
+        sourceGuiCandidateJoinReadOnly="1".equals(candidateJoinSetting);
+        sourceGuiJoinedCandidateId=0L;
+        sourceGuiCandidateJoinRefusals=0;
         final AtomicInteger transformed=new AtomicInteger();
         ClassFileTransformer weaver=new ClassFileTransformer() {
             @Override public byte[] transform(ClassLoader loader,String name,
@@ -1185,6 +1241,9 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                         " zeroMaskNativeAccepted="+nativeZeroMaskAccepted+
                         " zeroMaskNativeRefused="+nativeZeroMaskRefusals+
                         " zeroMaskNativeClosed="+nativeZeroMaskClosed+
+                        " sourceGuiJoinOptIn="+sourceGuiCandidateJoinReadOnly+
+                        " sourceGuiJoinedCandidateId="+sourceGuiJoinedCandidateId+
+                        " sourceGuiJoinRefusals="+sourceGuiCandidateJoinRefusals+
                         " closedOnGameOwner="+closedOnOwner+
                         " bytecodeRestored="+bytecodeRestored+
                         " accepted="+done+
@@ -1269,6 +1328,9 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         nativeZeroMaskConfirmedTicks=0;
         postCloseNativeActive=false;
         nativeZeroMaskSource=null;
+        sourceGuiCandidateJoinReadOnly=false;
+        sourceGuiJoinedCandidateId=0L;
+        sourceGuiCandidateJoinRefusals=0;
         active=true;
     }
     // Fixture-only: real source-shaped owner model with injected JNI fake.
@@ -1303,6 +1365,16 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     static void fixtureEnableSustainedNativeZeroMaskReview() {
         fixtureEnableNativeZeroMaskCloseReview();
         nativeZeroMaskSustained=true;
+    }
+    static void fixtureEnableSourceGuiCandidateJoin() {
+        fixtureEnableSustainedNativeZeroMaskReview();
+        sourceGuiCandidateJoinReadOnly=true;
+    }
+    static long fixtureSourceGuiJoinedCandidateId(){
+        return sourceGuiJoinedCandidateId;
+    }
+    static int fixtureSourceGuiCandidateJoinRefusals(){
+        return sourceGuiCandidateJoinRefusals;
     }
     static int fixtureNativeZeroMaskConfirmedTicks(){
         return nativeZeroMaskConfirmedTicks;

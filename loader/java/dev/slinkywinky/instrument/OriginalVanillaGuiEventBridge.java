@@ -414,6 +414,22 @@ public final class OriginalVanillaGuiEventBridge {
             candidate.guiHeight==session.drawHeight;
     }
 
+    /**
+     * R1296: copy ONLY the primitive id of a STILL-CURRENT original
+     * first-party callback-minted candidate, on the same game owner.
+     * A later draw, new mouse callback, Escape or source replacement
+     * revokes the underlying identity. No physical input, native menu
+     * hit or gameplay module permission is inferred from this id.
+     */
+    static long currentFrameBoundCallbackCandidateId(
+            OriginalVanillaScreenOwnerPort owner,Object exactScreen) {
+        final Session session=SESSIONS.get();
+        if(session==null || session.source!=owner)return 0L;
+        final Candidate candidate=session.frameBoundCandidate;
+        return sourceCallbackCandidateOwned(owner,exactScreen,candidate)?
+            candidate.id:0L;
+    }
+
     // Package-private fixture query ONLY; same-thread, same-owner.
     static Candidate fixtureLastSourceCallbackCandidate(
             OriginalVanillaScreenOwnerPort owner,Object exactScreen) {

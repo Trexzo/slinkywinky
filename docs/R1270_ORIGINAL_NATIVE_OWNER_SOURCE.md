@@ -272,3 +272,58 @@ source session or JNI owner is inherited between scenarios. This
 is a source/JNI integration test, **not** a real Minecraft 1.8.9
 integration witness; original historical parity remains 0/66 until
 separately accepted.
+
+## R1296 — source-shaped GUI callback candidate → zero-mask native lifecycle
+
+**No hardware attestation or gameplay activation.** The R1295 source
+hook now supports an additional optional **read-only callback join**:
+`SLINKYWINKY_R1296_SOURCE_GUI_CANDIDATE_JOIN_READONLY=1`. This is
+valid only with the exact existing original-GUI native-source-triple
+launch mode and **all** R1294/R1295 source and zero-mask consents.
+Launcher policy refuses malformed flags, missing downstream consents,
+second-hook module modes and synthetic targets before JVM Attach.
+
+**Before** the first-party GUI subclass is defined and **before** the
+single original `ave.s()V` method is woven, the existing independent
+R527 passive original-JVM mouse-polling audit executes. That audit
+compares pinned loaded game and GuiScreen bytes and confirms exactly
+one original `Mouse.next()Z` polling site, `axu.k()V` callsite,
+mouse event-field readers and vanilla press/release dispatch in the
+original mouse handler. It returns no modified source bytecode. This
+is a static and loaded-bytecode identity proof, **not** evidence that
+any particular callback originated at the physical mouse device.
+
+While the first-party screen remains open, the existing R525 bridge
+may produce an original-owner, source-frame-bounded press/release
+candidate, consumed on the actual R504 owner callback. Immediately
+**before** closing the GUI, R1296 revalidates the *same reference*
+against the exact owner, screen, world/player source and current mouse
+callback/frame sequence, copying **only its primitive candidate id**.
+Missing input, a later repaint, callback invalidation, wrong owner,
+different GUI or stale source causes an unconditional refusal of
+native admission; the GUI still closes safely. The candidate object
+and ThreadLocal callback lease are retired by the preexisting screen
+cleanup and never passed into R211 JNI.
+
+Once the GUI is closed, the previously accepted R1295 original-world
+and GUI-free source epoch and five sequential R211 zero-mask ticks
+apply unchanged. **Every native module request mask remains 0.**
+Neither the candidate id nor original callback receipt can enable
+Sprint, No Jump Delay or any module. No physical or OS input ownership
+is inferred, and zero-mask policy acceptance cannot become an action
+authorization or historical game parity.
+
+The real-Windows-JNI Java 8 suite reuses the established disposable
+R1295 source-shaped JVM fixture. Four additional independent CTests
+exercise a valid copied-primitive candidate, a later source repaint
+that invalidates a drained candidate, completely missing candidate
+and foreign-thread mouse callbacks. Only the valid still-current
+candidate may start the five-tick native session; all other scenarios
+must close the original GUI without opening R211. The R525 Java8
+fixture additionally tests the new primitive-id accessor's positive,
+repaint-revoked and superseded-candidate identities.
+
+Production evidence still requires a genuine original JVM run and
+authenticated physical input. The R527 polling static audit and
+synthetic callback fixtures do **not** bridge that final input gap;
+original historical parity stays 0/66 accepted.

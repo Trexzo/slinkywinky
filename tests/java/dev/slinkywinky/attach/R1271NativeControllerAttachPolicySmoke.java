@@ -37,6 +37,17 @@ public final class R1271NativeControllerAttachPolicySmoke {
             return false;
         }catch(IllegalArgumentException right){return true;}
     }
+    private static boolean deniedCandidateJoin(
+            String option,String requested,String sustained,
+            String zeroMask,String nativeSource,String jumpSource,
+            boolean synthetic) {
+        try {
+            AttachMain.requireOriginalGuiCallbackJoinConsent(
+                option,requested,sustained,zeroMask,
+                nativeSource,jumpSource,synthetic);
+            return false;
+        }catch(IllegalArgumentException right){return true;}
+    }
     private static boolean invalidAgent(File file) throws IOException {
         try {
             AttachMain.originalNativeControllerAgentOption(file);
@@ -106,6 +117,36 @@ public final class R1271NativeControllerAttachPolicySmoke {
         require(deniedSustained("--original-module-hotkeys-native=36000",
                     "5","1","1","1",false),
                 "second original game-tick hook admitted");
+        AttachMain.requireOriginalGuiCallbackJoinConsent(
+            gui,"1","5","1","1","1",false);
+        AttachMain.requireOriginalGuiCallbackJoinConsent(
+            gui,null,null,null,null,null,true);
+        require(deniedCandidateJoin(
+                gui,"true","5","1","1","1",false),
+                "R1296 accepted non-exact callback join");
+        require(deniedCandidateJoin(
+                gui,"1",null,"1","1","1",false),
+                "R1296 accepted missing bounded same-hook session");
+        require(deniedCandidateJoin(
+                gui,"1","6","1","1","1",false),
+                "R1296 accepted an unbounded native source");
+        require(deniedCandidateJoin(
+                gui,"1","5",null,"1","1",false),
+                "R1296 bypassed zero-module review");
+        require(deniedCandidateJoin(
+                gui,"1","5","1",null,"1",false),
+                "R1296 bypassed native owner consent");
+        require(deniedCandidateJoin(
+                gui,"1","5","1","1",null,false),
+                "R1296 bypassed original jump source");
+        require(deniedCandidateJoin(
+                gui,"1","5","1","1","1",true),
+                "R1296 accepted a synthetic target");
+        require(deniedCandidateJoin(
+                "--original-module-hotkeys-native=36000",
+                "1","5","1","1","1",false),
+                "R1296 accepted a second game-tick hook");
+
         Path tmp=Files.createTempDirectory("slinky-r1271-policy-");
         try {
             File agent=tmp.resolve("slinkywinky_agent.dll").toFile();
@@ -127,6 +168,9 @@ public final class R1271NativeControllerAttachPolicySmoke {
             Files.deleteIfExists(tmp.resolve("slinkywinky_agent.dll"));
             Files.deleteIfExists(tmp);
         }
+        System.out.println("R1296_ORIGINAL_GUI_CALLBACK_ATTACH_POLICY_PASS "+
+            "positiveConsents=1 deniedConsents=8 defaultOff=1 "+
+            "mouseChain=originalAgentPassiveAudit attachCalls=0");
         System.out.println("R1295_ORIGINAL_GUI_SUSTAINED_ATTACH_POLICY_PASS "+
             "positiveConsents=1 deniedConsents=7 exactFiveTicks=1 "+
             "defaultOff=1 noSecondHook=1 attachCalls=0");

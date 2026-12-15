@@ -3098,17 +3098,26 @@ if(SLINKYWINKY_BUILD_ATTACH)
         # game-thread hook responsible for five real R211 zero-mask ticks.
         # Each scenario runs in a fresh disposable original-shaped Java8
         # JVM with the actual Windows JNI DLL, never Minecraft.
-        foreach(_sw_r1295_case IN ITEMS normal world gui stop foreign)
+        foreach(_sw_r1295_case IN ITEMS normal world gui stop foreign
+            candidate staleCandidate missingCandidate foreignMouse)
           add_test(NAME r1295_java8_gui_sustained_native_${_sw_r1295_case}
             COMMAND "${Java_JAVA_EXECUTABLE}"
               -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
               dev.slinkywinky.instrument.R1295OriginalGuiSustainedNativeJniSmoke
               "$<TARGET_FILE_DIR:slinkywinky_jni>/$<TARGET_FILE_NAME:slinkywinky_jni>"
               "${_sw_r1295_case}")
+          if(_sw_r1295_case STREQUAL "candidate")
+            set(_sw_r1295_expected "R1296_GUI_CALLBACK_NATIVE_ZERO_MASK_REAL_JNI_PASS")
+          elseif(_sw_r1295_case MATCHES "^(staleCandidate|missingCandidate|foreignMouse)$")
+            set(_sw_r1295_expected "R1296_GUI_CALLBACK_NATIVE_ZERO_MASK_REFUSAL_PASS")
+          else()
+            set(_sw_r1295_expected "R1295_GUI_SUSTAINED_ZERO_MASK_REAL_JNI_PASS")
+          endif()
           set_tests_properties(r1295_java8_gui_sustained_native_${_sw_r1295_case}
             PROPERTIES TIMEOUT 30
-              PASS_REGULAR_EXPRESSION "R1295_GUI_SUSTAINED_ZERO_MASK_REAL_JNI_PASS")
+              PASS_REGULAR_EXPRESSION "${_sw_r1295_expected}")
         endforeach()
+        unset(_sw_r1295_expected)
         unset(_sw_r1295_case)
       endif()
       # R534: real vanilla GuiScreen callback -> same JNI owner ACK

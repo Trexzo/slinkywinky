@@ -19,7 +19,11 @@ public final class R1295OriginalGuiSustainedNativeJniSmoke {
         final String scenario=args[1];
         must("normal".equals(scenario) || "world".equals(scenario) ||
              "gui".equals(scenario) || "stop".equals(scenario) ||
-             "foreign".equals(scenario),
+             "foreign".equals(scenario) ||
+             "candidate".equals(scenario) ||
+             "staleCandidate".equals(scenario) ||
+             "missingCandidate".equals(scenario) ||
+             "foreignMouse".equals(scenario),
              "unknown bounded original GUI session scenario");
         final File dll=new File(args[0]).getCanonicalFile();
         must(dll.isFile() &&
@@ -34,14 +38,79 @@ public final class R1295OriginalGuiSustainedNativeJniSmoke {
         final Class<?> firstParty=Class.forName(
             "r486",true,source.loader);
         OriginalVanillaGuiMountedTrial.fixtureBegin(source.gameType,firstParty);
-        OriginalVanillaGuiMountedTrial.fixtureEnableSustainedNativeZeroMaskReview();
+        final boolean candidateJoin="candidate".equals(scenario) ||
+            "staleCandidate".equals(scenario) ||
+            "missingCandidate".equals(scenario) ||
+            "foreignMouse".equals(scenario);
+        if(candidateJoin)
+            OriginalVanillaGuiMountedTrial.fixtureEnableSourceGuiCandidateJoin();
+        else
+            OriginalVanillaGuiMountedTrial.fixtureEnableSustainedNativeZeroMaskReview();
 
         OriginalVanillaGuiMountedTrial.onOriginalTick();
         must(OriginalVanillaGuiMountedTrial.fixtureOpened() &&
              source.screen.get(source.game)!=null &&
              !OriginalVanillaGuiMountedTrial.fixtureNativeZeroMaskPostCloseActive(),
              "source GUI did not mount exclusively");
-        for(int i=0;i<6;i++)OriginalVanillaGuiMountedTrial.onOriginalTick();
+        int sourceTicksBeforeClose=0;
+        if(candidateJoin && !"missingCandidate".equals(scenario)) {
+            final Object exactScreen=source.screen.get(source.game);
+            OriginalVanillaGuiEventBridge.observedDraw(
+                exactScreen,0,20,25,0.5F);
+            if("foreignMouse".equals(scenario)) {
+                final AtomicBoolean returned=new AtomicBoolean(false);
+                Thread intruder=new Thread(new Runnable() {
+                    @Override public void run() {
+                        OriginalVanillaGuiEventBridge.observedMouse(
+                            exactScreen,1,150,80,0);
+                        OriginalVanillaGuiEventBridge.observedMouse(
+                            exactScreen,3,151,81,0);
+                        returned.set(true);
+                    }
+                },"R1296-foreign-original-gui-mouse");
+                intruder.start();intruder.join(3000L);
+                must(!intruder.isAlive() && returned.get(),
+                     "foreign original-GUI callback did not return");
+            } else {
+                // Source-shaped first-party callbacks in a disposable
+                // Java8 fixture; this is NOT physical input proof.
+                OriginalVanillaGuiEventBridge.observedMouse(
+                    exactScreen,1,150,80,0);
+                OriginalVanillaGuiEventBridge.observedMouse(
+                    exactScreen,3,151,81,0);
+            }
+            OriginalVanillaGuiMountedTrial.onOriginalTick();
+            ++sourceTicksBeforeClose;
+            must(OriginalVanillaGuiMountedTrial.fixtureTickCandidates()==
+                     ("foreignMouse".equals(scenario)?0:1),
+                 "first-party source candidate was forged or lost");
+            if("staleCandidate".equals(scenario)) {
+                // A later original draw revokes the already drained
+                // callback object. An old primitive id is not enough.
+                OriginalVanillaGuiEventBridge.observedDraw(
+                    exactScreen,0,21,26,0.5F);
+            }
+        }
+        for(int i=sourceTicksBeforeClose;i<6;i++)
+            OriginalVanillaGuiMountedTrial.onOriginalTick();
+        if(candidateJoin && !"candidate".equals(scenario)) {
+            must(OriginalVanillaGuiMountedTrial.fixtureClosed() &&
+                 OriginalVanillaGuiMountedTrial.fixtureRefused() &&
+                 OriginalVanillaGuiMountedTrial.fixtureSameEpochCloseReviews()==1 &&
+                 OriginalVanillaGuiMountedTrial.fixtureNativeZeroMaskConfirmedTicks()==0 &&
+                 OriginalVanillaGuiMountedTrial.fixtureNativeZeroMaskAccepted()==0 &&
+                 OriginalVanillaGuiMountedTrial.fixtureNativeZeroMaskClosed() &&
+                 OriginalVanillaGuiMountedTrial.fixtureSourceGuiJoinedCandidateId()==0L &&
+                 OriginalVanillaGuiMountedTrial.fixtureSourceGuiCandidateJoinRefusals()==1 &&
+                 OriginalVanillaGuiEventBridge.snapshot()==null &&
+                 source.screen.get(source.game)==null &&
+                 source.get()==8 && !source.sprinting(),
+                 "R1296 absent/invalid original callback promoted to JNI owner");
+            System.out.println("R1296_GUI_CALLBACK_NATIVE_ZERO_MASK_REFUSAL_PASS "+
+                "scenario="+scenario+" callbackNotHardware=1 "+
+                "jniNotOpened=1 nativeActions=0 sourceLeaseRetired=1");
+            return;
+        }
         must(OriginalVanillaGuiMountedTrial.fixtureSameEpochCloseReviews()==1 &&
              OriginalVanillaGuiMountedTrial.fixtureNativeZeroMaskPostCloseActive() &&
              OriginalVanillaGuiMountedTrial.fixtureNativeZeroMaskConfirmedTicks()==1 &&
@@ -51,6 +120,14 @@ public final class R1295OriginalGuiSustainedNativeJniSmoke {
              source.screen.get(source.game)==null &&
              source.get()==8 && !source.sprinting(),
              "first post-close source receipt prematurely closed or wrote state");
+
+        if(candidateJoin)
+            must(OriginalVanillaGuiMountedTrial
+                     .fixtureSourceGuiJoinedCandidateId()==1L &&
+                 OriginalVanillaGuiMountedTrial
+                     .fixtureSourceGuiCandidateJoinRefusals()==0 &&
+                 OriginalVanillaGuiEventBridge.snapshot()==null,
+                 "R1296 first-party source callback not joined/revoked on close");
 
         Object successor=null;
         if("world".equals(scenario)) {
@@ -75,7 +152,7 @@ public final class R1295OriginalGuiSustainedNativeJniSmoke {
                  !OriginalVanillaGuiMountedTrial.fixtureNativeZeroMaskClosed(),
                  "foreign callback stole the same JNI owner");
         }
-        if("normal".equals(scenario)) {
+        if("normal".equals(scenario) || "candidate".equals(scenario)) {
             for(int i=0;i<4;i++) {
                 OriginalVanillaGuiMountedTrial.onOriginalTick();
                 must(OriginalVanillaGuiMountedTrial.fixtureNativeZeroMaskConfirmedTicks()==2+i,
@@ -86,7 +163,8 @@ public final class R1295OriginalGuiSustainedNativeJniSmoke {
             must(OriginalVanillaGuiMountedTrial.fixtureNativeZeroMaskConfirmedTicks()==1,
                  "revoked original source admitted another native tick");
         }
-        final boolean normal="normal".equals(scenario);
+        final boolean normal="normal".equals(scenario) ||
+                             "candidate".equals(scenario);
         final boolean stop="stop".equals(scenario);
         must(OriginalVanillaGuiMountedTrial.fixtureClosed() &&
              !OriginalVanillaGuiMountedTrial.fixtureNativeZeroMaskPostCloseActive() &&
@@ -109,6 +187,11 @@ public final class R1295OriginalGuiSustainedNativeJniSmoke {
              InstrumentationProbe.r1270OriginalOwnerClose(fresh) &&
              !InstrumentationProbe.r1270OriginalOwnerClose(fresh),
              "post-close R211 native owner leaked or replayed");
+        if(candidateJoin)
+            System.out.println("R1296_GUI_CALLBACK_NATIVE_ZERO_MASK_REAL_JNI_PASS "+
+                "sourceCallbackIdentity=1 sourceDraw=1 originalGuiRetired=1 "+
+                "nativeFiveZeroMaskTicks=1 physicalInput=UNVERIFIED "+
+                "moduleActions=0");
         System.out.println("R1295_GUI_SUSTAINED_ZERO_MASK_REAL_JNI_PASS "+
             "scenario="+scenario+" sameSourceOwner=1 nativeTicks="+
             OriginalVanillaGuiMountedTrial.fixtureNativeZeroMaskConfirmedTicks()+

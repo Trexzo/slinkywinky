@@ -59,6 +59,8 @@ public final class R525OriginalGuiCallbackWitnessSmoke {
             OriginalVanillaGuiEventBridge
                 .fixtureLastSourceCallbackCandidate(owner,screen);
         check(original!=null && original.id==1 &&
+              OriginalVanillaGuiEventBridge
+                  .currentFrameBoundCallbackCandidateId(owner,screen)==original.id &&
               OriginalVanillaGuiEventBridge.sourceCallbackCandidateOwned(
                     owner,screen,original),
               "original callback-minted source candidate rejected");
@@ -89,6 +91,8 @@ public final class R525OriginalGuiCallbackWitnessSmoke {
         check(!OriginalVanillaGuiEventBridge.sourceCallbackCandidateOwned(
                     owner,screen,original) &&
               OriginalVanillaGuiEventBridge
+                  .currentFrameBoundCallbackCandidateId(owner,screen)==0L &&
+              OriginalVanillaGuiEventBridge
                   .fixtureLastSourceCallbackCandidate(owner,screen)==null,
               "repaint retained old source callback witness");
         draw.invoke(screen,-1,26,Float.valueOf(0.5f));
@@ -111,6 +115,8 @@ public final class R525OriginalGuiCallbackWitnessSmoke {
             OriginalVanillaGuiEventBridge
                 .fixtureLastSourceCallbackCandidate(owner,screen);
         check(next!=null && next.id==2 && next!=original &&
+              OriginalVanillaGuiEventBridge
+                  .currentFrameBoundCallbackCandidateId(owner,screen)==next.id &&
               OriginalVanillaGuiEventBridge.sourceCallbackCandidateOwned(
                     owner,screen,next) &&
               !OriginalVanillaGuiEventBridge.sourceCallbackCandidateOwned(
