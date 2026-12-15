@@ -5,6 +5,7 @@
 #include <fstream>
 #include <iomanip>
 #include <locale>
+#include <limits>
 #include <set>
 #include <sstream>
 #include <string>
@@ -40,7 +41,10 @@ std::string serialize_menu_appearance(const MenuAppearance& a) {
     o<<"allow_input="<<(a.allow_input_while_open?"true":"false")<<'\n';
     o<<"accent="<<std::hex<<std::nouppercase<<std::setfill('0')
      <<std::setw(6)<<a.accent_rgb<<std::dec<<'\n';
-    o<<"scale="<<std::fixed<<std::setprecision(3)<<a.scale<<'\n';
+    // Persist every accepted float without quantizing the user's scale.
+    // Version 1 already accepts decimal numbers of this precision.
+    o<<"scale="<<std::setprecision(std::numeric_limits<float>::max_digits10)
+     <<a.scale<<'\n';
     return o.str();
 }
 bool parse_menu_appearance(const std::string& text,

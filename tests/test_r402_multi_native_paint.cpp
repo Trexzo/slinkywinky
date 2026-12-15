@@ -4,10 +4,12 @@
 #include "slinkywinky/menu_navigation.hpp"
 #include "slinkywinky/menu_profile.hpp"
 #include "slinkywinky/menu_mouse_gesture.hpp"
+#include "slinkywinky/gui_module_control_handoff.hpp"
 #include "slinkywinky/menu_visual_geometry.hpp"
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 using namespace slinkywinky;
@@ -64,6 +66,7 @@ static std::size_t testTab(
         676u,630u,false,MenuPanelMode::CompactOverlay);
     CHECK(panel);
     std::size_t hits=0;
+    std::optional<MenuHit> focusedRelease;
     for(const auto& record:frame->native_owner_paint) {
         const auto row=std::find_if(
             frame->visible.begin(),frame->visible.end(),
@@ -95,9 +98,48 @@ static std::size_t testTab(
             *frame,MenuPanelMode::CompactOverlay,x,y,1050u,true);
         CHECK(release && release->kind==MenuHitKind::Toggle &&
               release->catalog_index==record.catalog_index);
+        if(nav.visible_focus() &&
+           *nav.visible_focus()==record.catalog_index)
+            focusedRelease=*release;
         ++hits;
     }
     CHECK(hits==expectedCount);
+    if(tab==MenuTab::Move) {
+        CHECK(focusedRelease && focusedRelease->catalog_index==25u);
+        GuiModuleControlHandoff handoff;
+        auto inconsistent=*frame;
+        const auto firstOther=std::find_if(
+            inconsistent.native_owner_paint.begin(),
+            inconsistent.native_owner_paint.end(),
+            [](const MenuNativeOwnerPaint& r){return r.catalog_index!=25u;});
+        CHECK(firstOther!=inconsistent.native_owner_paint.end());
+        firstOther->requested_enabled=!firstOther->requested_enabled;
+        CHECK(!handoff.request_painted_native_toggle(
+            menu,nav,feed,inconsistent,*focusedRelease,expectedSequence));
+        CHECK(handoff.view().phase==GuiModuleControlPhase::Idle);
+        auto duplicated=*frame;
+        const auto other=std::find_if(
+            duplicated.native_owner_paint.begin(),
+            duplicated.native_owner_paint.end(),
+            [](const MenuNativeOwnerPaint& r){return r.catalog_index!=25u;});
+        CHECK(other!=duplicated.native_owner_paint.end());
+        const auto second=std::find_if(
+            other+1,duplicated.native_owner_paint.end(),
+            [](const MenuNativeOwnerPaint& r){return r.catalog_index!=25u;});
+        CHECK(second!=duplicated.native_owner_paint.end());
+        *second=*other;
+        CHECK(!handoff.request_painted_native_toggle(
+            menu,nav,feed,duplicated,*focusedRelease,expectedSequence));
+        CHECK(handoff.view().phase==GuiModuleControlPhase::Idle);
+        auto missing=*frame;
+        missing.native_owner_paint.front().catalog_index=0u;
+        CHECK(!handoff.request_painted_native_toggle(
+            menu,nav,feed,missing,*focusedRelease,expectedSequence));
+        CHECK(handoff.view().phase==GuiModuleControlPhase::Idle);
+        CHECK(handoff.request_painted_native_toggle(
+            menu,nav,feed,*frame,*focusedRelease,expectedSequence));
+        CHECK(handoff.view().phase==GuiModuleControlPhase::Pending);
+    }
 
     auto changed=nativeStates(expectedSequence+1u);
     for(auto& row:changed.modules)row.requested_enabled=false;

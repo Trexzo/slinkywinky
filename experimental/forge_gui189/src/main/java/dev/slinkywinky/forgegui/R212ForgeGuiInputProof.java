@@ -63,6 +63,7 @@ public final class R212ForgeGuiInputProof {
     private NativeAntiDebuffFieldBridge r416Handoff;
     private SourceRuntimePreview.Receipt r416LastReceipt;
     private long r416SourceTick=1L,r416Clock=41600L;
+    private long[] r438PreviousNativeClaim;
     private int r416WorldPhase;
     private Object r416World,r416Player;
     // R421: deliberately retain one read-only old-world Port for the
@@ -84,6 +85,12 @@ public final class R212ForgeGuiInputProof {
     private static boolean r420Enabled() {
         return r419Enabled() &&
             Boolean.getBoolean("slinkywinky.r420SourceWorldInput");
+    }
+    // R453: isolated CI-only same-owner Effects click acceptance.
+    // Original standalone game hooks remain unverified and disabled.
+    private static boolean r453Enabled() {
+        return r420Enabled() &&
+            Boolean.getBoolean("slinkywinky.r453EffectsWorldInput");
     }
     private static boolean r421Enabled() {
         return r420Enabled() &&
@@ -380,6 +387,10 @@ public final class R212ForgeGuiInputProof {
             for(R213NativeSprintBridge.Ack other:nativeSprint.expandedSnapshot())
                 if(!"Anti Debuff".equals(other.module) && other.requested)
                     throw new IllegalStateException("R416 unrelated GUI module enabled");
+            // R443: both actual original settings are selected through
+            // this title-screen's keyboard callbacks and confirmed by
+            // the SAME native JNI owner as the GUI module toggle.
+            r401Screen.fixtureNativeAntiDebuffSettingKeys();
             r401Screen.fixtureVanillaEscape();
             if(mc.currentScreen!=savedScreen)
                 throw new IllegalStateException("R416 vanilla screen not restored");
@@ -387,6 +398,26 @@ public final class R212ForgeGuiInputProof {
             // Do not close the selected native session here.
             System.out.println("R416_SAME_JNI_OWNER_GUI_SELECTED_PASS "+
                 "id=1 canonical=Anti Debuff selected=true active=false");
+            if(r438Enabled()) {
+                // Use the acknowledged title-screen R390 JNI selection
+                // BEFORE any new world's event18 callback can be built.
+                R435RunTickAgent.stageAntiDebuffSelection(
+                    mc,selection.requested);
+                boolean duplicateStageDenied=false;
+                try {
+                    R435RunTickAgent.stageAntiDebuffSelection(
+                        mc,selection.requested);
+                }catch(IllegalStateException expected) {
+                    duplicateStageDenied=expected.getMessage()!=null &&
+                        expected.getMessage().contains(
+                            "R442 duplicate or foreign preworld GUI selection");
+                }
+                if(!duplicateStageDenied)
+                    throw new IllegalStateException(
+                        "R442 duplicate preworld owner admission accepted");
+                System.out.println(
+                    "R442_DUPLICATE_PREWORLD_SELECTION_DENIED_PASS");
+            }
             stage=3;
             mc.launchIntegratedServer("R416-local-only",
                 "R416 GUI-to-native singleplayer field acceptance",
@@ -445,10 +476,22 @@ public final class R212ForgeGuiInputProof {
             throw new IllegalStateException("R416 synthetic e18 source refused");
         return result;
     }
+    // R443: derive both original settings from the retained native GUI
+    // session, never from a caller-selected boolean or world-test constant.
+    private int[] r443NativeAntiDebuffContext(R416LocalAntiDebuffPort port) {
+        final SprintObservationProbe.AntiDebuffSettingsSnapshot flags=
+            nativeSprint.antiDebuffSettings();
+        if(!flags.overridden)
+            throw new IllegalStateException(
+                "R443 native GUI did not configure original Anti Debuff settings");
+        return new int[]{18,1,flags.blindness?1:0,flags.nausea?1:0,
+                         port.blindnessEffectPresent()?1:0};
+    }
+
     private AntiDebuffFieldActions.Result r416Apply(
             R416LocalAntiDebuffPort port,
             SourceRuntimePreview.Receipt receipt,boolean permitted) {
-        final int[] context={18,1,1,1,port.blindnessEffectPresent()?1:0};
+        final int[] context=r443NativeAntiDebuffContext(port);
         return r416Handoff.applyNativeSourceReceipt(
             receipt,new long[]{r416Clock++,1L},
             new int[]{3,0,0,0,0,0,0,0},
@@ -460,6 +503,75 @@ public final class R212ForgeGuiInputProof {
     // interpolates portal distortion BETWEEN real client ticks. Refusal
     // tests must compare a same-callback before/after snapshot, not seeded
     // values from a previous tick. Also require the exact rejection gate.
+    // R438: true native claim goes through the *same* JNI-selected R390
+    // policy and original Java field action, never SourceRuntimePreview.
+    private boolean r438Enabled() {
+        return Boolean.getBoolean("slinkywinky.r438NativeFieldTest");
+    }
+    private AntiDebuffFieldActions.Result r438Apply(
+            R416LocalAntiDebuffPort port,
+            NativeAntiDebuffFieldBridge.NativePhaseClaim claim,
+            boolean permitted) {
+        final int[] context=r443NativeAntiDebuffContext(port);
+        return r416Handoff.applyNativePhaseClaim(claim,
+            new long[]{r416Clock++,1L},
+            new int[]{3,0,0,0,0,0,0,0},new double[6],
+            new float[2],new float[3],
+            new int[]{1,0,0,0,-1},new float[]{1,1,1},
+            context,port,permitted);
+    }
+    private void r443AssertForgedSettingsDenied(
+            R416LocalAntiDebuffPort port) {
+        final int oldDuration=port.blindnessEffectPresent()
+            ?port.blindnessDuration():-1;
+        final float oldPortal=port.timeInPortal();
+        final float oldPrevPortal=port.prevTimeInPortal();
+        final int[] foreign=r443NativeAntiDebuffContext(port);
+        foreign[2]=foreign[2]==1?0:1;
+        boolean denied=false;
+        try {
+            r416Handoff.applyNativePhaseClaim(
+                () -> {throw new AssertionError(
+                    "R443 forged settings consumed native event18 claim");},
+                new long[]{r416Clock++,1L},new int[]{3,0,0,0,0,0,0,0},
+                new double[6],new float[2],new float[3],
+                new int[]{1,0,0,0,-1},new float[]{1,1,1},
+                foreign,port,true);
+        } catch(IllegalStateException expected) {
+            denied=expected.getMessage()!=null &&
+                expected.getMessage().contains(
+                    "R443 external settings differ from native GUI owner");
+        }
+        if(!denied || oldDuration!=
+           (port.blindnessEffectPresent()?port.blindnessDuration():-1) ||
+           port.timeInPortal()!=oldPortal ||
+           port.prevTimeInPortal()!=oldPrevPortal)
+            throw new IllegalStateException(
+                "R443 forged setting request modified local player fields");
+        System.out.println(
+            "R443_FORGED_ANTI_DEBUFF_SETTINGS_DENIED_PASS claim=UNCONSUMED "+
+            "fields_unchanged=true");
+    }
+
+    private void r438AssertDeniedUnchanged(
+            R416LocalAntiDebuffPort port,
+            NativeAntiDebuffFieldBridge.NativePhaseClaim claim,
+            boolean permitted,String rejection) {
+        final int before=port.blindnessEffectPresent()?port.blindnessDuration():-1;
+        final float portal=port.timeInPortal(),previous=port.prevTimeInPortal();
+        boolean denied=false;
+        try {r438Apply(port,claim,permitted);}
+        catch(IllegalStateException failure) {
+            denied=failure.getMessage()!=null &&
+                   failure.getMessage().contains(rejection);
+        }
+        if(!denied || before!=
+            (port.blindnessEffectPresent()?port.blindnessDuration():-1) ||
+            port.timeInPortal()!=portal || port.prevTimeInPortal()!=previous)
+            throw new IllegalStateException(
+                "R438 rejected event18 modified Minecraft fields or wrong gate");
+    }
+
     private void r416AssertDeniedUnchanged(
             R416LocalAntiDebuffPort port,
             SourceRuntimePreview.Receipt receipt,boolean local,
@@ -516,11 +628,112 @@ public final class R212ForgeGuiInputProof {
                     "R416 GL11 GUI selection not retained by JNI world owner");
             r416Source=new SourceRuntimePreview();
             r416Handoff=new NativeAntiDebuffFieldBridge(shared);
-            shared.setAntiDebuffSettings(true,true);
+            final SprintObservationProbe.AntiDebuffSettingsSnapshot settings=
+                shared.antiDebuffSettings();
+            if(!settings.overridden || !settings.blindness ||
+               !settings.nausea || settings.generation!=0L)
+                throw new IllegalStateException(
+                    "R443 title GUI settings not retained by live native owner");
+            System.out.println(
+                "R443_REAL_WORLD_NATIVE_GUI_SETTINGS_RETAINED_PASS "+
+                "blindness=true nausea=true generation=0");
+            if(r438Enabled()) {
+                // Source of truth is the JNI owner's ACK, not GUI paint.
+                R435RunTickAgent.syncAntiDebuffSelection(
+                    mc,before.requestedEnabled);
+                boolean duplicateSyncDenied=false;
+                try {
+                    R435RunTickAgent.syncAntiDebuffSelection(
+                        mc,before.requestedEnabled);
+                }catch(IllegalStateException expected) {
+                    duplicateSyncDenied=expected.getMessage()!=null &&
+                        expected.getMessage().contains(
+                            "R441 stale or unpaired native selection admission");
+                }
+                if(!duplicateSyncDenied)
+                    throw new IllegalStateException(
+                        "R441 duplicate native selection was accepted");
+                System.out.println(
+                    "R441_DUPLICATE_NATIVE_GUI_SYNC_DENIED_PASS");
+            }
             r416Seed(mc,100,0.625F,0.375F);
-            r416LastReceipt=r416SourceReceipt();
-            final AntiDebuffFieldActions.Result result=
-                r416Apply(port,r416LastReceipt,true);
+            if(Boolean.getBoolean("slinkywinky.r437Event18FieldGate")
+                    && !r438Enabled()) {
+                // In the R437 isolated profile the original R416 source
+                // observer is NOT sufficient. A genuine JNI event18 tick
+                // must already have completed on this client/world owner.
+                final int blindnessBefore=port.blindnessDuration();
+                final float portalBefore=port.timeInPortal();
+                final float previousBefore=port.prevTimeInPortal();
+                final long[] phase=
+                    R435RunTickAgent.consumeEvent18ForWorld(mc);
+                if(phase==null || phase.length!=3 ||
+                   phase[0]!=1L || phase[1]<=0L || phase[2]!=18L)
+                    throw new IllegalStateException(
+                        "R437 native event18 receipt unverified");
+                boolean replayDenied=false;
+                try {R435RunTickAgent.consumeEvent18ForWorld(mc);}
+                catch(IllegalStateException denied) {
+                    replayDenied=denied.getMessage()!=null &&
+                        denied.getMessage().contains(
+                            "R437 native E18 missing, stale, replayed or foreign");
+                }
+                if(!replayDenied ||
+                   port.blindnessDuration()!=blindnessBefore ||
+                   port.timeInPortal()!=portalBefore ||
+                   port.prevTimeInPortal()!=previousBefore)
+                    throw new IllegalStateException(
+                        "R437 duplicate native event changed game fields");
+                System.out.println(
+                    "R437_REAL_CALLSITE_EVENT18_EXTRA_FIELD_GATE_PASS "+
+                    "gen="+phase[0]+" tick="+phase[1]+
+                    " replay=DENIED original_hook=UNVERIFIED fields_unchanged=true");
+            }
+            final AntiDebuffFieldActions.Result result;
+            if(r438Enabled()) {
+                r443AssertForgedSettingsDenied(port);
+                final long[][] captured={null};
+                result=r438Apply(port,() -> {
+                    final long[] accepted=
+                        R435RunTickAgent.consumeEvent18ForWorld(mc);
+                    if(accepted!=null)captured[0]=accepted.clone();
+                    return accepted;
+                },true);
+                if(captured[0]==null || captured[0].length!=4 ||
+                   captured[0][3]!=1L)
+                    throw new IllegalStateException(
+                        "R440 native Anti Debuff subscriber claim absent");
+                r438PreviousNativeClaim=captured[0].clone();
+                System.out.println(
+                    "R438_NATIVE_OWNER_DIRECT_FIELD_ACTION_PASS gen="+
+                    r438PreviousNativeClaim[0]+" tick="+
+                    r438PreviousNativeClaim[1]+
+                    " synthetic_source=NOT_REQUIRED original_hook=UNVERIFIED");
+            } else {
+                // Older test-only R416/R437 flows still verify the legacy
+                // synthetic source receipt and replay refusal.
+                r416LastReceipt=r416SourceReceipt();
+                result=r416Apply(port,r416LastReceipt,true);
+            }
+            if(r438Enabled()) {
+                final int blindness=port.blindnessDuration();
+                final float portal=port.timeInPortal();
+                final float previous=port.prevTimeInPortal();
+                boolean refused=false;
+                try {R435RunTickAgent.consumeEvent18ForWorld(mc);}
+                catch(IllegalStateException expected) {
+                    refused=expected.getMessage()!=null &&
+                        expected.getMessage().contains(
+                            "R438 native E18 missing, stale, replayed or foreign");
+                }
+                if(!refused || blindness!=port.blindnessDuration() ||
+                    portal!=port.timeInPortal() ||
+                    previous!=port.prevTimeInPortal())
+                    throw new IllegalStateException(
+                        "R438 duplicate C++ claim changed real player fields");
+                System.out.println(
+                    "R438_CXX_DUPLICATE_EVENT18_DENIED_PASS fields_unchanged=true");
+            }
             final SprintObservationProbe.ControlState after=
                 shared.moduleState(SprintObservationProbe.ANTI_DEBUFF);
             if(!result.admitted || !result.blindnessDurationCleared ||
@@ -534,21 +747,89 @@ public final class R212ForgeGuiInputProof {
                     "R416 same JNI GUI-selected native real-world action failed");
             System.out.println(
                 "R416_SAME_JNI_OWNER_REAL_FIELDS_PASS "+
-                "gui_id=1 native_generation=1 event18=SIMULATED "+
+                "gui_id=1 native_generation=1 "+
+                (r438Enabled()
+                  ? "event18=FIRST_PARTY_NATIVE original_event18=UNVERIFIED "
+                  : "event18=SIMULATED ")+
                 "blindness=0 portal=0 previous_portal=0");
             break;
         }
         case 1: {
             r416Seed(mc,80,0.5F,0.25F);
-            r416AssertDeniedUnchanged(port,r416LastReceipt,true,
-                "R393 stale, replayed or foreign native source receipt");
-            System.out.println("R416_REPLAYED_SOURCE_RECEIPT_DENIED_PASS");
+            if(r438Enabled()) {
+                r438AssertDeniedUnchanged(port,
+                    () -> r438PreviousNativeClaim.clone(),true,
+                    "R438 stale, replayed or foreign native phase receipt");
+                // Even a direct JNI claim for the already consumed tick
+                // must fail without modifying these seeded game fields.
+                // R440: a recipient-tampered claim must be denied before
+                // either player field is touched, independently of replay.
+                r438AssertDeniedUnchanged(port,() -> {
+                    final long[] wrong=r438PreviousNativeClaim.clone();
+                    wrong[3]=0L;
+                    return wrong;
+                },true,"R440 foreign native Anti Debuff subscriber");
+                r438AssertDeniedUnchanged(port,() ->
+                    new long[]{r438PreviousNativeClaim[0],
+                               r438PreviousNativeClaim[1],18L},
+                    true,"R440 foreign native Anti Debuff subscriber");
+                System.out.println(
+                    "R440_NATIVE_SUBSCRIBER_TAMPER_AND_LEGACY_DENIED_PASS");
+                System.out.println(
+                    "R438_REPLAYED_NATIVE_PHASE_RECEIPT_DENIED_PASS");
+            } else {
+                r416AssertDeniedUnchanged(port,r416LastReceipt,true,
+                    "R393 stale, replayed or foreign native source receipt");
+                System.out.println("R416_REPLAYED_SOURCE_RECEIPT_DENIED_PASS");
+            }
             break;
         }
         case 2: {
-            r416AssertDeniedUnchanged(port,r416SourceReceipt(),false,
-                "R393 missing or contradictory native event-18 field admission");
-            System.out.println("R416_UNPERMITTED_WORLD_ACTION_DENIED_PASS");
+            if(r438Enabled()) {
+                r438AssertDeniedUnchanged(port,
+                    () -> R435RunTickAgent.consumeEvent18ForWorld(mc),false,
+                    "R438 missing or contradictory native event18 admission");
+                System.out.println(
+                    "R438_UNPERMITTED_NATIVE_PHASE_ACTION_DENIED_PASS");
+                // R444: a genuine in-world Minecraft GuiScreen keyboard
+                // callback changes the retained R390 owner's Nausea
+                // option; the next distinct C++ event18 phase must clear
+                // blindness without touching either portal field.
+                r444WorldSettingsKey(mc,'n',Keyboard.KEY_N);
+                final SprintObservationProbe.AntiDebuffSettingsSnapshot noNausea=
+                    nativeSprint.antiDebuffSettings();
+                if(!noNausea.overridden || !noNausea.blindness ||
+                   noNausea.nausea || noNausea.generation!=1L)
+                    throw new IllegalStateException(
+                        "R444 world GUI nausea-off state was not acknowledged");
+                r416Seed(mc,93,0.6875F,0.3125F);
+                final AntiDebuffFieldActions.Result changed=r438Apply(
+                    port,() -> R435RunTickAgent.consumeEvent18ForWorld(mc),true);
+                if(!changed.admitted || !changed.blindnessDurationCleared ||
+                   changed.portalFieldsCleared || port.blindnessDuration()!=0 ||
+                   port.timeInPortal()!=0.6875F ||
+                   port.prevTimeInPortal()!=0.3125F)
+                    throw new IllegalStateException(
+                        "R444 nausea OFF changed portal fields or blocked blindness");
+                System.out.println(
+                    "R444_WORLD_GUI_NAUSEA_OFF_FIELD_ACTION_PASS "+
+                    "gen=1 tick=3 blindness=0 portal=retained "+
+                    "original_hook=UNVERIFIED");
+                r444WorldSettingsKey(mc,'n',Keyboard.KEY_N);
+                final SprintObservationProbe.AntiDebuffSettingsSnapshot restored=
+                    nativeSprint.antiDebuffSettings();
+                if(!restored.overridden || !restored.blindness ||
+                   !restored.nausea || restored.generation!=1L)
+                    throw new IllegalStateException(
+                        "R444 in-world original settings restoration absent");
+                System.out.println(
+                    "R444_WORLD_GUI_NAUSEA_REENABLED_PASS "+
+                    "blindness=true nausea=true generation=1");
+            } else {
+                r416AssertDeniedUnchanged(port,r416SourceReceipt(),false,
+                    "R393 missing or contradictory native event-18 field admission");
+                System.out.println("R416_UNPERMITTED_WORLD_ACTION_DENIED_PASS");
+            }
             break;
         }
         case 3: {
@@ -557,10 +838,74 @@ public final class R212ForgeGuiInputProof {
                 // using the SAME module manager selected by the title GUI.
                 r418ClickWorldScreen(mc,2L,false);
             } else {
+                if(r438Enabled()) {
+                    // R445: complementary independent-setting case. A real
+                    // in-world GuiScreen disables only Blindness, while a
+                    // NEW native event18 claim must clear both portal
+                    // fields without touching the seeded potion duration.
+                    r444WorldSettingsKey(mc,'b',Keyboard.KEY_B);
+                    final SprintObservationProbe.AntiDebuffSettingsSnapshot noBlind=
+                        nativeSprint.antiDebuffSettings();
+                    if(!noBlind.overridden || noBlind.blindness ||
+                       !noBlind.nausea || noBlind.generation!=1L)
+                        throw new IllegalStateException(
+                            "R445 in-world Blindness-OFF JNI settings ACK absent");
+                    r416Seed(mc,71,0.8125F,0.1875F);
+                    final AntiDebuffFieldActions.Result nauseaOnly=r438Apply(
+                        port,() -> R435RunTickAgent.consumeEvent18ForWorld(mc),true);
+                    if(!nauseaOnly.admitted ||
+                       nauseaOnly.blindnessDurationCleared ||
+                       !nauseaOnly.portalFieldsCleared ||
+                       port.blindnessDuration()!=71 ||
+                       port.timeInPortal()!=0.0F ||
+                       port.prevTimeInPortal()!=0.0F)
+                        throw new IllegalStateException(
+                            "R445 Blindness OFF changed potion or blocked Nausea");
+                    System.out.println(
+                        "R445_WORLD_GUI_BLINDNESS_OFF_FIELD_ACTION_PASS "+
+                        "gen=1 tick=4 blindness=retained portal=0 "+
+                        "previous_portal=0 original_hook=UNVERIFIED");
+                    r444WorldSettingsKey(mc,'b',Keyboard.KEY_B);
+                    final SprintObservationProbe.AntiDebuffSettingsSnapshot restored=
+                        nativeSprint.antiDebuffSettings();
+                    if(!restored.overridden || !restored.blindness ||
+                       !restored.nausea || restored.generation!=1L)
+                        throw new IllegalStateException(
+                            "R445 original Blindness setting was not restored");
+                    System.out.println(
+                        "R445_WORLD_GUI_BLINDNESS_REENABLED_PASS "+
+                        "blindness=true nausea=true generation=1");
+                }
                 shared.setModuleEnabled(SprintObservationProbe.ANTI_DEBUFF,false);
                 if(shared.moduleState(SprintObservationProbe.ANTI_DEBUFF)
                         .requestedEnabled)
                     throw new IllegalStateException("R416 native disable rejected");
+                if(r438Enabled()) {
+                    final SprintObservationProbe.ControlState off=
+                        shared.moduleState(SprintObservationProbe.ANTI_DEBUFF);
+                    R435RunTickAgent.syncAntiDebuffSelection(
+                        mc,off.requestedEnabled);
+                    final int duration=port.blindnessEffectPresent()
+                        ?port.blindnessDuration():-1;
+                    final float portal=port.timeInPortal();
+                    final float previous=port.prevTimeInPortal();
+                    boolean disabledClaimDenied=false;
+                    try {R435RunTickAgent.consumeEvent18ForWorld(mc);}
+                    catch(IllegalStateException expected) {
+                        disabledClaimDenied=expected.getMessage()!=null &&
+                            expected.getMessage().contains(
+                                "R438 native E18 missing, stale, replayed or foreign");
+                    }
+                    if(!disabledClaimDenied ||
+                       duration!=(port.blindnessEffectPresent()
+                           ?port.blindnessDuration():-1) ||
+                       portal!=port.timeInPortal() ||
+                       previous!=port.prevTimeInPortal())
+                        throw new IllegalStateException(
+                            "R441 disabled native subscriber authorized a write");
+                    System.out.println(
+                        "R441_DISABLED_NATIVE_SUBSCRIBER_CLAIM_DENIED_PASS");
+                }
                 r416AssertDeniedUnchanged(port,r416SourceReceipt(),true,
                     "R390 module is not selected");
                 System.out.println("R416_DISABLED_NATIVE_OWNER_DENIED_PASS");
@@ -779,12 +1124,134 @@ public final class R212ForgeGuiInputProof {
     }
 
     private void r416Close(Minecraft mc) {
+        if(Boolean.getBoolean("slinkywinky.r436NativePhaseTest"))
+            R435RunTickAgent.retireForWorld(mc);
         r416ReleaseNativeLeases();
         finished=true;
         System.out.println("R416_GUI_TO_REAL_WORLD_CLEAN_SHUTDOWN_PASS "+
             "same_jni_owner=true original_event18=SIMULATED "+
             "original_injector=NOT_TESTED");
         mc.shutdown();
+    }
+
+    // R444: use a real Minecraft-owned in-world GuiScreen keyboard
+    // callback to change the two original module settings on the SAME
+    // retained native JNI owner. Scripted key delivery is CI-only.
+    private static final class R444WorldSettingsScreen extends GuiScreen {
+        private final R212ForgeGuiInputProof host;
+        private final Object expectedWorld,expectedPlayer;
+        private final Thread expectedThread;
+        R444WorldSettingsScreen(R212ForgeGuiInputProof host,Minecraft mc) {
+            this.host=host;
+            expectedWorld=mc.theWorld;
+            expectedPlayer=mc.thePlayer;
+            expectedThread=Thread.currentThread();
+        }
+        private void requireOwner() {
+            if(mc==null || mc.currentScreen!=this ||
+               Thread.currentThread()!=expectedThread ||
+               Thread.currentThread()!=host.clientOwner ||
+               !mc.isCallingFromMinecraftThread() || !mc.isSingleplayer() ||
+               mc.theWorld!=expectedWorld || mc.thePlayer!=expectedPlayer ||
+               host.nativeSprint==null || host.finished)
+                throw new IllegalStateException(
+                    "R444 foreign in-world Anti Debuff settings screen");
+        }
+        @Override public void drawScreen(int x,int y,float partial) {
+            requireOwner();
+            drawDefaultBackground();
+            drawCenteredString(fontRendererObj,"Anti Debuff settings",
+                width/2,height/2-12,0xFFFFFF);
+            super.drawScreen(x,y,partial);
+        }
+        @Override protected void keyTyped(char ch,int code)
+                throws IOException {
+            requireOwner();
+            if(code!=Keyboard.KEY_B && code!=Keyboard.KEY_N) {
+                super.keyTyped(ch,code);
+                return;
+            }
+            final SprintObservationProbe.ControlState selected=
+                host.nativeSprint.retainedLocalWorldSession().moduleState(
+                    SprintObservationProbe.ANTI_DEBUFF);
+            if(!selected.requestedEnabled || !selected.activeInWorld ||
+               selected.worldGeneration!=1L)
+                throw new IllegalStateException(
+                    "R444 settings key without active native module owner");
+            final SprintObservationProbe.AntiDebuffSettingsSnapshot before=
+                host.nativeSprint.antiDebuffSettings();
+            if(!before.overridden || before.generation!=1L)
+                throw new IllegalStateException(
+                    "R444 native settings not attached to current world");
+            final boolean blindness=code==Keyboard.KEY_B
+                ?!before.blindness:before.blindness;
+            final boolean nausea=code==Keyboard.KEY_N
+                ?!before.nausea:before.nausea;
+            final SprintObservationProbe.AntiDebuffSettingsSnapshot after=
+                host.nativeSprint.configureAntiDebuffSettings(blindness,nausea);
+            if(!after.overridden || after.generation!=1L ||
+               after.blindness!=blindness || after.nausea!=nausea)
+                throw new IllegalStateException(
+                    "R444 in-world GUI/native settings acknowledgement drift");
+            System.out.println("R444_WORLD_NATIVE_SETTINGS_GUI_ACK setting="+
+                (code==Keyboard.KEY_B?"blindness":"nausea")+
+                " enabled="+(code==Keyboard.KEY_B?blindness:nausea)+
+                " blindness="+blindness+" nausea="+nausea+
+                " generation=1");
+        }
+        void fixtureKey(char ch,int code) {
+            requireOwner();
+            if(!Boolean.getBoolean("slinkywinky.r438NativeFieldTest"))
+                throw new IllegalStateException("R444 settings fixture disabled");
+            try {keyTyped(ch,code);}
+            catch(IOException rejected) {
+                throw new IllegalStateException(
+                    "R444 Minecraft keyboard callback failed",rejected);
+            }
+        }
+        @Override public boolean doesGuiPauseGame(){return true;}
+    }
+
+    private void r444WorldSettingsKey(Minecraft mc,char ch,int code) {
+        if(!r438Enabled() || Thread.currentThread()!=clientOwner ||
+           !mc.isCallingFromMinecraftThread() || !mc.isSingleplayer() ||
+           mc.currentScreen!=null || mc.theWorld!=r416World ||
+           mc.thePlayer!=r416Player || nativeSprint==null)
+            throw new IllegalStateException(
+                "R444 missing native Minecraft world settings owner");
+        final R444WorldSettingsScreen screen=new R444WorldSettingsScreen(this,mc);
+        mc.displayGuiScreen(screen);
+        if(mc.currentScreen!=screen)
+            throw new IllegalStateException("R444 settings screen not admitted");
+        try {
+            screen.fixtureKey(ch,code);
+            screen.drawScreen(screen.width/2,screen.height/2,0.0F);
+        } finally {
+            if(mc.currentScreen==screen)mc.displayGuiScreen(null);
+        }
+        if(mc.currentScreen!=null)
+            throw new IllegalStateException("R444 settings GuiScreen not retired");
+        // R444: a stale screen cannot emit another native settings request
+        // after vanilla screen ownership has been revoked.
+        final SprintObservationProbe.AntiDebuffSettingsSnapshot retained=
+            nativeSprint.antiDebuffSettings();
+        boolean staleRejected=false;
+        try {screen.fixtureKey(ch,code);}
+        catch(IllegalStateException expected) {
+            staleRejected=expected.getMessage()!=null &&
+                expected.getMessage().contains(
+                    "R444 foreign in-world Anti Debuff settings screen");
+        }
+        final SprintObservationProbe.AntiDebuffSettingsSnapshot after=
+            nativeSprint.antiDebuffSettings();
+        if(!staleRejected || retained.blindness!=after.blindness ||
+           retained.nausea!=after.nausea ||
+           retained.generation!=after.generation)
+            throw new IllegalStateException(
+                "R444 closed in-world settings GUI accepted a stale key");
+        System.out.println(
+            "R444_CLOSED_WORLD_SETTINGS_GUI_KEY_REJECTED_PASS "+
+            "native_state_unchanged=true");
     }
 
     private void r418ClickWorldScreen(
@@ -803,6 +1270,7 @@ public final class R212ForgeGuiInputProof {
             // Minecraft client/GL11 thread, before and after a JNI ACK.
             // These are scripted in-process calls, not physical input.
             screen.fixturePaint();
+            if(r453Enabled())screen.fixtureEffectRoundTrip();
             screen.fixtureClick();
             screen.fixturePaint();
             if(!screen.acknowledged())
@@ -846,7 +1314,8 @@ public final class R212ForgeGuiInputProof {
         private Thread owner;
         private GuiButton control;
         private R419WorldNativeGl11 worldGl11;
-        private boolean accepted,r420Held;
+        private boolean accepted,r420Held,r453Held;
+        private int heldGuiWidth,heldGuiHeight;
         R418WorldControlScreen(R212ForgeGuiInputProof host,
                 Object world,Object player,long id,boolean target) {
             this.host=host;this.world=world;this.player=player;
@@ -909,6 +1378,27 @@ public final class R212ForgeGuiInputProof {
                 " requested="+ack.requested+" active="+ack.active+
                 " generation="+ack.generation+" source=vanilla_gui");
         }
+        // R454: GuiScreen coordinates are scaled top-left GUI pixels,
+        // never the physical WGL framebuffer positions. Refuse malformed
+        // or out-of-viewport coordinates rather than guessing a hit.
+        private int[] framebufferPoint(int mouseX,int mouseY) {
+            final int[] pixel=R454GuiFramebufferCoordinates.guiToFramebuffer(
+                mouseX,mouseY,width,height,mc.displayWidth,mc.displayHeight);
+            if(pixel==null)
+                throw new IllegalStateException(
+                    "R454 invalid Minecraft scaled GUI mouse coordinate");
+            return pixel;
+        }
+        // Only a test helper: WGL fixture physical point -> the GUI cell
+        // that the Minecraft callback would actually receive.
+        private int[] callbackPoint(int sourceX,int sourceY) {
+            final int[] point=R454GuiFramebufferCoordinates.framebufferToGui(
+                sourceX,sourceY,width,height,mc.displayWidth,mc.displayHeight);
+            if(point==null)
+                throw new IllegalStateException(
+                    "R454 source hit outside Minecraft GuiScreen");
+            return point;
+        }
         // R420: Minecraft's real GuiScreen callback surface routes a
         // paired pointer edge only to the independently painted native
         // switch. It never allows a vanilla GuiButton fallback.
@@ -919,12 +1409,22 @@ public final class R212ForgeGuiInputProof {
                 return;
             }
             requireOwner();
-            if(button!=0 || accepted || r420Held || worldGl11==null)
+            if(button!=0 || accepted || r420Held || r453Held ||
+               worldGl11==null)
                 throw new IllegalStateException(
                     "R420 invalid native source mouse down phase");
+            final int[] pixel=framebufferPoint(mouseX,mouseY);
+            if(r453Enabled() &&
+               worldGl11.effectMouseDown(mc.displayWidth,mc.displayHeight,
+                   pixel[0],pixel[1])) {
+                r453Held=true;
+                heldGuiWidth=width;heldGuiHeight=height;
+                return;
+            }
             worldGl11.mouseDown(mc.displayWidth,mc.displayHeight,
-                mouseX,mouseY);
+                pixel[0],pixel[1]);
             r420Held=true;
+            heldGuiWidth=width;heldGuiHeight=height;
         }
         @Override protected void mouseReleased(
                 int mouseX,int mouseY,int button) {
@@ -933,13 +1433,44 @@ public final class R212ForgeGuiInputProof {
                 return;
             }
             requireOwner();
-            if(button!=0 || !r420Held || accepted || worldGl11==null)
+            if(button!=0 || accepted || worldGl11==null ||
+               (r420Held==r453Held))
                 throw new IllegalStateException(
-                    "R420 invalid native source mouse release phase");
+                    "R420/R453 invalid native source mouse release phase");
+            // R454: changing GUI scale (or window size) mid-press
+            // invalidates capture even if the native WGL viewport is
+            // coincidentally the same. Never map Up using a new scale.
+            if(width!=heldGuiWidth || height!=heldGuiHeight) {
+                worldGl11.cancelPointer();
+                r420Held=r453Held=false;
+                throw new IllegalStateException(
+                    "R454 changed GuiScreen scale while mouse held");
+            }
+            final int[] pixel=framebufferPoint(mouseX,mouseY);
+            if(r453Held) {
+                r453Held=false;
+                final R419WorldNativeGl11.EffectSourceRequest candidate=
+                    worldGl11.effectMouseUp(
+                        mc.displayWidth,mc.displayHeight,pixel[0],pixel[1]);
+                final SprintObservationProbe.AntiDebuffSettingsSnapshot ack=
+                    worldGl11.acknowledgeEffectSourceRequest(
+                        candidate,host.nativeSprint);
+                if(ack.generation!=1L || !ack.overridden)
+                    throw new IllegalStateException(
+                        "R453 original source settings owner lost world");
+                System.out.println(
+                    "R453_REAL_FORGE_189_GUI_INPUT_NATIVE_EFFECTS_ACK "+
+                    "id="+requestId+" setting="+(candidate.settingIndex==0?"blindness":"nausea")+
+                    " enabled="+candidate.desired+
+                    " blindness="+ack.blindness+" nausea="+ack.nausea+
+                    " generation="+ack.generation+
+                    " source=paired_gl11_minecraft_callback");
+                return;
+            }
             r420Held=false;
             final R419WorldNativeGl11.SourceRequest source=
                 worldGl11.mouseUp(mc.displayWidth,mc.displayHeight,
-                    mouseX,mouseY);
+                    pixel[0],pixel[1]);
             if(source.observedSequence!=requestId ||
                source.generation!=1L || source.enable!=target ||
                !"Anti Debuff".equals(source.canonical) ||
@@ -1017,28 +1548,100 @@ public final class R212ForgeGuiInputProof {
                 " source=jni_world_snapshot");
         }
         @Override public void onGuiClosed() {
-            if(r420Held && worldGl11!=null) {
+            if((r420Held || r453Held) && worldGl11!=null) {
                 worldGl11.cancelPointer();
-                r420Held=false;
+                r420Held=r453Held=false;
             }
             if(worldGl11!=null) {
                 worldGl11.close();worldGl11=null;
             }
             super.onGuiClosed();
         }
+        void fixtureEffectRoundTrip() {
+            requireOwner();
+            if(!r453Enabled() || accepted || worldGl11==null)
+                throw new IllegalStateException("R453 fixture not admitted");
+            final SprintObservationProbe.AntiDebuffSettingsSnapshot original=
+                host.nativeSprint.antiDebuffSettings();
+            if(!original.overridden || original.generation!=1L)
+                throw new IllegalStateException(
+                    "R453 original native options source missing");
+            // R461: the native gesture owner rejects a second activation
+            // of the SAME painted control within its 500ms double-click
+            // window. The previous fixture fired toggles back-to-back and
+            // was intermittently rejected by the genuine owner (as intended).
+            // Preserve runtime input policy; pace only this isolated test's
+            // four scripted GuiScreen callbacks with real monotonic time.
+            long previousUpNanos=0L;
+            for(int kind=0;kind<2;++kind)for(int repeat=0;repeat<2;++repeat) {
+                if(repeat==1) {
+                    final long sinceUp=System.nanoTime()-previousUpNanos;
+                    if(sinceUp<0L)
+                        throw new IllegalStateException(
+                            "R461 nonmonotonic scripted Effects clock");
+                    final long minimumNanos=600000000L; // > native 500ms
+                    if(sinceUp<minimumNanos) {
+                        try {
+                            java.util.concurrent.TimeUnit.NANOSECONDS.sleep(
+                                minimumNanos-sinceUp);
+                        } catch(InterruptedException stopped) {
+                            Thread.currentThread().interrupt();
+                            throw new IllegalStateException(
+                                "R461 scripted Effects click interrupted",stopped);
+                        }
+                    }
+                    final long gapMs=
+                        (System.nanoTime()-previousUpNanos)/1000000L;
+                    if(gapMs<=500L)
+                        throw new IllegalStateException(
+                            "R461 scripted Effects double-click window not elapsed");
+                    System.out.println(
+                        "R461_REAL_EFFECTS_REPEAT_WINDOW_PASS id="+requestId+
+                        " setting="+(kind==0?"blindness":"nausea")+
+                        " gap_ms="+gapMs+" source=system_nanoTime");
+                }
+                drawScreen(width/2,height/2,0.0F);
+                final int[] pixel=worldGl11.fixtureEffectPoint(
+                    mc.displayWidth,mc.displayHeight,kind,width,height);
+                final int[] guiPixel=callbackPoint(pixel[0],pixel[1]);
+                try {
+                    mouseClicked(guiPixel[0],guiPixel[1],0);
+                    mouseReleased(guiPixel[0],guiPixel[1],0);
+                }catch(IOException failure) {
+                    throw new IllegalStateException(
+                        "R453 owned Minecraft callback rejected",failure);
+                }
+                previousUpNanos=System.nanoTime();
+                drawScreen(width/2,height/2,0.0F);
+            }
+            final SprintObservationProbe.AntiDebuffSettingsSnapshot finalState=
+                host.nativeSprint.antiDebuffSettings();
+            if(!finalState.overridden ||
+               finalState.blindness!=original.blindness ||
+               finalState.nausea!=original.nausea ||
+               finalState.generation!=original.generation)
+                throw new IllegalStateException(
+                    "R453 paired original options did not round-trip");
+            System.out.println(
+                "R453_ORIGINAL_EFFECTS_GAME_CALLBACK_ROUNDTRIP_PASS "+
+                "id="+requestId+" clicks=4 settings=2 native_owner=SAME_JNI_SESSION "+
+                "original_hook=UNVERIFIED");
+        }
         void fixtureClick() {
             requireOwner();
             if(accepted || control==null)
                 throw new IllegalStateException("R418 fixture click replayed");
             try {
-                final int[] pixel=r420Enabled()?
+                final int[] sourcePixel=r420Enabled()?
                     worldGl11.fixturePoint(mc.displayWidth,mc.displayHeight):
                     new int[]{
                         control.xPosition+control.width/2,
                         control.yPosition+control.height/2
                     };
-                mouseClicked(pixel[0],pixel[1],0);
-                mouseReleased(pixel[0],pixel[1],0);
+                final int[] guiPixel=r420Enabled()?
+                    callbackPoint(sourcePixel[0],sourcePixel[1]):sourcePixel;
+                mouseClicked(guiPixel[0],guiPixel[1],0);
+                mouseReleased(guiPixel[0],guiPixel[1],0);
             } catch(IOException failure) {
                 throw new IllegalStateException(
                     "R418 Minecraft-owned mouse callback rejected",failure);
@@ -1282,8 +1885,59 @@ public final class R212ForgeGuiInputProof {
         @Override protected void keyTyped(char ch,int code)
                 throws IOException {
             requireOwner();
+            if(r416Enabled() &&
+               (code==Keyboard.KEY_B || code==Keyboard.KEY_N)) {
+                if(!host.nativeSprint.snapshot("Anti Debuff").requested)
+                    throw new IllegalStateException(
+                        "R443 GUI settings without selected Anti Debuff");
+                final SprintObservationProbe.AntiDebuffSettingsSnapshot state=
+                    host.nativeSprint.antiDebuffSettings();
+                final boolean nextBlind=code==Keyboard.KEY_B
+                    ?!state.blindness:state.blindness;
+                final boolean nextNausea=code==Keyboard.KEY_N
+                    ?!state.nausea:state.nausea;
+                final SprintObservationProbe.AntiDebuffSettingsSnapshot ack=
+                    host.nativeSprint.configureAntiDebuffSettings(
+                        nextBlind,nextNausea);
+                if(!ack.overridden || ack.blindness!=nextBlind ||
+                   ack.nausea!=nextNausea || ack.generation!=0L)
+                    throw new IllegalStateException(
+                        "R443 GUI settings JNI readback mismatch");
+                System.out.println("R443_TITLE_GUI_NATIVE_SETTINGS_ACK "+
+                    "key="+(code==Keyboard.KEY_B?"blindness":"nausea")+
+                    " blindness="+ack.blindness+" nausea="+ack.nausea);
+                return;
+            }
             if(code==Keyboard.KEY_ESCAPE)mc.displayGuiScreen(prior);
             else super.keyTyped(ch,code);
+        }
+        void fixtureNativeAntiDebuffSettingKeys() {
+            requireOwner();
+            if(!r416Enabled())
+                throw new IllegalStateException(
+                    "R443 source GUI settings fixture not enabled");
+            final SprintObservationProbe.AntiDebuffSettingsSnapshot before=
+                host.nativeSprint.antiDebuffSettings();
+            if(before.overridden || before.blindness || before.nausea ||
+               before.generation!=0L)
+                throw new IllegalStateException(
+                    "R443 initial native settings not at defaults");
+            try {
+                keyTyped('b',Keyboard.KEY_B);
+                keyTyped('n',Keyboard.KEY_N);
+            } catch(IOException fail) {
+                throw new IllegalStateException(
+                    "R443 source-owned keyboard callback rejected",fail);
+            }
+            final SprintObservationProbe.AntiDebuffSettingsSnapshot ack=
+                host.nativeSprint.antiDebuffSettings();
+            if(!ack.overridden || !ack.blindness || !ack.nausea ||
+               ack.generation!=0L)
+                throw new IllegalStateException(
+                    "R443 final title GUI/native settings mismatch");
+            System.out.println(
+                "R443_TITLE_GUI_NATIVE_SETTINGS_PASS "+
+                "blindness=true nausea=true owner=R390");
         }
         void fixtureVanillaButtonClick(String canonical) {
             requireOwner();

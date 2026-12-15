@@ -9,15 +9,7 @@ on:
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
       - 'tools/run_r207_independent_forge_loader.ps1'
       - '.github/workflows/r305-esp-source-phase.yml'
-  pull_request:
-    paths:
-      - 'reference_compat/src/esp_world_snapshot_jni.cpp'
-      - 'java/dev/slinkywinky/EspNativeReadOnlyPreview.java'
-      - 'tests/java/dev/slinkywinky/EspNativeReadOnlyPreviewSmoke.java'
-      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
-      - 'tools/run_r207_independent_forge_loader.ps1'
-      - '.github/workflows/r305-esp-source-phase.yml'
-
+  workflow_dispatch:
 jobs:
   real-java8-native-event-order:
     runs-on: ubuntu-latest

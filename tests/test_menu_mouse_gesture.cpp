@@ -3,6 +3,7 @@
 #include "slinkywinky/menu_profile.hpp"
 #include "slinkywinky/menu_visual_geometry.hpp"
 #include "slinkywinky/menu_expander_geometry.hpp"
+#include "slinkywinky/menu_visual_motion.hpp"
 #include <atomic>
 #include <cmath>
 #include <stdexcept>
@@ -42,6 +43,32 @@ void all_modes(MenuPanelMode mode) {
     CHECK(!gate.set_double_click_window(0));
     CHECK(!gate.set_double_click_window(5001));
     CHECK(gate.set_double_click_window(500));
+    // R428: direct gesture callers cannot click through the optional
+    // opening/page translation, regardless of desktop WGL message gating.
+    auto moving=*frame;
+    moving.visual_motion=MenuVisualMotion{};
+    moving.visual_motion->settled=false;
+    moving.visual_motion->opening_offset_y=-20.0f;
+    moving.visual_motion->opening_opacity=0.5f;
+    CHECK(!gate.press(moving,mode,toggle.x,toggle.y,90,true));
+    CHECK(!gate.pending());
+    auto forgedSettled=moving;
+    forgedSettled.visual_motion->settled=true;
+    CHECK(!gate.press(forgedSettled,mode,toggle.x,toggle.y,90,true));
+    CHECK(gate.press(*frame,mode,toggle.x,toggle.y,91,true));
+    CHECK(!gate.release(moving,mode,toggle.x,toggle.y,92,true));
+    CHECK(!gate.pending());
+    CHECK(gate.press(*frame,mode,toggle.x,toggle.y,93,true));
+    CHECK(!gate.move(moving,mode,toggle.x,toggle.y,true));
+    CHECK(!gate.release(*frame,mode,toggle.x,toggle.y,94,true));
+    // The fully settled visual frame preserves ordinary click behavior.
+    auto stationary=*frame;
+    stationary.visual_motion=MenuVisualMotion{};
+    MenuMouseGesture settledGate;
+    CHECK(settledGate.press(stationary,mode,toggle.x,toggle.y,95,true));
+    CHECK(settledGate.release(stationary,mode,toggle.x,toggle.y,96,true));
+    CHECK(settledGate.press(*frame,mode,toggle.x,toggle.y,97,true));
+    CHECK(!settledGate.release(*frame,mode,toggle.x,toggle.y,98,true));
     CHECK(!gate.press(*frame,mode,toggle.x,toggle.y,90,false));
     CHECK(!gate.pending());
     CHECK(!gate.press(*frame,mode,outside.x,outside.y,91,true));
@@ -176,6 +203,75 @@ void all_modes(MenuPanelMode mode) {
     CHECK(gate.set_double_click_window(900)); // OS setting changed mid-press
     CHECK(!gate.pending());
     CHECK(!gate.release(*changed,mode,body.x,body.y,6240,true));
+
+    // R424: double-click history must not cross a render-session boundary.
+    CHECK(gate.press(*changed,mode,body.x,body.y,7000,true));
+    CHECK(gate.release(*changed,mode,body.x,body.y,7020,true));
+    CHECK(gate.press(*changed,mode,body.x,body.y,7040,true));
+    CHECK(!gate.release(*changed,mode,body.x,body.y,7060,true));
+    CHECK(frames.detach());
+    CHECK(frames.attach(101,676,630));
+    const auto reopened=frames.next(model,&profile,&nav);
+    CHECK(reopened && reopened->epoch!=changed->epoch);
+    CHECK(gate.press(*reopened,mode,body.x,body.y,7080,true));
+    CHECK(gate.release(*reopened,mode,body.x,body.y,7100,true));
+    CHECK(gate.press(*reopened,mode,body.x,body.y,7120,true));
+    CHECK(!gate.release(*reopened,mode,body.x,body.y,7140,true));
+    const auto differentMode=mode==MenuPanelMode::StandalonePreview?
+        MenuPanelMode::BoundedOverlay:MenuPanelMode::StandalonePreview;
+    const auto differentPanel=menu_panel_geometry(676,630,false,differentMode);
+    CHECK(differentPanel);
+    const auto differentBody=physical(*differentPanel,60.f,menu_first_row_y+20.f);
+    CHECK(gate.press(*reopened,differentMode,differentBody.x,differentBody.y,7160,true));
+    CHECK(gate.release(*reopened,differentMode,differentBody.x,differentBody.y,7180,true));
+    CHECK(gate.press(*reopened,differentMode,differentBody.x,differentBody.y,7200,true));
+    CHECK(!gate.release(*reopened,differentMode,differentBody.x,differentBody.y,7220,true));
+
+    // R449: render geometry alone cannot authenticate a native Settings
+    // click. A newer native revision or sibling setting value during the
+    // same physical press makes the release terminally stale, even if its
+    // widget hit rectangle and source module switch are unchanged.
+    auto nativePaint=*reopened;
+    nativePaint.native_anti_debuff_settings_paint=
+        MenuNativeAntiDebuffSettingsPaint{
+            61u,17u,5u,true,true,MenuAntiDebuffPaintOrigin::NativeOwner};
+    auto sameNative=nativePaint;
+    ++sameNative.sequence;
+    MenuMouseGesture nativeGesture;
+    CHECK(nativeGesture.press(nativePaint,mode,body.x,body.y,8000,true));
+    CHECK(nativeGesture.release(
+        sameNative,mode,body.x,body.y,8030,true));
+    CHECK(nativeGesture.press(nativePaint,mode,body.x,body.y,8600,true));
+    auto newerRevision=nativePaint;
+    ++newerRevision.native_anti_debuff_settings_paint->settings_revision;
+    CHECK(!nativeGesture.release(
+        newerRevision,mode,body.x,body.y,8630,true));
+    CHECK(!nativeGesture.pending());
+    CHECK(nativeGesture.press(nativePaint,mode,body.x,body.y,9200,true));
+    auto siblingChange=nativePaint;
+    siblingChange.native_anti_debuff_settings_paint->nausea=false;
+    CHECK(!nativeGesture.release(
+        siblingChange,mode,body.x,body.y,9230,true));
+    // R452: copied world display with exactly matching binary values
+    // is still a different source input AUTHORITY. Holding across
+    // that transition invalidates the pressed native-owner gesture.
+    CHECK(nativeGesture.press(nativePaint,mode,body.x,body.y,9500,true));
+    auto worldCopy=nativePaint;
+    worldCopy.native_anti_debuff_settings_paint->origin=
+        MenuAntiDebuffPaintOrigin::WorldReadOnlyCopy;
+    CHECK(!nativeGesture.release(
+        worldCopy,mode,body.x,body.y,9530,true));
+    CHECK(nativeGesture.press(nativePaint,mode,body.x,body.y,9800,true));
+    auto changedGeneration=nativePaint;
+    ++changedGeneration.native_anti_debuff_settings_paint->world_generation;
+    CHECK(!nativeGesture.release(
+        changedGeneration,mode,body.x,body.y,9830,true));
+    CHECK(nativeGesture.press(nativePaint,mode,body.x,body.y,10400,true));
+    auto previewRepaint=nativePaint;
+    previewRepaint.native_anti_debuff_settings_paint.reset();
+    CHECK(!nativeGesture.release(
+        previewRepaint,mode,body.x,body.y,10430,true));
+
     CHECK(frames.detach());
 }
 }

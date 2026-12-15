@@ -10,16 +10,7 @@ on:
       - 'tests/run_r301_esp_native_jni.cmake'
       - 'tools/run_r207_independent_forge_loader.ps1'
       - '.github/workflows/r307-source-player-render.yml'
-  pull_request:
-    paths:
-      - 'java/dev/slinkywinky/PlayerEspScreenProjection.java'
-      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePlayerEspScreenRenderer.java'
-      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
-      - 'tests/java/dev/slinkywinky/EspNativeReadOnlyPreviewSmoke.java'
-      - 'tests/run_r301_esp_native_jni.cmake'
-      - 'tools/run_r207_independent_forge_loader.ps1'
-      - '.github/workflows/r307-source-player-render.yml'
-
+  workflow_dispatch:
 jobs:
   real-java8-jni-recovered-render-constants:
     runs-on: ubuntu-latest

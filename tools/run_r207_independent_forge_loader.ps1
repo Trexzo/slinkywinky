@@ -30,10 +30,87 @@ param(
  [switch]$R307SourceScreenTest,
  [string]$R307ExpectedJarSha256,
  [switch]$R379NoHurtCamTrial,
- [string]$R379ExpectedJarSha256
+ [string]$R379ExpectedJarSha256,
+ [switch]$R539TwoNativeModuleTrial,
+ [string]$R539ExpectedJarSha256,
+ [switch]$R546TripleNativeModuleTrial,
+ [string]$R546ExpectedJarSha256,
+ [switch]$R641FourthNativeSprintTrial,
+ [switch]$R665FifthNativeAntiDebuffTrial
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
+# R550: triple-module admission is separately consented and SHA-bound.
+if($R546TripleNativeModuleTrial) {
+  if($R546ExpectedJarSha256 -notmatch '^[0-9a-fA-F]{64}$' -or
+     $R539TwoNativeModuleTrial -or $R539ExpectedJarSha256) {
+    throw 'R550 requires independently reviewed three-module JAR digest'
+  }
+  if($env:SLINKYWINKY_R539_UNIFIED_NATIVE_ACTIONS -ne '1' -or
+     $env:SLINKYWINKY_R546_THREE_NATIVE_ACTIONS -ne '1') {
+    throw 'R550 both independent local-action consents are required'
+  }
+  if($R379NoHurtCamTrial -or $R307SourceScreenTest -or
+     $R306PlayerScreenTest -or $R305SourcePhaseTest -or
+     $R304EntityRenderTest -or $R303ChestRenderTest -or
+     $R302EspWorldTest -or $R289RosterWorldTest -or
+     $R224LocalStrafeReadOnlyTest -or $R208LocalWorldTest -or
+     $R209PlayerTickTest -or $R213LocalActionAcceptance -or
+     $R214LocalNoSlowAcceptance -or $R215VanillaInputTest -or
+     $R216DisplacementTest -or $R217ItemCategoriesTest -or
+     $R379ExpectedJarSha256 -or $R307ExpectedJarSha256 -or
+     $R306ExpectedJarSha256 -or $R305ExpectedJarSha256 -or
+     $R304ExpectedJarSha256 -or $R303ExpectedJarSha256 -or
+     $R302ExpectedJarSha256) {
+    throw 'R550 three native module trial must be the ONLY acceptance mode'
+  }
+}elseif($R546ExpectedJarSha256) {
+  throw 'R550 triple digest cannot override unrelated test mode'
+}
+# R650: the fourth game field action is never part of ordinary R546.
+# It must be an explicit, additional consent on the same fresh TEMP
+# three-native local world; no other mode or child process inherits it.
+if($R641FourthNativeSprintTrial) {
+  if(-not $R546TripleNativeModuleTrial -or
+     $env:SLINKYWINKY_R641_FOURTH_NATIVE_SPRINT_ACTION -ne '1') {
+    throw 'R650 fourth native Sprint requires extra consent and R546 profile'
+  }
+}
+# R675: Anti Debuff has its own consent, independent of Sprint; the
+# original event18 is NOT attested by this Forge PlayerTick surrogate.
+if($R665FifthNativeAntiDebuffTrial) {
+  if(-not $R546TripleNativeModuleTrial -or
+     $env:SLINKYWINKY_R665_FIFTH_NATIVE_ANTIDEBUFF_ACTION -ne '1') {
+    throw 'R675 fifth native Anti Debuff requires independent TEMP consent'
+  }
+}
+# R541: R539 is a NEW isolated dual-module profile, not a bypass for
+# older pinned single-feature modes. Source JAR SHA is supplied
+# explicitly and verified against the actual staged artifact.
+if($R539TwoNativeModuleTrial) {
+  if($R539ExpectedJarSha256 -notmatch '^[0-9a-fA-F]{64}$') {
+    throw 'R541 requires exact reviewed R539 reobfuscated Forge JAR SHA256'
+  }
+  if($env:SLINKYWINKY_R539_UNIFIED_NATIVE_ACTIONS -ne '1') {
+    throw 'R541 independent two-module local-action consent missing'
+  }
+  if($R379NoHurtCamTrial -or $R307SourceScreenTest -or
+     $R306PlayerScreenTest -or $R305SourcePhaseTest -or
+     $R304EntityRenderTest -or $R303ChestRenderTest -or
+     $R302EspWorldTest -or $R289RosterWorldTest -or
+     $R224LocalStrafeReadOnlyTest -or $R208LocalWorldTest -or
+     $R209PlayerTickTest -or $R213LocalActionAcceptance -or
+     $R214LocalNoSlowAcceptance -or $R215VanillaInputTest -or
+     $R216DisplacementTest -or $R217ItemCategoriesTest -or
+     $R379ExpectedJarSha256 -or $R307ExpectedJarSha256 -or
+     $R306ExpectedJarSha256 -or $R305ExpectedJarSha256 -or
+     $R304ExpectedJarSha256 -or $R303ExpectedJarSha256 -or
+     $R302ExpectedJarSha256) {
+    throw 'R541 dual native module trial must be the ONLY acceptance mode'
+  }
+}elseif($R539ExpectedJarSha256) {
+  throw 'R541 expected JAR SHA cannot override an unrelated mode'
+}
 # R379 is a separate SHA-pinned, source-authenticated local-world mode.
 if($R379NoHurtCamTrial) {
   if($R379ExpectedJarSha256 -notmatch '^[0-9a-fA-F]{64}$') {
@@ -146,7 +223,11 @@ if($R289RosterWorldTest -and
     $R217ItemCategoriesTest -or $R224LocalStrafeReadOnlyTest)) {
   throw 'R289 real roster test must be the ONLY selected mode'
 }
-$expectedJar=if($R379NoHurtCamTrial){
+$expectedJar=if($R546TripleNativeModuleTrial){
+  $R546ExpectedJarSha256.ToLowerInvariant()
+}elseif($R539TwoNativeModuleTrial){
+  $R539ExpectedJarSha256.ToLowerInvariant()
+}elseif($R379NoHurtCamTrial){
   $R379ExpectedJarSha256.ToLowerInvariant()
 }elseif($R307SourceScreenTest){
   'f9a2e95fe689b2f59bd964935abaf1275cf1258773e16cd2cb472aa8625bf0c7'
@@ -181,7 +262,7 @@ $expectedJar=if($R379NoHurtCamTrial){
 }else{
   'f331bb3367236b15846288b3afb3c4d054d0e1b5bab941290e78dff121769e87'
 }
-$offlineUsername=if($R379NoHurtCamTrial){'R379Offline'}elseif($R307SourceScreenTest){'R307Offline'}elseif($R306PlayerScreenTest){'R306Offline'}elseif($R305SourcePhaseTest){'R305Offline'}elseif($R304EntityRenderTest){'R304Offline'}elseif($R303ChestRenderTest){'R303Offline'}elseif($R302EspWorldTest){'R302Offline'}elseif($R289RosterWorldTest){'R278Offline'}elseif($R224LocalStrafeReadOnlyTest){'R224Offline'}elseif($R217ItemCategoriesTest){'R217Offline'}elseif($R216DisplacementTest){'R216Offline'}elseif($R215VanillaInputTest){'R215Offline'}elseif($R214LocalNoSlowAcceptance){'R214Offline'}elseif($R213LocalActionAcceptance){'R213Offline'}elseif($R209PlayerTickTest){'R209Offline'}elseif($R208LocalWorldTest){'R208Offline'}else{'R207Offline'}
+$offlineUsername=if($R539TwoNativeModuleTrial -or $R546TripleNativeModuleTrial){'R539Offline'}elseif($R379NoHurtCamTrial){'R379Offline'}elseif($R307SourceScreenTest){'R307Offline'}elseif($R306PlayerScreenTest){'R306Offline'}elseif($R305SourcePhaseTest){'R305Offline'}elseif($R304EntityRenderTest){'R304Offline'}elseif($R303ChestRenderTest){'R303Offline'}elseif($R302EspWorldTest){'R302Offline'}elseif($R289RosterWorldTest){'R278Offline'}elseif($R224LocalStrafeReadOnlyTest){'R224Offline'}elseif($R217ItemCategoriesTest){'R217Offline'}elseif($R216DisplacementTest){'R216Offline'}elseif($R215VanillaInputTest){'R215Offline'}elseif($R214LocalNoSlowAcceptance){'R214Offline'}elseif($R213LocalActionAcceptance){'R213Offline'}elseif($R209PlayerTickTest){'R209Offline'}elseif($R208LocalWorldTest){'R208Offline'}else{'R207Offline'}
 $expectedVanilla='14f0d96d1a56fb4f5c3b2233d00699525893fe5ce3dcf181e7de59120595d298'
 $forgeId='1.8.9-forge1.8.9-11.15.1.2318-1.8.9'
 $root=(Resolve-Path -LiteralPath $MinecraftRoot).Path
@@ -192,6 +273,16 @@ if ([IO.Path]::GetFullPath($InstanceRoot).TrimEnd('\') -eq $root.TrimEnd('\') -o
     [IO.Path]::GetFullPath($InstanceRoot).StartsWith($root.TrimEnd('\')+'\',
       [StringComparison]::OrdinalIgnoreCase)) {
     throw 'R207 refuses to write to original Minecraft root'
+}
+if($R539TwoNativeModuleTrial -or $R546TripleNativeModuleTrial) {
+  $instance=[IO.Path]::GetFullPath($InstanceRoot).TrimEnd([char[]]'\/')
+  $temp=[IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([char[]]'\/')
+  $parent=[IO.Path]::GetDirectoryName($instance)
+  $name=[IO.Path]::GetFileName($instance)
+  if(-not $parent.Equals($temp,[StringComparison]::OrdinalIgnoreCase) -or
+     $name -cnotmatch '^slinkywinky-r539-independent-forge-[A-Za-z0-9_-]{8,80}$') {
+    throw 'R541 requires a fresh R539-owned direct TEMP child instance'
+  }
 }
 if($R379NoHurtCamTrial -or $R307SourceScreenTest -or $R306PlayerScreenTest -or $R305SourcePhaseTest -or $R304EntityRenderTest -or $R303ChestRenderTest -or $R302EspWorldTest -or $R289RosterWorldTest -or $R208LocalWorldTest -or $R209PlayerTickTest -or $R213LocalActionAcceptance -or $R214LocalNoSlowAcceptance -or $R215VanillaInputTest -or $R216DisplacementTest -or $R217ItemCategoriesTest -or $R224LocalStrafeReadOnlyTest){
   $target=[IO.Path]::GetFullPath($InstanceRoot).Replace('\','/')
@@ -304,6 +395,17 @@ $natives=Join-Path $isolation 'natives'
 New-Item -ItemType Directory -Path @($mods,$natives)|Out-Null
 $staged=Join-Path $mods 'slinkywinky-preview-r207-reobf.jar'
 Copy-Item -LiteralPath $jar -Destination $staged
+# R565: stage the actual first-party JNI file under this NEW TEMP instance.
+$stagedJni=Join-Path $natives 'slinkywinky_jni.dll'
+if($R546TripleNativeModuleTrial) {
+  $originalJni=Join-Path $jni 'slinkywinky_jni.dll'
+  Copy-Item -LiteralPath $originalJni -Destination $stagedJni
+  $originalJniSha=(Get-FileHash -LiteralPath $originalJni -Algorithm SHA256).Hash.ToLowerInvariant()
+  $stagedJniSha=(Get-FileHash -LiteralPath $stagedJni -Algorithm SHA256).Hash.ToLowerInvariant()
+  if($originalJniSha -ne $stagedJniSha) {
+    throw 'R565 isolated first-party JNI DLL copy failed SHA256 attestation'
+  }
+}
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $nativeCount=0
@@ -327,7 +429,7 @@ foreach($archive in $nativePaths){
 if($nativeCount -lt 3){throw 'R207 required LWJGL/JInput natives not extracted'}
 $classpath=(@($libraryPaths.ToArray()) + @($forgeLoader,$mcJar)) -join ';'
 $assets=Join-Path $root 'assets'
-$javaNatives=$natives+';'+$jni
+$javaNatives=if($R546TripleNativeModuleTrial){$natives}else{$natives+';'+$jni}
 $argsList=@(
  '-Xms384m','-Xmx2048m',
  "-Djava.library.path=$javaNatives",
@@ -351,7 +453,34 @@ $argsList=@(
  '--tweakClass','net.minecraftforge.fml.common.launcher.FMLTweaker',
  '--width','960','--height','540'
 )
-if($R379NoHurtCamTrial){
+if($R546TripleNativeModuleTrial){
+  # Source-matched R214 pre-consumption Javaagent and three GUI controls.
+  $argsList=@(
+    "-javaagent:$staged",
+    '-Dslinkywinky.r214NoSlowAgent=true',
+    '-Dslinkywinky.r546ThreeNativeModuleTrial=true',
+    '-Dslinkywinky.r539UnifiedNativeProfile=true',
+    '-Dslinkywinky.r533NaturalJumpTrial=true',
+    '-Dslinkywinky.r534NaturalJumpGui=true',
+    '-Dslinkywinky.r537NoHitDelayTrial=true',
+    '-Dslinkywinky.r538NoHitDelayGui=true')+$argsList
+  if($R641FourthNativeSprintTrial) {
+    $argsList=@('-Dslinkywinky.r641FourthNativeSprintTrial=true')+$argsList
+  }
+  if($R665FifthNativeAntiDebuffTrial) {
+    $argsList=@('-Dslinkywinky.r665FifthNativeAntiDebuffTrial=true')+$argsList
+  }
+}elseif($R539TwoNativeModuleTrial){
+  # Both native owners run ONLY in the exact isolated R539 profile.
+  # The only action targets are the existing jumpTicks and
+  # leftClickCounter fields, and both modules start OFF.
+  $argsList=@(
+    '-Dslinkywinky.r539UnifiedNativeProfile=true',
+    '-Dslinkywinky.r533NaturalJumpTrial=true',
+    '-Dslinkywinky.r534NaturalJumpGui=true',
+    '-Dslinkywinky.r537NoHitDelayTrial=true',
+    '-Dslinkywinky.r538NoHitDelayGui=true')+$argsList
+}elseif($R379NoHurtCamTrial){
   # Only the local Forge field trial can write, for six render frames.
   $argsList=@('-Dslinkywinky.r379NoHurtCamForgeTrial=true')+$argsList
 }elseif($R307SourceScreenTest){
@@ -438,10 +567,19 @@ if($R379NoHurtCamTrial){
 }elseif($R208LocalWorldTest){
   $argsList=@('-Dslinkywinky.r208LocalWorldTest=true')+$argsList
 }
+$nativeProofDll=if($R546TripleNativeModuleTrial){$stagedJni}else{Join-Path $jni 'slinkywinky_jni.dll'}
+$nativeProofHash=(Get-FileHash -LiteralPath $nativeProofDll -Algorithm SHA256).Hash.ToLowerInvariant()
 $evidence=Join-Path $isolation 'R207_INDEPENDENT_FORGE_PREFLIGHT.txt'
 @(
  'R207_INDEPENDENT_FORGE_PREFLIGHT_PASS'
  "REOBF_SHA256=$expectedJar"
+ "R539_TWO_NATIVE_MODULE_LOCAL_PROFILE=$([bool]$R539TwoNativeModuleTrial)"
+ "R546_THREE_NATIVE_MODULE_LOCAL_PROFILE=$([bool]$R546TripleNativeModuleTrial)"
+ "R641_FOURTH_NATIVE_SPRINT_PROFILE=$([bool]$R641FourthNativeSprintTrial)"
+ "R665_FIFTH_NATIVE_ANTIDEBUFF_PROFILE=$([bool]$R665FifthNativeAntiDebuffTrial)"
+ "R546_EXPECTED_SOURCE_JAR_SHA256=$([string]$R546ExpectedJarSha256)"
+ "R546_EXPLICIT_POST_SLOW_AGENT=$([bool]$R546TripleNativeModuleTrial)"
+ "R539_EXPECTED_SOURCE_JAR_SHA256=$([string]$R539ExpectedJarSha256)"
  "ISOLATED_WORLD_TEST=$([bool]($R305SourcePhaseTest -or $R304EntityRenderTest -or $R303ChestRenderTest -or $R302EspWorldTest -or $R289RosterWorldTest -or $R208LocalWorldTest -or $R209PlayerTickTest -or $R224LocalStrafeReadOnlyTest))"
  "R379_NO_HURT_CAM_RENDER_TRIAL=$([bool]$R379NoHurtCamTrial)"
  "R307_SOURCE_SCREEN_TEST=$([bool]$R307SourceScreenTest)"
@@ -458,7 +596,8 @@ $evidence=Join-Path $isolation 'R207_INDEPENDENT_FORGE_PREFLIGHT.txt'
  "R302_ESP_NATIVE_READONLY=$([bool]$R302EspWorldTest)"
  "R289_ROSTER_WORLD_TEST=$([bool]$R289RosterWorldTest)"
  "R289_ROSTER_NATIVE_READONLY=$([bool]$R289RosterWorldTest)"
- "NATIVE_JNI_SHA256=$((Get-FileHash (Join-Path $jni 'slinkywinky_jni.dll') -Algorithm SHA256).Hash.ToLowerInvariant())"
+ "NATIVE_JNI_SHA256=$nativeProofHash"
+  "R565_NATIVE_JNI_TEMP_STAGED=$([bool]$R546TripleNativeModuleTrial)"
  "R224_LOCAL_STRAFE_READONLY=$([bool]$R224LocalStrafeReadOnlyTest)"
  "PLAYER_TICK_TEST=$([bool]$R209PlayerTickTest)"
  "R213_LOCAL_ACTION_ACCEPTANCE=$([bool]$R213LocalActionAcceptance)"
@@ -477,6 +616,21 @@ $evidence=Join-Path $isolation 'R207_INDEPENDENT_FORGE_PREFLIGHT.txt'
 ) | Set-Content -LiteralPath $evidence -Encoding ASCII
 Write-Output "R207_INDEPENDENT_FORGE_PREFLIGHT_PASS libraries=$($libraryPaths.Count) natives=$nativeCount"
 Write-Output "R207_STAGED_MOD=$staged"
+if($R546TripleNativeModuleTrial) {
+  Write-Output "R550_THREE_NATIVE_MODULE_PREFLIGHT_PASS username=$offlineUsername profile=$isolation"
+  Write-Output 'R550_NATIVE_CONTROLS=F8_NoSlow,F9_NoHitDelay,F10_NoJumpDelay'
+  if($R641FourthNativeSprintTrial) {
+    Write-Output 'R650_FOURTH_NATIVE_SPRINT_PREFLIGHT_PASS source=F7_GUI distinctConsent=1'
+  }
+  if($R665FifthNativeAntiDebuffTrial) {
+    Write-Output 'R675_FIFTH_NATIVE_EFFECTS_PREFLIGHT_PASS source=F7_GUI originalEvent18=UNVERIFIED'
+  }
+  Write-Output 'R550_INPUT_PROVENANCE=local_inworld_acceptance_required'
+}elseif($R539TwoNativeModuleTrial) {
+  Write-Output "R541_TWO_NATIVE_MODULE_PREFLIGHT_PASS username=$offlineUsername profile=$isolation"
+  Write-Output 'R541_NATIVE_CONTROLS=F10_NoJumpDelay,F9_NoHitDelay'
+  Write-Output 'R541_INPUT_PROVENANCE=local_inworld_acceptance_required'
+}
 if(-not $Launch){exit 0}
 $quoted=($argsList|ForEach-Object{'"'+[string]$_+'" '}) -join ''
 $log=Join-Path $isolation 'r207-forge-stdout.log'

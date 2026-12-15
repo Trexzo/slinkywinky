@@ -59,6 +59,43 @@ def r420WorldSourceProof = System.getenv('SLINKYWINKY_R420_GL11_SOURCE_MOUSE_TES
 if (r420WorldSourceProof && (!r419WorldGl11Proof ||
         System.getenv('GITHUB_ACTIONS') != 'true'))
     throw new GradleException('R420 requires the isolated R419 world GL11 admission')
+// R453: original Minecraft GuiScreen Effects input is only permitted in
+// the disposable R420 in-world source-click build, never a normal client.
+def r453EffectsWorldProof =
+    System.getenv('SLINKYWINKY_R453_EFFECTS_WORLD_MOUSE_TEST') == '1'
+if (r453EffectsWorldProof && (!r420WorldSourceProof ||
+        System.getenv('GITHUB_ACTIONS') != 'true'))
+    throw new GradleException('R453 requires isolated R420 source mouse and native owner')
+// R436: extend only the R435 read-only agent in the same R416 world.
+def r436PhaseProof=System.getenv('SLINKYWINKY_R436_PHASE_TEST') == '1'
+// R437 only strengthens R416's source-owned field action in a disposable
+// R436 real-world CI session. Ordinary sessions remain unchanged.
+def r437Event18FieldProof =
+    System.getenv('SLINKYWINKY_R437_EVENT18_FIELD_TEST') == '1'
+// R438 only: C++ one-shot Event18 claim replaces synthetic positive
+// Anti Debuff event admission, but retains legacy regression fixtures.
+def r438NativeFieldProof =
+    System.getenv('SLINKYWINKY_R438_NATIVE_FIELD_TEST') == '1'
+// R435: explicitly gated real Minecraft runTick bytecode evidence.
+def r435WorldCallsiteProof =
+    System.getenv('SLINKYWINKY_R435_WORLD_CALLSITE_TEST') == '1'
+if (r438NativeFieldProof && (!r437Event18FieldProof ||
+        !r436PhaseProof || !r416WorldProof ||
+        System.getenv('GITHUB_ACTIONS') != 'true'))
+    throw new GradleException('R438 requires R437 first-party world owner')
+if (r437Event18FieldProof && (!r436PhaseProof ||
+        !r416WorldProof ||
+        System.getenv('GITHUB_ACTIONS') != 'true'))
+    throw new GradleException('R437 requires R436 real world and R416 JNI owner')
+if (r436PhaseProof && (!r435WorldCallsiteProof ||
+        System.getenv('GITHUB_ACTIONS') != 'true'))
+    throw new GradleException('R436 requires isolated R435 source admission')
+if (r435WorldCallsiteProof && (
+    System.getenv('GITHUB_ACTIONS') != 'true' || !r416WorldProof ||
+    !fourGl11Proof ||
+    System.getenv('SLINKYWINKY_R418_IN_WORLD_GUI_TEST') == '1' ||
+    System.getenv('SLINKYWINKY_R421_WORLD_UNLOAD_TEST') == '1'))
+    throw new GradleException('R435 requires isolated R416 Java8 proof')
 // R421: intentional vanilla singleplayer world unload and source-owner
 // retirement. Never activate in an ordinary mod client or remote world.
 def r421WorldUnloadProof = System.getenv('SLINKYWINKY_R421_WORLD_UNLOAD_TEST') == '1'
@@ -134,11 +171,42 @@ if (autoProof || manualProof) {
             systemProperty 'slinkywinky.r418InWorldGuiTrial',r418WorldProof.toString()
             systemProperty 'slinkywinky.r419WorldNativeGl11',r419WorldGl11Proof.toString()
             systemProperty 'slinkywinky.r420SourceWorldInput',r420WorldSourceProof.toString()
+            systemProperty 'slinkywinky.r453EffectsWorldInput',r453EffectsWorldProof.toString()
             systemProperty 'slinkywinky.r421WorldUnloadingTrial',r421WorldUnloadProof.toString()
             if (nativeProof) systemProperty 'java.library.path',
                 nativeDllDir + (gl11Proof ? File.pathSeparator + gl11DllDir : '') +
                 (fourGl11Proof ? File.pathSeparator + fourGl11DllDir : '')
             systemProperty 'java.awt.headless','false'
+        }
+    }
+}
+
+// R435 packages only two read-only agent classes, not the Forge mod.
+task r435CallsiteAgentJar(type: Jar, dependsOn: classes) {
+    archiveName = 'slinkywinky-r435-callsite-agent.jar'
+    from(sourceSets.main.output) {
+        include 'dev/slinkywinky/forgegui/R435RunTickAgent*.class'
+    }
+    manifest {
+        attributes 'Premain-Class': 'dev.slinkywinky.forgegui.R435RunTickAgent'
+    }
+}
+if (r435WorldCallsiteProof) {
+    afterEvaluate {
+        def test = tasks.getByName('runClient')
+        def agent = tasks.getByName('r435CallsiteAgentJar')
+        test.dependsOn agent
+        test.jvmArgs('-javaagent:'+agent.archivePath.absolutePath)
+        test.systemProperty 'slinkywinky.r435WorldCallsiteProbe','true'
+        if (r436PhaseProof) {
+            def dll=System.getenv('SLINKYWINKY_R436_PHASE_DLL_DIR')
+            if(!dll || !new File(dll,'slinkywinky_r436_phase.dll').isFile())
+                throw new GradleException('R436 exact native-phase DLL is absent')
+            test.systemProperty 'slinkywinky.r436NativePhaseTest','true'
+            if (r437Event18FieldProof)
+                test.systemProperty 'slinkywinky.r437Event18FieldGate','true'
+            if (r438NativeFieldProof)
+                test.systemProperty 'slinkywinky.r438NativeFieldTest','true'
         }
     }
 }

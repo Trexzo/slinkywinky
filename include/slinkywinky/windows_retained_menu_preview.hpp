@@ -35,6 +35,9 @@ enum class RetainedPointerPhase : unsigned char {
     Down, Move, Up, Cancel
 };
 class GuiModuleControlHandoff;
+class GuiAntiDebuffSettingsHandoff;
+class AntiDebuffGuiSettingsFeed;
+struct WorldEffectsReadOnlyReceipt;
 class WglRetainedMenuPreview final {
 public:
     WglRetainedMenuPreview();
@@ -60,6 +63,20 @@ public:
         HGLRC context,HDC dc,unsigned width,unsigned height,
         const ModuleArrayListFeed& feed,
         std::uint64_t expected_source_sequence);
+    // R447: native-source WGL rendering of the two recovered original
+    // Anti Debuff settings. Local preview and click geometry stay inert.
+    bool draw_all_from_native_with_anti_debuff_settings(
+        HGLRC context,HDC dc,unsigned width,unsigned height,
+        const ModuleArrayListFeed& modules,
+        const AntiDebuffGuiSettingsFeed& settings,
+        std::uint64_t expected_source_sequence);
+    // R451: copy-only Java8 world Effects are read-only WGL paint.
+    // Cannot enter the R447 native settings request/ACK channel.
+    bool draw_world_effects_readonly(
+        HGLRC context,HDC dc,unsigned width,unsigned height,
+        const ModuleArrayListFeed& modules,
+        const WorldEffectsReadOnlyReceipt& receipt,
+        std::uint64_t expected_source_sequence);
     bool apply(MenuNavAction action);
     // R210: opt-in source-focused request only, after a separately admitted
     // exclusive GUI gesture; never called by passive original input hooks.
@@ -74,6 +91,15 @@ public:
         const ModuleArrayListFeed& source,HGLRC context,HDC dc,
         unsigned width,unsigned height,const MenuHit& released,
         std::uint64_t expected_source_sequence);
+    // R447: an externally authenticated paired Boolean release from the
+    // actual WGL-painted source frame may request one native Effects edit.
+    // The true module owner still has to revalidate and ACK it.
+    bool queue_painted_anti_debuff_setting(
+        GuiAntiDebuffSettingsHandoff& handoff,
+        const ModuleArrayListFeed& source,
+        const AntiDebuffGuiSettingsFeed& settings,
+        HGLRC context,HDC dc,unsigned width,unsigned height,
+        const MenuHit& released,std::uint64_t expected_source_sequence);
     // R407: physical Minecraft GUI pointer may select a visible native
     // switch directly, but ONLY from the actual source-stamped WGL frame.
     // Focus changes alone preserve hit geometry; no preview or game write.
@@ -142,6 +168,19 @@ public:
                  unsigned width,unsigned height,int x,int y,
                  std::uint64_t monotonic_ms,bool exclusive_dispatch_attested,
                  bool foreground_verified);
+    // R448: same certified press/move/release choreography, but a release
+    // on native-painted Anti Debuff/Effects must enqueue an exact source-
+    // stamped settings request BEFORE its paint snapshot gets retired.
+    // No original Minecraft mouse hook is installed by this method.
+    bool pointer_with_native_anti_debuff_settings(
+        RetainedPointerPhase phase,HGLRC context,HDC dc,
+        unsigned width,unsigned height,int x,int y,
+        std::uint64_t monotonic_ms,bool exclusive_dispatch_attested,
+        bool foreground_verified,
+        GuiAntiDebuffSettingsHandoff& handoff,
+        const ModuleArrayListFeed& source,
+        const AntiDebuffGuiSettingsFeed& settings,
+        std::uint64_t expected_source_sequence);
     // R175: actual original-foreground window passive physical cursor to
     // source-validated *visual* hover. NEVER presses, releases or gameplay.
     // R189: production source hover requires all physical mouse buttons
@@ -207,15 +246,28 @@ public:
     WglRetainedMenuPreview(const WglRetainedMenuPreview&)=delete;
     WglRetainedMenuPreview& operator=(const WglRetainedMenuPreview&)=delete;
 private:
+    bool pointer_impl(RetainedPointerPhase phase,HGLRC context,HDC dc,
+        unsigned width,unsigned height,int x,int y,
+        std::uint64_t monotonic_ms,bool exclusive_dispatch_attested,
+        bool foreground_verified,
+        GuiAntiDebuffSettingsHandoff* settings_handoff,
+        const ModuleArrayListFeed* authoritative_source,
+        const AntiDebuffGuiSettingsFeed* authoritative_settings,
+        std::uint64_t expected_source_sequence);
     bool draw_authoritative(
         HGLRC context,HDC dc,unsigned width,unsigned height,
         std::optional<bool> acknowledged_sprint,
         const ModuleArrayListFeed* native_feed,
-        std::string_view canonical,std::uint64_t expected_source_sequence);
+        std::string_view canonical,std::uint64_t expected_source_sequence,
+        const AntiDebuffGuiSettingsFeed* anti_settings=nullptr,
+        const WorldEffectsReadOnlyReceipt* world_effects=nullptr);
     MenuState menu_;
     MenuProfileBridge profile_;
     MenuNavigation navigation_;
     MenuMouseGesture pointer_gesture_;
+    // R449: pin a Down to the preview-only or native-settings input
+    // mode. A different API must not take over its held pointer on Up.
+    std::optional<bool> held_native_settings_pointer_mode_{};
     MenuRenderSession pointer_frames_;
     // R180: immutable snapshot of the WGL frame actually painted.
     // Never expose hover geometry from navigation that has not been drawn.

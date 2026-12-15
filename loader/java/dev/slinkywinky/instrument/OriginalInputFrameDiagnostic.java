@@ -4,6 +4,8 @@ import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
 import java.security.ProtectionDomain;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.objectweb.asm.*;
 
 /**
@@ -16,6 +18,9 @@ public final class OriginalInputFrameDiagnostic {
     private static final AtomicInteger entries=new AtomicInteger();
     private static final AtomicInteger foreign=new AtomicInteger();
     private static boolean active;
+    // R484: one immutable completion signal per source-observation epoch.
+    // The input-owner callback, never a polling supervisor, signals completion.
+    private static CountDownLatch completed=new CountDownLatch(1);
     private static Thread owner;
     private OriginalInputFrameDiagnostic(){}
 
@@ -24,19 +29,39 @@ public final class OriginalInputFrameDiagnostic {
         try {
             Thread current=Thread.currentThread();
             if(owner==null)owner=current;
-            if(current!=owner) {foreign.incrementAndGet();return;}
-            if(entries.get()<LIMIT)entries.incrementAndGet();
+            if(current!=owner) {
+                foreign.incrementAndGet();
+                completed.countDown();
+                return;
+            }
+            if(entries.get()<LIMIT && entries.incrementAndGet()==LIMIT)
+                completed.countDown();
         } catch(Throwable problem) {
             foreign.incrementAndGet(); // Never throw into vanilla.
+            completed.countDown();
         }
     }
-    private static synchronized void begin() {
+    private static synchronized CountDownLatch begin() {
         if(active)throw new IllegalStateException("R240 already observing");
-        entries.set(0);foreign.set(0);owner=null;active=true;
+        entries.set(0);foreign.set(0);owner=null;
+        completed=new CountDownLatch(1);
+        active=true;
+        return completed;
     }
     private static synchronized int[] stopAndDrain() {
         active=false;
+        completed.countDown();
         return new int[]{entries.get(),foreign.get()};
+    }
+    // Disposable-JVM test seam. Capture the epoch signal while holding the
+    // observer lock, but NEVER hold that lock across an await.
+    static boolean fixtureAwaitCompleted(long millis)throws InterruptedException {
+        if(millis<0L)throw new IllegalArgumentException("Negative R240 deadline");
+        final CountDownLatch signal;
+        synchronized(OriginalInputFrameDiagnostic.class) {
+            signal=completed;
+        }
+        return signal.await(millis,TimeUnit.MILLISECONDS);
     }
     private static byte[] weave(byte[] raw,final String expected,
                                 final String method) {
@@ -195,17 +220,15 @@ public final class OriginalInputFrameDiagnostic {
             InstrumentationProbe.finishRenderDiagnostic(clean);
             throw new IllegalStateException("R240 failed source weave count");
         }
-        begin();
+        final CountDownLatch completion=begin();
         Thread supervisor=new Thread(new Runnable(){
             @Override public void run() {
                 try {
-                    for(int i=0;i<800;i++) {
-                        synchronized(OriginalInputFrameDiagnostic.class){
-                            if(entries.get()>=LIMIT || foreign.get()>0)break;
-                        }
-                        Thread.sleep(10L);
-                    }
-                }catch(InterruptedException ignored){
+                    // R484: same maximum 8-second admission interval;
+                    // complete immediately on 64 owner callbacks or any
+                    // foreign/faulted callback, without periodic wakeups.
+                    completion.await(8000L,TimeUnit.MILLISECONDS);
+                }catch(InterruptedException interrupted){
                     Thread.currentThread().interrupt();
                 }finally {
                     final int[] counts=stopAndDrain();

@@ -3,6 +3,8 @@
 #endif
 #include "slinkywinky/windows_retained_menu_preview.hpp"
 #include "slinkywinky/gui_module_control_handoff.hpp"
+#include "slinkywinky/gui_anti_debuff_settings_handoff.hpp"
+#include "slinkywinky/world_effects_readonly_paint.hpp"
 #include "slinkywinky/menu_module_paint_receipt.hpp"
 #include "slinkywinky/menu_numeric_geometry.hpp"
 #include "slinkywinky/menu_dropdown_geometry.hpp"
@@ -129,6 +131,7 @@ void WglRetainedMenuPreview::invalidate_painted_input() noexcept {
     // Caller must already own the pinned render thread. A foreign thread
     // cannot revoke this instance's legitimate painted snapshot.
     pointer_gesture_.cancel();
+    held_native_settings_pointer_mode_.reset();
     menu_.cancel_numeric_drag_preview();
     last_drawn_frame_.reset();
     menu_.set_numeric_hover(std::nullopt);
@@ -184,11 +187,31 @@ bool WglRetainedMenuPreview::draw_all_from_native_feed(
     return draw_authoritative(context,dc,width,height,
         std::nullopt,&feed,{},expected_source_sequence);
 }
+bool WglRetainedMenuPreview::draw_all_from_native_with_anti_debuff_settings(
+    HGLRC context,HDC dc,unsigned width,unsigned height,
+    const ModuleArrayListFeed& source,
+    const AntiDebuffGuiSettingsFeed& settings,
+    std::uint64_t expected_source_sequence) {
+    if(expected_source_sequence==0)return false;
+    return draw_authoritative(context,dc,width,height,std::nullopt,
+        &source,{},expected_source_sequence,&settings);
+}
+bool WglRetainedMenuPreview::draw_world_effects_readonly(
+    HGLRC context,HDC dc,unsigned width,unsigned height,
+    const ModuleArrayListFeed& source,
+    const WorldEffectsReadOnlyReceipt& receipt,
+    std::uint64_t expected_source_sequence) {
+    if(expected_source_sequence==0 || !receipt.overridden)return false;
+    return draw_authoritative(context,dc,width,height,std::nullopt,
+        &source,{},expected_source_sequence,nullptr,&receipt);
+}
 bool WglRetainedMenuPreview::draw_authoritative(
     HGLRC context,HDC dc,unsigned width,unsigned height,
     std::optional<bool> acknowledged_sprint,
     const ModuleArrayListFeed* native_feed,
-    std::string_view canonical,std::uint64_t expected_source_sequence) {
+    std::string_view canonical,std::uint64_t expected_source_sequence,
+    const AntiDebuffGuiSettingsFeed* anti_settings,
+    const WorldEffectsReadOnlyReceipt* world_effects) {
     // R185: foreign render callers must never mutate the pinned owner.
     if(!owner_thread())return false;
     // A refusal on the correct thread invalidates both the prior painted
@@ -200,6 +223,8 @@ bool WglRetainedMenuPreview::draw_authoritative(
         invalidate_painted_input();
         return false;
     };
+    if((anti_settings && world_effects) ||
+       (world_effects && !native_feed))return refuse_paint();
     if(!context || !dc ||
        width<320 || width>8192 || height<240 || height>8192 ||
        wglGetCurrentContext()!=context || wglGetCurrentDC()!=dc ||
@@ -217,14 +242,24 @@ bool WglRetainedMenuPreview::draw_authoritative(
     bool rendered=false;
     try {
         if(native_feed) {
-            // R399: only the already admitted and source-sequenced owner
-            // state can change the painted switch. Local hit bounds remain
-            // the unchanged first-party retained MenuRenderFrame snapshot.
-            rendered=canonical.empty() ?
-                host.draw(menu_,&profile_,MenuGL11Mode::CompactOverlay,
-                    &navigation_,*native_feed,expected_source_sequence) :
-                host.draw(menu_,&profile_,MenuGL11Mode::CompactOverlay,
-                    &navigation_,*native_feed,canonical,expected_source_sequence);
+            // R447: settings are painted on the identical verified WGL
+            // frame as the native module-owner controls, never a later
+            // local preview or a separate unpaired GL pass.
+            rendered=world_effects ?
+                host.draw_with_world_effects_readonly(
+                    menu_,&profile_,MenuGL11Mode::CompactOverlay,
+                    &navigation_,*native_feed,*world_effects,
+                    expected_source_sequence) :
+                anti_settings ?
+                host.draw_with_native_anti_debuff_settings(
+                    menu_,&profile_,MenuGL11Mode::CompactOverlay,
+                    &navigation_,*native_feed,*anti_settings,
+                    expected_source_sequence) :
+                canonical.empty() ?
+                    host.draw(menu_,&profile_,MenuGL11Mode::CompactOverlay,
+                        &navigation_,*native_feed,expected_source_sequence) :
+                    host.draw(menu_,&profile_,MenuGL11Mode::CompactOverlay,
+                        &navigation_,*native_feed,canonical,expected_source_sequence);
         } else {
             rendered=host.draw(menu_,&profile_,MenuGL11Mode::CompactOverlay,
                                &navigation_,acknowledged_sprint);
@@ -254,6 +289,14 @@ bool WglRetainedMenuPreview::draw_authoritative(
             apply_native_owner_paint_receipt(
                 *rendered_frame,*native_feed,canonical,expected_source_sequence);
         if(!admitted)return refuse_paint();
+        if(anti_settings &&
+           !apply_anti_debuff_settings_paint_receipt(
+               *rendered_frame,*native_feed,*anti_settings,
+               expected_source_sequence))return refuse_paint();
+        if(world_effects &&
+           !apply_world_effects_readonly_paint(
+               *rendered_frame,*native_feed,*world_effects,
+               expected_source_sequence))return refuse_paint();
     }
     // R399.2: only AFTER a successful matching GL11 paint, the exact
     // authoritative source receipt is copied into the input hit snapshot.
@@ -303,6 +346,25 @@ bool WglRetainedMenuPreview::queue_painted_native_hit(
         return false;
     return handoff.request_painted_native_toggle(
         menu_,navigation_,source,*last_drawn_frame_,released,
+        expected_source_sequence);
+}
+// R447: only the externally attested paired GUI-release hit in the exact
+// last source-painted WGL frame may become a native settings request.
+bool WglRetainedMenuPreview::queue_painted_anti_debuff_setting(
+        GuiAntiDebuffSettingsHandoff& handoff,
+        const ModuleArrayListFeed& source,
+        const AntiDebuffGuiSettingsFeed& settings,
+        HGLRC context,HDC dc,unsigned width,unsigned height,
+        const MenuHit& released,std::uint64_t expected_source_sequence) {
+    if(!owner_thread() || !active_ || !last_drawn_frame_ ||
+       expected_source_sequence==0 ||
+       menu_.modal_input_owned() || pointer_gesture_.pending() ||
+       !context || !dc || context!=context_ || dc!=dc_ ||
+       width!=width_ || height!=height_ ||
+       wglGetCurrentContext()!=context || wglGetCurrentDC()!=dc ||
+       !exact_current_viewport(width,height))return false;
+    return handoff.request_painted_boolean_toggle(
+        menu_,navigation_,*last_drawn_frame_,released,source,settings,
         expected_source_sequence);
 }
 // R407: native pointer source determines focus, not the pre-click keyboard
@@ -371,6 +433,7 @@ bool WglRetainedMenuPreview::apply(MenuNavAction action) {
         return false;
     // Navigation invalidates held gestures AND the last-painted hit surface.
     pointer_gesture_.cancel();
+    held_native_settings_pointer_mode_.reset();
     menu_.cancel_numeric_drag_preview();
     last_drawn_frame_.reset();
     if(!navigation_.apply(action)) {
@@ -624,6 +687,7 @@ bool WglRetainedMenuPreview::fixture_drain_release(
     // The preview's synthetic mouse gesture was canceled on close.
     // Never call pointer(), hit-test, or update the native profile here.
     pointer_gesture_.cancel();
+    held_native_settings_pointer_mode_.reset();
     return true;
 }
 
@@ -708,6 +772,33 @@ bool WglRetainedMenuPreview::pointer(
         unsigned width,unsigned height,int x,int y,
         std::uint64_t monotonic_ms,bool exclusive_dispatch_attested,
         bool foreground_verified) {
+    return pointer_impl(phase,context,dc,width,height,x,y,
+        monotonic_ms,exclusive_dispatch_attested,foreground_verified,
+        nullptr,nullptr,nullptr,0);
+}
+bool WglRetainedMenuPreview::pointer_with_native_anti_debuff_settings(
+        RetainedPointerPhase phase,HGLRC context,HDC dc,
+        unsigned width,unsigned height,int x,int y,
+        std::uint64_t monotonic_ms,bool exclusive_dispatch_attested,
+        bool foreground_verified,
+        GuiAntiDebuffSettingsHandoff& handoff,
+        const ModuleArrayListFeed& source,
+        const AntiDebuffGuiSettingsFeed& settings,
+        std::uint64_t expected_source_sequence) {
+    if(!expected_source_sequence)return false;
+    return pointer_impl(phase,context,dc,width,height,x,y,
+        monotonic_ms,exclusive_dispatch_attested,foreground_verified,
+        &handoff,&source,&settings,expected_source_sequence);
+}
+bool WglRetainedMenuPreview::pointer_impl(
+        RetainedPointerPhase phase,HGLRC context,HDC dc,
+        unsigned width,unsigned height,int x,int y,
+        std::uint64_t monotonic_ms,bool exclusive_dispatch_attested,
+        bool foreground_verified,
+        GuiAntiDebuffSettingsHandoff* settings_handoff,
+        const ModuleArrayListFeed* authoritative_source,
+        const AntiDebuffGuiSettingsFeed* authoritative_settings,
+        std::uint64_t expected_source_sequence) {
     if(!owner_thread() || !active_ || drawn_frames_==0)
         return false;
     if(!context || !dc || context!=context_ || dc!=dc_ ||
@@ -717,6 +808,7 @@ bool WglRetainedMenuPreview::pointer(
         return false;
     }
     if(phase==RetainedPointerPhase::Cancel) {
+        held_native_settings_pointer_mode_.reset();
         menu_.cancel_numeric_drag_preview();
         return pointer_gesture_.cancel();
     }
@@ -733,6 +825,7 @@ bool WglRetainedMenuPreview::pointer(
     if(!exclusive_dispatch_attested || !foreground_verified ||
        !monotonic_ms || !pointer_frames_.attached() || !last_drawn_frame_) {
         pointer_gesture_.cancel(); // Fail closed on lost ownership/focus.
+        held_native_settings_pointer_mode_.reset();
         menu_.cancel_numeric_drag_preview();
         return false;
     }
@@ -740,7 +833,17 @@ bool WglRetainedMenuPreview::pointer(
        phase!=RetainedPointerPhase::Move &&
        phase!=RetainedPointerPhase::Up) {
         pointer_gesture_.cancel();
+        held_native_settings_pointer_mode_.reset();
         menu_.cancel_numeric_drag_preview();
+        return false;
+    }
+    // R449: an input edge may not be transferred from preview-only to
+    // native settings, nor vice versa, after the physical button is down.
+    // The WGL frame and gesture are revoked on any mixed-mode release.
+    if(phase!=RetainedPointerPhase::Down &&
+       held_native_settings_pointer_mode_ &&
+       *held_native_settings_pointer_mode_!=(settings_handoff!=nullptr)) {
+        invalidate_painted_input();
         return false;
     }
     const auto& frame=*last_drawn_frame_;
@@ -770,10 +873,12 @@ bool WglRetainedMenuPreview::pointer(
         return true;
     };
     if(phase==RetainedPointerPhase::Down) {
+        held_native_settings_pointer_mode_.reset();
         if(!pointer_gesture_.press(frame,mode,x,y,monotonic_ms,true)) {
             menu_.cancel_numeric_drag_preview();
             return false;
         }
+        held_native_settings_pointer_mode_=settings_handoff!=nullptr;
         // R224: establish a render-only preview for the source-identified
         // numeric widget. The actual profile and module state remain
         // unchanged until a verified Up.
@@ -816,6 +921,7 @@ bool WglRetainedMenuPreview::pointer(
     }
     const auto hit=pointer_gesture_.release(
         frame,mode,x,y,monotonic_ms,true);
+    held_native_settings_pointer_mode_.reset();
     if(!hit) {
         menu_.cancel_numeric_drag_preview();
         return false;
@@ -964,6 +1070,23 @@ bool WglRetainedMenuPreview::pointer(
         case MenuHitKind::ColorPopupClose:
             return menu_.close_color_popup(true);
         case MenuHitKind::RecoveredBooleanPreview:
+            // R448: an actual paired mouse Up against an owner-painted
+            // Anti Debuff effect must NEVER commit a local preview shadow.
+            // Queue the native request while the original painted frame is
+            // still alive, then the release scope retires hit geometry.
+            if(frame.native_anti_debuff_settings_paint &&
+               anti_debuff_source_boolean(hit->control_index)) {
+                if(!settings_handoff || !authoritative_source ||
+                   !authoritative_settings ||
+                   expected_source_sequence==0 ||
+                   frame.native_anti_debuff_settings_paint->source_sequence!=
+                       expected_source_sequence)
+                    return false;
+                return navigation_.focus_visible_row(hit->catalog_index) &&
+                    settings_handoff->request_painted_boolean_toggle(
+                        menu_,navigation_,frame,*hit,*authoritative_source,
+                        *authoritative_settings,expected_source_sequence);
+            }
             return navigation_.focus_visible_row(hit->catalog_index) &&
                    profile_.toggle_recovered_boolean(
                        hit->catalog_index,hit->control_index);
@@ -1241,6 +1364,7 @@ bool WglRetainedMenuPreview::close() noexcept {
     // Every frame uses a stack-local WGL host that is already closed.
     // Drop all held input and the owner-bound snapshot epoch.
     pointer_gesture_.cancel();
+    held_native_settings_pointer_mode_.reset();
     menu_.cancel_numeric_drag_preview();
     last_drawn_frame_.reset();
     if(!pointer_frames_.detach())return false;

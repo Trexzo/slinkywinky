@@ -1,7 +1,11 @@
 name: Windows JNI preview artifact
 
 on:
+  # Draft PRs run full checks on pull_request; the matching push already
+  # generated a redundant cancelled job. Retain all main-branch push gates.
   push:
+    branches:
+      - main
   pull_request:
   workflow_dispatch:
 

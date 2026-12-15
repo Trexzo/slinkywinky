@@ -20,3 +20,28 @@ The existing R210 portable and WGL tests additionally cover expected-sequence mi
 ## Still required for a live game UI
 
 This fixture **does not intercept or suppress physical input in original Minecraft**. There is no evidence of a production exclusive mouse/keyboard owner; do not call this from passive original-client hover observations. Chat 2 already has a module-control owner API but no production GUI handoff consumer. Before end-to-end in-game Sprint claims, implement verified original client input-queue ownership and restoration; execute exactly one owner-bound module request, obtain an authoritative acknowledgement and use the R209 ArrayList publication slot; test world loss and unload. A source-sequence receipt alone is not proof of module-owner freshness: the consuming owner must reject a stale observed sequence before applying a request.
+
+## Four-module native source-owner thread integrity
+
+The maintained first-party `SprintObservationPreview` is the canonical
+No Jump Delay, No Slow, Sprint and Anti Debuff source owner used by the
+original native observation/control path. It owns mutable module selection,
+settings, session bridge, generation and shutdown state on the original
+creator thread. The class previously inspected `stopped_` before checking
+`owner_` in 10 public methods; the `stopped()` getter did not check its
+owner at all. Concurrent JNI/GUI/worker probes could therefore read
+non-atomic state during legitimate game-thread source transitions. All
+methods now check the immutable owner thread first, and `stopped()` gives
+no lifecycle/status authority to foreign threads. Existing three-row ABI
+and four-row independent state snapshots remain unchanged.
+
+The existing native C++ executable now runs a 129-frame source-owner
+sequence with 128 live four-module selection/settings transitions while a
+foreign thread repeatedly attempts every public control/inspection and
+shutdown API. Foreign calls must all be denied without changing the source
+generation, requested selection or callback ledger. The owner must still
+close once and return the normal source status. The test is a first-party
+native owner transaction, **not** authenticated original Minecraft input
+or a verified field action. Original-client module parity remains blocked
+until the separate source-authenticated apply and independent game-effect
+receipt are present.

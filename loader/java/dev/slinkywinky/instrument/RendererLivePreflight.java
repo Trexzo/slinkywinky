@@ -31,6 +31,10 @@ public final class RendererLivePreflight {
         "430a17aa1911bcd0251aa4dcecb013b6c5b251bb5d0122c7305de0e36dc33e82";
     private static final String BFK_SHA =
         "8a4ce93bbf272398ea298d2ed363f75211dd469fcd3b66682a387e4738a419a2";
+    // R501: independently measured from SHA-1 verified Mojang 1.8.9.
+    // 0x0421 original axu base has a public constructor, no abstract methods.
+    static final String AXU_SHA =
+        "2ecd170e6afb3716d5fd35329c44bf77567d9b8662d385ac2269c036945160eb";
 
     /**
      * An inspector removal failure is different from a clean pre-weave SHA
@@ -392,6 +396,19 @@ public final class RendererLivePreflight {
                 "Not the original Minecraft input owner");
         requireOriginalJarSource(game);
         checkEquivalentClassBytes(sourceBytes(game),raw,AVE_SHA);
+    }
+
+    /**
+     * R502: read-only loaded vanilla GuiScreen source and normal VM
+     * execution-shape proof, separate from renderer or gameplay authority.
+     * The caller must independently verify uniqueness and same loader/JAR.
+     */
+    public static void checkPinnedRuntimeGuiScreen(Class<?> screen,
+            byte[] current) throws Exception {
+        require(screen!=null && "axu".equals(screen.getName()),
+            "Not the original Minecraft GuiScreen");
+        requireOriginalJarSource(screen);
+        checkEquivalentClassBytes(sourceBytes(screen),current,AXU_SHA);
     }
 
     /** Only this pinned admission is used on a live target. */

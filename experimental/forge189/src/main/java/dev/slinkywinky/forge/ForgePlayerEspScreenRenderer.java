@@ -23,7 +23,11 @@ public final class ForgePlayerEspScreenRenderer {
     private ForgePlayerEspScreenRenderer() { }
     private static final FloatBuffer MODEL=BufferUtils.createFloatBuffer(16);
     private static final FloatBuffer PROJECTION=BufferUtils.createFloatBuffer(16);
-    private static final IntBuffer VIEWPORT=BufferUtils.createIntBuffer(4);
+    // R1033: LWJGL 2.9.4's *generic* GL11.glGetInteger(pname, IntBuffer)
+    // demands a 16-int destination even when GL_VIEWPORT returns four.
+    // Keep the 16-int native scratch capacity, but read only the four
+    // actual viewport coordinates after the query.
+    private static final IntBuffer VIEWPORT=BufferUtils.createIntBuffer(16);
 
     public static final class CapturedWorldFrame {
         public final PlayerEspScreenProjection.Frame camera;

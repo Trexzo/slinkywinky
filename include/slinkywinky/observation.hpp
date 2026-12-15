@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <optional>
 #include <thread>
@@ -25,6 +26,18 @@ struct ObservationStatus {
     float yaw = 0.0f;
     float pitch = 0.0f;
 };
+
+// Canonical predicate for already-produced, display-only telemetry.
+// Input-frame admission, mailbox ownership and monotonicity remain separate.
+inline bool valid_observation_status(const ObservationStatus& s) noexcept {
+    return s.valid_ticks != 0 && s.generation != 0 &&
+           (s.flags & ~7u) == 0 &&
+           ((s.flags & 2u) == 0 || (s.flags & 1u) != 0) &&
+           ((s.flags & 4u) == 0 || (s.flags & 3u) == 3u) &&
+           std::isfinite(s.target_distance) && s.target_distance >= 0.0 &&
+           std::isfinite(s.eye_y) && std::isfinite(s.yaw) &&
+           std::isfinite(s.pitch);
+}
 
 // Read-only per-session state for future native HUD and diagnostics.
 // No Minecraft pointers, input controls, packets, rendering or gameplay decisions.

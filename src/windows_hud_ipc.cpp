@@ -23,17 +23,25 @@ std::wstring name(const wchar_t* suffix,std::uint32_t pid) {
     return std::wstring(L"Local\\SlinkyWinky-HUD-v1-")+suffix+
            L"-"+std::to_wstring(pid);
 }
-bool owned_lock(HANDLE h) {
-    return WaitForSingleObject(h,0)==WAIT_OBJECT_0;
+enum class LockResult { unavailable, acquired, abandoned };
+LockResult try_lock(HANDLE h) noexcept {
+    const DWORD result=WaitForSingleObject(h,0);
+    if(result==WAIT_OBJECT_0)return LockResult::acquired;
+    if(result==WAIT_ABANDONED)return LockResult::abandoned;
+    return LockResult::unavailable;
 }
-bool plausible(const PublishedObservation& p) {
-    const auto& s=p.status;
-    return p.sequence!=0 && s.valid_ticks!=0 && s.generation!=0 &&
-        (s.flags&~7u)==0 && !(s.flags&2u && !(s.flags&1u)) &&
-        !(s.flags&4u && (s.flags&3u)!=3u) &&
-        std::isfinite(s.eye_y) && std::isfinite(s.yaw) &&
-        std::isfinite(s.pitch) && std::isfinite(s.target_distance) &&
-        s.target_distance>=0;
+bool plausible(const PublishedObservation& p) noexcept {
+    return p.sequence!=0 && valid_observation_status(p.status);
+}
+constexpr std::uint64_t max_wire_integer=9007199254740991ull;
+bool exact_wire_integers(const PublishedObservation& p) noexcept {
+    // All integer counters use IEEE-754 double slots on the pinned v1 wire.
+    // Reject precision-loss payloads BEFORE the writer advertises success.
+    return p.sequence<=max_wire_integer &&
+           p.status.valid_ticks<=max_wire_integer &&
+           p.status.session_transitions<=max_wire_integer &&
+           p.status.generation<=max_wire_integer &&
+           p.status.time_ms<=max_wire_integer;
 }
 HudWire encode(const PublishedObservation& p,std::uint32_t pid) {
     const auto& s=p.status;
@@ -99,21 +107,32 @@ bool HudIpcPublisher::open(std::uint32_t pid) noexcept {
     HudWire empty{magic,version,pid,0,0,{}};
     std::memcpy(view,&empty,sizeof(empty));
     pid_=pid;mutex_=lock;mapping_=map;memory_=view;
+    last_published_.reset();
     return true;
 }
 bool HudIpcPublisher::publish(const PublishedObservation& snapshot) noexcept {
-    if(!memory_ || !plausible(snapshot))return false;
+    if(!memory_ || !plausible(snapshot) ||
+       !exact_wire_integers(snapshot))return false;
     HANDLE lock=static_cast<HANDLE>(mutex_);
-    if(!owned_lock(lock))return false; // Do not block the client tick.
+    if(try_lock(lock)==LockResult::unavailable)return false; // Never wait on the tick.
+    // This mutex covers both the mapping and the last accepted snapshot.
+    // WAIT_ABANDONED transfers ownership: fully overwrite the wire, but
+    // NEVER accept a replay or rewind, even after an abandoned writer.
+    if(last_published_ &&
+       !observation_continues(*last_published_,snapshot)) {
+        ReleaseMutex(lock);
+        return false;
+    }
     const auto wire=encode(snapshot,pid_);
     std::memcpy(memory_,&wire,sizeof(wire));
+    last_published_=snapshot;
     ReleaseMutex(lock);
     return true;
 }
 void HudIpcPublisher::revoke() noexcept {
     if(memory_) {
         HANDLE lock=static_cast<HANDLE>(mutex_);
-        if(owned_lock(lock)) {
+        if(try_lock(lock)!=LockResult::unavailable) {
             auto* wire=static_cast<HudWire*>(memory_);
             wire->active=0;wire->beat_ms=0;
             ReleaseMutex(lock);
@@ -123,6 +142,7 @@ void HudIpcPublisher::revoke() noexcept {
     if(mapping_){CloseHandle(static_cast<HANDLE>(mapping_));mapping_=nullptr;}
     if(mutex_){CloseHandle(static_cast<HANDLE>(mutex_));mutex_=nullptr;}
     pid_=0;
+    last_published_.reset();
 }
 HudIpcReader::~HudIpcReader() noexcept {close();}
 bool HudIpcReader::connect(std::uint32_t pid) noexcept {
@@ -135,22 +155,49 @@ bool HudIpcReader::connect(std::uint32_t pid) noexcept {
     const void* view=MapViewOfFile(map,FILE_MAP_READ,0,0,sizeof(HudWire));
     if(!view){CloseHandle(map);CloseHandle(lock);return false;}
     pid_=pid;mutex_=lock;mapping_=map;memory_=view;
+    require_refresh_=false;abandoned_at_ms_=0;
+    last_accepted_.reset();
     return true;
 }
 std::optional<PublishedObservation> HudIpcReader::read() noexcept {
     if(!memory_)return std::nullopt;
     HANDLE lock=static_cast<HANDLE>(mutex_);
-    if(!owned_lock(lock))return std::nullopt;
+    const auto acquired=try_lock(lock);
+    if(acquired==LockResult::unavailable)return std::nullopt;
+    if(acquired==LockResult::abandoned) {
+        // The departed writer may have left a torn yet superficially valid
+        // old frame. Release the mutex we just acquired and require a new
+        // heartbeat before admitting any subsequent observation.
+        abandoned_at_ms_=GetTickCount64();
+        require_refresh_=true;
+        ReleaseMutex(lock);
+        return std::nullopt;
+    }
     HudWire copy{};
     std::memcpy(&copy,memory_,sizeof(copy));
     ReleaseMutex(lock);
-    return decode(copy,pid_);
+    const auto decoded=decode(copy,pid_);
+    if(!decoded || (require_refresh_ && copy.beat_ms<=abandoned_at_ms_))
+        return std::nullopt;
+    if(last_accepted_) {
+        if(decoded->sequence==last_accepted_->sequence) {
+            if(!same_published_observation(*last_accepted_,*decoded))
+                return std::nullopt;
+        } else if(!observation_continues(*last_accepted_,*decoded)) {
+            return std::nullopt;
+        }
+    }
+    // A successful repeated read is idempotent and keeps expiry unchanged.
+    last_accepted_=*decoded;
+    require_refresh_=false;
+    return decoded;
 }
 void HudIpcReader::close() noexcept {
     if(memory_){UnmapViewOfFile(memory_);memory_=nullptr;}
     if(mapping_){CloseHandle(static_cast<HANDLE>(mapping_));mapping_=nullptr;}
     if(mutex_){CloseHandle(static_cast<HANDLE>(mutex_));mutex_=nullptr;}
-    pid_=0;
+    pid_=0;require_refresh_=false;abandoned_at_ms_=0;
+    last_accepted_.reset();
 }
 } // namespace slinkywinky
 #endif

@@ -1,0 +1,53 @@
+name: R1090 original vanilla click-return cooldown source integration (read only)
+
+on:
+  push:
+    branches:
+      - reconstruction/r423-candidate-dispatch-static
+    paths:
+      - '.github/workflows/r1090-original-click-return-cooldown-jni.yml'
+      - 'src/windows_loader.cpp'
+      - 'loader/java/dev/slinkywinky/attach/AttachMain.java'
+      - 'loader/java/dev/slinkywinky/instrument/InstrumentationProbe.java'
+      - 'loader/java/dev/slinkywinky/instrument/OriginalVanillaClickCounter189Port.java'
+      - 'loader/java/dev/slinkywinky/instrument/Vanilla189ClickExitWeaver.java'
+      - 'tests/test_r1090_original_click_callback_source.py'
+      - 'tests/r1100_original_click_runtime_receipts.py'
+      - 'tests/test_r1100_original_click_runtime_receipts.py'
+      - 'CMakeLists.txt'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  source-wiring-negative-controls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: R1090 source contract and adversarial no-write/no-attach gates
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p test_r1090_original_click_callback_source.py -v
+      - name: Verify the original metadata and inert temporary R1083 Java8 port
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p test_original_189_source_fields.py -v
+          echo "R1092_ORIGINAL_CLICK_RETURN_SOURCE_ONLY_PASS realGame=UNVERIFIED nativeEvent14=UNVERIFIED gameWrites=0"
+      - name: R1100 strictly ordered original target receipt negative controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p test_r1100_original_click_runtime_receipts.py -v
+          python3 tests/r1100_original_click_runtime_receipts.py --help
+          echo "R1102_ORIGINAL_JVM_RECEIPT_VERIFIER_UNIT_PASS standaloneRun=UNVERIFIED originalHardwareInput=UNVERIFIED fieldWrites=0"
+

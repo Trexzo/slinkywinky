@@ -1,0 +1,38 @@
+name: R850 real Minecraft X11 shell and executable receipt validation
+
+on:
+  push:
+    branches:
+      - reconstruction/r423-candidate-dispatch-static
+    paths:
+      - 'tools/run_r738_x11_input.sh'
+      - 'tools/run_r766_chest_x11_input.sh'
+      - 'tests/test_r842_x11_driver_exec.py'
+      - 'tests/test_r850_workflow_preflight_source.py'
+      - '.github/workflows/r820-exact-world-gui-recovery.yml'
+      - '.github/workflows/r750-real-forge-x11-gui.yml'
+      - '.github/workflows/r780-real-forge-chest-x11.yml'
+      - '.github/workflows/r850-x11-driver-parser.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  validated-shell-and-executable-receipts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bash syntax and native source/GUI receipt parser executable contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n tools/run_r738_x11_input.sh
+          bash -n tools/run_r766_chest_x11_input.sh
+          python3 -m py_compile tests/test_r842_x11_driver_exec.py
+          python3 -m unittest discover -s tests -p test_r842_x11_driver_exec.py -v
+          python3 -m unittest discover -s tests -p test_r850_workflow_preflight_source.py -v

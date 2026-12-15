@@ -5,11 +5,7 @@ on:
       - 'reference_compat/include/slinkywinky/clutch_candidate_table.hpp'
       - 'tools/verify_r242_clutch_reference.py'
       - '.github/workflows/r242-clutch-reference-selftest.yml'
-  pull_request:
-    paths:
-      - 'reference_compat/include/slinkywinky/clutch_candidate_table.hpp'
-      - 'tools/verify_r242_clutch_reference.py'
-      - '.github/workflows/r242-clutch-reference-selftest.yml'
+  workflow_dispatch:
 jobs:
   source-reference-negative-controls:
     runs-on: ubuntu-latest

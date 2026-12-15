@@ -232,7 +232,20 @@ int main() {
               owned.recovered_boolean_override(booleanIndex)==false);
         CHECK(owned.begin_numeric_drag_preview(42u,sliderIndex,0u));
         CHECK(!owned.open_recovered_multi_preview(42u,multiIndex));
+        const auto dragAppearance=serialize_menu_appearance(owned.appearance());
+        MenuAppearance replacementAppearance=owned.appearance();
+        replacementAppearance.compact=true;
+        replacementAppearance.wide=true;
+        replacementAppearance.allow_input_while_open=true;
+        replacementAppearance.scale=1.25f;
+        owned.set_compact(true);
+        owned.set_wide(true);
+        owned.set_allow_input(true);
+        owned.set_appearance(replacementAppearance);
+        CHECK(!owned.set_scale(1.25f) && !owned.set_accent(0x102030u));
+        CHECK(serialize_menu_appearance(owned.appearance())==dragAppearance);
         CHECK(owned.cancel_numeric_drag_preview());
+        CHECK(owned.set_scale(1.25f) && owned.appearance().scale==1.25f);
         CHECK(owned.begin_bind_capture(42u));
         CHECK(owned.cancel_bind_capture());
 
@@ -244,7 +257,18 @@ int main() {
               !combat.dropdown_preview());
         CHECK(combat.cancel_bind_capture());
         CHECK(combat.open_preview_dropdown(MenuDropdownKind::AimMode,0u));
+        const auto modalAppearance=serialize_menu_appearance(combat.appearance());
+        MenuAppearance changedAppearance=combat.appearance();
+        changedAppearance.compact=true;
+        combat.set_compact(true);
+        combat.set_wide(true);
+        combat.set_allow_input(true);
+        combat.set_appearance(changedAppearance);
+        CHECK(!combat.set_scale(1.25f) && !combat.set_accent(0x102030u));
+        CHECK(serialize_menu_appearance(combat.appearance())==modalAppearance);
         CHECK(combat.close_preview_dropdown());
+        combat.set_compact(true);
+        CHECK(combat.appearance().compact);
     }
     // UI is strictly an inert model: no game/JVM or network dependencies.
     return 0;

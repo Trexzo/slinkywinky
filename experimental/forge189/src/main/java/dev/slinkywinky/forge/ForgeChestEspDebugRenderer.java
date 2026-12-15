@@ -37,6 +37,27 @@ public final class ForgeChestEspDebugRenderer {
             default: throw new IllegalStateException("R303 unknown native block");
         }
     }
+    /**
+     * R784 CI-only GL error witness after the actual native Chest plan has
+     * passed through all world-space outline calls and GL stack restoration.
+     * Successful glGetError is not proof of visible pixels or original style.
+     * Ordinary R303 draws use draw() without consuming host GL error state.
+     */
+    public static int drawVerified(EspNativeReadOnlyPreview.ChestPlan plan) {
+        if(plan==null || plan.draws==null || plan.draws.isEmpty())
+            throw new IllegalStateException("R784 empty native Chest plan");
+        final int before=GL11.glGetError();
+        if(before!=GL11.GL_NO_ERROR)
+            throw new IllegalStateException(
+                "R784 preexisting OpenGL error "+before);
+        draw(plan);
+        final int after=GL11.glGetError();
+        if(after!=GL11.GL_NO_ERROR)
+            throw new IllegalStateException(
+                "R784 native Chest GL failure "+after);
+        return plan.draws.size();
+    }
+
     public static void draw(EspNativeReadOnlyPreview.ChestPlan plan) {
         if(plan==null||plan.draws==null||plan.draws.size()>100||
            plan.scale!=0.5f||!Float.isFinite(plan.lineWidth)||

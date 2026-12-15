@@ -11,6 +11,13 @@ struct SWContext {
         : owner(std::this_thread::get_id()), coordinator(seed) {}
 };
 namespace {
+// A rejected C ABI call must not expose the previous successful attack,
+// key or rotation output through a reused caller-owned result buffer.
+// This is an inert error result, NOT proof that any held game/OS input
+// was physically released by the host.
+void clear_failed_output(SWOutput* output) noexcept {
+    if(output)*output=SWOutput{};
+}
 void fill(const slinkywinky::CombatResult& result, SWOutput* output) {
     *output = {};
     output->abi_version = SW_ABI_VERSION;
@@ -40,6 +47,7 @@ int32_t sw_create(const uint32_t seed[4], SWContext** out) {
 }
 int32_t sw_step(SWContext* context, const SWFrame* frame,
                 const SWSettings* settings, SWOutput* out) {
+    clear_failed_output(out);
     if(!context || !frame || !settings || !out) return -1;
     if(frame->abi_version!=SW_ABI_VERSION || settings->abi_version!=SW_ABI_VERSION) return -3;
     if(context->owner!=std::this_thread::get_id()) return -4;
@@ -87,6 +95,7 @@ int32_t sw_step(SWContext* context, const SWFrame* frame,
 }
 int32_t sw_disable(SWContext* context,int32_t manual_left,
                     int32_t manual_right,SWOutput* out) {
+    clear_failed_output(out);
     if(!context || !out) return -1;
     if(context->owner!=std::this_thread::get_id()) return -4;
     try { fill(context->coordinator.disable(manual_left!=0,manual_right!=0),out); return 0; }

@@ -5,11 +5,7 @@ on:
       - 'java/dev/slinkywinky/EspWorldSnapshotSampler.java'
       - 'tests/java/dev/slinkywinky/attach/R300EspWorldSnapshotSmoke.java'
       - '.github/workflows/r300-esp-snapshot.yml'
-  pull_request:
-    paths:
-      - 'java/dev/slinkywinky/EspWorldSnapshotSampler.java'
-      - 'tests/java/dev/slinkywinky/attach/R300EspWorldSnapshotSmoke.java'
-      - '.github/workflows/r300-esp-snapshot.yml'
+  workflow_dispatch:
 jobs:
   java8-esp-owner-snapshot:
     runs-on: ubuntu-latest

@@ -1,6 +1,10 @@
 name: Injectable Windows Java 8 agent
 on:
+  # Draft PRs run full checks on pull_request; the matching push already
+  # generated a redundant cancelled job. Retain all main-branch push gates.
   push:
+    branches:
+      - main
   pull_request:
   workflow_dispatch:
 # R384: avoid building obsolete intermediate commits during large source
@@ -20,6 +24,34 @@ jobs:
         with:
           distribution: temurin
           java-version: '8'
+      - name: Canonical 66-module reconstruction evidence guard
+        shell: pwsh
+        run: |
+          python tools/verify_completion_matrix.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_completion_matrix.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Core acceptance workflow scope gate
+        run: |
+          python -m unittest discover -s tests -p test_r1228_ci_scope.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_r1230_original_no_hurt_session.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_r1232_original_hotkey_source.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_r1241_original_no_jump_action.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_r1250_original_combined_action.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_r1260_original_hotkey_controller.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_r1271_native_controller_route.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Preflight all Python source syntax before source-contract checks
+        shell: pwsh
+        run: |
+          python -m compileall -q tests tools
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Static-check manual vanilla acceptance script (never launch game)
         run: |
           python -m py_compile tests/windows_vanilla189_isolated_manual.py
@@ -27,6 +59,159 @@ jobs:
           python tests/windows_vanilla189_isolated_manual.py --help
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/test_vanilla_observation_evidence.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_r543_two_native_trial_audit.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_r553_three_native_trial_audit.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: R541 statically verify two-module local Forge launcher (never start game)
+        shell: pwsh
+        run: |
+          $path=(Resolve-Path 'tools/run_r207_independent_forge_loader.ps1').Path
+          $tokens=$null; $errors=$null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            $path,[ref]$tokens,[ref]$errors) | Out-Null
+          if ($errors.Count -ne 0) {
+            $errors | ForEach-Object { Write-Error $_.Message }
+            throw 'R541 PowerShell isolated launcher failed AST parsing'
+          }
+          $source=Get-Content -LiteralPath $path -Raw
+          $required=@(
+            '[switch]$R539TwoNativeModuleTrial',
+            'R539ExpectedJarSha256',
+            'SLINKYWINKY_R539_UNIFIED_NATIVE_ACTIONS',
+            'slinkywinky-r539-independent-forge-',
+            'R539Offline',
+            '-Dslinkywinky.r539UnifiedNativeProfile=true',
+            '-Dslinkywinky.r533NaturalJumpTrial=true',
+            '-Dslinkywinky.r534NaturalJumpGui=true',
+            '-Dslinkywinky.r537NoHitDelayTrial=true',
+            '-Dslinkywinky.r538NoHitDelayGui=true',
+            'R541_TWO_NATIVE_MODULE_PREFLIGHT_PASS',
+            'if(-not $Launch){exit 0}'
+          )
+          foreach ($needle in $required) {
+            if (!$source.Contains($needle)) {
+              throw "R541 isolated launcher contract missing: $needle"
+            }
+          }
+          if ($source -notmatch 'R541 dual native module trial must be the ONLY acceptance mode' -or
+              $source -notmatch 'refuses to overwrite a prior isolated instance' -or
+              $source -notmatch 'reobfuscated preview JAR hash mismatch') {
+            throw 'R541 missing isolation, collision or SHA gate'
+          }
+          Write-Host 'R541_TWO_MODULE_FORGE_LAUNCHER_AST_AND_ISOLATION_CONTRACT_PASS'
+      - name: R550 static-check triple-module launcher
+        shell: pwsh
+        run: |
+          $path='tools/run_r207_independent_forge_loader.ps1'
+          $tokens=$null; $errors=$null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            $path,[ref]$tokens,[ref]$errors) | Out-Null
+          if($errors.Count -ne 0) { throw 'R550 PS launcher syntax rejected' }
+          $source=Get-Content -LiteralPath $path -Raw
+          foreach($required in @(
+            '[switch]$R546TripleNativeModuleTrial',
+            'R546ExpectedJarSha256',
+            'SLINKYWINKY_R539_UNIFIED_NATIVE_ACTIONS',
+            'SLINKYWINKY_R546_THREE_NATIVE_ACTIONS',
+            'R550_THREE_NATIVE_MODULE_PREFLIGHT_PASS',
+            '-Dslinkywinky.r214NoSlowAgent=true',
+            '-Dslinkywinky.r546ThreeNativeModuleTrial=true',
+            '"-javaagent:$staged"',
+            'R550 three native module trial must be the ONLY acceptance mode',
+            'if(-not $Launch){exit 0}'
+          )) {
+            if(!$source.Contains($required)) {
+              throw "R550 missing triple-module launcher contract: $required"
+            }
+          }
+          Write-Host 'R550_TRIPLE_MODULE_LAUNCHER_STATIC_GATES_PASS'
+      - name: R556-R559 static-check three-row original GuiScreen JNI control
+        run: |
+          python -m unittest discover -s tests -p test_r560_three_native_menu_contract.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_r562_three_native_acceptance.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: R574 deterministic 66 native module original-parity ledger
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests -p test_r574_reconstruction_parity.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/audit_r574_reconstruction_parity.py --json-out r574-parity-ledger.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: 'R583 source observation: renderer + player effects read-only'
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests -p test_r583_readonly_sources.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/audit_r583_readonly_sources.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: R584 export reviewed source/parity evidence only
+        shell: pwsh
+        run: |
+          $sha=(Get-FileHash r574-parity-ledger.json -Algorithm SHA256).Hash.ToLowerInvariant()
+          "R574_PARITY_LEDGER_SHA256=$sha" | Set-Content r584-evidence-sha256.txt
+          Write-Host "R584_REVIEWED_SOURCE_REPORT_SHA256=$sha"
+      - name: R584 preserve one combined source-only QA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: r584-source-parity-review
+          path: |
+            r574-parity-ledger.json
+            r584-evidence-sha256.txt
+            docs/R574_RECONSTRUCTION_PARITY_LEDGER.md
+            docs/R546_R553_THREE_NATIVE_MODULE_BATCH.md
+          if-no-files-found: error
+          retention-days: 14
+      - name: R596 verify world input/target source read-only provenance
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests -p test_r596_world_source_contract.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/audit_r596_world_source_contract.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: R600-R606 unified native action and world source verification
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests -p test_r600_consolidated_source_session.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_r606_one_pass_isolated_acceptance.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: R626 verify real-source native Sprint read-only JNI policy
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests -p test_r626_native_sprint_source.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/audit_r626_native_sprint_source.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: R654 fourth native Sprint actual-game action source audit
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests -p test_r654_fourth_native_sprint_action.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/audit_r654_fourth_native_sprint_action.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: R656 optional four-native source/GUI/field acceptance
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests -p test_r656_fourth_native_sprint_acceptance.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: R658 Windows Java8 JNI smoke compile dependency order
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests -p test_r658_java8_jni_dependency_order.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/audit_r658_java8_jni_dependency_order.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: R665-R688 native fifth Anti Debuff real Forge source gates
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests -p test_r679_fifth_native_effects_acceptance.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_r685_fifth_native_effects_source.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/audit_r685_fifth_native_effects_source.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Configure injectable architecture
         run: cmake -S . -B build-inject -A x64 -DSLINKYWINKY_BUILD_ATTACH=ON -DSLINKYWINKY_BUILD_JNI=ON
@@ -63,6 +248,18 @@ jobs:
             $actual = (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash.ToLowerInvariant()
             if ($expected -ne $actual) { throw "Hash mismatch for $full" }
           }
+      - name: Bundle verified injectable preview ZIP plus SHA256
+        shell: pwsh
+        run: ./tools/build_injector_preview_zip.ps1
+      - name: Upload one injectable ZIP and standalone SHA256
+        uses: actions/upload-artifact@v4
+        with:
+          name: slinkywinky-one-zip-preview
+          path: |
+            slinkywinky-injectable-x64-preview.zip
+            slinkywinky-injectable-x64-preview.zip.sha256
+          retention-days: 14
+          if-no-files-found: error
       - name: Upload loader and agent preview package
         uses: actions/upload-artifact@v4
         with:

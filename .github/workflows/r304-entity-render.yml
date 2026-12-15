@@ -9,15 +9,7 @@ on:
       - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeEntityEspDebugRenderer.java'
       - 'tools/run_r207_independent_forge_loader.ps1'
       - '.github/workflows/r304-entity-render.yml'
-  pull_request:
-    paths:
-      - 'java/dev/slinkywinky/EspNativeReadOnlyPreview.java'
-      - 'reference_compat/src/esp_world_snapshot_jni.cpp'
-      - 'tests/java/dev/slinkywinky/EspNativeReadOnlyPreviewSmoke.java'
-      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
-      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeEntityEspDebugRenderer.java'
-      - 'tools/run_r207_independent_forge_loader.ps1'
-      - '.github/workflows/r304-entity-render.yml'
+  workflow_dispatch:
 jobs:
   real-native-item-player-jni:
     runs-on: ubuntu-latest

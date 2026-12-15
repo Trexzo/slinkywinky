@@ -52,6 +52,15 @@ bool candidate_native_manager_registered(std::string_view name) noexcept;
 class ModuleArrayListFeed final {
 public:
     bool publish(const ModuleArrayListSnapshot& snapshot);
+    // Compare-and-publish for a response to an already dispatched GUI
+    // request. Rejects stale, invalid or superseded acknowledgements
+    // WITHOUT quarantining a healthy independent producer feed.
+    // Atomicity is scoped to the existing publication mutex; callers
+    // must independently validate request ID, desired bit and world.
+    bool publish_if_current(
+        const ModuleArrayListSnapshot& snapshot,
+        std::uint64_t expected_source_sequence,
+        std::uint64_t expected_world_generation);
     std::optional<ModuleArrayListSnapshot> latest() const;
     void retire();
     bool retired() const;

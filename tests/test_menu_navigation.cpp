@@ -21,6 +21,10 @@ int main() {
     CHECK(!input.select_tab(MenuTab::Unload));
     CHECK(!input.select_tab(MenuTab::Count));
     CHECK(!input.focus_visible_row(64));
+    // A real GDI window now releases its selected numeric owner on blur.
+    CHECK(input.clear_focus() && !input.visible_focus());
+    CHECK(input.apply(MenuNavAction::NextRow));
+    CHECK(input.visible_focus() && *input.visible_focus()==0u);
     CHECK(input.apply(MenuNavAction::NextRow));
     CHECK(*input.visible_focus()==1);
     CHECK(input.focus_visible_row(0));
@@ -66,10 +70,34 @@ int main() {
     CHECK(menu.scroll()==0);
     CHECK(!input.apply(MenuNavAction::PreviousRow));
 
+    // Mouse-wheel scrolling invalidates an old keyboard focus. The next
+    // arrow selects the current visible edge instead of jumping to row 0.
+    MenuState scrolledMenu;
+    MenuProfileBridge scrolledProfile(scrolledMenu);
+    MenuNavigation scrolledNav(scrolledMenu,scrolledProfile);
+    CHECK(scrolledProfile.scroll_by(9));
+    CHECK(scrolledMenu.scroll()==9 && !scrolledNav.visible_focus());
+    CHECK(scrolledNav.apply(MenuNavAction::NextRow));
+    CHECK(scrolledNav.visible_focus() && *scrolledNav.visible_focus()==9);
+    CHECK(scrolledMenu.scroll()==9);
+    CHECK(scrolledNav.clear_focus());
+    CHECK(scrolledNav.apply(MenuNavAction::PreviousRow));
+    CHECK(scrolledNav.visible_focus() && *scrolledNav.visible_focus()==16);
+    CHECK(!scrolledNav.apply(MenuNavAction::NextRow));
+    CHECK(scrolledProfile.scroll_by(-3));
+    CHECK(scrolledMenu.scroll()==6 && !scrolledNav.visible_focus());
+    CHECK(scrolledNav.apply(MenuNavAction::NextRow));
+    CHECK(scrolledNav.visible_focus() && *scrolledNav.visible_focus()==6);
+    CHECK(scrolledMenu.scroll()==6);
+    CHECK(scrolledNav.focus_visible_row(9));
+    CHECK(scrolledNav.apply(MenuNavAction::NextRow));
+    CHECK(scrolledNav.visible_focus() && *scrolledNav.visible_focus()==10);
+
     CHECK(input.apply(MenuNavAction::NextTab));
     CHECK(menu.tab()==MenuTab::Move && menu.scroll()==0);
     CHECK(input.visible_focus() && *input.visible_focus()==17);
-    CHECK(!input.apply(MenuNavAction::ToggleFocusedPreview));
+    CHECK(input.apply(MenuNavAction::ToggleFocusedPreview));
+    CHECK(profile.enabled(17)); // First-party offline Fast Accel profile.
     CHECK(input.apply(MenuNavAction::NextTab));
     CHECK(menu.tab()==MenuTab::Visual && *input.visible_focus()==27);
     CHECK(input.apply(MenuNavAction::NextTab));
@@ -115,11 +143,28 @@ int main() {
     CHECK(!frameSource.next(menu,&foreignProfile,&input));
     CHECK(frameSource.sequence()==sequence);
     CHECK(!input.owns(menu,foreignProfile));
+    // Constructing another navigator on a foreign thread cannot mint a
+    // second owner merely by recording that thread as its constructor.
+    std::atomic<bool> foreignNavigatorRefused{false};
+    std::thread foreignConstruct([&]{
+        MenuNavigation outsider(menu,profile);
+        foreignNavigatorRefused=!outsider.owner_thread() &&
+            !outsider.owns(menu,profile) &&
+            !outsider.visible_focus() &&
+            !outsider.focus_visible_row(0u) &&
+            !outsider.apply(MenuNavAction::NextRow) &&
+            !outsider.select_tab(MenuTab::Move);
+    });
+    foreignConstruct.join();
+    CHECK(foreignNavigatorRefused && input.owner_thread());
 
     std::atomic<bool> refused{false};
     std::thread notOwner([&]{
         const auto before=menu.scroll();
         refused=!input.owner_thread() &&
+            !input.clear_focus() &&
+            !input.focus_visible_row(0u) &&
+            !input.select_tab(MenuTab::Move) &&
             !input.apply(MenuNavAction::NextRow) &&
             !input.visible_focus() && menu.scroll()==before;
     });

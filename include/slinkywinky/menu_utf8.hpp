@@ -43,6 +43,13 @@ inline bool menu_one_printable_utf8(std::string_view input) noexcept {
 inline bool menu_utf8_text_valid(std::string_view input,std::size_t maximum=128u) noexcept {
     if(input.size()>maximum)return false;
     while(!input.empty()) {
+        // Printable ASCII is a complete, valid scalar. Avoid the general
+        // decoder for this common path; all other bytes retain strict checks.
+        const auto first=static_cast<unsigned char>(input.front());
+        if(first>=0x20u && first<=0x7eu) {
+            input.remove_prefix(1);
+            continue;
+        }
         const auto s=menu_decode_utf8(input);
         if(!s.bytes)return false;
         input.remove_prefix(s.bytes);

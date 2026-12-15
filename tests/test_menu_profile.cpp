@@ -4,6 +4,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #define CHECK(x) do {if(!(x))throw std::runtime_error("R86 profile binding: " #x);}while(false)
 
 using namespace slinkywinky;
@@ -12,7 +13,11 @@ int main() {
     MenuState menu;
     MenuProfileBridge profile(menu);
     for(std::size_t i=0;i<official_module_catalog().size();++i) {
-        const bool expected=(i==0||i==1||i==2||i==4||i==6||i==12||i==15||i==25);
+        const bool expected=(i==0||i==1||i==2||i==4||i==6||i==12||
+                             i==15||i==17||i==18||i==20||i==23||
+                             i==24||i==25||i==26||
+                             i==22||i==59||i==60||i==61||
+                             i==62||i==63);
         CHECK(module_has_profile_setting(i)==expected);
         CHECK(!profile.enabled(i));
     }
@@ -46,8 +51,29 @@ int main() {
     CHECK(menu.page()[6].preview_enabled); // Velocity: catalog index 15.
     CHECK(!profile.scroll_by(20));
     CHECK(profile.select(MenuTab::Move));
-    CHECK(!profile.toggle(17));
-    CHECK(!menu.page()[0].preview_enabled); // Unsupported Move module.
+    CHECK(profile.toggle(17)); // First-party Fast Accel profile-only.
+    CHECK(profile.enabled(17) && menu.page()[0].preview_enabled);
+    CHECK(profile.toggle(18)); // First-party Instant Stop profile only.
+    CHECK(!profile.toggle(19)); // Inv Walk remains unsupported.
+    CHECK(profile.toggle(22)); // No Slow source-profile only.
+    CHECK(profile.select(MenuTab::Utility));
+    CHECK(!profile.toggle(59)); // Not in the first visible Utility page.
+    CHECK(profile.scroll_by(10));
+    CHECK(profile.toggle(59)); // Item Use Fix
+    CHECK(profile.toggle(60)); // No Hit Delay
+    CHECK(profile.toggle(62)); // No Use Delay
+    CHECK(profile.toggle(61)); // First-party packet observation only.
+    CHECK(profile.toggle(63)); // Ping Fix proposal only.
+    // The independently owned numeric primary is editable only while the
+    // real source row is expanded, then transactionally saved as v1 mode.
+    CHECK(profile.primary(61) && profile.primary(61)->value==0.f);
+    CHECK(!profile.adjust_primary(61,1)); // collapsed row
+    CHECK(menu.toggle_expanded(61));
+    CHECK(profile.adjust_primary(61,1));
+    CHECK(profile.adjust_primary(61,1));
+    CHECK(!profile.adjust_primary(61,1)); // bounded upper mode
+    CHECK(profile.settings().no_item_release_mode==2u);
+    CHECK(menu.toggle_expanded(61));
     CHECK(profile.select(MenuTab::Combat));
     CHECK(profile.scroll_by(9));
     CHECK(menu.page()[3].preview_enabled && menu.page()[6].preview_enabled);
@@ -62,6 +88,11 @@ int main() {
     const auto saved=load_settings(file);
     CHECK(saved.valid && saved.settings.combat.auto_clicker_enabled);
     CHECK(saved.settings.velocity.enabled && saved.settings.combat.reach_enabled);
+    CHECK(saved.settings.fast_accel_enabled);
+    CHECK(saved.settings.no_slow_enabled && saved.settings.item_use_fix_enabled &&
+          saved.settings.no_hit_delay_enabled && saved.settings.no_use_delay_enabled &&
+          saved.settings.no_item_release_enabled && saved.settings.ping_fix_enabled &&
+          saved.settings.no_item_release_mode==2u);
     CHECK(saved.settings.combat.aim_enabled==false);
 
     MenuState freshMenu;
@@ -72,6 +103,9 @@ int main() {
     CHECK(!fresh.enabled(0));
     CHECK(freshMenu.page()[2].preview_enabled);
     CHECK(freshMenu.appearance().compact);
+    CHECK(fresh.settings().fast_accel_enabled);
+    CHECK(fresh.settings().no_slow_enabled && fresh.settings().item_use_fix_enabled &&
+          fresh.settings().no_hit_delay_enabled && fresh.settings().no_use_delay_enabled);
     CHECK(fresh.scroll_by(9));
     CHECK(freshMenu.page()[3].preview_enabled);
     CHECK(freshMenu.page()[6].preview_enabled);
@@ -133,6 +167,42 @@ int main() {
     CHECK(editor.adjust_primary(15,1));
     CHECK(!editor.adjust_primary(15,1)); // Max 1.0 reached.
     CHECK(editor.adjust_primary(15,-1));
+    // The profile bridge is the canonical owner for *every* mutating
+    // route, including direct application calls bypassing MenuNavigation.
+    // A non-owner must fail before reading or editing the mutable menu.
+    const auto ownerProfile=editor.settings();
+    const auto ownerPage=editorMenu.page();
+    const auto foreignOutput=std::filesystem::temp_directory_path()/
+        "slinkywinky-r87-foreign-profile-refused.ini";
+    std::filesystem::remove(foreignOutput,ignored);
+    bool foreignRefused=false;
+    std::thread foreign([&]{
+        foreignRefused=!editor.owner_thread() &&
+            !editor.owns(editorMenu) &&
+            !editor.select(MenuTab::Move) &&
+            !editor.scroll_by(1) &&
+            !editor.scroll_by_visible(1,4) &&
+            !editor.toggle(2) &&
+            !editor.toggle_recovered_boolean(0,0) &&
+            !editor.set_recovered_slider(2,0,13.f) &&
+            !editor.adjust_primary(2,1) &&
+            !editor.adopt(ownerProfile) &&
+            !editor.load(foreignOutput) &&
+            !editor.save(foreignOutput) &&
+            !editor.enabled(2) &&
+            !editor.primary(2) &&
+            !editor.recovered_boolean_setting(0) &&
+            !editor.recovered_slider_setting(0);
+    });
+    foreign.join();
+    CHECK(foreignRefused && editor.owner_thread() &&
+          editor.owns(editorMenu));
+    CHECK(!std::filesystem::exists(foreignOutput));
+    CHECK(editor.settings().combat.clicks_per_second==
+          ownerProfile.combat.clicks_per_second);
+    const auto unchangedPage=editorMenu.page();
+    CHECK(unchangedPage.size()==ownerPage.size());
+    CHECK(editorMenu.tab()==MenuTab::Combat);
     const auto primaryFile=std::filesystem::temp_directory_path()/
         "slinkywinky-r87-primary-settings.ini";
     std::filesystem::remove(primaryFile,ignored);

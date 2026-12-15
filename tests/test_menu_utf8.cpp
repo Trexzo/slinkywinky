@@ -5,6 +5,17 @@
 #include <iostream>
 using namespace slinkywinky;
 #define CHECK(x) do {if(!(x))throw std::runtime_error("R326 UTF8: " #x);}while(false)
+namespace {
+bool scalar_reference(std::string_view input,std::size_t maximum) noexcept {
+    if(input.size()>maximum)return false;
+    while(!input.empty()) {
+        const auto scalar=menu_decode_utf8(input);
+        if(!scalar.bytes)return false;
+        input.remove_prefix(scalar.bytes);
+    }
+    return true;
+}
+}
 int main(){
  try{
     std::size_t accepted=0;
@@ -37,6 +48,20 @@ int main(){
         std::string("\xf4\x90\x80\x80",4),std::string("\xc2\x80",2),
         std::string("\xe2\x82",2),std::string("a\0b",3)}) {
         CHECK(!menu_utf8_text_valid(bad));
+    }
+    // Compare the ASCII fast path with the unchanged scalar decoder at
+    // every byte value and position, including size limits and bad suffixes.
+    for(unsigned byte=0;byte<256;++byte)for(std::size_t position=0;position<16;++position) {
+        std::string sample(16,'A');
+        sample[position]=static_cast<char>(byte);
+        for(const auto limit:{0u,15u,16u,17u,128u}) {
+            CHECK(menu_utf8_text_valid(sample,limit)==scalar_reference(sample,limit));
+        }
+    }
+    for(unsigned byte=0;byte<256;++byte) {
+        std::string sample=u8"Text \u00e5 \U0001f600";
+        sample+=static_cast<char>(byte);
+        CHECK(menu_utf8_text_valid(sample)==scalar_reference(sample,128));
     }
     const std::string mixed=u8"A\u00e5\u00e4\u00f6 \U0001f600\u4e2d";
     CHECK(menu_utf8_text_valid(mixed));

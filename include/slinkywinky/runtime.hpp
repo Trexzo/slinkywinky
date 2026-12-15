@@ -10,6 +10,9 @@
 namespace slinkywinky {
 
 enum class RuntimePhase { detached, attached, running, stopped };
+// Only the first four commands are eligible for ordinary producer
+// submission. release_all is a HostSession retirement receipt and
+// world_changed is owned by the lifecycle method, never queue producers.
 enum class CommandKind { set_rotation, set_attack, set_block, attack_pulse, release_all, world_changed };
 struct Command {
     CommandKind kind = CommandKind::release_all;
@@ -25,7 +28,17 @@ public:
     explicit RuntimeMailbox(std::size_t capacity = 1024);
     bool attach_owner();
     bool begin_world();
+    // Reject reserved lifecycle commands, unknown kinds, non-finite numeric
+    // values, malformed 0/1 key edges and nonzero pulse payloads. Refusals
+    // never enqueue or consume a sequence; the producer cannot fake a
+    // release receipt or a world transition through this queue.
+    // Unstamped commands are synchronous work from the admitted owner only.
+    // Asynchronous producers must carry the generation of their source
+    // event; never label a delayed old-world command with a new epoch.
     bool submit(CommandKind kind, float first = 0, float second = 0);
+    bool submit_for_generation(std::uint64_t source_generation,
+                               CommandKind kind, float first = 0,
+                               float second = 0);
     std::vector<Command> drain();
     bool world_changed();
     bool shutdown();
@@ -33,6 +46,9 @@ public:
     bool on_owner_thread() const;
     std::uint64_t generation() const;
     std::size_t queued() const;
+    // Sticky admitted-producer capacity loss for the current world epoch.
+    // Only the owner may retire the world; draining does NOT erase loss.
+    bool overflowed() const;
 private:
     bool is_owner() const noexcept;
     mutable std::mutex mutex_;
@@ -42,6 +58,7 @@ private:
     RuntimePhase phase_ = RuntimePhase::detached;
     std::uint64_t generation_ = 0;
     std::uint64_t sequence_ = 0;
+    bool overflowed_ = false;
 };
 
 struct PacketNotice {

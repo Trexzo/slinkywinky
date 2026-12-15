@@ -39,6 +39,10 @@ int main() {
     CHECK(!expanded->back().requested_enabled);
     CHECK(!native.control_state("Anti Debuff")->active_in_world);
     CHECK(!native.request_module({"AntiDebuff",true}));
+    const auto initial_settings=native.anti_debuff_settings();
+    CHECK(initial_settings && !initial_settings->overridden &&
+          !initial_settings->blindness && !initial_settings->nausea &&
+          initial_settings->world_generation==0);
 
     auto sample = frame(1,1000,true,true);
     auto received = native.observe(sample);
@@ -48,6 +52,10 @@ int main() {
 
     CHECK(native.request_module({"Anti Debuff",true}));
     CHECK(native.configure_anti_debuff(true,false));
+    const auto blindness_settings=native.anti_debuff_settings();
+    CHECK(blindness_settings && blindness_settings->overridden &&
+          blindness_settings->blindness && !blindness_settings->nausea &&
+          blindness_settings->world_generation==1);
     CHECK(native.control_state("Anti Debuff")->settings_override);
     CHECK(native.control_state("Anti Debuff")->active_in_world);
     sample = frame(1,1001,true,true);
@@ -67,6 +75,10 @@ int main() {
     CHECK(received.admitted && received.anti_debuff.has_value());
 
     CHECK(native.configure_anti_debuff(false,true));
+    const auto nausea_settings=native.anti_debuff_settings();
+    CHECK(nausea_settings && nausea_settings->overridden &&
+          !nausea_settings->blindness && nausea_settings->nausea &&
+          nausea_settings->world_generation==1);
     sample = frame(1,1003,true,true);
     received = native.observe(sample);
     CHECK(received.admitted && received.anti_debuff.has_value());
@@ -93,12 +105,17 @@ int main() {
     CHECK(!received.anti_debuff->proposed_blindness_duration.has_value());
     CHECK(received.anti_debuff->proposed_time_in_portal.has_value());
     CHECK(native.control_state("Anti Debuff")->world_generation == 3);
+    const auto retained_settings=native.anti_debuff_settings();
+    CHECK(retained_settings && retained_settings->overridden &&
+          !retained_settings->blindness && retained_settings->nausea &&
+          retained_settings->world_generation==3);
 
     bool foreign = false;
     std::thread thread([&]{
         foreign = !native.request_module({"Anti Debuff",false}) &&
                   !native.configure_anti_debuff(true,true) &&
                   !native.control_state("Anti Debuff") &&
+                  !native.anti_debuff_settings().has_value() &&
                   !native.expanded_control_states().has_value();
     });
     thread.join();
@@ -108,7 +125,10 @@ int main() {
     CHECK(!native.expanded_control_states());
     CHECK(!native.request_module({"Anti Debuff",true}));
     CHECK(!native.configure_anti_debuff(true,true));
+    CHECK(!native.anti_debuff_settings().has_value());
     CHECK(!native.observe(frame(4,1007,true,true)).admitted);
+    std::cout << "R443_NATIVE_ANTI_DEBUFF_SETTINGS_SNAPSHOT_PASS "
+                 "default=OFF owner=1 generation=3 foreign=DENIED\n";
     std::cout << "R388_NATIVE_ANTI_DEBUFF_OWNER_PASS modules=4 "
                  "legacyJNI=3 event18=EXTERNAL_ADMISSION_REQUIRED "
                  "typed_proposal=1 lifecycle=1 gameplay_writes=0\n";

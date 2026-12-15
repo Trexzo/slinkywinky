@@ -1,5 +1,7 @@
 # SlinkyWinky — native injectable reconstruction
 
+**Current reconstruction authority:** [66-target completion matrix](docs/COMPLETION_MATRIX.json) · [critical path and acceptance gates](docs/COMPLETION_ACCEPTANCE.md). The historic milestones below are research notes, not exact-head or original-standalone completion evidence. The assessed native 66-module original-parity count is **0/66**, even though isolated Forge tests and independent implementation exist.
+
 **Development status: native Java 8/JVMTI injection foundation. Not yet a playable Slinky client.**
 
 The primary Windows architecture is a standalone loader executable and C++ JVMTI agent DLL attaching to an existing Minecraft 1.8.9 JVM **without Forge**. The previously developed Forge preview remains an **optional testing harness**, not a shipping dependency.

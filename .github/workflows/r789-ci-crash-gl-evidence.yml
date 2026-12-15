@@ -1,0 +1,43 @@
+name: R789 Minecraft 1.8.9 crash forensics and native GL evidence contracts
+
+on:
+  push:
+    branches:
+      - reconstruction/r423-candidate-dispatch-static
+    paths:
+      - 'tools/collect_r785_minecraft_forensics.py'
+      - 'tests/test_r785_minecraft_forensics.py'
+      - 'tests/test_r789_ci_evidence_source.py'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgeChestEspDebugRenderer.java'
+      - 'experimental/forge189/src/main/java/dev/slinkywinky/forge/ForgePreview.java'
+      - '.github/workflows/r733-real-forge-no-hurt-cam-gui.yml'
+      - '.github/workflows/r750-real-forge-x11-gui.yml'
+      - '.github/workflows/r780-real-forge-chest-x11.yml'
+      - '.github/workflows/r789-ci-crash-gl-evidence.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  reproducible-evidence-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python 3 crash collector, mutation tests and source audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/collect_r785_minecraft_forensics.py
+          python3 -m unittest discover -s tests -p test_r785_minecraft_forensics.py -v
+          python3 -m unittest discover -s tests -p test_r789_ci_evidence_source.py -v
+          python3 tools/audit_r737_real_forge_gui_ci.py
+          python3 -m unittest discover -s tests -p test_r737_real_forge_gui_ci.py -v
+          python3 tools/audit_r750_real_forge_os_input.py
+          python3 -m unittest discover -s tests -p test_r750_real_forge_os_input.py -v
+          python3 tools/audit_r780_chest_gui_real_source.py
+          python3 -m unittest discover -s tests -p test_r780_chest_gui_real_source.py -v

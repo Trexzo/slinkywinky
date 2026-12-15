@@ -240,6 +240,34 @@ public final class R213NativeSprintBridge implements AutoCloseable {
         return (SprintObservationProbe)source;
     }
 
+    // R443: the same retained native JNI owner that acknowledges title
+    // GUI module requests also owns the original two Anti Debuff settings.
+    public synchronized SprintObservationProbe.AntiDebuffSettingsSnapshot
+    antiDebuffSettings() {
+        checkOwner();
+        if(!(source instanceof SprintObservationProbe))
+            throw new IllegalStateException("R443 source native settings owner missing");
+        return ((SprintObservationProbe)source).antiDebuffSettings();
+    }
+    public synchronized SprintObservationProbe.AntiDebuffSettingsSnapshot
+    configureAntiDebuffSettings(boolean blindness,boolean nausea) {
+        checkOwner();
+        if(!"true".equals(System.getenv("GITHUB_ACTIONS")) ||
+           !Boolean.getBoolean("slinkywinky.r416GuiWorldAntiDebuffTrial") ||
+           !(source instanceof SprintObservationProbe))
+            throw new IllegalStateException(
+                "R443 Anti Debuff GUI setting owner not admitted");
+        ((SprintObservationProbe)source).setAntiDebuffSettings(
+            blindness,nausea);
+        final SprintObservationProbe.AntiDebuffSettingsSnapshot receipt=
+            antiDebuffSettings();
+        if(!receipt.overridden || receipt.blindness!=blindness ||
+           receipt.nausea!=nausea)
+            throw new IllegalStateException(
+                "R443 native GUI-settings acknowledgement differs");
+        return receipt;
+    }
+
     public synchronized Ack[] expandedSnapshot() {
         checkOwner();
         final Ack[] result=new Ack[MODULES.length];

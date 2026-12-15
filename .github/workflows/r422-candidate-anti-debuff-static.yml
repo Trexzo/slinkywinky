@@ -8,10 +8,6 @@ on:
       - '.github/workflows/r422-candidate-anti-debuff-static.yml'
       - 'tools/verify_r422_candidate_anti_debuff.py'
       - 'docs/R422_DECRYPTED_ANTI_DEBUFF_BINARY_PROVENANCE.md'
-  pull_request:
-    paths:
-      - 'tools/verify_r422_candidate_anti_debuff.py'
-      - '.github/workflows/r422-candidate-anti-debuff-static.yml'
   workflow_dispatch:
 
 permissions:

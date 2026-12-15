@@ -512,6 +512,23 @@ bool draw_menu_gl11(const MenuRenderFrame& frame,
            official_module_catalog()[item.catalog_index].tab!=frame.tab ||
            item.title!=official_module_catalog()[item.catalog_index].name)
             return false;
+    // R515: a read-only native Sprint owner observation is NOT a native
+    // GUI control handoff, even though its actual C++ source was checked.
+    if(frame.original_sprint_readonly_paint) {
+        const auto& sprint=*frame.original_sprint_readonly_paint;
+        if(mode!=MenuGL11Mode::BoundedOverlay ||
+           frame.tab!=MenuTab::Move || frame.is_placeholder ||
+           !frame.native_owner_paint.empty() ||
+           sprint.catalog_index!=25u ||
+           sprint.source_sequence==0 || sprint.world_generation==0 ||
+           sprint.requested_enabled || sprint.active_in_world)
+            return false;
+        unsigned matching=0;
+        for(const auto& row:frame.visible)
+            if(row.catalog_index==25u && row.title=="Sprint")
+                ++matching;
+        if(matching!=1u)return false;
+    }
     if(frame.is_placeholder && !frame.visible.empty())return false;
     if(focused_catalog_index) {
         bool inVisiblePage=false;
@@ -761,6 +778,10 @@ bool draw_menu_gl11(const MenuRenderFrame& frame,
                 return state.catalog_index==item.catalog_index;
             });
         const bool nativePainted=nativeOwner!=frame.native_owner_paint.end();
+        const bool observedReadOnlySprint=
+            frame.original_sprint_readonly_paint &&
+            item.catalog_index==
+                frame.original_sprint_readonly_paint->catalog_index;
         const bool hasReferenceSettings=recovered_widget_count(item.title)>0;
         const bool expandHovered=frame.control_motion &&
             frame.control_motion->hovered_expand==item.catalog_index &&
@@ -813,7 +834,10 @@ bool draw_menu_gl11(const MenuRenderFrame& frame,
             item.title!="Teams";
         if(hasSwitch) {
             const bool active=nativePainted ?
-                nativeOwner->requested_enabled : (supported&&item.preview_enabled);
+                nativeOwner->requested_enabled :
+                (observedReadOnlySprint ?
+                    frame.original_sprint_readonly_paint->requested_enabled :
+                    (supported&&item.preview_enabled));
             const float toggleX=right-menu_card_inner_padding-
                                 menu_switch_width;
             const float toggleY=y+menu_card_inner_padding;

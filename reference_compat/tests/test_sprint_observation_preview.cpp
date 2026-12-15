@@ -128,6 +128,98 @@ int main() {
     CHECK(fresh_first.accepted_ticks == 1 && fresh.generation() == 11);
     CHECK(fresh.shutdown());
 
+    // R1283: verify the actual four-module native source owner can leave
+    // and re-enter a world after its input clock restarts at zero.
+    // Previously ObservationLedger rejected the second/third generations
+    // before native modules could retire and rebind. Keep the module
+    // selection across both transitions, without retaining action state.
+    SprintObservationPreview resetClock;
+    const auto worldOne=resetClock.observe(tick(21,6000));
+    CHECK(worldOne.admitted && worldOne.session_transition &&
+          worldOne.world_ready && worldOne.accepted_ticks==1 &&
+          worldOne.update.proposed_key_pressed);
+    const auto absentReset=resetClock.observe(tick(22,0,0));
+    CHECK(absentReset.admitted && absentReset.session_transition &&
+          !absentReset.world_ready && absentReset.accepted_ticks==2 &&
+          !absentReset.update.proposed_key_pressed &&
+          !absentReset.movement.proposed_speed);
+    const auto worldTwo=resetClock.observe(tick(23,0));
+    CHECK(worldTwo.admitted && worldTwo.session_transition &&
+          worldTwo.world_ready && worldTwo.accepted_ticks==3 &&
+          worldTwo.update.proposed_key_pressed &&
+          worldTwo.movement.proposed_speed.has_value());
+    // High-timestamp old-world packets can never be reintroduced.
+    CHECK(!resetClock.observe(tick(22,999999)).admitted);
+    // The restarted source clock still rejects rewinds WITHIN world two.
+    CHECK(resetClock.observe(tick(23,5)).admitted);
+    CHECK(!resetClock.observe(tick(23,4)).admitted);
+    CHECK(resetClock.generation()==23u && resetClock.shutdown());
+    std::cout<<"R1283_NATIVE_SOURCE_WORLD_CLOCK_RESET_PASS "
+             <<"distinctEpochs=3 sameEpochRewindDenied=1 "
+             <<"staleEpochDenied=1 nativeWorldRebound=1\\n";
+
+    // R1285: source owner thread confinement is end-to-end, including
+    // "stopped" and all selection/settings readouts. Stress foreign
+    // requests concurrently with genuine owner-thread live native
+    // policy transitions: a status read must not race stopped_/bridge_
+    // or mutate a source generation while the owner is active.
+    SprintObservationPreview fenced;
+    const auto started = fenced.observe(tick(80,4000));
+    CHECK(started.admitted && started.generation==80u &&
+          started.accepted_ticks==1 && !fenced.stopped());
+    std::atomic<bool> go{false}, foreignDenied{true};
+    std::thread concurrentReader([&]{
+        while(!go.load(std::memory_order_acquire))
+            std::this_thread::yield();
+        for(unsigned n=0;n<1024;++n) {
+            bool denied=true;
+            denied &= !fenced.request_module({"Sprint",false});
+            denied &= !fenced.request_module({"No Jump Delay",true});
+            denied &= !fenced.configure_sprint(SprintSettings{});
+            denied &= !fenced.configure_no_slow(NoSlowSettings{});
+            denied &= !fenced.configure_anti_debuff(true,true);
+            denied &= !fenced.anti_debuff_settings().has_value();
+            denied &= !fenced.control_state("Sprint").has_value();
+            denied &= !fenced.control_states().has_value();
+            denied &= !fenced.expanded_control_states().has_value();
+            denied &= !fenced.observe(tick(80,9999)).admitted;
+            denied &= !fenced.shutdown();
+            denied &= !fenced.stopped();
+            denied &= fenced.generation()==0;
+            if(!denied)foreignDenied.store(false,std::memory_order_release);
+        }
+    });
+    go.store(true,std::memory_order_release);
+    for(std::uint64_t n=1;n<=128;++n) {
+        const bool selected=(n%2)==0;
+        CHECK(fenced.request_module({"Sprint",selected}));
+        CHECK(fenced.request_module({"No Jump Delay",!selected}));
+        CHECK(fenced.request_module({"No Slow",selected}));
+        CHECK(fenced.configure_sprint(SprintSettings{}));
+        CHECK(fenced.configure_no_slow(NoSlowSettings{}));
+        CHECK(fenced.configure_anti_debuff(selected,!selected));
+        auto settings=fenced.anti_debuff_settings();
+        CHECK(settings && settings->overridden &&
+              settings->blindness==selected &&
+              settings->nausea!=selected);
+        auto state=fenced.control_state("Sprint");
+        CHECK(state && state->requested_enabled==selected &&
+              state->world_generation==80u);
+        CHECK(fenced.expanded_control_states().has_value());
+        const auto next=fenced.observe(tick(80,4000+n));
+        CHECK(next.admitted && next.generation==80u &&
+              next.accepted_ticks==n+1u);
+    }
+    concurrentReader.join();
+    CHECK(foreignDenied.load(std::memory_order_acquire) &&
+          !fenced.stopped() && fenced.generation()==80u &&
+          fenced.shutdown() && fenced.stopped() &&
+          !fenced.shutdown() && fenced.generation()==0u);
+    std::cout << "R1285_NATIVE_FOUR_MODULE_OWNER_FENCE_PASS "
+              << "sourceFrames=129 foreignProbes=1024 methods=13 "
+              << "ownerSelection=1 worldEpochPreserved=1 "
+              << "foreignStatusDenied=1 noGameWrites=1\n";
+
     std::cout << "R204_SPRINT_OBSERVATION_PREVIEW_PASS "
               << "owner_thread=1 observation_ledger=1 session_reset=1 "
               << "cross_thread_denial=1 rollback_denial=1 zero_game_writes=1\n";

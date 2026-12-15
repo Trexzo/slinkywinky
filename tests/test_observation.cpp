@@ -74,5 +74,37 @@ int main() {
     ledger.commit(f);
     status=ledger.snapshot();
     CHECK(status->valid_ticks==5 && status->session_transitions==3);
+
+    // R1283: the source frame clock belongs to its world generation,
+    // not to the total lifetime of this ledger. A legitimate new world
+    // can start at zero even after the previous world reached 1250ms.
+    f.generation=5;f.time_ms=0;f.flags=0;
+    CHECK(ledger.can_accept(f));
+    ledger.commit(f);
+    status=ledger.snapshot();
+    CHECK(status->valid_ticks==6 && status->session_transitions==4 &&
+          status->generation==5 && status->time_ms==0 &&
+          status->target_distance==0.0);
+    // A delayed old-world frame with a huge timestamp must NOT borrow
+    // authority from the previous source epoch.
+    auto stale=f;
+    stale.generation=4;
+    stale.time_ms=std::numeric_limits<std::uint64_t>::max();
+    CHECK(!ledger.can_accept(stale));
+    // The new generation's own clock must still be monotonic.
+    f.time_ms=10;CHECK(ledger.can_accept(f));
+    ledger.commit(f);
+    f.time_ms=9;CHECK(!ledger.can_accept(f));
+    // World and player identity may change ONLY with another generation.
+    f.generation=6;f.time_ms=0;f.flags=3;
+    CHECK(ledger.can_accept(f));
+    ledger.commit(f);
+    status=ledger.snapshot();
+    CHECK(status->valid_ticks==8 && status->session_transitions==5 &&
+          status->time_ms==0 && status->flags==3);
+    stale=f;stale.flags=1;stale.time_ms=1;
+    CHECK(!ledger.can_accept(stale)); // same-epoch player loss refused
+    stale.generation=5;stale.time_ms=10000;
+    CHECK(!ledger.can_accept(stale)); // older epoch always refused
     return 0;
 }

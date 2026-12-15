@@ -71,7 +71,175 @@ K = (U.replace("toggles=3","toggles=2")
               "R95_INPUT_SOURCE_AUDIT keys=2 events=0\n" + harness.R94_VISIBILITY))
 
 
+R476 = (harness.R476_RESTORED + "\n" +
+        harness.R477_PLAYER + "\n" +
+        harness.R476_CANARY + "\n" +
+        harness.RELEASED + "\n")
+
+R478 = (harness.R478_RESTORED + "\n" +
+        harness.R478_ACTION + "\n" +
+        harness.RELEASED + "\n")
+
+R482 = (harness.R478_RESTORED + "\n" +
+        harness.R482_ACTION + "\n" +
+        harness.RELEASED + "\n")
+
+
 class ReceiptChecks(unittest.TestCase):
+    def test_r482_eight_frame_source_operator_receipts_are_strict(self):
+        option="--no-hurt-cam-render-action=8"
+        self.assertEqual(len(harness.STAGES["eight-frame"]),4)
+        self.assertEqual(harness.STAGES["eight-frame"][-1][0],option)
+        self.assertEqual(len(harness.validate_receipt(option,R482)),3)
+        harness.validate_loader_receipt(option,123,
+            "ATTACH_RESULT=SUCCESS pid=123 mode=render-no-hurt-cam-action-r482\n")
+        for invalid in (
+            R482.replace(harness.R478_RESTORED,""),
+            R482.replace(harness.R482_ACTION,""),
+            R482.replace("entered=8","entered=7"),
+            R482.replace("paired=8","paired=7"),
+            R482.replace("restored=exact","restored=unverified"),
+            R482.replace("source=ave.h:bew.pr.av","source=ave.h:bew.pr.aa"),
+            R482.replace(harness.R482_ACTION,harness.R482_ACTION+"_FAKE"),
+            R482.replace(harness.R482_ACTION,
+                         harness.R482_ACTION+"\n"+harness.R482_ACTION),
+            R482.replace(harness.R478_RESTORED+"\n"+harness.R482_ACTION,
+                         harness.R482_ACTION+"\n"+harness.R478_RESTORED),
+            R482.replace(harness.R482_ACTION+"\n"+harness.RELEASED,
+                         harness.RELEASED+"\n"+harness.R482_ACTION),
+            R482+R482,
+            R482+"R478_OLD_PLAYER_RESTORE_UNCERTAIN_NO_DETACH\n",
+            R482+"R478_ORIGINAL_NO_HURT_CAM_ACTION_UNVERIFIED\n",
+            R482+"R478_ORIGINAL_RENDERER_RESTORE_UNCERTAIN\n",
+            R482+"R478_CLEANUP_WORKER_UNAVAILABLE_NO_DETACH\n",
+            R482+"Exception in thread main\n",
+        ):
+            self.assertNotEqual(invalid,R482,
+                "R482 invalid receipt fixture did not change")
+            with self.subTest(invalid=invalid),self.assertRaises(harness.ReceiptError):
+                harness.validate_receipt(option,invalid)
+        for other,log in (
+            (option,R478),
+            (option,R476),
+            ("--no-hurt-cam-render-action=1",R482),
+            ("--no-hurt-cam-render-canary=8",R482),
+        ):
+            with self.subTest(mode=other),self.assertRaises(harness.ReceiptError):
+                harness.validate_receipt(other,log)
+        # Native loader mode acknowledgement is not original game
+        # evidence and must have the identical PID + exact R482 mode.
+        with self.assertRaises(harness.ReceiptError):
+            harness.validate_loader_receipt(option,123,
+                "ATTACH_RESULT=SUCCESS pid=123 mode=render-no-hurt-cam-action-r478\n")
+        self.assertEqual(harness.run([
+            "--loader","unused","--jdk8","unused","--pid","123",
+            "--target-stdout-log","unused","--mode","eight-frame"]),0)
+
+    def test_r478_operator_one_frame_action_evidence_fails_closed(self):
+        option="--no-hurt-cam-render-action=1"
+        self.assertEqual(len(harness.STAGES["action-trial"]),4)
+        self.assertEqual(harness.STAGES["action-trial"][-1][0],option)
+        self.assertEqual(len(harness.validate_receipt(option,R478)),3)
+        harness.validate_loader_receipt(option,123,
+            "ATTACH_RESULT=SUCCESS pid=123 mode=render-no-hurt-cam-action-r478\n")
+        # A previous PASS from a read-only canary is not an action receipt;
+        # the operator must also see a distinct exact fresh target-JVM line.
+        for invalid in (
+            R478.replace(harness.R478_RESTORED,""),
+            R478.replace(harness.R478_ACTION,""),
+            R478.replace("entered=1","entered=0"),
+            R478.replace("paired=1","paired=0"),
+            R478.replace("restored=exact","restored=uncertain"),
+            R478.replace("source=ave.h:bew.pr.av","source=ave.h:bew.pr.ax"),
+            R478.replace(harness.R478_ACTION,harness.R478_ACTION+"_FAKE"),
+            R478.replace(harness.R478_RESTORED,
+                         harness.R478_RESTORED+"_FAKE"),
+            R478.replace(harness.R478_RESTORED+"\n"+harness.R478_ACTION,
+                         harness.R478_ACTION+"\n"+harness.R478_RESTORED),
+            R478.replace(harness.R478_ACTION+"\n"+harness.RELEASED,
+                         harness.RELEASED+"\n"+harness.R478_ACTION),
+            R478.replace(harness.R478_ACTION,
+                         harness.R478_ACTION+"\n"+harness.R478_ACTION),
+            R478+R478,
+            R478+"R478_OLD_PLAYER_RESTORE_UNCERTAIN_NO_DETACH\n",
+            R478+"R478_ORIGINAL_RENDERER_RESTORE_UNCERTAIN\n",
+            R478+"R478_ORIGINAL_NO_HURT_CAM_ACTION_UNVERIFIED\n",
+            R478+"R478_CLEANUP_WORKER_UNAVAILABLE_NO_DETACH\n",
+            R478+"ATTACH_RESULT=SUCCESS pid=123\n",
+        ):
+            self.assertNotEqual(invalid,R478,"R478 negative control unchanged")
+            with self.subTest(invalid=invalid),self.assertRaises(harness.ReceiptError):
+                harness.validate_receipt(option,invalid)
+        for other,log in (
+            ("--no-hurt-cam-render-canary=8",R478),
+            ("--render-callback=8",R478),
+            (option,R476),
+            (option,C),
+        ):
+            with self.subTest(mode=other),self.assertRaises(harness.ReceiptError):
+                harness.validate_receipt(other,log)
+        # The supervised CLI defaults to plan-only; no automatic original
+        # JVM Attach or synthetic action permission is permitted.
+        self.assertEqual(harness.run([
+            "--loader","unused","--jdk8","unused","--pid","123",
+            "--target-stdout-log","unused","--mode","action-trial"]),0)
+
+    def test_r476_readonly_canary_receipts_are_strict_and_ordered(self):
+        option="--no-hurt-cam-render-canary=8"
+        self.assertEqual(len(harness.STAGES["canary"]),3)
+        self.assertEqual(harness.STAGES["canary"][-1][0],option)
+        self.assertEqual(len(harness.validate_receipt(option,R476)),4)
+        harness.validate_loader_receipt(option,123,
+            "ATTACH_RESULT=SUCCESS pid=123 mode=render-no-hurt-cam-canary-r476\n")
+        for invalid in (
+            R476.replace(harness.R476_RESTORED,""),
+            R476.replace(harness.R476_CANARY,""),
+            R476.replace(harness.R477_PLAYER,""),
+            R476.replace("enter=8 exit=8","enter=8 exit=7"),
+            R476.replace("source=ave.h:bew.pr.av",
+                         "source=ave.h:bew.pr.ax"),
+            R476.replace(harness.R477_PLAYER,
+                         harness.R477_PLAYER+"_FAKE"),
+            R476.replace(harness.R477_PLAYER,
+                         harness.R477_PLAYER+"\n"+harness.R477_PLAYER),
+            R476.replace(harness.R477_PLAYER+"\n"+harness.R476_CANARY,
+                         harness.R476_CANARY+"\n"+harness.R477_PLAYER),
+            R476.replace("entered=8","entered=7"),
+            R476.replace("paired=8","paired=7"),
+            R476.replace("fieldWrites=0","fieldWrites=1"),
+            R476.replace("moduleActions=0","moduleActions=1"),
+            R476.replace(harness.R476_CANARY,harness.R476_CANARY+"_FAKE"),
+            R476.replace(harness.R476_RESTORED,
+                         harness.R476_RESTORED+"_FAKE"),
+            R476.replace(harness.R476_RESTORED+"\n"+harness.R477_PLAYER,
+                         harness.R477_PLAYER+"\n"+harness.R476_RESTORED),
+            R476.replace(harness.R476_CANARY+"\n"+harness.RELEASED,
+                         harness.RELEASED+"\n"+harness.R476_CANARY),
+            R476.replace(harness.R476_CANARY,
+                         harness.R476_CANARY+"\n"+harness.R476_CANARY),
+            R476+R476,
+            R476+"R476_ORIGINAL_RENDERER_RESTORE_UNCERTAIN\n",
+            R476+"R476_ORIGINAL_RENDER_CANARY_UNVERIFIED\n",
+            R476+"ATTACH_RESULT=SUCCESS pid=123\n",
+        ):
+            # A negative test which silently produces the original valid
+            # sample proves nothing. Fail before checking the classifier.
+            self.assertNotEqual(invalid,R476,
+                "R477 invalid fixture must mutate the complete receipt")
+            with self.subTest(invalid=invalid),self.assertRaises(harness.ReceiptError):
+                harness.validate_receipt(option,invalid)
+        for other,log in (
+            ("--render-callback=8",R476),
+            ("--render-context=8",R476),
+            (option,C),
+        ):
+            with self.subTest(mode=other),self.assertRaises(harness.ReceiptError):
+                harness.validate_receipt(other,log)
+        # Default is PLAN ONLY; no local JVM or game Attach is permitted.
+        self.assertEqual(harness.run([
+            "--loader","unused","--jdk8","unused","--pid","123",
+            "--target-stdout-log","unused","--mode","canary"]),0)
+
     @unittest.skipUnless(os.name=="nt", "R95 actual Win32 focus gate requires Windows")
     def test_r95_sendinput_refuses_process_without_original_game_window(self):
         from windows_r95_scoped_insert import send_isolated_insert

@@ -57,7 +57,12 @@ public:
         // R249: catch even ambiguous state/read exceptions. The native
         // request itself might already have changed module selections.
         try {
-        const auto request=handoff.take_on_module_owner();
+        // R487: a queued GUI intent is valid only for the exact
+        // source publication it observed. An authoritative newer owner
+        // publication can overtake it without poisoning that healthy
+        // feed or changing the native manager. The legacy unchecked
+        // dequeue is not acceptable on a live owner path.
+        const auto request=handoff.take_on_module_owner_if_current(feed);
         if(!request)return false;
         const auto prior=feed.latest();
         // Re-derive the entire source state from the actual owner. A GUI

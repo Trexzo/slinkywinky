@@ -73,10 +73,28 @@ static bool same_range_track(const MenuHit& press,
            press.catalog_index==next.catalog_index &&
            press.control_index==next.control_index;
 }
+// R428: a frame translated/faded by the optional visual clock has
+// different painted geometry from hit_test_menu's stationary coordinates.
+// Enforce the same settled-only input rule inside the gesture model, not
+// only in the desktop WGL preview's window procedure.
+static bool stationary_motion(const MenuRenderFrame& frame) noexcept {
+    if(!frame.visual_motion)return true;
+    const auto& motion=*frame.visual_motion;
+    return motion.settled &&
+           motion.tab_position==
+               static_cast<float>(static_cast<unsigned>(frame.tab)) &&
+           motion.page_offset_y==0.0f &&
+           motion.opening_offset_y==0.0f &&
+           motion.page_opacity==1.0f &&
+           motion.opening_opacity==1.0f;
+}
 bool MenuMouseGesture::equivalent_frame(
     const MenuRenderFrame& frame,MenuPanelMode mode) const noexcept {
     if(!active_ || active_->mode!=mode)return false;
     const auto& original=active_->frame;
+    if(!stationary_motion(frame) || !stationary_motion(original) ||
+       frame.visual_motion.has_value()!=original.visual_motion.has_value())
+        return false;
     // R148: a numeric press may change ONLY its own temporary display
     // value while captured. All other UI mutations still invalidate the
     // gesture, including settings, hover identity, layout and modal state.
@@ -132,6 +150,11 @@ bool MenuMouseGesture::equivalent_frame(
        frame.appearance.scale!=original.appearance.scale ||
        frame.visible.size()!=original.visible.size() ||
        frame.native_owner_paint!=original.native_owner_paint ||
+       // R449: an Effects widget may have identical pixel geometry but
+       // a different authoritative native revision or sibling value.
+       // Refuse the held gesture before any mouse-up owner request.
+       frame.native_anti_debuff_settings_paint!=
+           original.native_anti_debuff_settings_paint ||
        frame.parameters.size()!=original.parameters.size() ||
        frame.profile_cards.size()!=original.profile_cards.size())
         return false;
@@ -168,7 +191,7 @@ bool MenuMouseGesture::press(
     if(!owner_thread())return false;
     // A second down while the button is already held is never a click.
     if(active_) {active_.reset();return false;}
-    if(!foreground)return false;
+    if(!foreground || !stationary_motion(frame))return false;
     const auto hit=hit_test_menu(frame,mode,x,y);
     if(!hit)return false;
     active_=Press{frame,*hit,mode,monotonic_ms};
@@ -218,14 +241,24 @@ std::optional<MenuHit> MenuMouseGesture::release(
     // another row or empty panel space. Never dereference an absent
     // released hit or dispatch the unrelated row's action.
     const MenuHit committed=numeric_hit(previous)?previous:*released;
-    // Ignore the second click of a rapid double click on the same action.
-    // Allow a different target (e.g. a different row) without delay.
-    if(last_committed_ && same_hit(committed,*last_committed_) &&
-       monotonic_ms>=last_committed_ms_ &&
-       monotonic_ms-last_committed_ms_<=double_click_ms_)
-        return std::nullopt;
-    last_committed_=committed;
-    last_committed_ms_=monotonic_ms;
+    // Double-click suppression applies to discrete actions (buttons,
+    // toggles, tabs) but NOT continuous numeric tracks. Two deliberate
+    // slider/range drags within the OS double-click interval must both
+    // commit, even if they refer to the same source widget and handle.
+    // Each numeric drag already requires a fresh, owner-verified press,
+    // pointer-capture lease and matching release in this render epoch.
+    if(!numeric_hit(committed)) {
+        if(last_committed_ && frame.epoch==last_committed_epoch_ &&
+           mode==last_committed_mode_ &&
+           same_hit(committed,*last_committed_) &&
+           monotonic_ms>=last_committed_ms_ &&
+           monotonic_ms-last_committed_ms_<=double_click_ms_)
+            return std::nullopt;
+        last_committed_=committed;
+        last_committed_ms_=monotonic_ms;
+        last_committed_epoch_=frame.epoch;
+        last_committed_mode_=mode;
+    }
     return committed;
 }
 } // namespace slinkywinky

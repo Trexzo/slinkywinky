@@ -15,10 +15,23 @@ int main() {
     CHECK(!mailbox.read().has_value());
     ObservationStatus s{};
     s.valid_ticks=1;s.generation=1;s.time_ms=1000;
+    CHECK(slinkywinky::valid_observation_status(s));
     CHECK(mailbox.publish(s));
     auto latest=mailbox.read();
     CHECK(latest && latest->sequence==1 &&
           latest->status.valid_ticks==1 && latest->status.flags==0);
+    auto forward=*latest;
+    ++forward.sequence;
+    ++forward.status.valid_ticks;
+    CHECK(slinkywinky::observation_continues(*latest,forward));
+    auto duplicate=forward;
+    duplicate.sequence=latest->sequence;
+    CHECK(!slinkywinky::observation_continues(*latest,duplicate));
+    duplicate=forward;
+    duplicate.status.time_ms=latest->status.time_ms-1;
+    CHECK(!slinkywinky::observation_continues(*latest,duplicate));
+    CHECK(slinkywinky::same_published_observation(*latest,*latest));
+    CHECK(!slinkywinky::same_published_observation(*latest,forward));
     CHECK(!mailbox.publish(s)); // No duplicate or rolled-back native tick.
     s.valid_ticks=2;s.generation=2;s.time_ms=1050;s.flags=3;
     s.eye_y=65.62;s.yaw=42;s.pitch=-8;
@@ -34,8 +47,14 @@ int main() {
     CHECK(panel.rows.back().value=="3.75 blocks");
 
     ObservationStatus bad=s;
-    bad.flags=2;CHECK(!mailbox.publish(bad));
-    bad=s;bad.flags=4;CHECK(!mailbox.publish(bad));
+    bad.flags=2;
+    CHECK(!slinkywinky::valid_observation_status(bad));
+    CHECK(!slinkywinky::make_hud_panel(bad).has_data);
+    CHECK(!mailbox.publish(bad));
+    bad=s;bad.flags=4;
+    CHECK(!slinkywinky::valid_observation_status(bad));
+    CHECK(!slinkywinky::make_hud_panel(bad).has_data);
+    CHECK(!mailbox.publish(bad));
     bad=s;bad.target_distance=std::numeric_limits<double>::quiet_NaN();
     CHECK(!mailbox.publish(bad));
     bad=s;bad.time_ms=100;CHECK(!mailbox.publish(bad));

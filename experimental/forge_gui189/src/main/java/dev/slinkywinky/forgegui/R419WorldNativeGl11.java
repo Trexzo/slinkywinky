@@ -25,6 +25,14 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
     private static native boolean nativePublishWorld(
         long sequence,long generation,int requestedMask,int activeMask);
     private static native long[] nativeWorldView();
+    // R451: copy-only R450 Java8 owner state into the isolated WGL DLL.
+    // These exports can paint Effects but NEVER change native modules,
+    // settings, Minecraft fields, or grant an input/ACK capability.
+    private static native boolean nativePublishWorldEffects(
+        long sourceSequence,long generation,int requestedMask,int activeMask,
+        int settingsOverrideMask,long revision,
+        boolean overridden,boolean blindness,boolean nausea);
+    private static native long[] nativeWorldEffectsView();
     private static native boolean nativeCloseWorld();
     // R420: separate source-only native GL11 mouse edge admission. None
     // of these entrypoints loads in the ordinary R419 read-only profile.
@@ -39,6 +47,16 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
         long sourceId,long observedSequence,long generation,
         boolean requested,boolean active);
     private static native boolean nativeWorldCancel();
+    // R453: synthetic locator is a test fixture, NOT a pointer.
+    private static native int[] nativeWorldEffectPoint(
+        int width,int height,int settingIndex,
+        int guiWidth,int guiHeight);
+    // Original Minecraft mouse callbacks generate a paired source candidate.
+    // These functions never call the native gameplay/settings owner.
+    private static native boolean nativeWorldEffectMouseDown(
+        int width,int height,int x,int y,long clock);
+    private static native long[] nativeWorldEffectMouseUp(
+        int width,int height,int x,int y,long clock);
     static {
         if(Boolean.getBoolean(PROPERTY))
             System.loadLibrary("slinkywinky_r405_four_gui_overlay");
@@ -50,6 +68,12 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
     private final boolean sourceControlEnabled;
     private boolean closed;
     private long pointerClock=42000L;
+    // R453: Effects events use genuine monotonic elapsed milliseconds.
+    // R420's original scripted test clock remains unchanged.
+    private final long effectClockStartNanos=System.nanoTime();
+    private long effectsRevision=0L,effectsSourceSequence=-1L;
+    private boolean effectsBlindness,effectsNausea;
+    private EffectSourceRequest pendingEffectRequest;
 
     private static final class State {
         final int requestedMask,activeMask;
@@ -57,6 +81,29 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
             requestedMask=requested;activeMask=active;
         }
     }
+    // R453: a proposed GUI option edit is not itself a settings ACK.
+    // Source identity and both original old settings are mandatory; the
+    // Java8 native owner must independently verify every member.
+    public static final class EffectSourceRequest {
+        public final long observedSequence,generation,revision;
+        public final int settingIndex;
+        public final boolean oldBlindness,oldNausea,desired;
+        private EffectSourceRequest(long[] v) {
+            if(v==null || v.length!=7 || v[0]<2L || v[1]<1L ||
+               v[2]<1L || (v[3]!=0 && v[3]!=1) ||
+               (v[4]!=0 && v[4]!=1) ||
+               (v[5]!=0 && v[5]!=1) ||
+               (v[6]!=0 && v[6]!=1) ||
+               (v[6]==v[3+1+(int)v[3]]))
+                throw new IllegalStateException(
+                    "R453 malformed original Effects WGL request candidate");
+            observedSequence=v[0];generation=v[1];revision=v[2];
+            settingIndex=(int)v[3];
+            oldBlindness=v[4]==1L;oldNausea=v[5]==1L;
+            desired=v[6]==1L;
+        }
+    }
+
     public static final class SourceRequest {
         public final long id,observedSequence,generation;
         public final boolean enable;
@@ -110,6 +157,10 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
         return "true".equals(System.getenv("GITHUB_ACTIONS")) &&
             Boolean.getBoolean("slinkywinky.r420SourceWorldInput");
     }
+    private static boolean r453Enabled() {
+        return r420Enabled() &&
+            Boolean.getBoolean("slinkywinky.r453EffectsWorldInput");
+    }
     private static boolean admitted() {
         return "true".equals(System.getenv("GITHUB_ACTIONS")) &&
             Boolean.getBoolean("slinkywinky.r416GuiWorldAntiDebuffTrial") &&
@@ -118,8 +169,18 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
     }
     private static State ownerCopy(
             SprintObservationProbe owner,long generation) {
+        // R450: one JNI acquisition for all module requested/active bits
+        // and both independent Anti Debuff settings. A multi-call read
+        // could observe a different owner generation between modules.
+        final SprintObservationProbe.ExpandedOwnerEffectsSnapshot receipt=
+            owner.expandedOwnerEffectsSnapshot();
+        if(receipt.generation!=generation ||
+           ((receipt.settingsOverrideMask&8)!=0)!=
+               receipt.antiDebuffOverridden)
+            throw new IllegalStateException(
+                "R450 incoherent native world/effects generation");
         final SprintObservationProbe.ControlState[] states=
-            owner.expandedModuleStates();
+            receipt.moduleStates();
         if(states==null || states.length!=NAMES.length)
             throw new IllegalStateException("R419 native state roster drift");
         int requested=0,active=0;
@@ -133,6 +194,10 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
             if(row.requestedEnabled)requested|=(1<<i);
             if(row.activeInWorld)active|=(1<<i);
         }
+        if(receipt.requestedMask!=requested ||
+           receipt.activeMask!=active)
+            throw new IllegalStateException(
+                "R450 four native world module bitmask drift");
         return new State(requested,active);
     }
     private void checkOwner() {
@@ -175,8 +240,51 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
     }
     public View paint(int width,int height) {
         checkOwner();
+        // One JNI owner read for four switches and both original Effects.
+        // The GL11 DLL is separate: all copied values remain strictly
+        // read-only and have no input or game-field-write entitlement.
+        final SprintObservationProbe.ExpandedOwnerEffectsSnapshot nativeState=
+            nativeOwner.expandedOwnerEffectsSnapshot();
+        if(nativeState.generation!=generation ||
+           (nativeState.activeMask&~nativeState.requestedMask)!=0)
+            throw new IllegalStateException(
+                "R451 world native settings source epoch drift");
+        if(nativeState.antiDebuffOverridden) {
+            final boolean changed=effectsRevision==0L ||
+                effectsSourceSequence!=sequence ||
+                effectsBlindness!=nativeState.blindness ||
+                effectsNausea!=nativeState.nausea;
+            if(changed && effectsRevision==Long.MAX_VALUE)
+                throw new IllegalStateException("R451 Effects receipt overflow");
+            final long candidate=changed?effectsRevision+1L:effectsRevision;
+            if(!nativePublishWorldEffects(
+                    sequence,generation,nativeState.requestedMask,
+                    nativeState.activeMask,nativeState.settingsOverrideMask,
+                    candidate,true,nativeState.blindness,nativeState.nausea))
+                throw new IllegalStateException(
+                    "R451 source-matched WGL Effects publication refused");
+            // Commit Java serial only AFTER the isolated renderer accepts
+            // the entire copy. An input source cannot mint this revision.
+            effectsRevision=candidate;
+            effectsSourceSequence=sequence;
+            effectsBlindness=nativeState.blindness;
+            effectsNausea=nativeState.nausea;
+        } else if(effectsRevision!=0L) {
+            throw new IllegalStateException(
+                "R451 native Effects owner unexpectedly lost override");
+        }
         if(!nativePaintWorld(width,height))
             throw new IllegalStateException("R419 GL11 real world paint refused");
+        if(nativeState.antiDebuffOverridden) {
+            final long[] shown=nativeWorldEffectsView();
+            if(shown==null || shown.length!=6 ||
+               shown[0]!=sequence || shown[1]!=generation ||
+               shown[2]!=effectsRevision || shown[3]!=1L ||
+               shown[4]!=(nativeState.blindness?1L:0L) ||
+               shown[5]!=(nativeState.nausea?1L:0L))
+                throw new IllegalStateException(
+                    "R451 real WGL Effects display diverged from native owner");
+        }
         return verifyView(ownerCopy(nativeOwner,generation),true);
     }
     // R419: reject replay, wrong generation, and an impossible "active
@@ -239,6 +347,111 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
             throw new IllegalStateException(
                 "R420 rejected mouse changed native GL11 owner");
     }
+    // R453: explicitly opted-in Minecraft-owned click route. The
+    // legacy R420 switch still receives all non-Effects pointer edges.
+    private long effectEventClock() {
+        final long elapsed=System.nanoTime()-effectClockStartNanos;
+        if(elapsed<0L || pointerClock==Long.MAX_VALUE)
+            throw new IllegalStateException("R453 elapsed clock invalid");
+        final long elapsedMs=elapsed/1000000L;
+        if(elapsedMs>Long.MAX_VALUE-42000L)
+            throw new IllegalStateException("R453 elapsed clock overflow");
+        final long natural=42000L+elapsedMs;
+        pointerClock=Math.max(natural,pointerClock+1L);
+        return pointerClock;
+    }
+    public boolean effectMouseDown(int width,int height,int x,int y) {
+        checkOwner();
+        return r453Enabled() && sourceControlEnabled &&
+            nativeWorldEffectMouseDown(width,height,x,y,effectEventClock());
+    }
+    public EffectSourceRequest effectMouseUp(
+            int width,int height,int x,int y) {
+        checkOwner();
+        if(!r453Enabled() || !sourceControlEnabled ||
+           pendingEffectRequest!=null)
+            throw new IllegalStateException(
+                "R453 unowned or outstanding Effects mouse release");
+        final EffectSourceRequest candidate=new EffectSourceRequest(
+            nativeWorldEffectMouseUp(width,height,x,y,effectEventClock()));
+        // A WGL hit and read-only receipt are *not* gameplay authority.
+        // This checks a separate, same-thread owner before returning an
+        // untrusted proposal to the actual in-world GuiScreen callback.
+        validateEffectRequest(candidate);
+        pendingEffectRequest=candidate;
+        return candidate;
+    }
+    private void validateEffectRequest(EffectSourceRequest candidate) {
+        if(candidate==null ||
+           candidate.observedSequence!=sequence ||
+           candidate.generation!=generation ||
+           candidate.revision!=effectsRevision ||
+           effectsSourceSequence!=sequence ||
+           candidate.oldBlindness!=effectsBlindness ||
+           candidate.oldNausea!=effectsNausea)
+            throw new IllegalStateException(
+                "R453 source Effects epoch/provenance mismatch");
+        final SprintObservationProbe.ExpandedOwnerEffectsSnapshot nativeState=
+            nativeOwner.expandedOwnerEffectsSnapshot();
+        if(nativeState.generation!=generation ||
+           !nativeState.antiDebuffOverridden ||
+           (nativeState.settingsOverrideMask&8)==0 ||
+           nativeState.blindness!=candidate.oldBlindness ||
+           nativeState.nausea!=candidate.oldNausea)
+            throw new IllegalStateException(
+                "R453 original Java8 native settings owner changed");
+        final boolean selected=candidate.settingIndex==0?
+            candidate.oldBlindness:candidate.oldNausea;
+        if(candidate.desired==selected)
+            throw new IllegalStateException("R453 duplicate Effects setting edit");
+    }
+    public SprintObservationProbe.AntiDebuffSettingsSnapshot
+    acknowledgeEffectSourceRequest(
+            EffectSourceRequest candidate,R213NativeSprintBridge bridge) {
+        checkOwner();
+        if(!r453Enabled() || candidate==null ||
+           candidate!=pendingEffectRequest || bridge==null ||
+           bridge.retainedLocalWorldSession()!=nativeOwner)
+            throw new IllegalStateException(
+                "R453 missing original-game owner or paired Effects request");
+        validateEffectRequest(candidate);
+        // Consume once BEFORE calling the independent native JNI owner.
+        // A copied WGL source can NEVER directly reach this setter.
+        pendingEffectRequest=null;
+        final boolean nextBlindness=candidate.settingIndex==0?
+            candidate.desired:candidate.oldBlindness;
+        final boolean nextNausea=candidate.settingIndex==1?
+            candidate.desired:candidate.oldNausea;
+        final SprintObservationProbe.AntiDebuffSettingsSnapshot ack=
+            bridge.configureAntiDebuffSettings(nextBlindness,nextNausea);
+        final SprintObservationProbe.ExpandedOwnerEffectsSnapshot after=
+            nativeOwner.expandedOwnerEffectsSnapshot();
+        if(ack.generation!=generation || !ack.overridden ||
+           ack.blindness!=nextBlindness || ack.nausea!=nextNausea ||
+           after.generation!=generation || !after.antiDebuffOverridden ||
+           after.blindness!=nextBlindness ||
+           after.nausea!=nextNausea)
+            throw new IllegalStateException(
+                "R453 original Java8 JNI Effects owner ACK inconsistent");
+        // New owner settings are copied to the WGL renderer only on its
+        // next real Minecraft drawScreen, under a strictly new revision.
+        return ack;
+    }
+    public int[] fixtureEffectPoint(
+            int width,int height,int settingIndex,
+            int guiWidth,int guiHeight) {
+        checkOwner();
+        if(!r453Enabled() || !sourceControlEnabled)
+            throw new IllegalStateException("R453 disabled Effects fixture");
+        final int[] pixel=nativeWorldEffectPoint(
+            width,height,settingIndex,guiWidth,guiHeight);
+        if(pixel==null || pixel.length!=2 ||
+           pixel[0]<0 || pixel[0]>=width ||
+           pixel[1]<0 || pixel[1]>=height)
+            throw new IllegalStateException(
+                "R453 source-painted Effects fixture point absent");
+        return pixel;
+    }
     public void mouseDown(int width,int height,int x,int y) {
         checkOwner();
         if(!sourceControlEnabled ||
@@ -262,6 +475,7 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
     }
     public void cancelPointer() {
         checkOwner();
+        pendingEffectRequest=null;
         if(sourceControlEnabled && !nativeWorldCancel())
             throw new IllegalStateException(
                 "R420 native held source pointer cannot cancel");
@@ -320,6 +534,9 @@ public final class R419WorldNativeGl11 implements AutoCloseable {
     }
     @Override public void close() {
         checkOwner();
+        if(pendingEffectRequest!=null)
+            throw new IllegalStateException(
+                "R453 cannot retire a pending Effects owner proposal");
         if(!nativeCloseWorld())
             throw new IllegalStateException("R419 native world UI close refused");
         closed=true;

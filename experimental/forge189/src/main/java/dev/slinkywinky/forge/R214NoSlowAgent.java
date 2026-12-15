@@ -18,9 +18,15 @@ public final class R214NoSlowAgent {
             .getAbsolutePath().replace('\\','/');
         final String cwd = new File(System.getProperty("user.dir"))
             .getAbsolutePath().replace('\\','/');
-        if (!cwd.startsWith(temp) ||
-            !cwd.matches(".*[/]slinkywinky-r21[4567]-independent-forge-[^/]+"))
-            throw new IllegalStateException("R214 agent refuses non-TEMP Minecraft launch");
+        final boolean legacy=cwd.startsWith(temp) &&
+            cwd.matches(".*[/]slinkywinky-r21[4567]-independent-forge-[^/]+");
+        final boolean triple=
+            dev.slinkywinky.R546ThreeNativeProfile.agentAllowed();
+        if(!legacy && !triple)
+            throw new IllegalStateException(
+                "R214/R546 agent refuses non-TEMP or unconsented source");
+        if(triple)
+            System.out.println("[SlinkyWinkyR546] R546_THREE_NATIVE_AGENT_ADMITTED");
         if (instrument == null)
             throw new IllegalStateException("R214 Java instrumentation missing");
         instrument.addTransformer(new R214SlowdownTransformer(), false);

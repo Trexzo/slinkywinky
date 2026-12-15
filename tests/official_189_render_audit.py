@@ -121,6 +121,78 @@ def main():
         # source-world Forge reflection is ever treated as candidate parity.
         from original_189_source_fields_audit import audit_official_source_fields
         audit_official_source_fields(destination)
+        # R494: inspect original axu mouse/key and ave.s GUI invocation
+        # edges READ ONLY. This is a candidate inventory, not semantic
+        # or physical-input ownership certification.
+        original_gui_trace = subprocess.run(
+            [str(java), "-cp", str(audit) + os.pathsep + str(instrument),
+             "dev.slinkywinky.attach.R494VanillaGuiInputEdgeAudit",
+             str(destination.resolve())],
+            check=False, capture_output=True, text=True, timeout=60)
+        if (original_gui_trace.returncode != 0 or
+                original_gui_trace.stdout.count(
+                    "R494_OFFICIAL_GUI_INPUT_SITE_SCAN_COMPLETE ") != 1 or
+                "R494_VANILLA_GUI_DISPATCH_SYNTHETIC_NEGATIVES_PASS"
+                    not in original_gui_trace.stdout or
+                "R496_ORIGINAL_MOJANG_189_GUI_INPUT_INGRESS_PASS "
+                    not in original_gui_trace.stdout or
+                "R496_GUI_TICK_TO_SOURCE_HANDLER_NEGATIVE_CONTROLS_PASS"
+                    not in original_gui_trace.stdout or
+                "R494_ORIGINAL_JAR_UNMODIFIED_NO_INPUT_HOOK"
+                    not in original_gui_trace.stdout):
+            raise RuntimeError("R494 original GUI invocation audit failed: " +
+                               original_gui_trace.stdout[-1800:] +
+                               original_gui_trace.stderr[-1800:])
+        print(original_gui_trace.stdout.rstrip(), flush=True)
+        # R497: original axu.k() normal CFG reachability from the direct
+        # LWJGL event-state boolean; no original class loading or hooks.
+        mouse_fork = subprocess.run(
+            [str(java), "-cp", str(audit) + os.pathsep + str(instrument),
+             "dev.slinkywinky.attach.R497VanillaGuiMouseBranchAudit",
+             str(destination.resolve())],
+            check=False, capture_output=True, text=True, timeout=60)
+        if (mouse_fork.returncode != 0 or
+                mouse_fork.stdout.count(
+                    "R497_ORIGINAL_MOUSE_BRANCH_SYNTHETIC_PROOF_PASS ") != 1 or
+                mouse_fork.stdout.count(
+                    "R497_OFFICIAL_MOJANG_189_MOUSE_FORK_OBSERVED ") != 1 or
+                mouse_fork.stdout.count(
+                    "R500_ORIGINAL_MOJANG_189_MOUSE_SEMANTICS_PASS ") != 1 or
+                "R497_READ_ONLY_GAME_CLASS_BYTES_UNCHANGED"
+                    not in mouse_fork.stdout):
+            raise RuntimeError("R497 original mouse branch probe failed: " +
+                               mouse_fork.stdout[-1600:] +
+                               mouse_fork.stderr[-1600:])
+        print(mouse_fork.stdout.rstrip(),flush=True)
+        # R526: independently bind LWJGL Mouse.next() in ave.s()V to
+        # axu.k()V's event button/coordinates and the R500 branch.
+        # This is static source polling, NOT physical input authority.
+        original_mouse_poll = subprocess.run(
+            [str(java), "-cp", str(audit) + os.pathsep + str(instrument),
+             "dev.slinkywinky.attach.R526OriginalMousePollingChainAudit",
+             str(destination.resolve())],
+            check=False, capture_output=True, text=True, timeout=60)
+        if (original_mouse_poll.returncode != 0 or
+                original_mouse_poll.stdout.count(
+                    "R526_MOUSE_NEXT_TO_GUI_POLL_SYNTHETIC_NEGATIVES_PASS ") != 1 or
+                original_mouse_poll.stdout.count(
+                    "R526_PINNED_MOJANG_189_MOUSE_POLL_CHAIN_PASS ") != 1 or
+                original_mouse_poll.stdout.count(
+                    "R1168_PINNED_MOJANG_AVE_S_MOUSE_VALUE_SOURCE_AUDITED ") != 1 or
+                original_mouse_poll.stdout.count(
+                    "R1187_SPLIT_ORIGINAL_MOUSE_VALUE_OWNERS_SYNTHETIC_PASS ") != 1 or
+                original_mouse_poll.stdout.count(
+                    "R1187_PINNED_MOJANG_SPLIT_MOUSE_VALUE_SOURCE_AUDITED ") != 1 or
+                (("R1168_ORIGINAL_MOUSE_QUEUED_SHADOW_STATIC_SOURCE_ELIGIBLE"
+                    in original_mouse_poll.stdout) ==
+                 ("R1168_ORIGINAL_MOUSE_QUEUED_SHADOW_STATIC_SOURCE_BLOCKED"
+                    in original_mouse_poll.stdout)) or
+                "R526_STATIC_ONLY_NO_INPUT_HOOK_NO_GAMEPLAY_ACK"
+                    not in original_mouse_poll.stdout):
+            raise RuntimeError("R526 original LWJGL polling audit failed: " +
+                               original_mouse_poll.stdout[-1800:] +
+                               original_mouse_poll.stderr[-1800:])
+        print(original_mouse_poll.stdout.rstrip(), flush=True)
         # R259: inspect actual SHA-1 and size-pinned Mojang 1.8.9
         # classfile descriptors and inheritance without class loading.
         import re
@@ -447,7 +519,9 @@ def main():
                 real_prefix.stdout.count(
                     "R75_PINNED_ORIGINAL_RENDER_CALLBACK_PREFIX_PASS") != 1 or
                 real_prefix.stdout.count(
-                    "R75_MEMORY_ONLY_NO_GAME_ATTACH_PASS") != 1):
+                    "R75_MEMORY_ONLY_NO_GAME_ATTACH_PASS") != 1 or
+                real_prefix.stdout.count(
+                    "R473_PINNED_ORIGINAL_RENDER_EXCEPTION_WEAVE_MEMORY_ONLY_PASS") != 1):
             raise RuntimeError("R75 pinned production callback prefix mismatch: " +
                                real_prefix.stdout[-1800:] +
                                real_prefix.stderr[-1800:])

@@ -47,6 +47,8 @@ public final class R240PassiveInputSmoke {
         final Field calls=type.getField("calls");
         OriginalInputFrameDiagnostic.fixtureBegin();
         for(int i=0;i<4;i++)tick.invoke(instance);
+        check(!OriginalInputFrameDiagnostic.fixtureAwaitCompleted(0L),
+              "Premature completion before 64 source entries");
         check(calls.getInt(instance)==4,
               "Vanilla input method body was suppressed");
         final int[] counts=OriginalInputFrameDiagnostic.fixtureEnd();
@@ -65,10 +67,37 @@ public final class R240PassiveInputSmoke {
             }
         });
         worker.start();worker.join();
+        check(OriginalInputFrameDiagnostic.fixtureAwaitCompleted(0L),
+              "Foreign callback did not signal the owner supervisor");
         final int[] wrong=OriginalInputFrameDiagnostic.fixtureEnd();
         check(foreignRan.get() && wrong[0]==1 && wrong[1]==1 &&
               calls.getInt(instance)==7,
               "Foreign thread input callback escaped or stole owner");
+        // R484: exactly 64 admitted owner callbacks complete the observer
+        // epoch immediately; there is no 10-ms polling dependency.
+        OriginalInputFrameDiagnostic.fixtureBegin();
+        check(!OriginalInputFrameDiagnostic.fixtureAwaitCompleted(0L),
+              "Old epoch's signalled latch leaked to next observation");
+        for(int i=0;i<63;i++)tick.invoke(instance);
+        check(!OriginalInputFrameDiagnostic.fixtureAwaitCompleted(0L),
+              "Observer completed before the 64th source callback");
+        tick.invoke(instance);
+        check(OriginalInputFrameDiagnostic.fixtureAwaitCompleted(0L),
+              "64th source callback did not signal completion");
+        tick.invoke(instance);
+        final int[] capped=OriginalInputFrameDiagnostic.fixtureEnd();
+        check(capped[0]==64 && capped[1]==0 &&
+              calls.getInt(instance)==72,
+              "Observer count cap changed input body or overflowed");
+        OriginalInputFrameDiagnostic.fixtureBegin();
+        check(!OriginalInputFrameDiagnostic.fixtureAwaitCompleted(0L),
+              "An earlier completed epoch leaked into a fresh observer");
+        final int[] empty=OriginalInputFrameDiagnostic.fixtureEnd();
+        check(empty[0]==0 && empty[1]==0,
+              "Empty observer timeout-equivalent retirement failed");
+        System.out.println("R484_ORIGINAL_INPUT_EVENT_DRIVEN_RETIRE_JAVA8_PASS "+
+              "limit=64 foreign=signalled early=notSignalled epoch=isolated "+
+              "vanillaBody=unchanged");
         System.out.println("R240_JAVA8_INPUT_DISPATCH_METHOD_BODY_UNCHANGED_PASS");
         System.out.println("R240_PASSIVE_OWNER_BOUND_ENTRY_AND_DRAIN_PASS");
         System.out.println("R240_ORIGINAL_INPUT_INTERCEPTION_REMAINS_DISABLED");

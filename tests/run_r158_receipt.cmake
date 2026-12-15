@@ -4,6 +4,10 @@ execute_process(COMMAND "${JAVA_COMPILER}" -source 8 -target 8
   "${PROJECT_ROOT}/loader/java/dev/slinkywinky/instrument/RendererWglEvidence.java"
   "${PROJECT_ROOT}/loader/java/dev/slinkywinky/instrument/OriginalGuiScreenProbe.java"
   "${PROJECT_ROOT}/loader/java/dev/slinkywinky/instrument/OriginalPointerArbitrationAudit.java"
+  "${PROJECT_ROOT}/loader/java/dev/slinkywinky/instrument/OriginalVanillaSprintMovementReader.java"
+  "${PROJECT_ROOT}/loader/java/dev/slinkywinky/instrument/OriginalVanillaSprintKeyReader.java"
+  "${PROJECT_ROOT}/loader/java/dev/slinkywinky/instrument/OriginalVanillaItemUseReader.java"
+  "${PROJECT_ROOT}/loader/java/dev/slinkywinky/instrument/OriginalVanillaSprintSourceHandoff.java"
   "${PROJECT_ROOT}/tests/java/dev/slinkywinky/attach/R158ProfileReceiptSmoke.java"
   RESULT_VARIABLE compiled)
 if(NOT compiled EQUAL 0)

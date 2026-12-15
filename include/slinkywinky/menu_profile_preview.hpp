@@ -6,6 +6,8 @@
 #include <string_view>
 
 namespace slinkywinky {
+// R429: one limit shared by source GUI validation and persisted previews.
+constexpr std::size_t menu_profile_bind_label_limit=9u;
 // No filesystem, profiles loader, actions, game state or injector.
 inline bool menu_profile_text_valid(std::string_view text,
                                     std::size_t max_chars) noexcept {
@@ -75,7 +77,7 @@ inline bool menu_profile_preview_valid(const MenuRenderFrame& frame,
            // R232: BACKSPACE/BACKSLASH are legitimate 9-char
            // labels from the bounded native preview key whitelist.
            (!profile.bind.empty() &&
-            !menu_profile_text_valid(profile.bind,9)) ||
+            !menu_profile_text_valid(profile.bind,menu_profile_bind_label_limit)) ||
            (profile.is_default != (i==0)) ||
            (i==0 && profile.name!="Default"))return false;
         has_default=has_default||profile.is_default;

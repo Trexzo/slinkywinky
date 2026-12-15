@@ -1,0 +1,58 @@
+name: R501 original vanilla GuiScreen subclass ABI source receipt
+on:
+  push:
+    branches:
+      - reconstruction/r423-candidate-dispatch-static
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  original-gui-source-abi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Synthetic original-name ClassFile ABI negative controls
+        run: python3 -m unittest discover -s tests -p test_original_189_source_fields.py
+      - name: Read verified original Mojang 1.8.9 GuiScreen ABI and SHA only
+        run: |
+          python3 - <<'PY'
+          import sys, pathlib, tempfile, zipfile
+          sys.path.insert(0, "tests")
+          from official_189_render_audit import read_metadata, fetch_exact
+          from original_189_source_fields_audit import (
+              audit_original_gui_screen_open,
+              audit_pinned_gui_candidate_names,
+              audit_original_gui_subclass_abi,
+          )
+          with tempfile.TemporaryDirectory(prefix="slinky-r501-original-") as d:
+              destination = pathlib.Path(d, "original-1.8.9.jar")
+              fetch_exact(read_metadata(), destination)
+              with zipfile.ZipFile(destination, "r") as source:
+                  audit_original_gui_screen_open(source.read)
+                  audit_pinned_gui_candidate_names(source.read)
+                  from original_189_source_fields_audit import class_members
+                  import hashlib
+                  raw = source.read("axu.class")
+                  name, fields, methods, flags = class_members(
+                      raw, include_class_flags=True)
+                  print("R501_AXU_SOURCE_CLASS_MODIFIERS "
+                        "flags=" + str(flags) +
+                        " ctor=" + repr([(k,v[0],v[1]) for k,v in methods.items()
+                                        if k[0] == "<init>"]) +
+                        " abstractMembers=" + repr([(k,v[0]) for k,v in methods.items()
+                                                     if v[0] & 0x0400]) +
+                        " sha256=" + hashlib.sha256(raw).hexdigest(),
+                        flush=True)
+                  abi = audit_original_gui_subclass_abi(source.read)
+              print("R501_ORIGINAL_189_GUISCREEN_SUBCLASS_ABI_PASS "
+                    "owner=axu ctor=()V callbacks=4 classFlags=" +
+                    str(abi["class_flags"]) + " ctorFlags=" +
+                    str(abi["constructor_flags"]) + " source=official-jar "
+                    "runtimeDefinition=unverified")
+              print("R501_ORIGINAL_189_AXU_CLASS_SHA256=" +
+                    abi["screen_sha256"])
+              print("R501_SOURCE_JAR_TEMPORARILY_VERIFIED_AND_REMOVED")
+          PY
+      - name: Assert no game binaries were added
+        run: git status --porcelain --untracked-files=all | grep -E '\.(jar|class)$' && exit 1 || true

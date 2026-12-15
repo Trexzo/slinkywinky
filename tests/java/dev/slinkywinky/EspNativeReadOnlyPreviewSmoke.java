@@ -63,6 +63,52 @@ public final class EspNativeReadOnlyPreviewSmoke {
               Math.abs(draw.draws.get(0).centerY+0.5)<0.00001 &&
               Math.abs(draw.draws.get(0).centerZ+1.5)<0.00001,
               "R303 JNI camera relative centers");
+        // R762: combine the SAME native R297 ChestPlan actually returned
+        // by first-party C++ JNI with the new independent Minecraft GUI
+        // lease. The objects stand in for source witnesses; no original
+        // commercial Minecraft client or GL pixels run in this CTest.
+        final Object realGui=new Object();
+        final R751ChestEspGuiLease guiLease=new R751ChestEspGuiLease();
+        check(!guiLease.arm(realGui,new Object(),f.world,f.player,
+                result.worldToken,result.playerToken,
+                result.generation,result.tick,
+                true,true,true,true,true),
+              "R762 fake GUI cannot arm native Chest renderer");
+        check(guiLease.arm(realGui,realGui,f.world,f.player,
+                result.worldToken,result.playerToken,
+                result.generation,result.tick,
+                true,true,true,true,true),
+              "R762 source-backed GUI admission denied");
+        for(int frame=0;frame<64;frame++){
+            check(guiLease.begin(f.world,f.player,
+                    result.worldToken,result.playerToken,
+                    result.generation,result.tick,true,true,true),
+                  "R762 source RenderWorldLast lease missing "+frame);
+            EspNativeReadOnlyPreview.ChestPlan nativePlan=
+                nativePreview.chestPlan(result,0.25,1.0,2.0);
+            check(nativePlan.draws.size()==2 &&
+                  nativePlan.worldToken==result.worldToken &&
+                  nativePlan.playerToken==result.playerToken &&
+                  nativePlan.generation==result.generation &&
+                  nativePlan.tick==result.tick,
+                  "R762 C++ Chest draw-plan lost exact native source");
+            check(guiLease.finish(f.world,f.player,
+                    nativePlan.worldToken,nativePlan.playerToken,
+                    nativePlan.generation,nativePlan.tick,
+                    true,true,true,
+                    nativePlan.draws.size()==2,true),
+                  "R762 real JNI plan not acknowledged as bounded draw");
+        }
+        check(guiLease.completed() && guiLease.closed() &&
+              guiLease.frames()==64 &&
+              !guiLease.begin(f.world,f.player,
+                  result.worldToken,result.playerToken,
+                  result.generation,result.tick,true,true,true),
+              "R762 JNI GUI could rearm after sixty-four frames");
+        System.out.println(
+            "R762_REAL_CPP_JNI_CHEST_GUI_64_PLAN_GATE_PASS "+
+            "nativeController=R297 rows=2 originalGui=UNVERIFIED "+
+            "glSubmission=NOT_EXECUTED");
         EspNativeReadOnlyPreview.EntityPlan entities=
             nativePreview.entityPlan(result,0.25,0.5,1.0,0.5);
         check(entities.items.size()==1&&entities.players.size()==1&&
@@ -479,11 +525,97 @@ public final class EspNativeReadOnlyPreviewSmoke {
         wrongStyle.start();wrongStyle.join();
         check(wrongThreadStyle[0],"R308 owner thread style read denied");
         final EspNativeReadOnlyPreview.Result a26=colorNative.sourceEvent(a7,26);
-        check(a26.playerRows==0,"R308 source event26 owner cleanup");
+        check(a26.chestRows==0&&a26.itemRows==0&&a26.playerRows==0,
+              "R1047 real R297-R299 native event26 clears all three rows");
         refuse(new Runnable(){public void run(){
             colorNative.screenStylePlan(a7,automaticGeo);
         }},"R308 unload style receipt revoked");
-        colorNative.close();colorSampler.close();
+        // R1047: exact live first-party C++ JNI denial after event26,
+        // beyond Java's lastSource null pointer. Re-enter on the same
+        // native handle, with a different world and player generation.
+        colorNative.assertRetiredScreenStyleBlocked(a7,automaticGeo);
+        colorFixture.world=new Object();
+        colorFixture.player=new Object();
+        final EspWorldSnapshotSampler.Receipt rejoinSource=
+            colorSampler.observe(colorFixture,0);
+        final EspNativeReadOnlyPreview.Result rejoinStage=
+            colorNative.observe(rejoinSource,15,15,20);
+        check(rejoinStage.generation>a7.generation&&
+              rejoinStage.worldToken!=a7.worldToken&&
+              rejoinStage.playerToken!=a7.playerToken&&
+              rejoinStage.chestRows==-1&&rejoinStage.playerRows==-1,
+              "R1047 replaced native world must re-stage new generation");
+        colorNative.stageScreenStyle(rejoinStage,rejoinSource,automatic,facts);
+        final EspNativeReadOnlyPreview.Result rejoin0=
+            colorNative.sourceEvent(rejoinStage,0);
+        final EspNativeReadOnlyPreview.Result rejoin18=
+            colorNative.sourceEvent(rejoin0,18);
+        check(rejoin18.playerRows==1&&rejoin18.itemRows>0,
+              "R1047 newly joined owner native first-party event18");
+        final EspNativeReadOnlyPreview.Result rejoin6=
+            colorNative.sourceEvent(rejoin18,6);
+        final EspNativeReadOnlyPreview.Result rejoin7=
+            colorNative.sourceEvent(rejoin6,7);
+        final EspNativeReadOnlyPreview.ScreenPlan rejoinGeo=
+            colorNative.playerScreenPlan(rejoin7,0,0,0,1);
+        final EspNativeReadOnlyPreview.SourceStylePlan rejoinStyle=
+            colorNative.screenStylePlan(rejoin7,rejoinGeo);
+        check(rejoinGeo.players.size()==1&&rejoinStyle.rows.size()==1&&
+              Math.abs(rejoinStyle.rows.get(0).red-.2f)<.000001&&
+              Math.abs(rejoinStyle.rows.get(0).green-.4f)<.000001&&
+              Math.abs(rejoinStyle.rows.get(0).blue-.6f)<.000001,
+              "R1047 new owner must run actual C++ R308 style again");
+        refuse(new Runnable(){public void run(){
+            colorNative.screenStylePlan(a7,automaticGeo);
+        }},"R1047 old session style cannot authorize new owner");
+        refuse(new Runnable(){public void run(){
+            colorNative.sourceEvent(a7,7);
+        }},"R1047 old event7 cannot cross world generations");
+        final EspNativeReadOnlyPreview.Result rejoin26=
+            colorNative.sourceEvent(rejoin7,26);
+        check(rejoin26.playerRows==0&&rejoin26.itemRows==0&&
+              rejoin26.chestRows==0,
+              "R1047 native event26 rejoin rows fully cleared");
+        colorNative.assertRetiredScreenStyleBlocked(rejoin7,rejoinGeo);
+        colorNative.close();
+
+        // Same-process fresh native handle: previous Java and first-party
+        // JNI session identities never authorize the new owner, even
+        // when the game-world tokens remain identical and tick advances.
+        final EspNativeReadOnlyPreview freshNative=
+            new EspNativeReadOnlyPreview(true);
+        final EspWorldSnapshotSampler.Receipt freshTick=
+            colorSampler.observe(colorFixture,1);
+        final EspNativeReadOnlyPreview.Result freshStage=
+            freshNative.observe(freshTick,15,15,20);
+        freshNative.stageScreenStyle(freshStage,freshTick,automatic,facts);
+        final EspNativeReadOnlyPreview.Result fresh0=
+            freshNative.sourceEvent(freshStage,0);
+        final EspNativeReadOnlyPreview.Result fresh18=
+            freshNative.sourceEvent(fresh0,18);
+        final EspNativeReadOnlyPreview.Result fresh6=
+            freshNative.sourceEvent(fresh18,6);
+        final EspNativeReadOnlyPreview.Result fresh7=
+            freshNative.sourceEvent(fresh6,7);
+        final EspNativeReadOnlyPreview.ScreenPlan freshGeo=
+            freshNative.playerScreenPlan(fresh7,0,0,0,1);
+        check(freshNative.screenStylePlan(fresh7,freshGeo).rows.size()==1,
+              "R1047 fresh C++ session must yield one R308 style");
+        freshNative.assertForeignStyleRejected(rejoin7,fresh7);
+        freshNative.assertForeignStyleRejected(a7,fresh7);
+        refuse(new Runnable(){public void run(){
+            freshNative.screenStylePlan(rejoin7,rejoinGeo);
+        }},"R1047 previous C++ session receipt cannot read new one");
+        refuse(new Runnable(){public void run(){
+            freshNative.assertForeignStyleRejected(fresh7,fresh7);
+        }},"R1047 current JNI owner cannot be misclassified as foreign");
+        final EspNativeReadOnlyPreview.Result fresh26=
+            freshNative.sourceEvent(fresh7,26);
+        check(fresh26.chestRows==0&&fresh26.itemRows==0&&
+              fresh26.playerRows==0,"R1047 fresh native handle world unload");
+        freshNative.assertRetiredScreenStyleBlocked(fresh7,freshGeo);
+        freshNative.close();colorSampler.close();
+        System.out.println("R1047_REAL_NATIVE_R308_STYLE_WORLD_REJOIN_AND_FRESH_SESSION_PASS");
         System.out.println("R309_OFFLINE_CLIPPED_STYLE_PROVENANCE_PASS");
         System.out.println("R308_REAL_NATIVE_PLAYER_SOURCE_STYLE_FILTER_SORT_COLOR_PASS");
         System.out.println("R307_RECOVERED_PLAYER_ESP_SOURCE_GEOMETRY_HEALTH_PASS");
