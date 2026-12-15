@@ -69,10 +69,24 @@ public final class R1272OriginalNativeControllerJniSmoke {
         },"R1272-foreign-registry-close");
         foreignCloser.start();
         foreignCloser.join(3000L);
-        must(!foreignCloser.isAlive() && foreignCloseDenied.get() &&
+        must(!foreignCloser.isAlive() && foreignCloseDenied.get(),
+             "foreign close erased an owner-thread JNI session");
+        // Even a malformed foreign JNI request is never allowed to
+        // quarantine the actual source owner or consume its next tick.
+        final AtomicBoolean foreignInvalidDenied=new AtomicBoolean(false);
+        Thread foreignInvalid=new Thread(new Runnable() {
+            @Override public void run(){
+                foreignInvalidDenied.set(
+                    InstrumentationProbe.r1270OriginalOwnerTick(
+                        first,2L,-1,8,0.0F,false,false)==null);
+            }
+        },"R1272-foreign-invalid-source");
+        foreignInvalid.start();
+        foreignInvalid.join(3000L);
+        must(!foreignInvalid.isAlive() && foreignInvalidDenied.get() &&
              InstrumentationProbe.r1270OriginalOwnerTick(
                  first,2L,0,8,0.0F,false,false)!=null,
-             "foreign close erased an owner-thread JNI session");
+             "foreign malformed JNI caller poisoned owner session");
         must(InstrumentationProbe.r1270OriginalOwnerClose(first) &&
              !InstrumentationProbe.r1270OriginalOwnerClose(first) &&
              InstrumentationProbe.r1270OriginalOwnerTick(
@@ -84,6 +98,49 @@ public final class R1272OriginalNativeControllerJniSmoke {
              InstrumentationProbe.r1270OriginalOwnerClose(second) &&
              !InstrumentationProbe.r1270OriginalOwnerClose(second),
              "JNI handle slot was not recoverable or close was replayed");
+
+        // A malformed OWNER-thread JNI source is terminal even when the
+        // argument would previously have been rejected before manager
+        // lookup. Verify this with the actual JNI DLL, not a mock gate.
+        final long negativeMask=InstrumentationProbe.r1270OriginalOwnerOpen();
+        must(negativeMask>replacement &&
+             InstrumentationProbe.r1270OriginalOwnerTick(
+                 negativeMask,1L,-1,8,0.0F,false,false)==null &&
+             InstrumentationProbe.r1270OriginalOwnerTick(
+                 negativeMask,1L,0,8,0.0F,false,false)==null &&
+             InstrumentationProbe.r1270OriginalOwnerClose(negativeMask),
+             "negative module mask did not terminally quarantine native owner");
+        final long zeroTick=InstrumentationProbe.r1270OriginalOwnerOpen();
+        must(zeroTick>negativeMask &&
+             InstrumentationProbe.r1270OriginalOwnerTick(
+                 zeroTick,0L,0,8,0.0F,false,false)==null &&
+             InstrumentationProbe.r1270OriginalOwnerTick(
+                 zeroTick,1L,0,8,0.0F,false,false)==null &&
+             InstrumentationProbe.r1270OriginalOwnerClose(zeroTick),
+             "zero source time did not retire native owner");
+        final long negativeTick=InstrumentationProbe.r1270OriginalOwnerOpen();
+        must(negativeTick>zeroTick &&
+             InstrumentationProbe.r1270OriginalOwnerTick(
+                 negativeTick,-1L,0,8,0.0F,false,false)==null &&
+             InstrumentationProbe.r1270OriginalOwnerTick(
+                 negativeTick,1L,0,8,0.0F,false,false)==null &&
+             InstrumentationProbe.r1270OriginalOwnerClose(negativeTick),
+             "negative source time did not retire native owner");
+        final long invalidCooldown=InstrumentationProbe.r1270OriginalOwnerOpen();
+        must(invalidCooldown>negativeTick &&
+             InstrumentationProbe.r1270OriginalOwnerTick(
+                 invalidCooldown,1L,1,-1,0.0F,false,false)==null &&
+             InstrumentationProbe.r1270OriginalOwnerTick(
+                 invalidCooldown,1L,0,8,0.0F,false,false)==null &&
+             InstrumentationProbe.r1270OriginalOwnerClose(invalidCooldown),
+             "invalid source cooldown did not retire native owner");
+        final long validAgain=InstrumentationProbe.r1270OriginalOwnerOpen();
+        must(validAgain>invalidCooldown &&
+             InstrumentationProbe.r1270OriginalOwnerTick(
+                 validAgain,1L,0,8,0.0F,false,false)!=null &&
+             InstrumentationProbe.r1270OriginalOwnerClose(validAgain),
+             "terminal source denial blocked a new independent owner");
+
 
         R1241OriginalNoJumpDelaySourceSmoke.Fixture f=
             new R1241OriginalNoJumpDelaySourceSmoke.Fixture(false);
@@ -260,6 +317,7 @@ public final class R1272OriginalNativeControllerJniSmoke {
             "nativeLibraryLoaded=1 wovenGameTick=1 realJNIACK=11 "+
             "independentF7F9=1 F8NativeClose=1 "+
             "foreignNativeSourceDenied=1 jniCapacity=2 "+
+            "ownerInvalidSourceQuarantined=1 foreignInvalidNonmutating=1 "+
             "staleHandleDenied=1 foreignCloseDenied=1 "+
             "worldDriftClosed=1 "+
             "invalidSprintClosed=1 fieldReadback=1 "+

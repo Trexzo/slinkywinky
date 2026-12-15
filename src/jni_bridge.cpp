@@ -424,27 +424,44 @@ extern "C" JNIEXPORT jlongArray JNICALL
 Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeR1270OriginalOwnerTick(
     JNIEnv* env,jclass,jlong handle,jlong tick,jint requested,jint jump,
     jfloat forward,jboolean using_item,jboolean sprinting) {
-    if(handle<=0 || tick<=0 || requested<0 || requested>3 ||
-       (using_item!=JNI_FALSE && using_item!=JNI_TRUE) ||
-       (sprinting!=JNI_FALSE && sprinting!=JNI_TRUE))
+    if(handle<=0)return nullptr;
+    try {
+        std::lock_guard<std::mutex> guard(originalControlMutex);
+        const auto it=originalControlOwners.find(handle);
+        if(it==originalControlOwners.end())return nullptr;
+        auto& owner=*it->second;
+        // Foreign threads must not advance, retire, or poison a genuine
+        // original game-thread manager, even when their inputs are bad.
+        if(!owner.on_owner_thread())return nullptr;
+        // The source owner gets exactly one terminal fate for malformed
+        // JNI input. Do NOT reject before consulting its live manager:
+        // otherwise the same handle can issue a later valid tick after
+        // a rejected source sequence. Signed time/mask/cooldown and float
+        // bounds are checked by the existing first-party R211 gate.
+        if((using_item!=JNI_FALSE && using_item!=JNI_TRUE) ||
+           (sprinting!=JNI_FALSE && sprinting!=JNI_TRUE)) {
+            owner.retire_on_owner();
+            return nullptr;
+        }
+        const auto value=owner.tick(
+            static_cast<std::uint64_t>(tick),
+            static_cast<unsigned>(requested),jump,forward,
+            using_item==JNI_TRUE,sprinting==JNI_TRUE);
+        if(!value)return nullptr;
+        const jlong fields[5]={
+            static_cast<jlong>(value->source_tick),
+            static_cast<jlong>(value->requested_mask),
+            static_cast<jlong>(value->active_mask),
+            static_cast<jlong>(value->proposal_mask),
+            static_cast<jlong>(value->world_generation)};
+        jlongArray response=env->NewLongArray(5);
+        if(response)env->SetLongArrayRegion(response,0,5,fields);
+        return response;
+    } catch(...) {
+        // Never allow a native registry/VM allocation exception to unwind
+        // across the Java8 JNI boundary. Failed JNI admission is no ACK.
         return nullptr;
-    std::lock_guard<std::mutex> guard(originalControlMutex);
-    const auto it=originalControlOwners.find(handle);
-    if(it==originalControlOwners.end())return nullptr;
-    const auto value=it->second->tick(
-        static_cast<std::uint64_t>(tick),
-        static_cast<unsigned>(requested),jump,forward,
-        using_item==JNI_TRUE,sprinting==JNI_TRUE);
-    if(!value)return nullptr;
-    const jlong fields[5]={
-        static_cast<jlong>(value->source_tick),
-        static_cast<jlong>(value->requested_mask),
-        static_cast<jlong>(value->active_mask),
-        static_cast<jlong>(value->proposal_mask),
-        static_cast<jlong>(value->world_generation)};
-    jlongArray response=env->NewLongArray(5);
-    if(response)env->SetLongArrayRegion(response,0,5,fields);
-    return response;
+    }
 }
 extern "C" JNIEXPORT jint JNICALL
 Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeR1270OriginalOwnerClose(

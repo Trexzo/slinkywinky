@@ -101,3 +101,24 @@ checks, active in both Debug and Release, for existing owner/thread/selection
 coverage and independently added missing-tick, cooldown, movement bounds and
 nonfinite-source terminal-denial cases. These are first-party source-owner
 contracts and do not establish original commercial runtime parity.
+
+## Native JNI source-denial transaction (exact R211 owner)
+
+The native R1270 JNI tick previously returned `null` for invalid tick
+numbers or requested masks BEFORE locating the registered native manager.
+As a result a malformed source attempt could leave that same owner and its
+next sequence usable, contradicting terminal fail-closed R211 admission.
+The JNI entry now first looks up the handle under the existing registry
+mutex, rejects foreign threads without touching the owner, and passes
+signed source values through the already-existing R211 epoch/mask/value
+gate. Malformed boolean JNI encodings also retire only on the owning
+thread. Registry/C++ exceptions do not unwind into the JVM. The same
+native handle remains reserved until explicit owner-thread Close, so a
+quarantined handle cannot be reused or replaced by an unstated authority.
+
+The production-DLL Java8 smoke checks negative module mask, zero/negative
+source ticks and invalid cooldown as terminal failures; it also checks
+that a malformed foreign JNI probe cannot poison the original owner or
+consume its next valid tick, and a fresh independent manager still opens
+after the previous source owners are correctly closed. These tests are
+source-shaped and do not authenticate the commercial original client.
