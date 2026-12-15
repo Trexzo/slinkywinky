@@ -57,6 +57,15 @@ public final class R1295OriginalGuiSustainedNativeJniSmoke {
              source.screen.get(source.game)!=null &&
              !OriginalVanillaGuiMountedTrial.fixtureNativeZeroMaskPostCloseActive(),
              "source GUI did not mount exclusively");
+        // R1299: test-only copy of original pre-close source identities.
+        final Object[] originalEpoch=
+            OriginalVanillaGuiMountedTrial.fixtureOwner()
+                .sourceEpochForNativeReview(
+                    source.screen.get(source.game));
+        must(originalEpoch!=null && originalEpoch.length==3 &&
+             originalEpoch[0]==source.game &&
+             originalEpoch[2]==source.player,
+             "pre-close original game/player identity unavailable");
         int sourceTicksBeforeClose=0;
         if(candidateJoin && !"missingCandidate".equals(scenario)) {
             final Object exactScreen=source.screen.get(source.game);
@@ -141,6 +150,22 @@ public final class R1295OriginalGuiSustainedNativeJniSmoke {
              source.get()==8 && !source.sprinting(),
              "first post-close source receipt prematurely closed or wrote state");
 
+        // Newly bound zero-mask reader must reject any substituted
+        // original game, world or player identity after GUI retirement.
+        final OriginalVanillaJumpTicks189Port postCloseSource=
+            OriginalVanillaJumpTicks189Port.bind(
+                source.gameType,source.loader);
+        must(postCloseSource.matchesPreCloseEpoch(originalEpoch) &&
+             !postCloseSource.matchesPreCloseEpoch(null) &&
+             !postCloseSource.matchesPreCloseEpoch(new Object[2]) &&
+             !postCloseSource.matchesPreCloseEpoch(
+                 new Object[]{source.game,new Object(),source.player}) &&
+             !postCloseSource.matchesPreCloseEpoch(
+                 new Object[]{new Object(),originalEpoch[1],source.player}) &&
+             !postCloseSource.matchesPreCloseEpoch(
+                 new Object[]{source.game,originalEpoch[1],new Object()}),
+             "post-close native reader admitted a different GUI epoch");
+
         if(candidateJoin)
             must(OriginalVanillaGuiMountedTrial
                      .fixtureSourceGuiJoinedCandidateId()==1L &&
@@ -153,6 +178,11 @@ public final class R1295OriginalGuiSustainedNativeJniSmoke {
         if("world".equals(scenario)) {
             source.world.set(source.game,
                 Class.forName("bdb",true,source.loader).newInstance());
+            final OriginalVanillaJumpTicks189Port rebound=
+                OriginalVanillaJumpTicks189Port.bind(
+                    source.gameType,source.loader);
+            must(!rebound.matchesPreCloseEpoch(originalEpoch),
+                 "replacement world inherited earlier GUI epoch");
         } else if("gui".equals(scenario)) {
             successor=Class.forName("axu",true,source.loader).newInstance();
             source.screen.set(source.game,successor);
