@@ -50,10 +50,14 @@ public:
     SprintObservationPreview(const SprintObservationPreview&) = delete;
     SprintObservationPreview& operator=(const SprintObservationPreview&) = delete;
 
+    // All mutable state belongs to this creator/source thread. Call
+    // owner checks before ANY stopped_, ledger_, selection_, bridge_,
+    // source-settings or generation read; the same module manager is
+    // addressed by Java/JNI on potentially unrelated application threads.
     // Game-thread-owned control entry point for an eventual ClickGUI adapter.
     // The selection survives absent-world frames and generation transitions.
     bool request_module(slinkywinky::ModuleControlRequest request) {
-        if (stopped_ || std::this_thread::get_id() != owner_) return false;
+        if (std::this_thread::get_id() != owner_ || stopped_) return false;
         const auto id = module_id(request.canonical_name);
         if (!id) return false;
         bool& selected = selection_[*id];
@@ -69,14 +73,14 @@ public:
     }
 
     bool configure_sprint(SprintSettings settings) noexcept {
-        if (stopped_ || std::this_thread::get_id() != owner_) return false;
+        if (std::this_thread::get_id() != owner_ || stopped_) return false;
         sprint_settings_ = settings;
         sprint_override_ = true;
         return true;
     }
 
     bool configure_no_slow(NoSlowSettings settings) noexcept {
-        if (stopped_ || std::this_thread::get_id() != owner_ ||
+        if (std::this_thread::get_id() != owner_ || stopped_ ||
             !std::isfinite(settings.bow_multiplier) ||
             !std::isfinite(settings.sword_multiplier) ||
             !std::isfinite(settings.consumable_multiplier) ||
@@ -99,7 +103,7 @@ public:
     };
     std::optional<AntiDebuffSettingsSnapshot>
     anti_debuff_settings() const noexcept {
-        if (stopped_ || std::this_thread::get_id()!=owner_)
+        if (std::this_thread::get_id()!=owner_ || stopped_)
             return std::nullopt;
         return AntiDebuffSettingsSnapshot{
             anti_debuff_override_,anti_debuff_blindness_,
@@ -109,7 +113,7 @@ public:
     // R388: settings are owned by this same session. A GUI may request
     // changes but a proposal is never a game-field write or an event proof.
     bool configure_anti_debuff(bool blindness, bool nausea) noexcept {
-        if (stopped_ || std::this_thread::get_id() != owner_) return false;
+        if (std::this_thread::get_id() != owner_ || stopped_) return false;
         anti_debuff_blindness_ = blindness;
         anti_debuff_nausea_ = nausea;
         anti_debuff_override_ = true;
@@ -118,7 +122,7 @@ public:
 
     std::optional<slinkywinky::ModuleControlState> control_state(
         std::string_view name) const noexcept {
-        if (stopped_ || std::this_thread::get_id() != owner_) return std::nullopt;
+        if (std::this_thread::get_id() != owner_ || stopped_) return std::nullopt;
         const auto id = module_id(name);
         if (!id) return std::nullopt;
         slinkywinky::ModuleControlState state;
@@ -142,7 +146,7 @@ public:
     // Deterministic order for a future immutable GUI/ArrayList snapshot.
     std::optional<std::vector<slinkywinky::ModuleControlState>>
     control_states() const {
-        if (stopped_ || std::this_thread::get_id() != owner_)
+        if (std::this_thread::get_id() != owner_ || stopped_)
             return std::nullopt;
         std::vector<slinkywinky::ModuleControlState> states;
         states.reserve(kModuleCount);
@@ -158,7 +162,7 @@ public:
     // expanded state is separately available for the eventual GUI owner.
     std::optional<std::vector<slinkywinky::ModuleControlState>>
     expanded_control_states() const {
-        if (stopped_ || std::this_thread::get_id() != owner_)
+        if (std::this_thread::get_id() != owner_ || stopped_)
             return std::nullopt;
         auto states = control_states();
         if (!states) return std::nullopt;
@@ -170,7 +174,7 @@ public:
 
     SprintObservedDecision observe(const SprintObservedTick& sample) {
         SprintObservedDecision result;
-        if (stopped_ || std::this_thread::get_id() != owner_ ||
+        if (std::this_thread::get_id() != owner_ || stopped_ ||
             !ledger_.can_accept(sample.observation)) return result;
         const auto flags = sample.observation.flags;
         const bool player = (flags & 3u) == 3u;
@@ -316,7 +320,7 @@ public:
     }
 
     bool shutdown() noexcept {
-        if (stopped_ || std::this_thread::get_id() != owner_) return false;
+        if (std::this_thread::get_id() != owner_ || stopped_) return false;
         stopped_ = true;
         if (bridge_) {
             bridge_->stop();
@@ -326,7 +330,12 @@ public:
         selection_ = {};
         return true;
     }
-    bool stopped() const noexcept { return stopped_; }
+    // Like all owner snapshot queries, a foreign status read is denied
+    // BEFORE accessing the non-atomic stopped_ field. Never copy a
+    // mutable module/source owner status into an arbitrary JNI thread.
+    bool stopped() const noexcept {
+        return std::this_thread::get_id() == owner_ && stopped_;
+    }
     std::uint64_t generation() const noexcept {
         return std::this_thread::get_id() == owner_ ? generation_ : 0;
     }
