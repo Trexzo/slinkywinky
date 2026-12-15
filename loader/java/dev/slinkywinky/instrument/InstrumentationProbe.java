@@ -64,7 +64,8 @@ public final class InstrumentationProbe {
         float forward,boolean usingItem,boolean observedSprinting);
     private static native int nativeR1270OriginalOwnerPostEffect(
         long handle,long tick,int requestedMask,int jumpAfter,
-        boolean jumpWrote,boolean sprintWrote,boolean sprintAfter);
+        boolean jumpWrote,boolean sprintWrote,
+        boolean sprintObserved,boolean sprintAfter);
     private static native int nativeR1270OriginalOwnerClose(long handle);
     static long r1270OriginalOwnerOpen(){
         return nativeR1270OriginalOwnerOpen();
@@ -77,9 +78,11 @@ public final class InstrumentationProbe {
     }
     static boolean r1270OriginalOwnerPostEffect(
         long handle,long tick,int requestedMask,int jumpAfter,
-        boolean jumpWrote,boolean sprintWrote,boolean sprintAfter){
+        boolean jumpWrote,boolean sprintWrote,
+        boolean sprintObserved,boolean sprintAfter){
         return nativeR1270OriginalOwnerPostEffect(handle,tick,requestedMask,
-            jumpAfter,jumpWrote,sprintWrote,sprintAfter)==1;
+            jumpAfter,jumpWrote,sprintWrote,
+            sprintObserved,sprintAfter)==1;
     }
     static boolean r1270OriginalOwnerClose(long handle){
         return nativeR1270OriginalOwnerClose(handle)==1;

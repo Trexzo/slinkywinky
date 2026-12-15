@@ -146,3 +146,23 @@ R1291 does not change module availability, bypass the agent consent gates,
 or establish original client acceptance or 66-module parity. Both the
 C++ Release/Debug and real Java8 JNI original-shaped regression must pass
 at an exact commit before promotion of this limited source transaction.
+
+## R1292 — distinguish missing Sprint data from observed false
+
+The R1291 C++ post-effect reply now carries an explicit `sprintObserved`
+flag. Java reads the original Sprint state only when that module is
+selected, because demanding its binding in Jump-only sessions would
+break No Jump Delay's independently controlled source contract. A
+non-observed Sprint state must never be treated as an observed false.
+The real C++ owner requires a source observation when Sprint is enabled,
+rejects an invented observation when disabled, and rejects a true value
+without an observation. Neither path authorizes a new gameplay action.
+
+The Java session's existing diagnostic snapshot and supervisor acceptance
+check now count successful **post-effect** receipts separately from
+native policy proposals and demand exact equality before reporting a
+source-accepted action. This is diagnostic integrity, not proof of original
+commercial-client equivalence. The native registry, original Java8
+source-shaped tests, and no-JNI R1205 workflow stub all share the new
+explicit ABI. The two-module historical parity remains 0/66; no live
+original-game run or GUI enablement is implied.

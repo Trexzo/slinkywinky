@@ -127,7 +127,7 @@ jobs:
               static boolean r1270OriginalOwnerPostEffect(
                       long handle,long tick,int mask,int jumpAfter,
                       boolean jumpWrote,boolean sprintWrote,
-                      boolean sprintAfter){
+                      boolean sprintObserved,boolean sprintAfter){
                   throw new IllegalStateException("R1291 fixture without JNI");
               }
               static boolean r1270OriginalOwnerClose(long handle){

@@ -469,7 +469,8 @@ Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeR1270OriginalOwnerTic
 extern "C" JNIEXPORT jint JNICALL
 Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeR1270OriginalOwnerPostEffect(
     JNIEnv*,jclass,jlong handle,jlong tick,jint requested,jint jump_after,
-    jboolean jump_wrote,jboolean sprint_wrote,jboolean sprint_after) {
+    jboolean jump_wrote,jboolean sprint_wrote,
+    jboolean sprint_observed,jboolean sprint_after) {
     if(handle<=0)return 0;
     try {
         std::lock_guard<std::mutex> guard(originalControlMutex);
@@ -479,13 +480,14 @@ Java_dev_slinkywinky_instrument_InstrumentationProbe_nativeR1270OriginalOwnerPos
         if(!owner.on_owner_thread())return 0;
         if((jump_wrote!=JNI_FALSE && jump_wrote!=JNI_TRUE) ||
            (sprint_wrote!=JNI_FALSE && sprint_wrote!=JNI_TRUE) ||
+           (sprint_observed!=JNI_FALSE && sprint_observed!=JNI_TRUE) ||
            (sprint_after!=JNI_FALSE && sprint_after!=JNI_TRUE)) {
             owner.retire_on_owner();return 0;
         }
         return owner.confirm_effect(static_cast<std::uint64_t>(tick),
             static_cast<unsigned>(requested),jump_after,
             jump_wrote==JNI_TRUE,sprint_wrote==JNI_TRUE,
-            sprint_after==JNI_TRUE)?1:0;
+            sprint_observed==JNI_TRUE,sprint_after==JNI_TRUE)?1:0;
     } catch(...) {return 0;}
 }
 extern "C" JNIEXPORT jint JNICALL

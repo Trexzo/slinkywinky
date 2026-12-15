@@ -124,7 +124,7 @@ public:
     // this R211 source lease. A foreign thread cannot mutate its state.
     bool confirm_effect(std::uint64_t source_tick,unsigned requested_mask,
                         int jump_after,bool jump_wrote,bool sprint_wrote,
-                        bool sprint_after) noexcept {
+                        bool sprint_observed,bool sprint_after) noexcept {
         if(!on_owner_thread())return false;
         if(!ready() || !pending_effect_ ||
            source_tick!=last_tick_ || requested_mask!=pending_mask_ ||
@@ -139,10 +139,14 @@ public:
             !pending_sprinting_;
         const bool expected_sprint_after=
             expected_sprint_write || pending_sprinting_;
+        // A disabled Sprint module has no source readback. Do not equate
+        // UNKNOWN with a verified false. Enabled Sprint MUST be observed.
         if(jump_wrote!=expected_jump_write ||
            jump_after!=(jump?0:pending_jump_) ||
            sprint_wrote!=expected_sprint_write ||
-           sprint_after!=expected_sprint_after) {
+           sprint_observed!=sprint ||
+           (!sprint_observed && sprint_after) ||
+           (sprint_observed && sprint_after!=expected_sprint_after)) {
             retire_on_owner();return false;
         }
         pending_effect_=false;

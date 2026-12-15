@@ -186,13 +186,17 @@ public final class OriginalVanillaNoJumpDelay189Trial {
                     // witness, never an R211 game-write claim. The first
                     // ACK above only authorizes proposals before mutation.
                     final int jumpAfter=port.nativeCooldown();
-                    final boolean sprintAfter=sprintEnabled &&
+                    // No Sprint action reader was bound when Sprint is OFF.
+                    // UNKNOWN is not a verified false game state.
+                    final boolean sprintObserved=sprintEnabled;
+                    final boolean sprintAfter=sprintObserved &&
                         sprintPort.nativeSource()[2]==1.0F;
                     if(!InstrumentationProbe.r1270OriginalOwnerPostEffect(
                             nativeHandle,(long)ticks+1L,
                             (jumpEnabled?1:0)|(sprintEnabled?2:0),jumpAfter,
                             writes!=jumpWritesBefore,
-                            sprintWrites!=sprintWritesBefore,sprintAfter))
+                            sprintWrites!=sprintWritesBefore,
+                            sprintObserved,sprintAfter))
                         throw new IllegalStateException(
                             "R1291 native source post-effect witness denied");
                     ++nativeEffectsAccepted;
@@ -260,7 +264,8 @@ public final class OriginalVanillaNoJumpDelay189Trial {
                 sprintWrites,sprintPort==null?0:sprintPort.ticks(),
                 jumpToggles,sprintToggles,controllerMode?1:0,
                 jumpEnabled?1:0,sprintEnabled?1:0,
-                nativeAcceptedTicks,nativeClosed?1:0,nativeOwnerMode?1:0};
+                nativeAcceptedTicks,nativeClosed?1:0,nativeOwnerMode?1:0,
+                nativeEffectsAccepted};
         }
     }
 
@@ -522,6 +527,7 @@ public final class OriginalVanillaNoJumpDelay189Trial {
                         " originalRestored="+(restored?1:0)+
                         " nativeOwnerMode="+(nativeOwnerMode?1:0)+
                         " nativeTicks="+result[13]+
+                        " nativeEffects="+result[16]+
                         " nativeClosed="+result[14]+
                         " java8Source=ave.s/pr.bn "+
                         "nativeEvent17=PRIVATE_ORIGINAL_DISPATCH_UNVERIFIED "+
@@ -532,6 +538,7 @@ public final class OriginalVanillaNoJumpDelay189Trial {
                     // need not clear a single jump cooldown.
                     if(!restored || result[2]!=0 || result[0]<1 ||
                        (nativeOwnerMode && (result[13]!=result[0] ||
+                                            result[16]!=result[13] ||
                                             result[14]!=1)) ||
                        (!controllerMode && (result[1]<1 ||
                         (withSprint && result[7]<1))))

@@ -61,9 +61,9 @@ public final class R1272OriginalNativeControllerJniSmoke {
              firstAck[0]==1L && secondAck[0]==1L,
              "two JNI owners shared or lost their source tick");
         must(InstrumentationProbe.r1270OriginalOwnerPostEffect(
-                 first,1L,0,8,false,false,false) &&
+                 first,1L,0,8,false,false,false,false) &&
              InstrumentationProbe.r1270OriginalOwnerPostEffect(
-                 second,1L,0,8,false,false,false),
+                 second,1L,0,8,false,false,false,false),
              "two JNI owners lacked independent post-effect witnesses");
         final AtomicBoolean foreignCloseDenied=new AtomicBoolean(false);
         Thread foreignCloser=new Thread(new Runnable() {
@@ -93,7 +93,7 @@ public final class R1272OriginalNativeControllerJniSmoke {
                  first,2L,0,8,0.0F,false,false)!=null,
              "foreign malformed JNI caller poisoned owner session");
         must(InstrumentationProbe.r1270OriginalOwnerPostEffect(
-                 first,2L,0,8,false,false,false),
+                 first,2L,0,8,false,false,false,false),
              "second valid source tick lacked post-effect witness");
         must(InstrumentationProbe.r1270OriginalOwnerClose(first) &&
              !InstrumentationProbe.r1270OriginalOwnerClose(first) &&
@@ -115,11 +115,30 @@ public final class R1272OriginalNativeControllerJniSmoke {
              InstrumentationProbe.r1270OriginalOwnerTick(
                  falseEffect,1L,1,7,0.0F,false,false)!=null &&
              !InstrumentationProbe.r1270OriginalOwnerPostEffect(
-                 falseEffect,1L,1,7,true,false,false) &&
+                 falseEffect,1L,1,7,true,false,false,false) &&
              InstrumentationProbe.r1270OriginalOwnerTick(
                  falseEffect,2L,0,8,0.0F,false,false)==null &&
              InstrumentationProbe.r1270OriginalOwnerClose(falseEffect),
              "false post-action field readback was promoted to owner ACK");
+
+        // Real JNI must reject omitted active Sprint observation and
+        // fabricated disabled-Sprint readback.
+        final long missingSprint=InstrumentationProbe.r1270OriginalOwnerOpen();
+        must(missingSprint>0L &&
+             InstrumentationProbe.r1270OriginalOwnerTick(
+                 missingSprint,1L,2,8,1.0F,false,false)!=null &&
+             !InstrumentationProbe.r1270OriginalOwnerPostEffect(
+                 missingSprint,1L,2,8,false,true,false,false) &&
+             InstrumentationProbe.r1270OriginalOwnerClose(missingSprint),
+             "missing Sprint readback accepted as an observed false");
+        final long fabricatedSprint=InstrumentationProbe.r1270OriginalOwnerOpen();
+        must(fabricatedSprint>0L &&
+             InstrumentationProbe.r1270OriginalOwnerTick(
+                 fabricatedSprint,1L,0,8,0.0F,false,false)!=null &&
+             !InstrumentationProbe.r1270OriginalOwnerPostEffect(
+                 fabricatedSprint,1L,0,8,false,false,true,false) &&
+             InstrumentationProbe.r1270OriginalOwnerClose(fabricatedSprint),
+             "unread Sprint state fabricated a source witness");
 
         // A malformed OWNER-thread JNI source is terminal even when the
         // argument would previously have been rejected before manager
@@ -175,7 +194,7 @@ public final class R1272OriginalNativeControllerJniSmoke {
              "native controller did not start with both actions OFF");
         f.tick(); // pre-held F8/F7/F9 never enable or stop modules
         must(s.ticks==1 && s.nativeAcceptedTicks==1 &&
-             s.nativeEffectsAccepted==1 &&
+             s.nativeEffectsAccepted==1 && s.snapshot()[16]==1 &&
              s.nativeHandle>0 && !s.nativeClosed && !s.failed &&
              s.writes==0 && s.sprintWrites==0 && f.get()==8 &&
              !f.sprinting(),"first original-shaped tick lacked real R211 ACK");
@@ -245,6 +264,7 @@ public final class R1272OriginalNativeControllerJniSmoke {
         stop.set(true);f.tick(); // F8 stops; no further native tick
         must(s.stopped && s.hotkeyStop && !s.failed &&
              s.nativeEffectsAccepted==s.nativeAcceptedTicks &&
+             s.snapshot()[16]==s.nativeAcceptedTicks &&
              s.nativeClosed && s.nativeHandle==0L &&
              s.nativeAcceptedTicks==s.ticks &&
              f.get()==8 && !f.sprinting(),

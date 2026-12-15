@@ -21,30 +21,30 @@ int main(){
     auto idle=owner.tick(1,0,8,0.0f,false,false);
     REQUIRE(idle && idle->requested_mask==0 &&
            idle->active_mask==0 && idle->proposal_mask==0);
-    REQUIRE(owner.confirm_effect(1,0,8,false,false,false));
+    REQUIRE(owner.confirm_effect(1,0,8,false,false,false,false));
     auto jump=owner.tick(2,1,7,0.0f,false,false);
     REQUIRE(jump && jump->requested_mask==1 &&
            jump->active_mask==1 && jump->proposal_mask==1);
-    REQUIRE(owner.confirm_effect(2,1,0,true,false,false));
+    REQUIRE(owner.confirm_effect(2,1,0,true,false,false,false));
     auto both=owner.tick(3,3,6,1.0f,false,false);
     REQUIRE(both && both->requested_mask==3 &&
            both->active_mask==3 && both->proposal_mask==3);
-    REQUIRE(owner.confirm_effect(3,3,0,true,true,true));
+    REQUIRE(owner.confirm_effect(3,3,0,true,true,true,true));
     auto sprint=owner.tick(4,2,5,1.0f,false,true);
     REQUIRE(sprint && sprint->requested_mask==2 &&
            sprint->active_mask==2 && sprint->proposal_mask==2);
-    REQUIRE(owner.confirm_effect(4,2,5,false,false,true));
+    REQUIRE(owner.confirm_effect(4,2,5,false,false,true,true));
     auto off=owner.tick(5,0,8,0.0f,false,false);
     REQUIRE(off && off->requested_mask==0 &&
            off->active_mask==0 && off->proposal_mask==0);
-    REQUIRE(owner.confirm_effect(5,0,8,false,false,false));
+    REQUIRE(owner.confirm_effect(5,0,8,false,false,false,false));
     REQUIRE(owner.retire_on_owner());
     REQUIRE(!owner.tick(6,0,8,0.0f,false,false));
     REQUIRE(!owner.retire_on_owner());
 
     OriginalTwoModuleOwnerGate replay;
     REQUIRE(replay.tick(1,0,8,0.0f,false,false));
-    REQUIRE(replay.confirm_effect(1,0,8,false,false,false));
+    REQUIRE(replay.confirm_effect(1,0,8,false,false,false,false));
     REQUIRE(!replay.tick(1,3,8,1.0f,false,false));
     REQUIRE(replay.retired());
     OriginalTwoModuleOwnerGate badMovement;
@@ -58,7 +58,7 @@ int main(){
     foreign.join();
     REQUIRE(denied && wrongOwner.ready());
     REQUIRE(wrongOwner.tick(1,1,8,0.0f,false,false));
-    REQUIRE(wrongOwner.confirm_effect(1,1,0,true,false,false));
+    REQUIRE(wrongOwner.confirm_effect(1,1,0,true,false,false,false));
     REQUIRE(wrongOwner.retire_on_owner());
 
     // A foreign reader racing the actual source owner must never touch
@@ -86,7 +86,7 @@ int main(){
                concurrent.ready() && !concurrent.retired());
         REQUIRE(concurrent.confirm_effect(step,mask,
             (mask&1u)?0:8,(mask&1u)!=0u,
-            (mask&2u)!=0u,(mask&2u)!=0u));
+            (mask&2u)!=0u,(mask&2u)!=0u,(mask&2u)!=0u));
     }
     observer.join();
     REQUIRE(finished.load(std::memory_order_acquire) &&
@@ -107,7 +107,7 @@ int main(){
     // native R211 manager, without affecting another admitted owner.
     OriginalTwoModuleOwnerGate missingTick;
     REQUIRE(missingTick.tick(1,0,8,0.0f,false,false));
-    REQUIRE(missingTick.confirm_effect(1,0,8,false,false,false));
+    REQUIRE(missingTick.confirm_effect(1,0,8,false,false,false,false));
     REQUIRE(!missingTick.tick(3,1,7,0.0f,false,false));
     REQUIRE(missingTick.retired());
     REQUIRE(!missingTick.tick(2,1,7,0.0f,false,false));
@@ -134,7 +134,7 @@ int main(){
     auto valid=independent.tick(1,3,7,1.0f,false,false);
     REQUIRE(valid && independent.ready() &&
             valid->active_mask==3u && valid->proposal_mask==3u);
-    REQUIRE(independent.confirm_effect(1,3,0,true,true,true));
+    REQUIRE(independent.confirm_effect(1,3,0,true,true,true,true));
     REQUIRE(independent.retire_on_owner() && independent.retired());
 
     // R1291: source-owned post-effect handshake is mandatory, exact-once,
@@ -145,27 +145,52 @@ int main(){
     REQUIRE(noPost.retired());
     OriginalTwoModuleOwnerGate replayPost;
     REQUIRE(replayPost.tick(1,0,8,0.0f,false,false));
-    REQUIRE(replayPost.confirm_effect(1,0,8,false,false,false));
-    REQUIRE(!replayPost.confirm_effect(1,0,8,false,false,false));
+    REQUIRE(replayPost.confirm_effect(1,0,8,false,false,false,false));
+    REQUIRE(!replayPost.confirm_effect(1,0,8,false,false,false,false));
     REQUIRE(replayPost.retired());
     OriginalTwoModuleOwnerGate wrongPost;
     REQUIRE(wrongPost.tick(1,1,8,0.0f,false,false));
-    REQUIRE(!wrongPost.confirm_effect(1,1,8,true,false,false));
+    REQUIRE(!wrongPost.confirm_effect(1,1,8,true,false,false,false));
     REQUIRE(wrongPost.retired());
     OriginalTwoModuleOwnerGate invalidSprintPost;
     REQUIRE(invalidSprintPost.tick(1,2,8,1.0f,false,false));
-    REQUIRE(!invalidSprintPost.confirm_effect(1,2,8,false,false,false));
+    REQUIRE(!invalidSprintPost.confirm_effect(1,2,8,false,false,true,false));
     REQUIRE(invalidSprintPost.retired());
     OriginalTwoModuleOwnerGate crossThreadPost;
     REQUIRE(crossThreadPost.tick(1,0,8,0.0f,false,false));
     std::atomic<bool> postDenied{false};
     std::thread foreignPost([&]{
-        postDenied=!crossThreadPost.confirm_effect(1,0,8,false,false,false);
+        postDenied=!crossThreadPost.confirm_effect(1,0,8,false,false,false,false);
     });
     foreignPost.join();
     REQUIRE(postDenied && crossThreadPost.ready());
-    REQUIRE(crossThreadPost.confirm_effect(1,0,8,false,false,false));
+    REQUIRE(crossThreadPost.confirm_effect(1,0,8,false,false,false,false));
     REQUIRE(crossThreadPost.retire_on_owner());
+
+    // R1292: an unobserved Sprint value must not masquerade as false.
+    // Jump-only still runs without binding a Sprint source reader.
+    OriginalTwoModuleOwnerGate jumpOnly;
+    REQUIRE(jumpOnly.tick(1,1,7,0.0f,false,false));
+    REQUIRE(jumpOnly.confirm_effect(1,1,0,true,false,false,false));
+    REQUIRE(jumpOnly.tick(2,0,8,0.0f,false,false));
+    REQUIRE(jumpOnly.confirm_effect(2,0,8,false,false,false,false));
+    REQUIRE(jumpOnly.retire_on_owner());
+
+    OriginalTwoModuleOwnerGate missingSprintObservation;
+    REQUIRE(missingSprintObservation.tick(1,2,8,1.0f,false,false));
+    REQUIRE(!missingSprintObservation.confirm_effect(
+        1,2,8,false,true,false,false));
+    REQUIRE(missingSprintObservation.retired());
+    OriginalTwoModuleOwnerGate fabricatedSprintObservation;
+    REQUIRE(fabricatedSprintObservation.tick(1,0,8,0.0f,false,false));
+    REQUIRE(!fabricatedSprintObservation.confirm_effect(
+        1,0,8,false,false,true,false));
+    REQUIRE(fabricatedSprintObservation.retired());
+    OriginalTwoModuleOwnerGate forgedUnobservedSprint;
+    REQUIRE(forgedUnobservedSprint.tick(1,0,8,0.0f,false,false));
+    REQUIRE(!forgedUnobservedSprint.confirm_effect(
+        1,0,8,false,false,false,true));
+    REQUIRE(forgedUnobservedSprint.retired());
 
     std::puts("R1270_NATIVE_ORIGINAL_TWO_MODULE_OWNER_PASS realR211=1 "
               "disabledByDefault=1 sourceTicks=5 nativeACK=1 "
@@ -173,5 +198,6 @@ int main(){
               "foreignOwnerDenied=1 concurrentOwnerFenced=1 "
               "invalidOwnerRetired=1 sourceBoundsRetired=1 "
               "postEffectWitness=1 replayPostDenied=1 noPostDenied=1 "
+              "unknownSprintNeverClaimed=1 missingSprintRefused=1 "
               "releaseAssertionsActive=1 originalMinecraft=NOT_LAUNCHED");
 }
