@@ -23,7 +23,9 @@ public final class R1295OriginalGuiSustainedNativeJniSmoke {
              "candidate".equals(scenario) ||
              "staleCandidate".equals(scenario) ||
              "missingCandidate".equals(scenario) ||
-             "foreignMouse".equals(scenario),
+             "foreignMouse".equals(scenario) ||
+             "capExact".equals(scenario) ||
+             "capOverflow".equals(scenario),
              "unknown bounded original GUI session scenario");
         final File dll=new File(args[0]).getCanonicalFile();
         must(dll.isFile() &&
@@ -38,10 +40,13 @@ public final class R1295OriginalGuiSustainedNativeJniSmoke {
         final Class<?> firstParty=Class.forName(
             "r486",true,source.loader);
         OriginalVanillaGuiMountedTrial.fixtureBegin(source.gameType,firstParty);
-        final boolean candidateJoin="candidate".equals(scenario) ||
+        final boolean candidateAdmitted="candidate".equals(scenario) ||
+            "capExact".equals(scenario);
+        final boolean candidateJoin=candidateAdmitted ||
             "staleCandidate".equals(scenario) ||
             "missingCandidate".equals(scenario) ||
-            "foreignMouse".equals(scenario);
+            "foreignMouse".equals(scenario) ||
+            "capOverflow".equals(scenario);
         if(candidateJoin)
             OriginalVanillaGuiMountedTrial.fixtureEnableSourceGuiCandidateJoin();
         else
@@ -90,10 +95,25 @@ public final class R1295OriginalGuiSustainedNativeJniSmoke {
                 OriginalVanillaGuiEventBridge.observedDraw(
                     exactScreen,0,21,26,0.5F);
             }
+            if("capExact".equals(scenario) ||
+               "capOverflow".equals(scenario)) {
+                // Three original callbacks (draw, press, release) are
+                // already accounted for. Non-Escape keyboard callbacks
+                // do not themselves cancel the drained candidate.
+                // Event 32 is admissible; event 33 MUST retire the
+                // entire source witness rather than silently disappear.
+                final int keys="capExact".equals(scenario)?29:30;
+                for(int i=0;i<keys;i++)
+                    OriginalVanillaGuiEventBridge.observedKey(
+                        exactScreen,2,'a',30);
+                must((OriginalVanillaGuiEventBridge.snapshot()!=null)==
+                         "capExact".equals(scenario),
+                     "bounded callback recorder failed to retire at overflow");
+            }
         }
         for(int i=sourceTicksBeforeClose;i<6;i++)
             OriginalVanillaGuiMountedTrial.onOriginalTick();
-        if(candidateJoin && !"candidate".equals(scenario)) {
+        if(candidateJoin && !candidateAdmitted) {
             must(OriginalVanillaGuiMountedTrial.fixtureClosed() &&
                  OriginalVanillaGuiMountedTrial.fixtureRefused() &&
                  OriginalVanillaGuiMountedTrial.fixtureSameEpochCloseReviews()==1 &&
@@ -152,7 +172,7 @@ public final class R1295OriginalGuiSustainedNativeJniSmoke {
                  !OriginalVanillaGuiMountedTrial.fixtureNativeZeroMaskClosed(),
                  "foreign callback stole the same JNI owner");
         }
-        if("normal".equals(scenario) || "candidate".equals(scenario)) {
+        if("normal".equals(scenario) || candidateAdmitted) {
             for(int i=0;i<4;i++) {
                 OriginalVanillaGuiMountedTrial.onOriginalTick();
                 must(OriginalVanillaGuiMountedTrial.fixtureNativeZeroMaskConfirmedTicks()==2+i,
@@ -164,7 +184,7 @@ public final class R1295OriginalGuiSustainedNativeJniSmoke {
                  "revoked original source admitted another native tick");
         }
         final boolean normal="normal".equals(scenario) ||
-                             "candidate".equals(scenario);
+                             candidateAdmitted;
         final boolean stop="stop".equals(scenario);
         must(OriginalVanillaGuiMountedTrial.fixtureClosed() &&
              !OriginalVanillaGuiMountedTrial.fixtureNativeZeroMaskPostCloseActive() &&
