@@ -166,3 +166,45 @@ commercial-client equivalence. The native registry, original Java8
 source-shaped tests, and no-JNI R1205 workflow stub all share the new
 explicit ABI. The two-module historical parity remains 0/66; no live
 original-game run or GUI enablement is implied.
+
+## R1294 — source-owned original-GUI close to actual R211 JNI policy (zero mask)
+
+This is the first opt-in source callback that uses the **existing R504
+`ave.s()V` GUI hook** and also reaches the **real R1270/R211 C++ module
+owner** without installing R1271's mutually exclusive second hook.
+
+After R1293 authenticates the same owner thread, completed GUI removal,
+null original `ave.m`, unchanged source world and player, the R504
+callback rebinds the independently verified original `pr.bn:I` reader
+in read-only mode. It opens the *existing* R211 JNI registry, supplies
+one sequenced source tick with requested module mask exactly **0**, reads
+the original cooldown again (no writes), submits the exact post-effect
+witness with both modules disabled and both write flags false, then
+closes the native registry on the same game-thread callback. The native
+handle is never transported to a worker.
+
+Unexpected source epoch changes, a failed native receipt, missing JNI,
+failed post-effect confirmation, a replaced vanilla GUI or inability to
+bind the original `pr.bn` all refuse the review. An uncertain JNI close
+keeps the existing R504 original-source callback and restoration gate
+alive for game-owner retry, rather than treating an off-thread supervisor
+as cleanup authority. The ordinary R513 read-only native owner remains
+separate and must still be closed in the same R504 teardown.
+
+Production admission defaults OFF. It requires the already separately
+consented original GUI native source-triple mode plus
+`SLINKYWINKY_R1294_NATIVE_POST_CLOSE_POLICY_READONLY=1`,
+`SLINKYWINKY_ORIGINAL_CONTROLLER_NATIVE=1`, and the separately
+consented original jump source read. These flags authorize **read-only
+zero-mask review** only: no GUI click becomes a module toggle, and
+none of the gameplay action flags are enabled by this change.
+
+The disposable Java 8 R1241 source fixture now provides original-name
+GUI slots and a first-party test screen, enabling the *existing* R1272
+real Windows JNI suite to exercise the exact production R504 callback,
+actual native R211 open/tick/post-effect/close and a verified unchanged
+source cooldown. The added test never launches Minecraft or supplies
+original commercial game assets. A valid policy receipt is **not**
+physical-input attribution, historical event-17 acceptance, action
+application or a source-parity promotion; 0/66 original parity still
+applies.

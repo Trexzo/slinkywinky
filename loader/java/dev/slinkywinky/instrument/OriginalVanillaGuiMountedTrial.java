@@ -39,6 +39,13 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
     private static int callbackEvents,earlyEscapeClosures;
     // R1293 read-only post-close source continuity, not action authority.
     private static int sameEpochCloseReviews;
+    // R1294: independent read-only zero-mask R211 owner, opened only
+    // after our original first-party GUI is actually released.
+    private static boolean nativeZeroMaskCloseReview;
+    private static long nativeZeroMaskHandle;
+    private static boolean nativeZeroMaskAcked,nativeZeroMaskClosed=true;
+    private static int nativeZeroMaskAttempts,nativeZeroMaskAccepted,
+                       nativeZeroMaskRefusals;
     // R506: read-only one-shot GUI input observed by actual owner tick.
     // No menu hit-testing, JNI, dispatch queue or native module ownership.
     private static int ownerTickCandidates,lastTickButton=-1;
@@ -238,6 +245,55 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         return true;
     }
 
+    /**
+     * R1294: invoke the EXISTING first-party R211 JNI controller from
+     * the R504 game callback after its own GUI has been closed.
+     * Both requested module bits remain ZERO; nothing modifies gameplay.
+     * Read the exact original pr.bn input before AND after native policy.
+     */
+    private static boolean reviewNativeZeroMaskAfterClose() {
+        if(!nativeZeroMaskCloseReview || nativeZeroMaskAttempts!=0 ||
+           nativeZeroMaskHandle!=0L || admittedGame==null)
+            return false;
+        ++nativeZeroMaskAttempts;
+        try {
+            final OriginalVanillaJumpTicks189Port source=
+                OriginalVanillaJumpTicks189Port.bind(
+                    admittedGame,admittedGame.getClassLoader());
+            final int before=source.nativeCooldown();
+            nativeZeroMaskHandle=InstrumentationProbe.r1270OriginalOwnerOpen();
+            if(nativeZeroMaskHandle<=0L) {
+                nativeZeroMaskHandle=0L;
+                return false;
+            }
+            nativeZeroMaskClosed=false;
+            final long[] receipt=InstrumentationProbe.r1270OriginalOwnerTick(
+                nativeZeroMaskHandle,1L,0,before,0.0F,false,false);
+            if(receipt==null || receipt.length!=5 ||
+               receipt[0]!=1L || receipt[1]!=0L ||
+               receipt[2]!=0L || receipt[3]!=0L || receipt[4]!=1L)
+                return false;
+            // Another authenticated game-field/epoch read follows the
+            // native read-only policy proposal, before post-effect ACK.
+            final int after=source.nativeCooldown();
+            if(after!=before)return false;
+            nativeZeroMaskAcked=
+                InstrumentationProbe.r1270OriginalOwnerPostEffect(
+                    nativeZeroMaskHandle,1L,0,after,
+                    false,false,false,false);
+            return nativeZeroMaskAcked;
+        }catch(Throwable failure){return false;}
+    }
+
+    private static void reviewCloseOnOwner(boolean sameEpoch) {
+        if(sameEpoch)++sameEpochCloseReviews;
+        if(!nativeZeroMaskCloseReview)return;
+        if(!sameEpoch || !reviewNativeZeroMaskAfterClose()) {
+            ++nativeZeroMaskRefusals;
+            refused=true;
+        }
+    }
+
     private static void finish(boolean successfullyClosed) {
         // A no-op original displayGuiScreen(null) can leave our exact
         // GuiScreen current. R489 explicitly retains its owner-side
@@ -249,6 +305,23 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
             refused=true;
             ownerStopRequested=true;
             return;
+        }
+        // Never retire the only source hook while a native R211 registry
+        // handle remains. On close uncertainty keep the original callback
+        // alive for owner-thread retries; the supervisor has no authority.
+        if(nativeZeroMaskHandle!=0L && !nativeZeroMaskClosed) {
+            try {
+                nativeZeroMaskClosed=
+                    InstrumentationProbe.r1270OriginalOwnerClose(
+                        nativeZeroMaskHandle);
+            }catch(Throwable failure){nativeZeroMaskClosed=false;}
+            if(!nativeZeroMaskClosed) {
+                refused=true;
+                ownerStopRequested=true;
+                return;
+            }
+            nativeZeroMaskHandle=0L;
+            if(nativeZeroMaskAcked)++nativeZeroMaskAccepted;
         }
         if(sourceTripleHandoff!=null) {
             sourceTripleHandoff.retire();
@@ -401,8 +474,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 // The verified GUI-free source check and vanilla close run
                 // together inside THIS original ave.s()V owner callback.
                 // Neither a click receipt nor a native gameplay ACK follows.
-                if(port.closeWithSameEpochReview())
-                    ++sameEpochCloseReviews;
+                reviewCloseOnOwner(port.closeWithSameEpochReview());
                 finish(port.retired());
                 return;
             }
@@ -412,8 +484,7 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 if(receipt!=null)callbackEvents=receipt.accepted;
                 // A stale world is still cleaned up by this method, but
                 // never produces a positive source-handoff review.
-                if(port.closeWithSameEpochReview())
-                    ++sameEpochCloseReviews;
+                reviewCloseOnOwner(port.closeWithSameEpochReview());
                 finish(port.retired());
                 return;
             }
@@ -802,6 +873,13 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 originalGui,game);
         if(!inst.isModifiableClass(game))
             throw new IllegalStateException("R504 original tick not modifiable");
+        if("1".equals(System.getenv(
+                "SLINKYWINKY_R1294_NATIVE_POST_CLOSE_POLICY_READONLY")) &&
+           (!readNativeSourceTriple ||
+            !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_CONTROLLER_NATIVE")) ||
+            !"1".equals(System.getenv("SLINKYWINKY_ORIGINAL_NO_JUMP_SOURCE"))))
+            throw new IllegalArgumentException(
+                "R1294 requires separate original source and native policy consents");
         if("1".equals(System.getenv("SLINKYWINKY_R523_SOURCE_MATCHED_DENIAL")) &&
            !readNativeSourceTriple)
             throw new IllegalArgumentException(
@@ -882,6 +960,13 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         nativeSourceTripleReadOnly=readNativeSourceTriple;
         sprintSourceJoinReadOnly=readNativeSourceTriple &&
             "1".equals(System.getenv("SLINKYWINKY_R523_SOURCE_MATCHED_DENIAL"));
+        nativeZeroMaskCloseReview=readNativeSourceTriple &&
+            "1".equals(System.getenv(
+                "SLINKYWINKY_R1294_NATIVE_POST_CLOSE_POLICY_READONLY"));
+        nativeZeroMaskHandle=0L;
+        nativeZeroMaskClosed=true;
+        nativeZeroMaskAcked=false;
+        nativeZeroMaskAttempts=nativeZeroMaskAccepted=nativeZeroMaskRefusals=0;
         final AtomicInteger transformed=new AtomicInteger();
         ClassFileTransformer weaver=new ClassFileTransformer() {
             @Override public byte[] transform(ClassLoader loader,String name,
@@ -940,10 +1025,12 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                     // Preserve source hook + agent gate on uncertainty.
                     final boolean ownerRetired=signaled &&
                         (started ?
-                            closedOnOwner &&
+                            closedOnOwner && nativeZeroMaskClosed &&
+                            nativeZeroMaskHandle==0L &&
                             (!nativeOwnerReadOnly ||
                              nativeOwnerClosedOnGameThread) :
-                            port==null && nativeOwnerProbe==null);
+                            port==null && nativeOwnerProbe==null &&
+                            nativeZeroMaskHandle==0L);
                     final boolean bytecodeRestored=ownerRetired &&
                         restore(inst,game);
                     final boolean done=ownerRetired && started &&
@@ -1002,6 +1089,11 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                         " nativeIntentRejected="+nativeIntentRejected+
                         " lastNativeIntentCandidate="+nativeIntentLastCandidate+
                         " sameEpochCloseReviews="+sameEpochCloseReviews+
+                        " zeroMaskNativeOptIn="+nativeZeroMaskCloseReview+
+                        " zeroMaskNativeAttempts="+nativeZeroMaskAttempts+
+                        " zeroMaskNativeAccepted="+nativeZeroMaskAccepted+
+                        " zeroMaskNativeRefused="+nativeZeroMaskRefusals+
+                        " zeroMaskNativeClosed="+nativeZeroMaskClosed+
                         " closedOnGameOwner="+closedOnOwner+
                         " bytecodeRestored="+bytecodeRestored+
                         " accepted="+done+
@@ -1077,6 +1169,11 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         admittedScreen=screen;
         ownerStopRequested=false;
         sameEpochCloseReviews=0;
+        nativeZeroMaskCloseReview=false;
+        nativeZeroMaskHandle=0L;
+        nativeZeroMaskClosed=true;
+        nativeZeroMaskAcked=false;
+        nativeZeroMaskAttempts=nativeZeroMaskAccepted=nativeZeroMaskRefusals=0;
         active=true;
     }
     // Fixture-only: real source-shaped owner model with injected JNI fake.
@@ -1102,6 +1199,15 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
         sprintSourceJoinReadOnly=painter instanceof
             OriginalVanillaGuiWglFrameEvidence.SourceMatchedRequestReviewPainter;
     }
+    // Test-only: no production mode can set this without Attach consent.
+    static void fixtureEnableNativeZeroMaskCloseReview() {
+        if(!active || started || nativeZeroMaskAttempts!=0)
+            throw new IllegalStateException("R1294 fixture already started");
+        nativeZeroMaskCloseReview=true;
+    }
+    static int fixtureNativeZeroMaskAccepted(){return nativeZeroMaskAccepted;}
+    static int fixtureNativeZeroMaskRefusals(){return nativeZeroMaskRefusals;}
+    static boolean fixtureNativeZeroMaskClosed(){return nativeZeroMaskClosed;}
     static int fixtureSameEpochCloseReviews(){return sameEpochCloseReviews;}
     static int fixtureNativeTripleSamples(){return sourceTripleAccepted;}
     static int fixtureNativeTripleRefusals(){return sourceTripleRefusals;}

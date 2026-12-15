@@ -30,6 +30,11 @@ public final class R1241OriginalNoJumpDelaySourceSmoke implements Opcodes {
             w.visitField(ACC_PUBLIC,"b","F",null,null).visitEnd();
         if("bew".equals(name))
             w.visitField(ACC_PUBLIC,"b","Lbeu;",null,null).visitEnd();
+        if("axu".equals(name)) {
+            // R1294: disposable GuiScreen dimensions, never Mojang source.
+            w.visitField(ACC_PUBLIC,"l","I",null,null).visitEnd();
+            w.visitField(ACC_PUBLIC,"m","I",null,null).visitEnd();
+        }
         if("ave".equals(name)){
             w.visitField(ACC_PUBLIC|ACC_STATIC,"INSTANCE","Lave;",null,null).visitEnd();
             w.visitField(ACC_PUBLIC,"f","Lbdb;",null,null).visitEnd();
@@ -40,7 +45,15 @@ public final class R1241OriginalNoJumpDelaySourceSmoke implements Opcodes {
         v.visitCode();
         v.visitVarInsn(ALOAD,0);
         v.visitMethodInsn(INVOKESPECIAL,parent,"<init>","()V",false);
-        v.visitInsn(RETURN);v.visitMaxs(1,1);v.visitEnd();
+        if("axu".equals(name)) {
+            v.visitVarInsn(ALOAD,0);
+            v.visitIntInsn(SIPUSH,854);
+            v.visitFieldInsn(PUTFIELD,"axu","l","I");
+            v.visitVarInsn(ALOAD,0);
+            v.visitIntInsn(SIPUSH,480);
+            v.visitFieldInsn(PUTFIELD,"axu","m","I");
+        }
+        v.visitInsn(RETURN);v.visitMaxs("axu".equals(name)?2:1,1);v.visitEnd();
         if("pk".equals(name)){
             v=w.visitMethod(ACC_PUBLIC,"aw","()Z",null,null);
             v.visitCode();v.visitVarInsn(ALOAD,0);
@@ -63,6 +76,11 @@ public final class R1241OriginalNoJumpDelaySourceSmoke implements Opcodes {
             v.visitInsn(ARETURN);v.visitMaxs(1,0);v.visitEnd();
             v=w.visitMethod(ACC_PUBLIC,"s","()V",null,null);
             v.visitCode();v.visitInsn(RETURN);v.visitMaxs(0,1);v.visitEnd();
+            // Disposable GUI slot setter, only for R1294 same-hook tests.
+            v=w.visitMethod(ACC_PUBLIC,"a","(Laxu;)V",null,null);
+            v.visitCode();v.visitVarInsn(ALOAD,0);v.visitVarInsn(ALOAD,1);
+            v.visitFieldInsn(PUTFIELD,"ave","m","Laxu;");
+            v.visitInsn(RETURN);v.visitMaxs(2,2);v.visitEnd();
         }
         w.visitEnd();return w.toByteArray();
     }
@@ -82,6 +100,7 @@ public final class R1241OriginalNoJumpDelaySourceSmoke implements Opcodes {
             classes.put("beu",cls("beu","java/lang/Object",false));
             classes.put("bdb",cls("bdb","java/lang/Object",false));
             classes.put("axu",cls("axu","java/lang/Object",false));
+            classes.put("r486",cls("r486","axu",false));
             classes.put("ave",OriginalVanillaNoJumpDelay189Trial.weaveGame(
                 cls("ave","java/lang/Object",false)));
         }

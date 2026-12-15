@@ -358,6 +358,46 @@ public final class R1272OriginalNativeControllerJniSmoke {
              "foreign stop did not recover owner-thread close");
         finish(s);
 
+        // R1294: the existing R504 source game-tick GUI owner, NOT
+        // a second original ave.s()V hook, closes a first-party GUI;
+        // the REAL JNI R211 manager then accepts an exact source
+        // post-close ZERO-module-mask policy proposal and post-effect.
+        // No physical input, Sprint or Jump gameplay action is possible.
+        final R1241OriginalNoJumpDelaySourceSmoke.Fixture guiFixture=
+            new R1241OriginalNoJumpDelaySourceSmoke.Fixture(false);
+        guiFixture.set(8);
+        final Class<?> fakeGui=Class.forName(
+            "r486",true,guiFixture.loader);
+        OriginalVanillaGuiMountedTrial.fixtureBegin(
+            guiFixture.gameType,fakeGui);
+        OriginalVanillaGuiMountedTrial.fixtureEnableNativeZeroMaskCloseReview();
+        OriginalVanillaGuiMountedTrial.onOriginalTick();
+        must(OriginalVanillaGuiMountedTrial.fixtureOpened() &&
+             guiFixture.screen.get(guiFixture.game)!=null &&
+             OriginalVanillaGuiMountedTrial.fixtureNativeZeroMaskAccepted()==0,
+             "R1294 GUI source failed to open before JNI review");
+        for(int i=0;i<6;i++)
+            OriginalVanillaGuiMountedTrial.onOriginalTick();
+        must(OriginalVanillaGuiMountedTrial.fixtureClosed() &&
+             !OriginalVanillaGuiMountedTrial.fixtureRefused() &&
+             OriginalVanillaGuiMountedTrial.fixtureSameEpochCloseReviews()==1 &&
+             OriginalVanillaGuiMountedTrial.fixtureNativeZeroMaskAccepted()==1 &&
+             OriginalVanillaGuiMountedTrial.fixtureNativeZeroMaskRefusals()==0 &&
+             OriginalVanillaGuiMountedTrial.fixtureNativeZeroMaskClosed() &&
+             guiFixture.screen.get(guiFixture.game)==null &&
+             guiFixture.get()==8,
+             "R1294 same-original-tick zero-mask actual JNI handoff denied");
+        final long afterGui=InstrumentationProbe.r1270OriginalOwnerOpen();
+        must(afterGui>0L &&
+             InstrumentationProbe.r1270OriginalOwnerClose(afterGui) &&
+             !InstrumentationProbe.r1270OriginalOwnerClose(afterGui),
+             "R1294 GUI-close JNI owner slot leaked or replayed");
+        System.out.println("R1294_ORIGINAL_GUI_ZERO_MASK_REAL_JNI_PASS "+
+            "oneOriginalGuiTickOwner=1 nativeR211OpenTickPostClose=1 "+
+            "requestedModules=0 gameFieldWrites=0 "+
+            "sameEpochReadback=1 postEffectWitness=1 "+
+            "jniOwnerClosed=1 originalMinecraft=NOT_LAUNCHED");
+
         System.out.println("R1272_JAVA8_ORIGINAL_SHAPED_NATIVE_R211_JNI_PASS "+
             "nativeLibraryLoaded=1 wovenGameTick=1 realJNIACK=11 "+
             "independentF7F9=1 F8NativeClose=1 "+
