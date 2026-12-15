@@ -138,6 +138,24 @@ final class OriginalVanillaJumpTicks189Port {
         }
     }
 
+    /**
+     * R1299: forbid a newly bound GUI-free native reader from inheriting
+     * a different game/world/player epoch after an earlier GUI close.
+     * Check the exact object identities on the original owning thread.
+     */
+    synchronized boolean matchesPreCloseEpoch(Object[] sourceEpoch) {
+        if(sourceEpoch==null || sourceEpoch.length!=3 ||
+           sourceEpoch[0]==null || sourceEpoch[1]==null ||
+           sourceEpoch[2]==null)return false;
+        try {
+            verifyEpoch();
+            return sourceEpoch[0]==game && sourceEpoch[1]==world &&
+                   sourceEpoch[2]==player;
+        }catch(ReflectiveOperationException | RuntimeException failure){
+            return false;
+        }
+    }
+
     /** R1271: original-source primitive snapshot, never a game write. */
     synchronized int nativeCooldown() throws ReflectiveOperationException{
         verifyEpoch();
