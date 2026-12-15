@@ -3099,16 +3099,17 @@ if(SLINKYWINKY_BUILD_ATTACH)
         # Each scenario runs in a fresh disposable original-shaped Java8
         # JVM with the actual Windows JNI DLL, never Minecraft.
         foreach(_sw_r1295_case IN ITEMS normal world gui stop foreign
-            candidate staleCandidate missingCandidate foreignMouse)
+            candidate staleCandidate missingCandidate foreignMouse
+            capExact capOverflow)
           add_test(NAME r1295_java8_gui_sustained_native_${_sw_r1295_case}
             COMMAND "${Java_JAVA_EXECUTABLE}"
               -cp "$<TARGET_FILE_DIR:slinkywinky_loader>/attach-test-classes;$<TARGET_FILE_DIR:slinkywinky_loader>/slinkywinky_instrument.jar"
               dev.slinkywinky.instrument.R1295OriginalGuiSustainedNativeJniSmoke
               "$<TARGET_FILE_DIR:slinkywinky_jni>/$<TARGET_FILE_NAME:slinkywinky_jni>"
               "${_sw_r1295_case}")
-          if(_sw_r1295_case STREQUAL "candidate")
+          if(_sw_r1295_case MATCHES "^(candidate|capExact)$")
             set(_sw_r1295_expected "R1296_GUI_CALLBACK_NATIVE_ZERO_MASK_REAL_JNI_PASS")
-          elseif(_sw_r1295_case MATCHES "^(staleCandidate|missingCandidate|foreignMouse)$")
+          elseif(_sw_r1295_case MATCHES "^(staleCandidate|missingCandidate|foreignMouse|capOverflow)$")
             set(_sw_r1295_expected "R1296_GUI_CALLBACK_NATIVE_ZERO_MASK_REFUSAL_PASS")
           else()
             set(_sw_r1295_expected "R1295_GUI_SUSTAINED_ZERO_MASK_REAL_JNI_PASS")
