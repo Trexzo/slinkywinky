@@ -121,6 +121,15 @@ jobs:
                       float forward,boolean item,boolean sprint){
                   throw new IllegalStateException("R1271 fixture without JNI");
               }
+              // R1291: this isolated Java8 source fixture deliberately has
+              // no native DLL. Keep its non-authorizing API surface aligned
+              // with the production original controller compile contract.
+              static boolean r1270OriginalOwnerPostEffect(
+                      long handle,long tick,int mask,int jumpAfter,
+                      boolean jumpWrote,boolean sprintWrote,
+                      boolean sprintAfter){
+                  throw new IllegalStateException("R1291 fixture without JNI");
+              }
               static boolean r1270OriginalOwnerClose(long handle){
                   throw new IllegalStateException("R1271 fixture without JNI");
               }
