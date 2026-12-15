@@ -353,3 +353,26 @@ source-shaped GUI owner; no additional hook, gameplay action,
 input spoofing, native module enablement or original-client run
 was added. Exact-head CI is required before accepting this patch.
 Historical original parity remains **0/66 accepted**.
+
+## R1299 — original-GUI epoch identity persists through JNI admission
+
+The R1293 GUI close establishes immediate same-world/player continuity.
+The subsequent R1294/R1295 source binding formerly proved only that a
+newly bound source had a valid *current* vanilla world and player. A
+world/player replacement or changed game singleton between those steps
+could be accepted as a later source belonging to a now-retired GUI
+candidate.
+
+R1299 takes the exact original game, world and player identities before
+the GUI close, on the admitted owner thread. The fresh R1241 GUI-free
+reader must match these same three objects before R211 is opened. The
+read-only source identity array is stack-local: no static storage,
+other thread, future-tick token, JNI input or module permission.
+Existing R1295 subsequent ticks still revalidate their own bound
+world/player. All module masks remain zero.
+
+The existing disposable Java8 / real-Windows-JNI R1295 suite now tests
+the positive same-epoch admission, malformed and different source
+identities, plus a world-swapped newly rebound reader that must reject
+the earlier epoch. No new hook or gameplay actions. New exact-head CI
+is required for acceptance. Authenticated original parity stays 0/66.
