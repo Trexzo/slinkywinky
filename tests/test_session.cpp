@@ -4,6 +4,7 @@
 #include "slinkywinky/menu_profile.hpp"
 #include <array>
 #include <atomic>
+#include <vector>
 #include <filesystem>
 #include <set>
 #include <iostream>
@@ -1500,6 +1501,86 @@ int main(){
         std::cout<<"HOST_COMPOUND_EVENT0_ATOMIC_OWNER_PASS\\n";
     }
 
+
+    // R1287: concurrent first-attachment claims must be linearized
+    // before ANY HostSession mutable profile or release fields are read.
+    // The winner owns the native session; every other claimant is
+    // rejected while genuine lifecycle work and an exact release ACK
+    // occur. The same owner can reattach only after its old terminal
+    // release has been separately acknowledged.
+    for(unsigned round=0;round<24;++round) {
+        HostSession firstClaim({7401u+round,7402u,7403u,7404u});
+        constexpr unsigned kClaimants=8;
+        std::atomic<bool> fire{false},valid{true};
+        std::atomic<unsigned> admitted{0u},tried{0u},finished{0u};
+        std::vector<std::thread> candidates;
+        candidates.reserve(kClaimants);
+        for(unsigned n=0;n<kClaimants;++n) {
+            candidates.emplace_back([&,n]{
+                while(!fire.load(std::memory_order_acquire))
+                    std::this_thread::yield();
+                const bool won=firstClaim.attach();
+                if(won) {
+                    admitted.fetch_add(1u,std::memory_order_relaxed);
+                    ClientSettings cfg{};
+                    cfg.no_slow_enabled=true;
+                    const auto applied=firstClaim.configure(
+                        cfg,false,false);
+                    const bool started=applied && applied->valid &&
+                        firstClaim.start_world();
+                    if(!started)valid.store(false,std::memory_order_release);
+                    if(started) {
+                        NoSlowInput input{};
+                        input.forward=0.25f;
+                        input.strafe=0.125f;
+                        const auto epoch=firstClaim.mailbox().generation();
+                        TickSnapshot frame{};
+                        frame.world_valid=true;
+                        frame.generation=epoch;
+                        frame.elapsed_ms=100u;
+                        if(!firstClaim.evaluate_no_slow_event21(
+                                epoch,1u,input) ||
+                           !firstClaim.tick(frame).valid)
+                            valid.store(false,std::memory_order_release);
+                    }
+                }
+                tried.fetch_add(1u,std::memory_order_acq_rel);
+                while(tried.load(std::memory_order_acquire)<kClaimants)
+                    std::this_thread::yield();
+                if(won) {
+                    const auto closed=firstClaim.shutdown(false,false);
+                    if(!closed.valid || closed.commands.size()!=1u ||
+                       closed.commands[0].kind!=CommandKind::release_all ||
+                       !firstClaim.acknowledge_release_applied(
+                           closed.commands.front()) ||
+                       !firstClaim.attach() || !firstClaim.start_world())
+                        valid.store(false,std::memory_order_release);
+                    else {
+                        const auto second=firstClaim.shutdown(false,false);
+                        if(!second.valid || second.commands.size()!=1u ||
+                           !firstClaim.acknowledge_release_applied(
+                               second.commands.front()))
+                            valid.store(false,std::memory_order_release);
+                    }
+                } else {
+                    if(firstClaim.attach() || firstClaim.start_world() ||
+                       firstClaim.shutdown(false,false).valid)
+                        valid.store(false,std::memory_order_release);
+                }
+                finished.fetch_add(1u,std::memory_order_release);
+            });
+        }
+        fire.store(true,std::memory_order_release);
+        for(auto& thread:candidates)thread.join();
+        CHECK(valid.load(std::memory_order_acquire) &&
+              admitted.load(std::memory_order_acquire)==1u &&
+              tried.load(std::memory_order_acquire)==kClaimants &&
+              finished.load(std::memory_order_acquire)==kClaimants &&
+              firstClaim.mailbox().phase()==RuntimePhase::stopped);
+    }
+    std::cout<<"R1287_HOST_FIRST_ATTACH_OWNER_CLAIM_PASS "
+             <<"rounds=24 contenders=192 singleWinner=1 "
+             <<"winnerReattachAfterExactAck=1 foreignReattachDenied=1\\n";
 
     // R1286: HostSession is the existing independent C++ production owner
     // of configured module policy, packet state, and profile release.

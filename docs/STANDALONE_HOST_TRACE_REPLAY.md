@@ -239,3 +239,32 @@ Linux/Windows Debug/Release and sanitizer runs for this exact commit.
 This is independent first-party standalone C++ integrity, not a physical
 Minecraft input effect, original-client source equivalence or any acceptance
 of the historical 66-target roster.
+
+## First owner attachment is an internally linearized transaction (R1287)
+
+Before the first `HostSession::attach()`, there is no mailbox owner thread.
+Although `RuntimeMailbox::attach_owner()` already serialized the actual
+mailbox phase transition, two concurrent `HostSession::attach()` callers
+could both observe `Detached` and inspect the same non-atomic session
+release/profile state **before** the mailbox lock. The prior contract
+required external serialization, which could not be inferred from the
+standalone public API or enforced by the session itself.
+
+The existing `HostSession` now owns a small, single-purpose mutex guarding
+only the complete `attach()` transaction. The first caller claims the
+existing mailbox owner; all other attach contenders observe the resulting
+phase and are rejected *before* touching any mutable source/session state.
+The original owner can reattach after an exact terminal release receipt is
+separately acknowledged; an unverified raw shutdown or an off-owner call
+cannot regain authority. All other source, policy and packet methods
+remain bound to the same original owner thread, without acquiring this
+mutex, adding a new dispatcher or weakening the producer queue boundary.
+
+The existing `session_models` executable repeats 24 independent contests
+of eight simultaneous threads (192 attach attempts). Each round requires
+one winner, complete profile admission and source tick, terminal release,
+exact acknowledgement, owner reattachment and a second verified close,
+while every loser attempts its own forbidden reattachment/shutdown. This
+is offline standalone C++ lifetime acceptance only, not a Minecraft
+process attachment, physical keyboard/mouse admission, or authenticated
+historical source parity.

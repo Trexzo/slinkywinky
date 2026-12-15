@@ -75,13 +75,19 @@ bool HostSession::admitted_running_world() const {
            mailbox_.generation()==admitted_world_generation_;
 }
 bool HostSession::attach() {
+    // The mailbox's own internal lock serializes low-level attach_owner,
+    // but our HostSession release/profile fields were inspected BEFORE
+    // that lock. Concurrent first-time claimants could race those
+    // non-atomic reads. Serialize exactly this claim transaction.
+    std::lock_guard<std::mutex> claim(attach_claim_mutex_);
     // A caller that stopped the raw mailbox without HostSession::shutdown
     // has NOT supplied a release receipt for the active host world. Never
     // let that unverified lifecycle loss silently rearm the same session.
     // Detached is the sole initial owner-acquisition phase. Once a
     // mailbox has an owner, an off-thread reattach may not read the
     // HostSession's non-atomic release/profile state, even in Stopped.
-    // Initial detached attachment is externally serialized by the host.
+    // Initial detached attachment is serialized above; later off-owner
+    // calls refuse without reading mutable session state.
     if(mailbox_.phase()!=RuntimePhase::detached &&
        !mailbox_.on_owner_thread())return false;
     if(admitted_world_generation_!=0u || pending_release_ ||

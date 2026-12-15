@@ -3,6 +3,7 @@
 #include "slinkywinky/settings.hpp"
 #include "slinkywinky/source_packet.hpp"
 #include <array>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
@@ -108,10 +109,11 @@ struct HostBatch {
 
 // Glue layer for an *explicitly authorized* host, not an injector. The host
 // must apply decisions on the exact Minecraft client thread. No game API calls.
-// After the initial externally serialized detached -> attached owner claim,
-// EVERY HostSession source/profile/packet/lifecycle query is owner-thread
-// confined. RuntimeMailbox's separate thread-safe producer queue never
-// grants consumers permission to read HostSession's mutable policy fields.
+// Initial detached -> attached owner claims are serialized in attach()
+// by this class. All later HostSession source/profile/packet/lifecycle
+// queries remain owner-thread confined. RuntimeMailbox's separate
+// thread-safe producer queue never grants consumers permission to read
+// HostSession's mutable policy fields.
 class HostSession {
 public:
     explicit HostSession(std::array<std::uint32_t,4> seed);
@@ -212,6 +214,11 @@ public:
     HostBatch shutdown(bool physical_left, bool physical_right);
     RuntimeMailbox& mailbox() noexcept { return mailbox_; }
 private:
+    // Only attach() uses this lock: it serializes the FIRST detached
+    // owner claim before the host's non-atomic profile/release fields are
+    // inspected. All other HostSession operations remain creator-thread
+    // confined through RuntimeMailbox; this is not a second mailbox.
+    std::mutex attach_claim_mutex_;
     RuntimeMailbox mailbox_{512};
     CombatCoordinator coordinator_;
     PacketHoldQueue held_{128};
