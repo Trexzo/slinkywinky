@@ -86,8 +86,17 @@ public final class OriginalVanillaGuiEventBridge {
     public static void observed(Object exactScreen,int kind) {
         try {
             final Session session=SESSIONS.get();
-            if(session==null || session.accepted>=CAP ||
-               kind<0 || kind>3)return;
+            if(session==null || kind<0 || kind>3)return;
+            // R1298: exceeding the bounded callback budget is an
+            // invalidation event, not an invisible no-op. Otherwise a
+            // previously drained source candidate could survive a later
+            // unrecorded real callback and reach the post-close JNI gate.
+            if(session.accepted>=CAP) {
+                OriginalVanillaGuiWglFrameEvidence.revokeIfOwner(
+                    session.source);
+                SESSIONS.remove();
+                return;
+            }
             // R495: a later vanilla screen, changed world/player, or
             // closed owner must revoke the on-thread receipt lease. A
             // stale callback is still passed to vanilla super first,
