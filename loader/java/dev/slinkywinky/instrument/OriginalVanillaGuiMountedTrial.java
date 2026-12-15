@@ -263,7 +263,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
      * Both requested module bits remain ZERO; nothing modifies gameplay.
      * Read the exact original pr.bn input before AND after native policy.
      */
-    private static boolean reviewNativeZeroMaskAfterClose() {
+    private static boolean reviewNativeZeroMaskAfterClose(
+            Object[] sourceEpochBeforeClose) {
         if(!nativeZeroMaskCloseReview || nativeZeroMaskAttempts!=0 ||
            nativeZeroMaskHandle!=0L || admittedGame==null)
             return false;
@@ -272,6 +273,10 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
             final OriginalVanillaJumpTicks189Port source=
                 OriginalVanillaJumpTicks189Port.bind(
                     admittedGame,admittedGame.getClassLoader());
+            // Compare against the ORIGINAL GUI epoch before opening JNI,
+            // not merely against any later same-type world/player.
+            if(!source.matchesPreCloseEpoch(sourceEpochBeforeClose))
+                return false;
             final int before=source.nativeCooldown();
             nativeZeroMaskHandle=InstrumentationProbe.r1270OriginalOwnerOpen();
             if(nativeZeroMaskHandle<=0L) {
@@ -356,7 +361,9 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 .currentFrameBoundCallbackCandidateId(
                     port,ownedScreen):0L;
     }
-    private static void reviewCloseOnOwner(boolean sameEpoch,long candidateId) {
+    private static void reviewCloseOnOwner(
+            boolean sameEpoch,long candidateId,
+            Object[] sourceEpochBeforeClose) {
         if(sameEpoch)++sameEpochCloseReviews;
         if(!nativeZeroMaskCloseReview)return;
         if(sourceGuiCandidateJoinReadOnly &&
@@ -367,7 +374,8 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
             refused=true;
             return;
         }
-        if(!sameEpoch || !reviewNativeZeroMaskAfterClose()) {
+        if(!sameEpoch ||
+           !reviewNativeZeroMaskAfterClose(sourceEpochBeforeClose)) {
             ++nativeZeroMaskRefusals;
             refused=true;
         }else if(sourceGuiCandidateJoinReadOnly) {
@@ -570,8 +578,12 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 // Neither a click receipt nor a native gameplay ACK follows.
                 final long sourceCandidateId=
                     currentSourceCandidateIdBeforeClose();
+                final Object[] sourceEpochBeforeClose=
+                    nativeZeroMaskCloseReview?
+                    port.sourceEpochForNativeReview(ownedScreen):null;
                 reviewCloseOnOwner(
-                    port.closeWithSameEpochReview(),sourceCandidateId);
+                    port.closeWithSameEpochReview(),sourceCandidateId,
+                    sourceEpochBeforeClose);
                 if(nativeZeroMaskSustained && nativeZeroMaskAcked &&
                    port.retired() && !refused) {
                     postCloseNativeActive=true;
@@ -588,8 +600,12 @@ public final class OriginalVanillaGuiMountedTrial implements Opcodes {
                 // never produces a positive source-handoff review.
                 final long sourceCandidateId=
                     currentSourceCandidateIdBeforeClose();
+                final Object[] sourceEpochBeforeClose=
+                    nativeZeroMaskCloseReview?
+                    port.sourceEpochForNativeReview(ownedScreen):null;
                 reviewCloseOnOwner(
-                    port.closeWithSameEpochReview(),sourceCandidateId);
+                    port.closeWithSameEpochReview(),sourceCandidateId,
+                    sourceEpochBeforeClose);
                 if(nativeZeroMaskSustained && nativeZeroMaskAcked &&
                    port.retired() && !refused) {
                     postCloseNativeActive=true;
