@@ -361,7 +361,11 @@ public final class OriginalVanillaGuiEventBridge {
             OriginalVanillaScreenOwnerPort owner,Object exactScreen) {
         final Session session=SESSIONS.get();
         final Candidate candidate=takeCandidate(owner,exactScreen);
-        if(session!=null)session.frameBoundCandidate=null;
+        // An empty owner-tick drain is not a new callback and must not
+        // revoke the last still-current source candidate. A later draw,
+        // mouse callback, Escape or epoch replacement revokes it separately.
+        if(session!=null && candidate!=null)
+            session.frameBoundCandidate=null;
         if(session==null || SESSIONS.get()!=session ||
            candidate==null || session.frameSequence==0 ||
            candidate.pressFrameSequence==0 ||
