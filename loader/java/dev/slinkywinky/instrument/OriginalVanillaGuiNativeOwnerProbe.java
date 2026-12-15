@@ -73,8 +73,12 @@ final class OriginalVanillaGuiNativeOwnerProbe {
     }
 
     boolean onOwnerTick(boolean verifiedExactScreenAndWorld) {
+        // A foreign render/Attach callback cannot read the mutable source
+        // lease OR turn its owner-thread session into a permanent refusal.
+        // The outer GUI lifecycle decides whether a foreign callback
+        // requests source-owner teardown; this lower-level probe does not.
+        if(Thread.currentThread()!=owner)return false;
         if(closed || closeAttempted || refused ||
-           Thread.currentThread()!=owner ||
            !verifiedExactScreenAndWorld) {
             refused=true;
             last=null;
@@ -133,8 +137,12 @@ final class OriginalVanillaGuiNativeOwnerProbe {
         }
     }
 
-    int acceptedTicks() {return acceptedTicks;}
-    boolean refused() {return refused;}
+    int acceptedTicks() {
+        return Thread.currentThread()==owner?acceptedTicks:0;
+    }
+    boolean refused() {
+        return Thread.currentThread()==owner && refused;
+    }
     long[] ownerSnapshot() {
         return !closed && !closeAttempted && !refused &&
                Thread.currentThread()==owner &&
@@ -149,7 +157,9 @@ final class OriginalVanillaGuiNativeOwnerProbe {
     }
 
     boolean closeOnOwner() {
-        if(closed || closeAttempted || Thread.currentThread()!=owner)
+        // Owner check FIRST: otherwise a foreign thread races status
+        // reads against an in-flight close or native tick.
+        if(Thread.currentThread()!=owner || closed || closeAttempted)
             return false;
         // An ambiguous native close might have already freed the handle.
         // Never repeat the operation, discard that identity, or release

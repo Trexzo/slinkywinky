@@ -112,7 +112,7 @@ public final class OriginalVanillaScreenOwnerPort {
      * verified in-world, screen-free state. No native input events are used.
      */
     boolean open(Object candidate) {
-        if(started || retired || !onOwner() || candidate==null ||
+        if(!onOwner() || started || retired || candidate==null ||
            candidate.getClass()!=admittedOwnedScreenType ||
            !screenType.isInstance(candidate))
             return false;
@@ -137,7 +137,7 @@ public final class OriginalVanillaScreenOwnerPort {
 
     /** Release only our own screen. Never clobber a later vanilla screen. */
     boolean closeOwned() {
-        if(retired || !started || !onOwner())return false;
+        if(!onOwner() || retired || !started)return false;
         try {
             if(current.get(game)!=openedScreen) {
                 retired=true;
@@ -173,7 +173,7 @@ public final class OriginalVanillaScreenOwnerPort {
     }
 
     boolean ownsScreen() {
-        if(retired || !started || !onOwner())return false;
+        if(!onOwner() || retired || !started)return false;
         try {return current.get(game)==openedScreen;}
         catch(Throwable failure){return false;}
     }
@@ -195,8 +195,9 @@ public final class OriginalVanillaScreenOwnerPort {
     // R492: permit diagnostic receipt only from the same exact screen
     // and the unmodified world/player identity. No input interception.
     boolean actionSourceFor(Object candidate) {
-        return candidate!=null && candidate==openedScreen &&
-               actionSourceValid();
+        // Never read a live GUI lease from a foreign source/paint thread.
+        return onOwner() && candidate!=null &&
+               candidate==openedScreen && actionSourceValid();
     }
 
     /**
@@ -276,5 +277,7 @@ public final class OriginalVanillaScreenOwnerPort {
         }
     }
 
-    boolean retired(){return retired;}
+    boolean retired(){
+        return Thread.currentThread()==owner && retired;
+    }
 }

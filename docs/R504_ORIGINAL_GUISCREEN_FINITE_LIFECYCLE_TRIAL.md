@@ -102,3 +102,22 @@ port as closed even when `closeOwned()` deliberately returns false to avoid
 clobbering the vanilla successor. R514 tests exercise both branches with the
 existing Java8 source-shaped game and native fake; original standalone parity
 remains unverified.
+
+## Source-owned GUI lease / native observation foreign-thread fence
+
+The original vanilla screen lease and native Sprint observation probe now
+reject foreign callers BEFORE reading or mutating owner-thread-only fields.
+The native probe previously treated a direct foreign `onOwnerTick()` as a
+terminal refusal and cleared its live owner snapshot; this let an unrelated
+thread poison a still-valid original-source lease. It now rejects the foreign
+call without mutating the probe or invoking JNI. Foreign close and snapshot
+queries likewise refuse before reading owner status. The existing mounted
+trial still treats a foreign original *game callback* as an owner-stop
+request, with actual GUI and JNI close deferred to the real game thread.
+
+The original `OriginalVanillaScreenOwnerPort` checks ownership before its
+started/retired/opened-screen reads in open, close, screen identity and action
+queries. Original R486/R513 Java8 fixtures exercise concurrent foreign
+open/close/query denial while a live source owner advances, then prove owner
+close executes exactly once. These are source-shaped regression tests, not
+an authenticated original Minecraft standalone gameplay receipt.

@@ -32,6 +32,39 @@ public final class R486OriginalScreenOwnerSmoke {
             }
         },"R486-foreign-gui");
         stranger.start();stranger.join(3000L);
+        // Stress the existing source lease while a foreign reader tries
+        // to open/close it. No off-owner access may alter a lease or
+        // access mutable openedScreen/retired before the thread guard.
+        final AtomicBoolean stressedDenied=new AtomicBoolean(true);
+        final java.util.concurrent.CountDownLatch begin=
+            new java.util.concurrent.CountDownLatch(1);
+        Thread competing=new Thread(new Runnable() {
+            @Override public void run() {
+                try {begin.await();}
+                catch(InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    stressedDenied.set(false);
+                    return;
+                }
+                for(int n=0;n<1000;n++) {
+                    if(first.ownsScreen() || first.actionSourceValid() ||
+                       first.actionSourceFor(own) || first.retired() ||
+                       first.closeOwned() || first.open(own)) {
+                        stressedDenied.set(false);
+                        return;
+                    }
+                }
+            }
+        },"R486-concurrent-foreign-lease");
+        competing.start();
+        begin.countDown();
+        for(int n=0;n<1000;n++)
+            require(port.ownsScreen() && port.actionSourceValid() &&
+                    port.actionSourceFor(own) && !port.retired(),
+                    "source-owned screen corrupted by foreign lease probe");
+        competing.join(3000L);
+        require(!competing.isAlive() && stressedDenied.get(),
+                "foreign lease access raced original game-owner state");
         require(!stranger.isAlive() && foreignDenied.get() &&
                 f.gui.get(f.game)==own && port.closeOwned() &&
                 port.retired() && f.gui.get(f.game)==null &&

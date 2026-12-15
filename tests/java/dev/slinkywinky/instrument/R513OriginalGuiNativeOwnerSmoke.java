@@ -80,16 +80,24 @@ public final class R513OriginalGuiNativeOwnerSmoke {
             final AtomicBoolean denied=new AtomicBoolean();
             Thread wrong=new Thread(new Runnable() {
                 @Override public void run() {
-                    denied.set(!trial.onOwnerTick(true));
+                    denied.set(!trial.onOwnerTick(true) &&
+                               !trial.closeOnOwner() &&
+                               trial.acceptedTicks()==0 &&
+                               !trial.refused() &&
+                               trial.ownerSnapshot()==null &&
+                               trial.nativeHandleForReadOnlyPaint()==0L);
                 }
             },"r513-foreign-game-owner");
             wrong.start();wrong.join(3000L);
             check(!wrong.isAlive() && denied.get() &&
-                  nativeOwner.observed==1 && trial.refused() &&
-                  trial.ownerSnapshot()==null,
-                  "foreign owner allowed native JNI work");
-            check(trial.closeOnOwner() && nativeOwner.closed==1 &&
-                  trial.refused(),"foreign refusal was mistaken for cleanup failure");
+                  nativeOwner.observed==1 && !trial.refused() &&
+                  trial.ownerSnapshot()!=null &&
+                  trial.nativeHandleForReadOnlyPaint()==513L,
+                  "foreign owner poisoned genuine JNI source lease");
+            check(trial.onOwnerTick(true) && trial.acceptedTicks()==2 &&
+                  nativeOwner.observed==2 && !trial.refused() &&
+                  trial.closeOnOwner() && nativeOwner.closed==1,
+                  "foreign refusal blocked subsequent source-owner tick/close");
         } else {
             final boolean expected=mode.equals("ok") ||
                                    mode.equals("close");
